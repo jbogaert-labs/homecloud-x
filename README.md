@@ -58,12 +58,12 @@
 
 **Linux** (Debian, Ubuntu, Proxmox LXC, … with or without Docker installed):
 ```bash
-curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/docs/install.sh | bash
 ```
 
 **Windows** (PowerShell, Docker Desktop):
 ```powershell
-irm https://docs.jbogaert.be/media/install.ps1 | iex
+irm https://raw.githubusercontent.com/jbogaert-labs/media/main/docs/install.ps1 | iex
 ```
 
 The script checks your system, offers to install Docker, creates a `.env` with random secrets and starts Media platform.

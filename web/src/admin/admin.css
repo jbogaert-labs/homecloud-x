@@ -1,0 +1,436 @@
+/* /beheer en zijn tabbladen. Alleen kleuren uit tokens.css. */
+
+.admin-panel {
+  margin-top: var(--space-4);
+}
+
+.admin-panel section + section {
+  margin-top: var(--space-5);
+}
+
+.admin-head {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.admin-head h2,
+.admin-head h3 {
+  margin: 0;
+}
+
+/* Overzicht: kaarten */
+.admin-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.admin-card {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.admin-card h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-s);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.admin-card p {
+  margin: 0;
+}
+
+.admin-card p + p {
+  margin-top: var(--space-1);
+}
+
+.admin-notices {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: var(--space-5);
+}
+
+.admin-notices li::marker {
+  color: var(--warn);
+}
+
+/* Gebruikers */
+.admin-search {
+  width: min(24rem, 100%);
+}
+
+.admin-user-blocked td:first-child {
+  text-decoration: line-through;
+  text-decoration-color: var(--muted);
+}
+
+td.admin-usage.warn {
+  color: var(--warn);
+}
+
+td.admin-usage.bad {
+  color: var(--bad);
+}
+
+.admin-user-form {
+  max-width: none;
+}
+
+.admin-user-usage,
+.admin-user-account {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.admin-user-account h3 {
+  margin: 0;
+  font-size: var(--text-m);
+}
+
+.admin-user-account .toolbar {
+  margin: var(--space-2) 0;
+}
+
+/* Opslag: een gestapelde balk per node */
+.admin-node {
+  margin: 0 0 var(--space-4);
+}
+
+.admin-node figcaption {
+  margin-bottom: var(--space-1);
+}
+
+.storage-bar {
+  display: flex;
+  height: 1.25rem;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+}
+
+.storage-seg {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+}
+
+.storage-seg + .storage-seg {
+  border-left: 1px solid var(--bg);
+}
+
+.seg-blobs {
+  background: var(--tag-1);
+}
+
+.seg-previews {
+  background: var(--tag-6);
+}
+
+.seg-uploads {
+  background: var(--tag-3);
+}
+
+.seg-database {
+  background: var(--tag-5);
+}
+
+.seg-media {
+  background: var(--tag-2);
+}
+
+.seg-other {
+  background: var(--tag-7);
+}
+
+.seg-free {
+  background: var(--surface-2);
+}
+
+.storage-bar.warn {
+  border-color: var(--warn);
+}
+
+.storage-bar.bad {
+  border-color: var(--bad);
+}
+
+.storage-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-s);
+}
+
+.storage-values li {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.storage-swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+}
+
+.admin-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.admin-totals div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--space-1);
+}
+
+.admin-totals dt {
+  color: var(--muted);
+}
+
+.admin-totals dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Taken */
+.admin-running {
+  padding-left: var(--space-5);
+}
+
+.admin-running code,
+.admin-panel td code {
+  font-family: var(--mono);
+  font-size: var(--text-s);
+}
+
+/* Groepen: leden kiezen */
+.admin-members {
+  display: grid;
+  gap: var(--space-1);
+  max-height: 60vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin label.check,
+.admin-members label.check {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* Live tv (IptvBlock): de lijst met kanalen om te verbergen */
+.iptv-admin-channels {
+  list-style: none;
+  padding: 0;
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
+/* Afspeellog (backlog 19): één regel per play of melding, lange regels breken af */
+.admin-playlog {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 24rem;
+  overflow: auto;
+  font-size: 0.8125rem;
+}
+
+.admin-playlog li {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 0.75rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-playlog li[data-kind="report"] code {
+  color: var(--warn);
+}
+
+.admin-playlog code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 40rem) {
+  .admin-playlog li {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* /beheer/plugins (PluginsTab.tsx) */
+.plugin-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+}
+
+.plugin-card h3 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+  color: var(--fg);
+  font-size: var(--text-m);
+}
+
+.plugin-state {
+  font-size: var(--text-s);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.plugin-state.on {
+  color: var(--ok, var(--accent));
+}
+
+/* Nog niet stabiel (catalog.STABLE, Jonas 14/12) */
+.plugin-experimental {
+  margin-left: var(--space-2);
+  padding: 0 0.45em;
+  border: 1px solid var(--warn, #b45309);
+  border-radius: 999px;
+  color: var(--warn, #b45309);
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 500;
+  vertical-align: middle;
+}
+
+.plugin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3) !important;
+}
+
+/* Huisstijl (BrandingBlock): een voorbeeld naast de knoppen */
+.branding-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.branding-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.branding-item p {
+  margin: var(--space-1) 0;
+}
+
+.branding-preview {
+  display: grid;
+  place-items: center;
+  width: 160px;
+  height: 90px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.branding-preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.branding-preview[data-kind="background"] img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.branding-preview.branding-accent {
+  width: 160px;
+  height: 40px;
+}
+
+/* Gevonden via het zoekveld (Ga naar → Plugin …) */
+.plugin-card.plugin-found {
+  outline: 2px solid var(--accent, #1e6fd9);
+  outline-offset: 2px;
+}
+
+/* Beheer → Plugins: zoeken, filteren en sorteren (testronde 8/12) */
+.plugin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 1rem 0;
+}
+.plugin-toolbar input[type="search"] {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.plugin-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+.plugin-only {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent, #1e6fd9) 12%, transparent);
+}
+.plugin-card.plugin-found {
+  outline-width: 3px;
+  background: color-mix(in srgb, var(--accent, #1e6fd9) 7%, var(--surface));
+}
+.plugin-card h3:focus {
+  outline: none;
+}
+
+/* Twee knoppen in de laatste kolom van een brede tabel (Bibliotheken: Opnieuw scannen en
+   Controleren, bugfixronde 1 van 8/12): onder elkaar, zodat de tabel niet breder wordt */
+td.admin-stack > * {
+  display: block;
+  width: 100%;
+  white-space: nowrap;
+}
+
+td.admin-stack > * + * {
+  margin-top: 0.3rem;
+}
+
+/* Agenda-abonnementen (Beveiliging): de regel met de knop om mislukte pogingen op te ruimen */
+.admin-subscriptions-stale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}

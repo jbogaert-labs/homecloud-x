@@ -7,6 +7,11 @@ desktop: "About this app") and on `/apps`.
 
 ## Android
 
+- **0.9.2** — *Podcasts* (with the podcasts plugin on): a Podcasts button on the Music tab with
+  Continue listening, your subscriptions and subscribing by address. An episode continues where
+  you stopped (also when you last listened in the browser) and the app sends the position back
+  every 15 seconds, on pause and at the end. In *Android Auto* there is a Podcasts folder next to
+  your music libraries: Continue listening, New and each subscription.
 - **0.9.1** — *Listening*: what you play in the app or in the car counts for the platform's
   listening statistics and smart playlists (half a track or 4 minutes; seeking does not count).
   Without a connection (offline music) the app remembers and reports them later. At the top of

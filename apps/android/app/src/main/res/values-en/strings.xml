@@ -427,4 +427,17 @@
     <string name="notify_direct_hint">Messages, calls and reminders arrive within seconds, without Google services. Android shows a silent notification for this. Off: every 15 minutes and when you open the app.</string>
     <string name="notify_android_settings">Sound and Do Not Disturb per type</string>
     <string name="music_smart_empty">Nothing here yet. Play some music first.</string>
+    <!-- Podcasts (podcasts plugin, 0.9.2) -->
+    <string name="podcasts">Podcasts</string>
+    <string name="podcasts_continue">Continue listening</string>
+    <string name="podcasts_new">New</string>
+    <string name="podcasts_feeds">Subscriptions</string>
+    <string name="podcasts_none">No subscriptions yet. Paste the address of an RSS feed above.</string>
+    <string name="podcasts_url">RSS feed address</string>
+    <string name="podcasts_subscribe">Subscribe</string>
+    <string name="podcasts_subscribed">Subscribed to %1$s</string>
+    <string name="podcasts_left">%1$s left</string>
+    <string name="podcasts_played">Played</string>
+    <string name="podcasts_on_server">On the server</string>
+    <string name="podcasts_count">%1$d episodes · %2$d new</string>
 </resources>

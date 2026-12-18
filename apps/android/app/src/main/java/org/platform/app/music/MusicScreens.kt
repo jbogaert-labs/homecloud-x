@@ -289,16 +289,23 @@ private fun QueueDialog(c: MediaController, tick: Int, onClose: () -> Unit) {
 /** Muziek: de bibliotheken met muziek en hun albums. */
 @Composable
 fun MusicScreen(app: PlatformApp, open: (String) -> Unit) {
+    // Podcasts (0.9.2): een knop als de plugin podcasts aan staat
+    var podcasts by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { podcasts = Podcasts.feeds(app) != null }
     Loaded(Unit, { app.api.get("/api/v1/media/home", MediaHome.serializer()).libraries.filter { it.kind == "music" } }) { libs, _ ->
         if (libs.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.music_none))
+                if (podcasts) TextButton(onClick = { open("podcasts") }) { Text(stringResource(R.string.podcasts)) }
             }
             return@Loaded
         }
         var chosen by remember { mutableStateOf(libs.first().id) }
         Column(Modifier.fillMaxSize()) {
-            Text(stringResource(R.string.music), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(16.dp))
+            Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.music), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(16.dp).weight(1f))
+                if (podcasts) TextButton(onClick = { open("podcasts") }) { Text(stringResource(R.string.podcasts)) }
+            }
             if (libs.size > 1) {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(libs, key = { it.id }) { l ->

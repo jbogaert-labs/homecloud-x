@@ -20,6 +20,7 @@ export default {
     playlists: "Afspeellijsten",
     youtube: "YouTube",
     listening: "Luisteren",
+    podcasts: "Podcasts",
   },
   sort: {
     label: "Sorteren",

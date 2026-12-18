@@ -1212,6 +1212,30 @@ PLUGINS: tuple[Plugin, ...] = (
         tasks=("app.youtube.subs:serve",),
         permissions=("bestanden-schrijven", "netwerk", "achtergrond"),
     ),
+    # Podcasts (Jonas 18-12, docs/podcasts.md): abonneren via RSS, automatisch downloaden naar
+    # de server, verder luisteren waar je stopte, in de tab Podcasts van Muziek en in de
+    # Android-app (ook Android Auto). Eigen tabellen (0068) en map data_dir/podcasts. Uit = geen
+    # routes, geen taak, geen tab; abonnementen, plekken en bestanden blijven.
+    Plugin(
+        id="podcasts",
+        category="functie",
+        menu="media",
+        name="Podcasts",
+        name_en="Podcasts",
+        description="Podcasts in Muziek → Podcasts: abonneren met het adres van de RSS-feed (of "
+        "een OPML-bestand), nieuwe afleveringen automatisch op de server zetten, en verder "
+        "luisteren waar je stopte, ook in de Android-app en Android Auto. Uit: de tab verdwijnt; "
+        "abonnementen en gedownloade afleveringen blijven.",
+        description_en="Podcasts in Music → Podcasts: subscribe with the RSS feed address (or an "
+        "OPML file), put new episodes on the server automatically, and continue where you left "
+        "off, also in the Android app and Android Auto. Off: the tab goes away; subscriptions "
+        "and downloaded episodes are kept.",
+        routers=("app.routers.podcasts:router",),
+        tasks=("app.podcasts.service:serve",),
+        migrations=("0068",),
+        data_dirs=("podcasts",),
+        permissions=("netwerk", "achtergrond"),
+    ),
     # Lidarr (fixlijst 26-11, punt 8): albums downloaden via de eigen container lidarr
     # (ARR=aan), klaar in de muziekbibliotheek. Was kern; ingebouwd en standaard aan. Uit = geen
     # ronde in de mediabeheer-taak en geen beheerroutes; de koppeling blijft bewaard.

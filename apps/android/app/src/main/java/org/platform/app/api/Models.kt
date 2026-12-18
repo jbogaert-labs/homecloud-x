@@ -465,3 +465,46 @@ data class SmartTrack(
 
 @Serializable
 data class SmartList(val kind: String, val items: List<SmartTrack> = emptyList())
+// Podcasts (plugin podcasts, api/app/routers/podcasts.py; 0.9.2)
+
+@Serializable
+data class PodcastFeed(
+    val id: String,
+    val title: String = "",
+    val author: String = "",
+    val description: String = "",
+    val cover: String = "",
+    val auto_download: Boolean = false,
+    val keep: Int = 3,
+    val refresh_error: String? = null,
+    val episodes: Int = 0,
+    val unplayed: Int = 0,
+    val downloaded: Int = 0,
+)
+
+@Serializable
+data class PodcastEpisode(
+    val id: String,
+    val feed_id: String = "",
+    val feed_title: String? = null,
+    val cover: String? = null,
+    val title: String = "",
+    val description: String = "",
+    val published_at: String? = null,
+    val duration_s: Int? = null,
+    val downloaded: Boolean = false,
+    val pinned: Boolean = false,
+    val position_s: Int = 0,
+    val played: Boolean = false,
+    /** Alleen in het antwoord van …/play: het adres van de audio (met een token) */
+    val url: String? = null,
+)
+
+@Serializable
+data class PodcastEpisodePage(val feed: PodcastFeed, val items: List<PodcastEpisode> = emptyList(), val next: Int? = null)
+
+@Serializable
+data class PodcastProgressIn(val position_s: Int, val duration_s: Int? = null, val played: Boolean? = null)
+
+@Serializable
+data class PodcastSubscribeIn(val url: String, val auto_download: Boolean = true)

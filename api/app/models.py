@@ -3681,3 +3681,63 @@ class FoodLog(Base):
     grams: Mapped[float] = mapped_column(Float, default=100.0)
     note: Mapped[str] = mapped_column(String(200), default="")
     wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class PodcastFeed(Base):
+    """Een abonnement op een podcast (plugin podcasts, docs/podcasts.md): de RSS-feed van één
+    gebruiker. auto_download: de nieuwste `keep` afleveringen die je nog niet hoorde, staan op de
+    server (data_dir/podcasts); een gehoorde aflevering gaat weer weg."""
+
+    __tablename__ = "podcast_feed"
+    __table_args__ = (UniqueConstraint("owner_id", "url", name="uq_podcast_feed_owner_url"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    url: Mapped[str] = mapped_column(String(2000))
+    title: Mapped[str] = mapped_column(String(300), default="")
+    author: Mapped[str] = mapped_column(String(200), default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    image: Mapped[str] = mapped_column(String(2000), default="")
+    link: Mapped[str] = mapped_column(String(2000), default="")
+    auto_download: Mapped[bool] = mapped_column(Boolean, default=False)
+    keep: Mapped[int] = mapped_column(Integer, default=3)
+    etag: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    modified: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    refresh_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
+
+
+class PodcastEpisode(Base):
+    """Een aflevering uit een feed, met waar je stopte (position_s) en of hij op de server staat
+    (file: de naam in data_dir/podcasts/<feed-id>). pinned: zelf gedownload, blijft staan."""
+
+    __tablename__ = "podcast_episode"
+    __table_args__ = (
+        UniqueConstraint("feed_id", "guid", name="uq_podcast_episode_guid"),
+        Index("ix_podcast_episode_feed_published", "feed_id", "published_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    feed_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("podcast_feed.id", ondelete="CASCADE"))
+    guid: Mapped[str] = mapped_column(String(500))
+    title: Mapped[str] = mapped_column(String(500), default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    audio_url: Mapped[str] = mapped_column(String(2000))
+    mime: Mapped[str] = mapped_column(String(100), default="")
+    size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    duration_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    image: Mapped[str] = mapped_column(String(2000), default="")
+    file: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    file_size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    downloaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    download_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False)
+    position_s: Mapped[int] = mapped_column(Integer, default=0)
+    played: Mapped[bool] = mapped_column(Boolean, default=False)
+    listened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

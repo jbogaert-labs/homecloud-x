@@ -7,6 +7,11 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.9.2** — *Podcasts* (met de plugin podcasts aan): een knop Podcasts op het tabblad Muziek met
+  Verder luisteren, je abonnementen en abonneren met een adres. Een aflevering gaat verder waar je
+  stopte (ook als je het laatst in de browser luisterde) en de app stuurt de plek elke 15 seconden,
+  bij pauze en aan het einde terug. In *Android Auto* staat een map Podcasts naast je
+  muziekbibliotheken: Verder luisteren, Nieuw en elk abonnement.
 - **0.9.1** — *Luisteren*: wat je in de app of in de auto beluistert, telt mee voor de
   luisterstatistieken en slimme afspeellijsten van het platform (de helft van een nummer of 4
   minuten; vooruitspoelen telt niet). Zonder verbinding (offline muziek) onthoudt de app het en

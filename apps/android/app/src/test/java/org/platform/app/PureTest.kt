@@ -381,6 +381,30 @@ class PureTest {
         assertEquals("smartlist" to "forgotten", t.parse("smart:forgotten"))
         assertEquals("Lang niet gehoord", t.smartName("forgotten", en = false))
         assertEquals("Recently added", t.smartName("recent", en = true))
+        // Podcasts (0.9.2)
+        assertEquals("podcasts" to "", t.parse("podcasts"))
+        assertEquals("podlist" to "continue", t.parse("podlist:continue"))
+        assertEquals("podfeed" to "f-1", t.parse("podfeed:f-1"))
+        assertEquals("podep" to "e-1", t.parse("podep:e-1"))
+    }
+
+    @Test
+    fun podcastsVerderLuisteren() {
+        val p = org.platform.app.music.Podcasts
+        assertEquals(0L, p.resumeMs(0, 600, false))
+        assertEquals(120_000L, p.resumeMs(120, 600, false))
+        assertEquals(120_000L, p.resumeMs(120, null, false))
+        assertEquals(0L, p.resumeMs(595, 600, false))
+        assertEquals(0L, p.resumeMs(120, 600, true))
+        assertEquals("podep:abc", p.mediaId("abc"))
+        assertEquals("abc", p.episodeId("podep:abc"))
+        assertEquals(true, p.isEpisode("podep:abc"))
+        assertEquals(false, p.isEpisode("0000-1111"))
+        assertEquals(false, p.isEpisode(null))
+        assertEquals(61, p.seconds(61_900))
+        assertEquals(null, p.seconds(-1))
+        assertEquals("1:02:03", org.platform.app.music.clock(3723))
+        assertEquals("2:05", org.platform.app.music.clock(125))
     }
 
     @Test

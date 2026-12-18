@@ -224,6 +224,10 @@
     <string name="music_next">Volgende</string>
     <string name="music_previous">Vorige</string>
     <string name="music_queue">Wachtrij</string>
+    <string name="music_lyrics">Songtekst</string>
+    <string name="music_lyrics_loading">Songtekst ophalen…</string>
+    <string name="music_lyrics_none">Geen songtekst voor dit nummer. Zet een .lrc-bestand met dezelfde naam naast het nummer.</string>
+    <string name="music_lyrics_unsynced">Zonder tijden: deze tekst scrolt niet mee.</string>
     <string name="music_repeat">Herhalen</string>
     <string name="sleep_title">Slaaptimer</string>
     <string name="sleep_off">Uit</string>

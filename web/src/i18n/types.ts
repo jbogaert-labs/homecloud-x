@@ -34,6 +34,7 @@ import type gaming from "./areas/gaming.nl";
 import type inbedden from "./areas/inbedden.nl";
 import type rustdesk from "./areas/rustdesk.nl";
 import type muziekmappen from "./areas/muziekmappen.nl";
+import type songteksten from "./areas/songteksten.nl";
 import type vaultx from "./areas/vaultx.nl";
 import type overdracht from "./areas/overdracht.nl";
 import type downloader from "./areas/downloader.nl";
@@ -162,6 +163,8 @@ export type Area =
   | "inbedden"
   | "rustdesk"
   | "muziekmappen"
+  // Songteksten in de muziekspeler (plugin songteksten)
+  | "songteksten"
   | "vaultx"
   | "overdracht"
   // Downloader (plugin downloader): de pagina /downloader
@@ -305,6 +308,7 @@ export interface Dictionaries {
   inbedden: typeof inbedden;
   rustdesk: typeof rustdesk;
   muziekmappen: typeof muziekmappen;
+  songteksten: typeof songteksten;
   vaultx: typeof vaultx;
   overdracht: typeof overdracht;
   downloader: typeof downloader;

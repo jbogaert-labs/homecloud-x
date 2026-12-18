@@ -92,6 +92,7 @@ const en: Translation<typeof nl> = {
     speed: "Speed",
     mute: "Mute",
     unmute: "Unmute",
+    lyrics: "Lyrics",
     queue: "Queue",
     close: "Close player",
     loading: "Loading…",

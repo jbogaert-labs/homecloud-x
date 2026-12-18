@@ -91,6 +91,7 @@ export default {
     speed: "Snelheid",
     mute: "Geluid uit",
     unmute: "Geluid aan",
+    lyrics: "Songtekst",
     queue: "De rij",
     close: "Speler sluiten",
     loading: "Laden…",

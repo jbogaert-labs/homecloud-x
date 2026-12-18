@@ -221,6 +221,10 @@
     <string name="music_next">Next</string>
     <string name="music_previous">Previous</string>
     <string name="music_queue">Queue</string>
+    <string name="music_lyrics">Lyrics</string>
+    <string name="music_lyrics_loading">Fetching lyrics…</string>
+    <string name="music_lyrics_none">No lyrics for this track. Put an .lrc file with the same name next to the track.</string>
+    <string name="music_lyrics_unsynced">Not timed: these lyrics don\'t scroll along.</string>
     <string name="music_repeat">Repeat</string>
     <string name="sleep_title">Sleep timer</string>
     <string name="sleep_off">Off</string>

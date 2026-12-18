@@ -6,17 +6,21 @@
 //
 // Toetsenbord: alles zijn knoppen en schuiven. De tijdlijn: pijltjes per seconde, PageUp en
 // PageDown per tien procent, Home en End. Escape sluit de rij en zet de focus terug op de knop.
+// De songtekst (plugin songteksten) opent op dezelfde plek als de rij: één van de twee tegelijk.
 
-import { type JSX, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { fmt, t } from "../i18n";
+import { type JSX, Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { fmt, lazyWithAreas, t } from "../i18n";
 import { Link } from "../links";
 import { albumPath } from "../media";
+import { usePlugins } from "../plugins";
 import { Button, IconButton } from "../ui/Button";
 import { Cover, useMusicOwner } from "./parts";
 import { player, RATES } from "./player";
 import { queue } from "./queue";
 import { artistName } from "./tracks";
 import "./music.css";
+
+const LyricsPanel = lazyWithAreas(() => import("../songteksten/LyricsPanel"), ["songteksten"]);
 
 /** Hooguit zoveel nummers in de lijst van de rij (vanaf het huidige). */
 export const QUEUE_SHOWN = 100;
@@ -87,24 +91,35 @@ export default function MusicBar(): JSX.Element {
   const state = useSyncExternalStore(player.subscribe, player.snapshot, player.snapshot);
   const q = useSyncExternalStore(queue.subscribe, queue.snapshot, queue.snapshot);
   const item = q.items[q.index] ?? null;
-  const [open, setOpen] = useState(false);
+  const [panel, setPanel] = useState<"queue" | "lyrics" | null>(null);
+  const open = panel === "queue";
   const panelId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const lyricsRef = useRef<HTMLButtonElement>(null);
+  const lyricsOn = usePlugins()?.has("songteksten") === true;
   const [draft, setDraft] = useState<number | null>(null);
   const dragging = useRef(false);
 
   // Een lege rij (het laatste nummer eruit): de rij dicht
   useEffect(() => {
-    if (!q.items.length) setOpen(false);
+    if (!q.items.length) setPanel(null);
   }, [q.items.length]);
+  // De plugin ging uit: het paneel dicht
+  useEffect(() => {
+    if (!lyricsOn) setPanel((p) => (p === "lyrics" ? null : p));
+  }, [lyricsOn]);
 
   const playing = state.status === "playing" || state.status === "loading";
   const duration = state.duration ?? (item?.duration_ms ? item.duration_ms / 1000 : null);
   const position = draft ?? state.position;
   const max = duration !== null && Number.isFinite(duration) && duration > 0 ? Math.floor(duration) : 0;
   const closeQueue = () => {
-    setOpen(false);
+    setPanel(null);
     toggleRef.current?.focus();
+  };
+  const closeLyrics = () => {
+    setPanel(null);
+    lyricsRef.current?.focus();
   };
 
   return (
@@ -220,18 +235,35 @@ export default function MusicBar(): JSX.Element {
           aria-label={t("music.bar.volume")}
           onChange={(e) => player.setVolume(Number(e.target.value) / 100)}
         />
+        {lyricsOn && (
+          <IconButton
+            ref={lyricsRef}
+            icon="mic"
+            label={t("music.bar.lyrics")}
+            pressed={panel === "lyrics"}
+            aria-controls={panel === "lyrics" ? panelId : undefined}
+            onClick={() => setPanel((p) => (p === "lyrics" ? null : "lyrics"))}
+            disabled={!item}
+            data-music="lyrics-toggle"
+          />
+        )}
         <IconButton
           ref={toggleRef}
           icon="list"
           label={t("music.bar.queue")}
           pressed={open}
           aria-controls={open ? panelId : undefined}
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => setPanel((p) => (p === "queue" ? null : "queue"))}
           data-music="queue"
         />
         <IconButton icon="close" label={t("music.bar.close")} onClick={() => player.stop()} data-music="close" />
       </div>
       {open && <QueuePanel id={panelId} onClose={closeQueue} />}
+      {panel === "lyrics" && lyricsOn && item && (
+        <Suspense fallback={null}>
+          <LyricsPanel id={panelId} nodeId={item.node_id} position={state.position} onClose={closeLyrics} />
+        </Suspense>
+      )}
     </section>
   );
 }

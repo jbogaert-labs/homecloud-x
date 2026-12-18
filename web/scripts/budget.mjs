@@ -152,7 +152,10 @@ export const LIMITS = {
   // 117,2 KB: 16-12 gemeten 117,1 KB op main (CI van fb133f9); de tweetalige teksten van 0.9.1
   // zitten in lazy chunks (beheer, tools, diagram, taken, de foutcatalogi), dus dit is het
   // schommelen van de hashes en de basis van 14/12, niet een nieuwe functie in de schil
-  initialJs: 117.2 * KB,
+  // 117,4 KB: songteksten (plugin songteksten, 18-12): de basis stond op 117,2 KB (al rood); de
+  // twee woordenboeken van het gebied songteksten in de lijst van i18n (+0,1 KB). Het paneel zelf
+  // is een eigen chunk die pas laadt als je het opent
+  initialJs: 117.4 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
@@ -201,7 +204,9 @@ export const LIMITS = {
   // voortgang bij pauze en elke 15 s); de voortgang zelf (media/spoken.ts) laadt pas bij het
   // eerste luisterboek. De speler is nu een eigen chunk (Boeken start hem lazy): ±0,2 KB extra
   // aan imports tussen de chunks
-  music: 42 * KB,
+  // 42,5 KB: songteksten (18-12, gemeten 42,1 KB): de knop en het lazy paneel in de muziekbalk;
+  // het paneel, de tekst en de css zitten in src/songteksten/ (eigen chunk)
+  music: 42.5 * KB,
   // Fase 6 (Keuze 48). mapRoute en mapData staan in het ontwerp; search, dupes en people zijn
   // het voorstel van Z0: zoveel als een route van Bestanden of media
   search: 45 * KB,

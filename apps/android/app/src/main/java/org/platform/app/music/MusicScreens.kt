@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -158,6 +159,7 @@ fun MusicBar() {
     var hasNext by remember { mutableStateOf(false) }
     var visible by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(false) }
     // Telt bij elke gebeurtenis van de speler: de wachtrij tekent dan opnieuw
     var tick by remember { mutableStateOf(0) }
     DisposableEffect(Unit) {
@@ -199,9 +201,13 @@ fun MusicBar() {
             IconButton(onClick = { c.seekToNextMediaItem() }, enabled = hasNext) {
                 Icon(Icons.Filled.SkipNext, contentDescription = stringResource(R.string.music_next))
             }
+            IconButton(onClick = { showLyrics = true }) {
+                Icon(Icons.Filled.Lyrics, contentDescription = stringResource(R.string.music_lyrics))
+            }
         }
     }
     if (showQueue) QueueDialog(c, tick) { showQueue = false }
+    if (showLyrics) LyricsDialog(context.applicationContext as PlatformApp, c, tick) { showLyrics = false }
 }
 
 /** Waar nummers in de wachtrij komen: net na het huidige (`next`) of achteraan. */

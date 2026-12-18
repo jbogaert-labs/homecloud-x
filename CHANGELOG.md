@@ -16,6 +16,15 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   posters and covers, external `.srt` subtitles (also `CaptionInfo.sec` for Samsung) and
   direct play with byte-range seeking. One account's libraries, private networks only; needs
   host networking for multicast. See *Configuration → Plugins*.
+- **Lyrics** (plugin `songteksten`, on by default): the music bar in the web app has a lyrics
+  button. Timed lyrics (LRC) scroll along and highlight the line being sung; click a line to jump
+  to it. Plain lyrics are shown as text. The lyrics come from an `.lrc` file with the same name
+  next to the track (`01 - Title.flac` + `01 - Title.lrc`, case-insensitive, only if you may read
+  that file too) or from the file's own tag (`LYRICS`, ID3 `USLT`, MP4 `©lyr`; often LRC too).
+  New endpoint `GET /api/v1/media/lyrics/{node_id}`. The Android app has the same button in its
+  music bar. The probe now keeps lyrics tags up to 16 kB (other tags stay at 500 characters);
+  files probed before this keep their cut-off tag until they are probed again, and a cut-off tag
+  is never shown.
 
 ## [0.9.4] - 2026-12-18
 

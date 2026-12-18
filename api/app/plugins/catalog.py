@@ -843,6 +843,69 @@ PLUGINS: tuple[Plugin, ...] = (
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
         off_by_default=True,
     ),
+    # DLNA/UPnP-mediaserver (app/dlna): films, series en muziek op tv's, receivers en apps
+    # zonder eigen app. SSDP op UDP 1900 en HTTP op de poort hieronder; multicast vraagt het
+    # host-netwerk (network_mode: host). Standaard uit: hij opent poorten en kent geen login.
+    Plugin(
+        id="dlna",
+        category="functie",
+        menu="media",
+        name="DLNA-mediaserver",
+        name_en="DLNA media server",
+        description=(
+            "Films, series en muziek afspelen op tv's, receivers, versterkers en apps die DLNA "
+            "of UPnP kennen (VLC, Kodi, BubbleUPnP), zonder eigen app. Toont de bibliotheken van "
+            "één account, alleen in je thuisnetwerk; geen login (DLNA kent dat niet). Direct "
+            "afspelen, zonder transcoderen. Opent UDP 1900 en een HTTP-poort; de container "
+            "heeft het host-netwerk nodig."
+        ),
+        description_en=(
+            "Play movies, series and music on TVs, receivers, amplifiers and apps that speak "
+            "DLNA or UPnP (VLC, Kodi, BubbleUPnP), without an app of our own. Shows the libraries "
+            "of one account, on your home network only; no login (DLNA has none). Direct play, "
+            "no transcoding. Opens UDP 1900 and an HTTP port; the container needs host networking."
+        ),
+        tasks=("app.dlna.server:serve",),
+        options=(
+            Option(
+                key="name",
+                label="Naam op de tv",
+                label_en="Name on the TV",
+                default="Platform",
+            ),
+            Option(
+                key="account",
+                label="Account (e-mailadres)",
+                label_en="Account (email address)",
+                help="Wiens bibliotheken de tv ziet; leeg = de eerste beheerder",
+                help_en="Whose libraries the TV sees; empty = the first administrator",
+            ),
+            Option(key="port", label="Poort", label_en="Port", kind="number", default=8200),
+            Option(
+                key="address",
+                label="Adres (IPv4)",
+                label_en="Address (IPv4)",
+                help="Het IP dat tv's bereiken; leeg = PLATFORM_LAN_ADDRESS of automatisch",
+                help_en="The IP TVs reach; empty = PLATFORM_LAN_ADDRESS or automatic",
+            ),
+            Option(
+                key="networks",
+                label="Extra netwerken",
+                label_en="Extra networks",
+                help="Naast de privé-netwerken, bv. 100.64.0.0/10; met komma's",
+                help_en="Besides the private networks, e.g. 100.64.0.0/10; comma-separated",
+            ),
+            Option(
+                key="node",
+                label="Alleen op node",
+                label_en="Only on node",
+                help="In het cluster: de node die de server draait; leeg = elke node",
+                help_en="In the cluster: the node that runs the server; empty = every node",
+            ),
+        ),
+        permissions=("bestanden-lezen", "netwerk"),
+        off_by_default=True,
+    ),
     # Printserver (Jonas 13-12, docs/printserver.md): CUPS in een eigen container
     # (infra/printserver) voor de drivers; de voordeur is eigen code in het API-proces: IPP en
     # AirPrint (631, ook ipps), LPD (515), raw 9100-9109 per printer en print-shares via nas-smb.

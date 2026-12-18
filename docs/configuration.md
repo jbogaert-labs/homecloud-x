@@ -42,6 +42,21 @@ otherwise English.
 plugins with a download (e.g. the editors) are installed with one click. Turning a plugin off
 never deletes data.
 
+### DLNA media server
+
+The *DLNA media server* plugin (off by default) lets TVs, receivers, amplifiers and apps such as
+VLC, Kodi and BubbleUPnP play your movies, series and music without an app of our own. They see
+the libraries of one account (setting *Account*; empty = the first administrator), from a private
+network only. There is no login (DLNA has none) and no transcoding: the TV gets the file as it
+is. An external `.srt` is passed along as subtitles.
+
+TVs find the server through multicast (SSDP, UDP 1900), which does not cross Docker's bridge
+network: run the container on the host network (`network_mode: host`, or macvlan). The HTTP port
+is 8200 by default. If the server announces the wrong IP, fill in *Address*. In a cluster, pick
+one node with *Only on node*, or every node shows up as its own server.
+
+Sonos does not play from DLNA servers; use its music library over SMB (plugin *SMB*) instead.
+
 ## Branding
 
 *Admin → Overview → Branding*: your own logo, sign-in background and accent colour.

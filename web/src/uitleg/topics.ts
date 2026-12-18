@@ -50,7 +50,7 @@ export const TOPICS: readonly Topic[] = [
   { id: "verzoeken", paths: [/^\/media\/verzoeken/], plugins: ["mediabeheer"] },
   { id: "torrents", paths: [/^\/media\/torrents/], plugins: ["mediabeheer"] },
   { id: "afspelen", paths: [/^\/kijken\//, /^\/tv/], plugins: [] },
-  { id: "media", paths: [/^\/media/], plugins: ["upscale", "whisper"] },
+  { id: "media", paths: [/^\/media/], plugins: ["upscale", "whisper", "dlna"] },
   { id: "upscale", paths: [], plugins: ["upscale"] },
   { id: "whisper", paths: [], plugins: ["whisper"] },
   { id: "live", paths: [/^\/live/], plugins: ["iptv"] },

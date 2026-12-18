@@ -9,6 +9,14 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+- **DLNA media server** (plugin `dlna`, off by default): movies, series and music on TVs,
+  receivers and apps that speak DLNA/UPnP, without an app of our own. SSDP discovery, a
+  ContentDirectory with libraries → series → seasons → episodes and albums/artists/tracks,
+  posters and covers, external `.srt` subtitles (also `CaptionInfo.sec` for Samsung) and
+  direct play with byte-range seeking. One account's libraries, private networks only; needs
+  host networking for multicast. See *Configuration → Plugins*.
+
 ## [0.9.4] - 2026-12-18
 
 ### Added

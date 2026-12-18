@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  De app voor de Samsung-tv (Tizen). Klein met opzet, zoals apps/webos: ze opent de tv-stand van
+  het platform zelf (/tv?app=tizen). Zo krijgt de tv elke update van het platform meteen.
+  Samsung's Tizen Studio (of de tizen-cli) maakt hier een ondertekend .wgt van (README.md).
+-->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="http://platform.local/tv" version="1.0.0" viewmodes="maximized">
+    <tizen:application id="PlatfrmTV0.Platform" package="PlatfrmTV0" required_version="6.0"/>
+    <name>Platform</name>
+    <description>Het platform op de tv: media, muziek en live tv met de afstandsbediening.</description>
+    <description xml:lang="en">The platform on the TV: media, music and live TV with the remote.</description>
+    <icon src="icon.png"/>
+    <content src="index.html"/>
+    <feature name="http://tizen.org/feature/screen.size.all"/>
+    <!-- Het platform staat op je eigen adres: elke oorsprong mag (de app opent alleen het gekozen adres) -->
+    <access origin="*" subdomains="true"/>
+    <tizen:allow-navigation>*</tizen:allow-navigation>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <!-- De mediatoetsen en kleurtoetsen van de afstandsbediening (tvinputdevice.registerKey) -->
+    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <tizen:profile name="tv-samsung"/>
+    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable"
+                   encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

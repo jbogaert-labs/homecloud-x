@@ -228,11 +228,15 @@ mod win {
                 "This version of Windows has no virtual files"
             ));
         }
-        std::fs::create_dir_all(&folder).context("map maken")?;
+        std::fs::create_dir_all(&folder)
+            .context(crate::taal::t("map maken", "creating the folder"))?;
         let rt = tauri::async_runtime::handle().inner().clone();
         let root_id = rt
             .block_on(app.api.root())
-            .context("hoofdmap van het platform")?
+            .context(crate::taal::t(
+                "hoofdmap van het platform",
+                "the platform's root folder",
+            ))?
             .folder
             .id;
         let account = crate::config::load()
@@ -255,7 +259,10 @@ mod win {
                 .with_version(env!("CARGO_PKG_VERSION"))
                 .with_path(&folder)
                 .map_err(|e| anyhow!("pad: {e:?}"))?;
-            id.register(info).context("registreren bij Windows")?;
+            id.register(info).context(crate::taal::t(
+                "registreren bij Windows",
+                "registering with Windows",
+            ))?;
         }
         let (tx, rx) = mpsc::channel::<()>();
         let (ready_tx, ready_rx) = mpsc::channel::<Result<()>>();

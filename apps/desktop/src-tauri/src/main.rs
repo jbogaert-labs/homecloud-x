@@ -330,10 +330,17 @@ async fn set_virtual(app: State<'_, Shared>, on: bool) -> Result<(), String> {
         synced.push(f.as_path());
     }
     if !virtueel::folder_ok(&folder, &synced) {
-        return Err(format!(
-            "{} synchroniseert al gewoon; kies daar eerst een andere map",
-            folder.display()
-        ));
+        return Err(if taal::en() {
+            format!(
+                "{} already syncs normally; choose another folder there first",
+                folder.display()
+            )
+        } else {
+            format!(
+                "{} synchroniseert al gewoon; kies daar eerst een andere map",
+                folder.display()
+            )
+        });
     }
     let start_folder = folder.clone();
     tauri::async_runtime::spawn_blocking(move || virtueel::start(shared, start_folder))
@@ -402,7 +409,7 @@ fn reveal(dir: &std::path::Path) -> anyhow::Result<()> {
     std::process::Command::new(program)
         .arg(dir)
         .spawn()
-        .map_err(|e| anyhow::anyhow!("de map openen: {e}"))?;
+        .map_err(|e| anyhow::anyhow!("{}: {e}", taal::t("de map openen", "opening the folder")))?;
     Ok(())
 }
 

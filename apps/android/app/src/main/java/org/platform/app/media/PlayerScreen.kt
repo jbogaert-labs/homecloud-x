@@ -248,22 +248,31 @@ fun retryDelayMs(attempt: Int): Long? = when (attempt) {
     else -> null
 }
 
+/** Het platform gaf geen adres om af te spelen (errorText toont play_err_no_url). */
+class NoStreamUrl : IllegalStateException("no stream url")
+
 /** Het adres van een sessie: relatief aan /api/v1/stream/{sid}/ ("file", "master.m3u8"). */
 fun streamUrl(app: PlatformApp, out: PlayOut): String {
-    val url = out.urls.master ?: out.urls.file ?: out.urls.audio ?: error("Geen adres om af te spelen")
+    val url = out.urls.master ?: out.urls.file ?: out.urls.audio ?: throw NoStreamUrl()
     return if (url.startsWith("/") || url.startsWith("http")) app.api.url(url)
     else app.api.url("/api/v1/stream/${out.sid}/$url")
 }
 
-fun audioLabel(t: AudioTrack, n: Int): String = buildString {
-    append(t.title?.takeIf { it.isNotBlank() } ?: t.lang?.let { java.util.Locale(it).displayLanguage } ?: "Spoor $n")
+/** `track` en `channels`: de teksten in de taal van de app (standaard Nederlands, zoals PureTest). */
+fun audioLabel(
+    t: AudioTrack,
+    n: Int,
+    track: (Int) -> String = { "Spoor $it" },
+    channels: (Int) -> String = { "$it kan." },
+): String = buildString {
+    append(t.title?.takeIf { it.isNotBlank() } ?: t.lang?.let { java.util.Locale(it).displayLanguage } ?: track(n))
     val ch = when (t.channels) {
         null -> null
         1 -> "mono"
         2 -> "stereo"
         6 -> "5.1"
         8 -> "7.1"
-        else -> "${t.channels} kan."
+        else -> channels(t.channels)
     }
     val extra = listOfNotNull(t.codec.uppercase().takeIf { it.isNotBlank() }, ch).joinToString(" ")
     if (extra.isNotEmpty()) append(" ($extra)")
@@ -831,7 +840,7 @@ fun PlayerScreen(app: PlatformApp, node: String, onDone: () -> Unit, onNext: ((S
             error = exo.error ?: error?.let { (it.message ?: it.toString()).take(200) },
         )
         val device = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}, app ${org.platform.app.BuildConfig.VERSION_NAME}"
-        DiagDialog(playDiagRows(session(), casting, now, device), onClose = { showDiag = false })
+        DiagDialog(playDiagRows(session(), casting, now, device) { context.getString(R.string.channels_n, it) }, onClose = { showDiag = false })
     }
     val p = session()
     if (showChapters && p != null) {
@@ -1033,8 +1042,9 @@ private fun TracksDialog(
                 if (audioTracks.size > 1) {
                     item { Text(stringResource(R.string.tracks_audio), style = MaterialTheme.typography.titleSmall) }
                     items(audioTracks, key = { "a${it.index}" }) { t ->
+                        val res = LocalContext.current.resources
                         ListItem(
-                            headlineContent = { Text(audioLabel(t, audioTracks.indexOf(t) + 1) + if (t.index == audio) " ✓" else "") },
+                            headlineContent = { Text(audioLabel(t, audioTracks.indexOf(t) + 1, { res.getString(R.string.track_n, it) }, { res.getString(R.string.channels_n, it) }) + if (t.index == audio) " ✓" else "") },
                             modifier = Modifier.clickable { onAudio(t) },
                         )
                     }
@@ -1054,7 +1064,7 @@ private fun TracksDialog(
                         else -> ""
                     }
                     ListItem(
-                        headlineContent = { Text(t.label + (if (t.forced) " (forced)" else "") + note + if (t.id == subtitle) " ✓" else "") },
+                        headlineContent = { Text(t.label + (if (t.forced) " (" + stringResource(R.string.tracks_forced) + ")" else "") + note + if (t.id == subtitle) " ✓" else "") },
                         modifier = if (t.state == "failed") Modifier else Modifier.clickable { onSubtitle(t) },
                     )
                 }

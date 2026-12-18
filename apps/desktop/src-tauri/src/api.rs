@@ -108,6 +108,11 @@ impl Api {
         let http = Client::builder()
             .connect_timeout(Duration::from_secs(15))
             .user_agent(concat!("platform-desktop/", env!("CARGO_PKG_VERSION")))
+            // De fouten van het platform in de taal van de app (zoals de Android-app, errors.py)
+            .default_headers(reqwest::header::HeaderMap::from_iter([(
+                reqwest::header::ACCEPT_LANGUAGE,
+                reqwest::header::HeaderValue::from_static(crate::taal::t("nl", "en")),
+            )]))
             .build()
             .expect("http-client");
         Api {

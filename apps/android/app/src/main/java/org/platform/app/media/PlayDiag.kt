@@ -26,7 +26,14 @@ data class ExoDiag(
 /** De sleutels (in deze volgorde in het venster); de app geeft elk een tekst (diag_<sleutel>). */
 enum class DiagKey { ENGINE, MODE, REASONS, CONTAINER, VIDEO, AUDIO, MIME, DECODER_VIDEO, DECODER_AUDIO, PICTURE, DROPPED, ERROR, TTFF, DEVICE }
 
-fun playDiagRows(out: PlayOut?, casting: Boolean, exo: ExoDiag, device: String): List<Pair<DiagKey, String>> {
+/** `channels`: "6 kan." of "6 ch." in de taal van de app (standaard Nederlands, zoals PureTest). */
+fun playDiagRows(
+    out: PlayOut?,
+    casting: Boolean,
+    exo: ExoDiag,
+    device: String,
+    channels: (Int) -> String = { "$it kan." },
+): List<Pair<DiagKey, String>> {
     val rows = mutableListOf<Pair<DiagKey, String>>()
     rows += DiagKey.ENGINE to if (casting) "Chromecast" else "ExoPlayer"
     rows += DiagKey.MODE to (out?.mode ?: "-")
@@ -35,12 +42,12 @@ fun playDiagRows(out: PlayOut?, casting: Boolean, exo: ExoDiag, device: String):
     rows += DiagKey.CONTAINER to (src?.container ?: "-")
     rows += DiagKey.VIDEO to (src?.video ?: "-")
     val ch = src?.audio_channels
-    rows += DiagKey.AUDIO to (src?.audio?.let { a -> if (ch != null && ch > 0) "$a ($ch kan.)" else a } ?: "-")
+    rows += DiagKey.AUDIO to (src?.audio?.let { a -> if (ch != null && ch > 0) "$a (${channels(ch)})" else a } ?: "-")
     rows += DiagKey.MIME to (out?.mime?.ifBlank { null } ?: "-")
     if (!casting) {
         val vFormat = listOfNotNull(exo.videoMime, exo.videoCodecs).joinToString(" ")
         rows += DiagKey.DECODER_VIDEO to (listOfNotNull(exo.videoDecoder, vFormat.ifBlank { null }?.let { "($it)" }).joinToString(" ").ifBlank { "-" })
-        val aFormat = listOfNotNull(exo.audioMime, exo.audioChannels.takeIf { it > 0 }?.let { "$it kan." }).joinToString(", ")
+        val aFormat = listOfNotNull(exo.audioMime, exo.audioChannels.takeIf { it > 0 }?.let { channels(it) }).joinToString(", ")
         rows += DiagKey.DECODER_AUDIO to (listOfNotNull(exo.audioDecoder, aFormat.ifBlank { null }?.let { "($it)" }).joinToString(" ").ifBlank { "-" })
         if (exo.height > 0) {
             val rate = if (exo.bitrate > 0) " · %.1f Mbit/s".format(java.util.Locale.ROOT, exo.bitrate / 1_000_000.0) else ""

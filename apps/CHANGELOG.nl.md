@@ -7,6 +7,10 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.8.6** — *Engels*: de laatste vaste Nederlandse teksten zijn vertaald: "Track 3" en "6 ch."
+  bij audiosporen (ook in de afspeeldiagnose), "forced" bij ondertitels, de fout als het platform
+  geen adres om af te spelen geeft, en de redenen waarom het downloaden van een kaart voor
+  navigatie mislukt.
 - **0.8.5** — *Android TV*: op een tv staat het menu (Media, Muziek, Bestanden, Gesprekken,
   Synchroniseren) links in plaats van onderaan, met de pijltjes te bereiken, en de app is altijd
   donker. In de speler opent het tandwiel in de balk, of de toets Menu of CC van de
@@ -200,6 +204,10 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.4.4** — *Engels*: ook de aanmeldpagina in de browser (Authentik), de fouten bij inloggen via
+  de browser, de update-controle (download of handtekening klopt niet) en de virtuele bestanden.
+  De app vraagt het platform zijn fouten in de taal van de computer (een fout wachtwoord was
+  bijvoorbeeld altijd in het Nederlands).
 - **0.4.3** — *Engels*: staat je computer in het Engels, dan zijn het venster, het systeemvak, de
   meldingen en de updatevragen in het Engels; anders in het Nederlands.
 - **0.4.2** — *Ondertekende updates*: de app installeert een update alleen nog als de
@@ -250,6 +258,12 @@ desktop: "Over deze app") en op `/apps`.
 - **0.2.0** — Update-check (een minuut na de start, elke 6 uur, en met de hand in het systeemvak),
   "Over deze app" met de versie.
 - **0.1.x** — Eerste versie: mappen synchroniseren met het platform, systeemvak.
+
+## Tizen (Samsung-tv)
+
+- **1.0.0** — Nieuw: de tv-app voor Samsung-tv's. Zoals de webOS-app opent ze de tv-stand van het
+  platform, met de media-, kleur- en kanaaltoetsen van de afstandsbediening. Het `.wgt`
+  onderteken je zelf met een Samsung-certificaat (`apps/tizen/README.nl.md`).
 
 ## webOS (LG-tv)
 

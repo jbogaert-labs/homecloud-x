@@ -286,12 +286,12 @@ object Nav {
                 if (!version.isNullOrEmpty() && region.installed_at.isNotEmpty() && version != region.installed_at) {
                     // Intussen een nieuwere kaart op het platform: de volgende poging vraagt de nieuwe op
                     NavStore.deletePart(context, region.id)
-                    throw IOException("Nieuwere kaart op het platform")
+                    throw IOException("newer")
                 }
                 val append = res.code == 206 && have > 0
                 metaFile.writeText(NavLogic.partMetaText(region.installed_at, res.header("ETag")))
                 var done = if (append) have else 0L
-                val body = res.body ?: throw IOException("Geen inhoud")
+                val body = res.body ?: throw IOException("incomplete")
                 val total = if (region.bytes > 0) region.bytes else done + body.contentLength().coerceAtLeast(0L)
                 FileOutputStream(part, append).use { out ->
                     body.byteStream().use { input ->
@@ -313,10 +313,10 @@ object Nav {
                 }
             }
         }
-        if (region.bytes > 0 && part.length() != region.bytes) throw IOException("Onvolledige download")
+        if (region.bytes > 0 && part.length() != region.bytes) throw IOException("incomplete")
         val target = NavStore.mapFile(context, region.id)
         target.delete()
-        if (!part.renameTo(target)) throw IOException("Kan de kaart niet bewaren")
+        if (!part.renameTo(target)) throw DownloadError("save")
         metaFile.delete()
         NavStore.saveLocal(context, LocalRegion(region.id, region.name, target.length(), region.installed_at, region.bbox))
     }

@@ -1,15 +1,17 @@
-// De tv-stand (fase 11, stap 9): het platform in de app voor de LG webOS-tv (apps/webos), te
-// bedienen met de afstandsbediening. De app opent /tv?app=webos; dan onthoudt dit toestel de
+// De tv-stand (fase 11, stap 9): het platform in de app voor de LG webOS-tv (apps/webos) of de
+// Samsung-tv (apps/tizen), te bedienen met de afstandsbediening. De app opent /tv?app=webos of
+// /tv?app=tizen; dan onthoudt dit toestel de
 // tv-stand (localStorage), zet het de klasse "tv" op <html> (groter, duidelijke focus; tv.css) en
 // vangt het de toetsen van de afstandsbediening op:
 //
 // - pijltjes: naar het dichtstbijzijnde element in die richting (spatial.ts); in een tekstveld
 //   blijven ← en → van het veld;
 // - OK (Enter): klikt zoals altijd; in de speler zonder focus op een knop: afspelen/pauzeren;
-// - Terug (461): een open venster of menu dicht (Escape), anders een pagina terug; op de start
-//   van media sluit het de app;
+// - Terug (461 op webOS, 10009 op Tizen): een open venster of menu dicht (Escape), anders een
+//   pagina terug; op de start van media sluit het de app;
 // - Afspelen/Pauze/Stop/Vooruit/Terugspoelen: de speler (de toetsen van player/keys.ts);
-// - groen: ondertitels, geel: scherper maken (upscaling in de speler), blauw: info.
+// - groen: ondertitels, geel: scherper maken (upscaling in de speler), blauw: info;
+// - Kanaal+/Kanaal- (Tizen): als PageUp/PageDown (live tv, live/LivePage.tsx).
 //
 // In de speler blijven ← en → spoelen (5 s), tenzij er een knop van de speler focus heeft.
 // /tv?uit=1 zet de tv-stand op dit toestel weer uit.
@@ -26,7 +28,11 @@ const KEYS = {
   down: 40,
   enter: 13,
   back: 461,
+  backTizen: 10009,
   play: 415,
+  playPause: 10252,
+  channelUp: 427,
+  channelDown: 428,
   pause: 19,
   stop: 413,
   rewind: 412,
@@ -50,9 +56,9 @@ function stored(): boolean {
   }
 }
 
-function store(on: boolean): void {
+function store(on: boolean, app = "webos"): void {
   try {
-    if (on) localStorage.setItem(KEY, "webos");
+    if (on) localStorage.setItem(KEY, app);
     else localStorage.removeItem(KEY);
   } catch {
     /* geen opslag: alleen voor deze keer */
@@ -141,10 +147,27 @@ function press(key: string): void {
   window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
 }
 
+type TvWindow = {
+  webOS?: { platformBack?: () => void };
+  tizen?: { application?: { getCurrentApplication?: () => { exit: () => void } } };
+};
+
 function closeApp(): void {
-  const w = window as unknown as { webOS?: { platformBack?: () => void } };
-  if (w.webOS?.platformBack) w.webOS.platformBack();
-  else window.close();
+  const w = window as unknown as TvWindow;
+  if (w.webOS?.platformBack) {
+    w.webOS.platformBack();
+    return;
+  }
+  try {
+    const app = w.tizen?.application?.getCurrentApplication?.();
+    if (app) {
+      app.exit();
+      return;
+    }
+  } catch {
+    /* geen Tizen-API op deze pagina: dan zoals in de browser */
+  }
+  window.close();
 }
 
 function back(): void {
@@ -170,10 +193,18 @@ function onKey(e: KeyboardEvent): void {
   let handled = true;
   switch (code) {
     case KEYS.back:
+    case KEYS.backTizen:
       back();
+      break;
+    case KEYS.channelUp:
+      press("PageUp");
+      break;
+    case KEYS.channelDown:
+      press("PageDown");
       break;
     case KEYS.play:
     case KEYS.pause:
+    case KEYS.playPause:
       if (player) press(" ");
       else handled = false;
       break;
@@ -244,7 +275,9 @@ export function initTv(): void {
     store(false);
     return;
   }
-  if (params.get("app") === "webos" || location.pathname === "/tv") store(true);
+  const app = params.get("app");
+  if (app === "webos" || app === "tizen") store(true, app);
+  else if (location.pathname === "/tv") store(true);
   if (!stored()) return;
   active = true;
   document.documentElement.classList.add("tv");

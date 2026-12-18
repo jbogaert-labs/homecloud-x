@@ -203,6 +203,10 @@
     </plurals>
     <string name="tracks_pending">nog bezig</string>
     <string name="tracks_failed">mislukt</string>
+    <string name="tracks_forced">geforceerd</string>
+    <string name="track_n">Spoor %1$d</string>
+    <string name="channels_n">%1$d kan.</string>
+    <string name="play_err_no_url">Het platform gaf geen adres om af te spelen.</string>
     <string name="close">Sluiten</string>
     <string name="save">Bewaren</string>
     <string name="cast_playing">Speelt op de Chromecast</string>
@@ -366,6 +370,9 @@
     <string name="nav_dl_gone">Deze kaart staat niet meer op het platform.</string>
     <string name="nav_dl_login">Log opnieuw in om kaarten te downloaden.</string>
     <string name="nav_dl_failed">Download mislukt: %1$s</string>
+    <string name="nav_dl_newer">Er staat intussen een nieuwere versie van deze kaart op het platform. Download ze opnieuw.</string>
+    <string name="nav_dl_incomplete">De download is onvolledig. Probeer het opnieuw.</string>
+    <string name="nav_dl_save">De kaart kon niet bewaard worden op dit toestel.</string>
     <!-- Media auto en Android Auto (0.7.0, launcher/, auto/) -->
     <string name="auto_title">Media auto</string>
     <string name="auto_where_to">Waar naartoe?</string>

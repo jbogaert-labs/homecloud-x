@@ -17,7 +17,7 @@ server of op een cluster van drie nodes.
   ondertitels, AI-upscaling.
 - **Plugins**: alles buiten de kern is een plugin die je aan- of uitzet in *Beheer → Plugins*.
   Uit = geen code geladen, geen routes, geen achtergrondwerk.
-- **Apps** voor Android, Windows, Linux, macOS en LG webOS; iPhone als PWA.
+- **Apps** voor Android, Windows, Linux, macOS, LG webOS en Samsung Tizen; iPhone als PWA.
 - **Je gegevens blijven van jou**: geen telemetrie, geen account bij ons, geen cloud nodig.
   Zie [Privacy](privacy.md).
 - **Nederlands en Engels**, per gebruiker en met een standaard per installatie.

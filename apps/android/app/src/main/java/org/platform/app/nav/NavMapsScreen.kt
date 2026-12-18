@@ -168,6 +168,10 @@ private fun downloadErrorText(code: String, bytes: Long, free: Long): String = w
     "gone" -> stringResource(R.string.nav_dl_gone)
     "off" -> stringResource(R.string.nav_plugin_off)
     "login" -> stringResource(R.string.nav_dl_login)
+    // De boodschappen van Nav.downloadMap (na vijf pogingen, of meteen bij "save")
+    "newer" -> stringResource(R.string.nav_dl_newer)
+    "incomplete" -> stringResource(R.string.nav_dl_incomplete)
+    "save" -> stringResource(R.string.nav_dl_save)
     else -> stringResource(R.string.nav_dl_failed, code.ifBlank { "?" })
 }
 

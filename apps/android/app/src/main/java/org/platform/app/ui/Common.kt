@@ -64,6 +64,7 @@ fun errorText(e: Throwable): String = when {
     e is ApiException && e.code == "media_off" -> stringResource(R.string.media_off)
     e is ApiException && e.status > 0 -> e.message ?: "HTTP ${e.status}"
     e is IOException -> stringResource(R.string.error_network)
+    e is org.platform.app.media.NoStreamUrl -> stringResource(R.string.play_err_no_url)
     else -> e.message ?: e.toString()
 }
 

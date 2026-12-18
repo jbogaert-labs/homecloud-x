@@ -9,6 +9,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+- **Samsung TV app** (`apps/tizen`): a small Tizen app that opens the TV mode, like the webOS app
+  for LG. TV mode now also understands the Tizen remote (Back 10009, Play/Pause 10252,
+  Channel +/–) and closes the Tizen app with Back on the home screen.
+
 ## [0.9.3] - 2026-12-17
 
 ### Added

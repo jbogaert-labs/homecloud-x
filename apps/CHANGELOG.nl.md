@@ -214,7 +214,13 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
-- **0.5.0** — *Meldingen op de computer*: de meldingen van het platform (delingen, berichten,
+- **0.5.0** — *Een eigen app-venster*: de app opent niet meer de web-app, maar een eigen venster
+  met een zijbalk: *Overzicht* (synchronisatie, recente bestanden, meldingen, verder kijken),
+  *Bestanden* (bladeren, zoeken, openen, downloaden, uploaden, nieuwe map), *Media* (verder kijken,
+  volgende aflevering, nieuw; afspelen in de speler van het platform), *Meldingen* (gelezen,
+  verwijderen, openen) en *Instellingen*. De web-app staat een klik verder (*Web-app openen*, ook
+  in het systeemvak).
+  *Meldingen op de computer*: de meldingen van het platform (delingen, berichten,
   oproepen, herinneringen, downloads, beveiliging) komen als melding van Windows, macOS of Linux,
   meteen via een live verbinding, in de taal van de computer. In het systeemvak *Meldingen (3)*
   (opent het platform) en *Meldingen tonen* om ze uit te zetten. Geen oude meldingen na een

@@ -207,7 +207,12 @@ desktop: "About this app") and on `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
-- **0.5.0** — *Notifications on the computer*: the platform's notifications (shares, messages,
+- **0.5.0** — *Its own app window*: the app no longer opens the web app, but its own window with
+  a sidebar: *Overview* (sync status, recent files, notifications, continue watching), *Files*
+  (browse, search, open, download, upload, new folder), *Media* (continue watching, next episode,
+  recently added; plays in the platform's player), *Notifications* (mark read, delete, open) and
+  *Settings*. The web app is one click away (*Open web app*, also in the system tray).
+  *Notifications on the computer*: the platform's notifications (shares, messages,
   calls, reminders, downloads, security) appear as Windows, macOS or Linux notifications, right
   away over a live connection, in the computer's language. The system tray shows *Notifications
   (3)* (opens the platform) and *Show notifications* to turn them off. No old notifications after

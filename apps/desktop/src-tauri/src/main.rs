@@ -13,6 +13,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod api;
+mod appui;
 mod autostart;
 mod config;
 mod emblems;
@@ -448,12 +449,18 @@ fn open_remote(window: &WebviewWindow) -> Result<(), String> {
 
 /// De eigen pagina van de app (instellingen).
 fn open_settings(window: &WebviewWindow) {
+    open_local(window, "instellingen");
+}
+
+/// Het eigen venster van de app (0.5.0, ui/index.html) op een onderdeel: overzicht, bestanden,
+/// media, meldingen of instellingen.
+fn open_local(window: &WebviewWindow, view: &str) {
     let local = if cfg!(windows) {
         "http://tauri.localhost/index.html"
     } else {
         "tauri://localhost/index.html"
     };
-    if let Ok(url) = Url::parse(local) {
+    if let Ok(url) = Url::parse(&format!("{local}#{view}")) {
         let _ = window.navigate(url);
     }
 }
@@ -832,6 +839,12 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             status,
             set_server,
+            appui::api_get,
+            appui::api_send,
+            appui::api_image,
+            appui::download_file,
+            appui::upload_files,
+            appui::open_web,
             login,
             sso_status,
             sso_login,
@@ -869,6 +882,14 @@ fn main() {
                 app,
                 "open",
                 taal::t("Platform openen", "Open Platform"),
+                true,
+                None::<&str>,
+            )?;
+            // De web-app van het platform in het venster (alles wat de app zelf niet heeft)
+            let web = MenuItem::with_id(
+                app,
+                "web",
+                taal::t("Web-app openen", "Open web app"),
                 true,
                 None::<&str>,
             )?;
@@ -958,8 +979,8 @@ fn main() {
             let menu = Menu::with_items(
                 app,
                 &[
-                    &open, &notes, &folder, &settings, &now, &pause, &progress, &notes_on, &upd,
-                    &login, &quit,
+                    &open, &web, &notes, &folder, &settings, &now, &pause, &progress, &notes_on,
+                    &upd, &login, &quit,
                 ],
             )?;
             let login_item = login.clone();
@@ -970,6 +991,11 @@ fn main() {
                 .menu(&menu)
                 .on_menu_event(move |handle, event| match event.id().as_ref() {
                     "open" => {
+                        if let Some(w) = show(handle) {
+                            open_local(&w, "overzicht");
+                        }
+                    }
+                    "web" => {
                         if let Some(w) = show(handle) {
                             let _ = open_remote(&w);
                         }
@@ -1019,10 +1045,10 @@ fn main() {
                         let _ = config::update(|c| c.hide_progress = hide);
                         let _ = progress_item.set_checked(!hide);
                     }
-                    // Het belletje staat in het platform zelf: het venster op het platform
+                    // De meldingen in het eigen venster van de app
                     "notifications" => {
                         if let Some(w) = show(handle) {
-                            let _ = open_remote(&w);
+                            open_local(&w, "meldingen");
                         }
                     }
                     "notifications_on" => {
@@ -1045,18 +1071,13 @@ fn main() {
             tauri::async_runtime::spawn(update::auto(app.handle().clone(), shared.clone()));
             // Meldingen van het platform, live (0.5.0)
             tauri::async_runtime::spawn(meldingen::run(app.handle().clone(), shared.clone()));
-            // Ingelogd en een adres: meteen naar het platform
-            let cfg = config::load();
+            // Sinds 0.5.0 opent de app op haar eigen venster (Overzicht, ui/index.html), niet meer
+            // meteen op de web-app; die staat een klik verder
             let args: Vec<String> = std::env::args().collect();
             // Gestart bij het aanmelden: alleen het systeemvak, geen venster
             if args.iter().any(|a| a == autostart::HIDDEN) && !mobile() {
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.hide();
-                }
-            }
-            if cfg.server.is_some() && cfg.refresh_token.is_some() && !wants_settings(&args) {
-                if let Some(w) = app.get_webview_window("main") {
-                    let _ = open_remote(&w);
                 }
             }
             Ok(())

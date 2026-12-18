@@ -1326,6 +1326,48 @@ class MediaPlaylistItem(Base):
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class MediaListen(Base):
+    """Eén keer geluisterd naar een nummer (migratie 0067, app/media/listens.py): de bron van
+    de luisterstatistieken en de slimme afspeellijsten. Per gebruiker en profiel, weg met het
+    bestand (CASCADE). lb: de staat richting ListenBrainz (None: niet sturen; wait, sent,
+    skip of fail)."""
+
+    __tablename__ = "media_listen"
+    __table_args__ = (
+        Index("ix_media_listen_user", "user_id", "profile", "listened_at"),
+        Index("ix_media_listen_node", "user_id", "profile", "node_id", "listened_at"),
+        Index("ix_media_listen_lb", "user_id", "lb", "listened_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    profile: Mapped[str] = mapped_column(String(36), default="", server_default="")
+    node_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("node.id", ondelete="CASCADE"))
+    # Wanneer het luisteren begon (zoals ListenBrainz het wil)
+    listened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    played_ms: Mapped[int] = mapped_column(BIGINT_PG, default=0, server_default="0")
+    lb: Mapped[str | None] = mapped_column(String(8), nullable=True)
+
+
+class ListenBrainzLink(Base):
+    """De koppeling van een gebruiker met ListenBrainz (migratie 0067). token: versleuteld
+    (providers/secrets.seal, met de gebruiker in de naam); staat nooit in een antwoord."""
+
+    __tablename__ = "listenbrainz_link"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    token: Mapped[dict] = mapped_column(JSON)
+    username: Mapped[str] = mapped_column(String(255))
+    # False na een 401: dan wacht alles tot er een nieuw token is
+    ok: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    error: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    sent: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 # --- Fase 6: zoeken en foto's (migratie 0010, bouwontwerp §3.1) ----------------------------
 
 

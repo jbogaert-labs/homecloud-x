@@ -90,6 +90,7 @@ from app.routers import (
     health,
     jobs_admin,
     media_library,
+    media_listens,
     media_match,
     media_music,
     media_play,
@@ -849,6 +850,7 @@ app.include_router(public_media.router)
 app.include_router(media_progress.router)
 app.include_router(media_match.router)
 app.include_router(media_music.router)
+app.include_router(media_listens.router)
 app.include_router(admin_media.router)
 app.include_router(admin_arr.router)
 app.include_router(arr_cleanup.router)

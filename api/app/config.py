@@ -216,6 +216,8 @@ class Settings(BaseSettings):
     media_tmdb_image_url: str = "https://image.tmdb.org"
     media_musicbrainz_url: str = "https://musicbrainz.org"
     media_caa_url: str = "https://coverartarchive.org"
+    # Scrobbelen (app/media/listenbrainz.py); een eigen ListenBrainz kan ook
+    listenbrainz_url: str = "https://api.listenbrainz.org"
     # Alleen tests: de nep-providers op 127.0.0.1 (Keuze 39)
     media_provider_private_ok: bool = False
 

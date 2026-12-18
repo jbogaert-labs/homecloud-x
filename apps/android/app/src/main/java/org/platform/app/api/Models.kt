@@ -446,3 +446,22 @@ data class OfficeStatus(
     val edit_formats: List<String> = emptyList(),
     val max_bytes: Long = 0,
 )
+
+// --- luisteren (18-12): /api/v1/media/listens en /api/v1/media/smart/{kind} ---
+
+@Serializable
+data class ListenIn(val node_id: String, val played_ms: Long, val listened_at: String? = null)
+
+@Serializable
+data class ListenOut(val counted: Boolean = false, val reason: String? = null)
+
+@Serializable
+data class SmartTrack(
+    val track: MusicTrack,
+    val album: String? = null,
+    val cover: String? = null,
+    val plays: Int = 0,
+)
+
+@Serializable
+data class SmartList(val kind: String, val items: List<SmartTrack> = emptyList())

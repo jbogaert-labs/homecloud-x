@@ -1,5 +1,6 @@
 // /muziek (fase 5, M9; Keuze 37): albums, artiesten en afspeellijsten in drie tabbladen
-// (?tab=albums|artiesten|lijsten), en YouTube (?tab=youtube: zoeken, kijken, als mp3 bewaren). Albums en artiesten zijn per muziekbibliotheek (?bib=, de
+// (?tab=albums|artiesten|lijsten), Luisteren (?tab=luisteren: statistieken, slimme afspeellijsten
+// en ListenBrainz, ListenPanel.tsx), en YouTube (?tab=youtube: zoeken, kijken, als mp3 bewaren). Albums en artiesten zijn per muziekbibliotheek (?bib=, de
 // eerste als je niets kiest); afspeellijsten zijn van jou, over alle bibliotheken.
 //
 // Albums komen per pagina (60, "Meer laden"); een media.library-gebeurtenis van de bibliotheek
@@ -26,11 +27,14 @@ import { AlbumGrid, LinkList, playlistActions, playlistMeta, useMusicOwner, useP
 import { artistName, newPlaylist } from "./tracks";
 import YouTubePanel from "./YouTubePanel";
 
+// Luisteren: statistieken, slimme afspeellijsten en ListenBrainz, eigen chunk
+const ListenPanel = lazyWithAreas(() => import("./ListenPanel"), ["music"]);
+
 // Mappen en Profielen: plugin muziekmappen (docs/muziekmappen.md), eigen chunk
 const FoldersPanel = lazyWithAreas(() => import("../muziekmappen/FoldersPanel"), ["muziekmappen"]);
 const ProfilesPanel = lazyWithAreas(() => import("../muziekmappen/ProfilesPanel"), ["muziekmappen"]);
 
-const TABS = ["albums", "artiesten", "mappen", "profielen", "lijsten", "youtube"] as const;
+const TABS = ["albums", "artiesten", "mappen", "profielen", "lijsten", "luisteren", "youtube"] as const;
 /** De tabs van een plugin, en welke */
 const PLUGIN_TABS: Partial<Record<Tab, string>> = { mappen: "muziekmappen", profielen: "muziekmappen", youtube: "youtube" };
 type Tab = (typeof TABS)[number];
@@ -70,6 +74,7 @@ const TAB_LABEL: Record<
   | "music.tabs.albums"
   | "music.tabs.artists"
   | "music.tabs.playlists"
+  | "music.tabs.listening"
   | "music.tabs.youtube"
   | "muziekmappen.tabs.folders"
   | "muziekmappen.tabs.profiles"
@@ -78,6 +83,7 @@ const TAB_LABEL: Record<
   artiesten: "music.tabs.artists",
   mappen: "muziekmappen.tabs.folders",
   lijsten: "music.tabs.playlists",
+  luisteren: "music.tabs.listening",
   profielen: "muziekmappen.tabs.profiles",
   youtube: "music.tabs.youtube",
 };
@@ -331,6 +337,11 @@ function Music(): JSX.Element {
           </Suspense>
         )}
         {tab === "lijsten" && <Playlists />}
+        {tab === "luisteren" && (
+          <Suspense fallback={<Skeleton lines={4} />}>
+            <ListenPanel />
+          </Suspense>
+        )}
         {tab === "profielen" && (
           <Suspense fallback={<Skeleton lines={3} />}>
             <ProfilesPanel />

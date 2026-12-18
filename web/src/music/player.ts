@@ -23,6 +23,7 @@ import { buildProfile } from "../player/caps";
 import { mediaSourceClass, mseSupported } from "../player/mse";
 import { closeQuietly, isAbort, playBody, responseError } from "../player/session";
 import { GaplessRun, PREFETCH_S, type RunTrack, trackSeconds } from "./gapless";
+import { ListenTracker, reportListen } from "./listens";
 import {
   appendItems,
   moveItem,
@@ -670,10 +671,31 @@ export class MusicPlayer {
     }
     queue.setPosition(position);
     this.update({ position, duration });
+    this.countListen(position, duration, !a.paused);
     this.positionState(position, duration);
     if (this.spoken && !a.paused && Date.now() - this.lastTick >= TICK_MS) this.report("tick");
     if (!this.run && this.fileSid && duration !== null && duration - position <= PREFETCH_S) void this.prefetch();
   };
+
+  // --- luisterbeurten (listens.ts): muziek, geen gesproken woord ---
+
+  private readonly listens = new ListenTracker((nodeId, playedMs, startedAt) => {
+    // Een melding die niet aankomt, is geen ramp: geen nieuwe poging, geen fout in beeld
+    reportListen(nodeId, playedMs, startedAt).catch(() => {});
+  });
+
+  private countListen(position: number, duration: number | null, playing: boolean): void {
+    const q = queue.snapshot();
+    const cur = q.items[q.index];
+    if (!cur || cur.spoken) return;
+    if (this.listenUid !== cur.uid) {
+      this.listenUid = cur.uid;
+      this.listens.start(cur.uid, cur.node_id, cur.duration_ms);
+    }
+    this.listens.update(cur.uid, position, duration, playing);
+  }
+
+  private listenUid: string | null = null;
 
   /** <audio src>: het volgende nummer alvast vragen (de sessie, niet de bytes). */
   private async prefetch(): Promise<void> {

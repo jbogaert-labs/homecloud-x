@@ -42,6 +42,21 @@ van de snelle start). Zonder allebei: de taal van de browser, anders Engels.
 aan; plugins met een download (bv. de editors) installeer je met één klik. Uitzetten wist nooit
 gegevens.
 
+### DLNA-mediaserver
+
+De plugin *DLNA-mediaserver* (standaard uit) laat tv's, receivers, versterkers en apps als VLC,
+Kodi en BubbleUPnP je films, series en muziek afspelen zonder eigen app. Ze zien de bibliotheken
+van één account (instelling *Account*; leeg = de eerste beheerder), alleen vanuit een
+privé-netwerk. Er is geen login (DLNA kent dat niet) en geen transcoderen: de tv krijgt het
+bestand zoals het is. Een externe `.srt` gaat mee als ondertitel.
+
+Tv's vinden de server via multicast (SSDP, UDP 1900). Dat komt niet door het bridge-netwerk van
+Docker: zet de container op het host-netwerk (`network_mode: host`, of macvlan). De HTTP-poort
+is standaard 8200. Kondigt de server het verkeerde IP aan, vul dan *Adres* in. In een cluster
+kies je met *Alleen op node* één node, anders verschijnt elke node als eigen server.
+
+Sonos speelt geen DLNA-servers af; gebruik daar de muziekbibliotheek via SMB (plugin *SMB*).
+
 ## Huisstijl
 
 *Beheer → Overzicht → Huisstijl*: een eigen logo, achtergrond van de inlogpagina en accentkleur.

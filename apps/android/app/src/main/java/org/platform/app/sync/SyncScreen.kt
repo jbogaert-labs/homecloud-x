@@ -116,6 +116,9 @@ fun SyncScreen(app: PlatformApp) {
             Text(stringResource(R.string.lock_unavailable), style = MaterialTheme.typography.bodySmall)
         }
 
+        // Meldingen op dit toestel (0.9.0)
+        org.platform.app.notify.NotifySection()
+
         // Toestel zoeken (0.4.0): de plek melden, laten rinkelen
         FindSection(app)
 

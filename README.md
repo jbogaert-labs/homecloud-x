@@ -50,7 +50,7 @@
 - **Built for speed**: it was made to replace a slow Nextcloud setup, and performance stays the first priority.
 - **Plugins** for *Home* (vehicles, plants, inventory, maintenance), *Studio*, weather, calendar and more, each one optional.
 - **Notification centre** for all your self-hosted apps (ntfy-compatible), with priorities 1-5.
-- **Apps** for Android (phone, TV, Android Auto), desktop and webOS, plus an installable web app.
+- **Apps** for Android (phone, TV, Android Auto), desktop, webOS (LG) and Tizen (Samsung), plus an installable web app.
 - **Virus scan** of uploads (ClamAV, optional) and local login with MFA, SSO (OIDC) as an optional extra.
 - English and Dutch interface, built-in **About & updates**.
 

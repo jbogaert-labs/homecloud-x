@@ -30,6 +30,22 @@ Per onderwerp; tussen haakjes de versie waarin het kwam. Wat er per versie nieuw
   bestanden delen (uit Bestanden of van de telefoon), bellen met en zonder video. Een oproep loopt
   door als je naar een ander tabblad gaat. Pushmeldingen: via de ntfy-app (plugin ntfy).
 
+### Meldingen (0.9.0)
+
+- De meldingen van het platform (het belletje: delingen, berichten en oproepen, herinneringen,
+  downloads, een nieuwe aanmelding, ...) als Android-meldingen, zonder de ntfy-app. Het platform
+  schrijft de tekst in de taal van de app (`GET /api/v1/notifications`, velden `text`,
+  `priority`, `push`).
+- Eén Android-kanaal per soort (Berichten, Oproepen met beltoon, Delen en opmerkingen,
+  Herinneringen, Media en downloads, Beveiliging, Systeem): geluid en "Niet storen" per soort in
+  de instellingen van Android.
+- Tikken: opent de map, Gesprekken of de bibliotheek en markeert ze gelezen; *Gelezen* in de
+  melding. Elders gelezen: hier weg bij de volgende ronde. Na het inloggen geen stortvloed van
+  oude.
+- Om de 15 minuten (WorkManager) en als de app opent; *Meteen* op het tabblad Synchroniseren
+  houdt de live stroom (`/api/v1/events`) open met een stille melding. Het scherm *Meldingen* (bel
+  bovenaan Media, met het aantal ongelezen). Code: `notify/`.
+
 ### Toestel zoeken (0.4.0)
 
 - Op het tabblad *Synchroniseren*: *Toestel zoeken aan* (plugin toestel-zoeken van het platform).

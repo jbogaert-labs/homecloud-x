@@ -11,7 +11,11 @@ import android.content.Intent
 class FindBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> Find.resume(context)
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                Find.resume(context)
+                // Meldingen (0.9.0): Meteen weer verbinden als het aan stond
+                org.platform.app.notify.Notifs.resume(context)
+            }
         }
     }
 }

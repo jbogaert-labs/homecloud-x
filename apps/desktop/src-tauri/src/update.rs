@@ -208,9 +208,13 @@ async fn install(handle: &AppHandle, app: &Shared) -> Result<()> {
         let got = sha256_file(&target).await?;
         if !same_sum(&got, &want) {
             let _ = tokio::fs::remove_file(&target).await;
-            return Err(anyhow!(
-                "de download klopt niet (sha256 {got}, het platform zegt {want}); probeer het opnieuw"
-            ));
+            return Err(if crate::taal::en() {
+                anyhow!(
+                    "the download is not right (sha256 {got}, the platform says {want}); try again"
+                )
+            } else {
+                anyhow!("de download klopt niet (sha256 {got}, het platform zegt {want}); probeer het opnieuw")
+            });
         }
     }
     // De handtekening (0.4.2): met een sleutel in deze build moet ze er zijn en kloppen
@@ -218,9 +222,11 @@ async fn install(handle: &AppHandle, app: &Shared) -> Result<()> {
         if let Err(e) = check_signature(app, key, name, &target).await {
             let _ = tokio::fs::remove_file(&target).await;
             crate::log::line(&format!("update geweigerd: {e:#}"));
-            return Err(anyhow!(
-                "de update is niet geïnstalleerd: {e}. Download de app zelf van /apps als dit blijft"
-            ));
+            return Err(if crate::taal::en() {
+                anyhow!("the update was not installed: {e}. Download the app yourself from /apps if this keeps happening")
+            } else {
+                anyhow!("de update is niet geïnstalleerd: {e}. Download de app zelf van /apps als dit blijft")
+            });
         }
     } else {
         crate::log::line("update zonder handtekeningcontrole: deze build heeft geen sleutel");
@@ -251,7 +257,13 @@ async fn check_signature(
             &sig_path,
         )
         .await
-        .map_err(|e| anyhow!("geen handtekening op het platform ({e})"))?;
+        .map_err(|e| {
+            if crate::taal::en() {
+                anyhow!("no signature on the platform ({e})")
+            } else {
+                anyhow!("geen handtekening op het platform ({e})")
+            }
+        })?;
     let sig = tokio::fs::read_to_string(&sig_path).await?;
     let _ = tokio::fs::remove_file(&sig_path).await;
     let data = tokio::fs::read(target).await?;

@@ -7,6 +7,19 @@ desktop: "About this app") and on `/apps`.
 
 ## Android
 
+- **0.9.0** — *Notifications on the phone*, without the ntfy app: shares, messages and calls in
+  Conversations, reminders, finished downloads, a new sign-in on your account ... arrive as
+  Android notifications, in the app's language. Each type has its own Android channel (Messages,
+  Calls with a ringtone, Shares and comments, Reminders, Media and downloads, Security, System),
+  so you set sound and Do Not Disturb per type. Tap opens the right place in the app (a folder,
+  Conversations, a library) and marks it read; *Mark read* right in the notification. Read
+  elsewhere (website, other device): it disappears here too. Every 15 minutes and when you open
+  the app; with *Instant* on the Sync tab within seconds (a live connection, no Google services).
+  The bell at the top of Media now opens your own notifications, with the number unread; the
+  admin Notification centre is one tap further.
+  *English*: the last fixed Dutch texts are translated: "Track 3" and "6 ch." for
+  audio tracks (also in the playback diagnostics), "forced" for subtitles, the error when the
+  platform gives no address to play, and the reasons a map download for navigation fails.
 - **0.8.5** — *Android TV*: on a TV the menu (Media, Music, Files, Conversations, Sync) sits on
   the left instead of at the bottom, reachable with the arrows, and the app is always dark. In
   the player the gear in the bar, or the Menu or CC key of the remote, opens the Subtitles and
@@ -194,6 +207,20 @@ desktop: "About this app") and on `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.5.0** — *Its own app window*: the app no longer opens the web app, but its own window with
+  a sidebar: *Overview* (sync status, recent files, notifications, continue watching), *Files*
+  (browse, search, open, download, upload, new folder), *Media* (continue watching, next episode,
+  recently added; plays in the platform's player), *Notifications* (mark read, delete, open) and
+  *Settings*. The web app is one click away (*Open web app*, also in the system tray).
+  *Notifications on the computer*: the platform's notifications (shares, messages,
+  calls, reminders, downloads, security) appear as Windows, macOS or Linux notifications, right
+  away over a live connection, in the computer's language. The system tray shows *Notifications
+  (3)* (opens the platform) and *Show notifications* to turn them off. No old notifications after
+  a restart.
+  *English*: also the sign-in page in the browser (Authentik), the errors when signing
+  in through the browser, the update check (download or signature not right) and virtual files.
+  The app asks the platform for its errors in the language of the computer (a wrong password, for
+  instance, was always in Dutch).
 - **0.4.3** — *English*: if your computer is set to English, the window, the system tray, the
   notifications and the update questions are in English; otherwise in Dutch.
 - **0.4.2** — *Signed updates*: the app only installs an update when the minisign signature
@@ -242,6 +269,12 @@ desktop: "About this app") and on `/apps`.
 - **0.2.0** — Update check (one minute after start, every 6 hours, and by hand in the system
   tray), "About this app" with the version.
 - **0.1.x** — First version: sync folders with the platform, system tray.
+
+## Tizen (Samsung TV)
+
+- **1.0.0** — New: the TV app for Samsung TVs. Like the webOS app it opens the platform's TV mode,
+  with the remote's media, colour and channel keys. You sign the `.wgt` yourself with a Samsung
+  certificate (`apps/tizen/README.md`).
 
 ## webOS (LG TV)
 

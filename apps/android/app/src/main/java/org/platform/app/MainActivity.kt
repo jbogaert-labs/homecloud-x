@@ -28,6 +28,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -69,6 +71,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun takeRoute(intent: android.content.Intent?) {
         shortcutRoute(intent)?.let { openRoute = it to System.nanoTime() }
+        // Een tik op een melding van het platform (0.9.0): op het platform als gelezen markeren
+        intent?.takeIf { it.action == "org.platform.app.OPEN" }?.getStringExtra("notification")?.let { id ->
+            val app = application as PlatformApp
+            org.platform.app.notify.Notifs.cancel(this, id)
+            lifecycleScope.launch { runCatching { org.platform.app.notify.Notifs.markRead(app, listOf(id)) } }
+            intent.removeExtra("notification")
+        }
     }
 
     // App-vergrendeling (0.2.43): zolang locked, alleen het slot
@@ -92,6 +101,11 @@ class MainActivity : AppCompatActivity() {
         super.onStart()
         // Toestel zoeken: de dienst voor direct bereikbaar mag pas starten als de app open is (Android 12+)
         org.platform.app.find.Find.resume(this)
+        // Meldingen: Meteen mag ook pas starten als de app open is; en meteen een ronde
+        (application as PlatformApp).let { app ->
+            org.platform.app.notify.Notifs.resume(app)
+            org.platform.app.notify.Notifs.checkSoon(app)
+        }
         val on = org.platform.app.ui.AppLock.enabled(this)
         org.platform.app.ui.AppLock.secure(this, on)
         if (on && org.platform.app.ui.AppLock.needsUnlock(unlockedAt, backgroundAt, android.os.SystemClock.elapsedRealtime())) {
@@ -202,7 +216,7 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
         val start = open?.first
         when (start) {
             null -> {}
-            "music", "chat" -> go(nav, start)
+            "music", "chat", "media" -> go(nav, start)
             else -> nav.navigate(start) { launchSingleTop = true }
         }
     }
@@ -313,6 +327,12 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             composable("chat") { org.platform.app.ui.ChatScreen(app) { go(nav, "media") } }
             // Meldingscentrum (0.5.0): statusbord en problemen (meldingen/MeldingenScreen.kt)
             composable("meldingen") { org.platform.app.meldingen.MeldingenScreen(app) }
+            // Meldingen (0.9.0): het belletje van het platform (notify/NotificationsScreen.kt)
+            composable("notificaties") {
+                org.platform.app.notify.NotificationsScreen(app) { r ->
+                    if (r == "chat") go(nav, r) else nav.navigate(r) { launchSingleTop = true }
+                }
+            }
             // Navigatie (0.6.0): kaart, route en navigeren, ook offline (nav/)
             composable("navigatie") { org.platform.app.nav.NavScreen(app, open = { nav.navigate(it) }) }
             composable("navigatie/kaarten") { org.platform.app.nav.NavMapsScreen(app) }
@@ -344,12 +364,15 @@ private fun tabLabel(tab: String): Int = when (tab) {
 }
 
 /** De pagina van een snelkoppeling (res/xml/shortcuts.xml) of een melding van het Meldingscentrum (0.5.0). */
-private val SHORTCUTS = setOf("music", "media/offline", "live", "meldingen", "navigatie", "chat", "assistent", "jarvis", "jarvis_praat")
+private val SHORTCUTS = setOf("music", "media/offline", "live", "meldingen", "notificaties", "navigatie", "chat", "assistent", "jarvis", "jarvis_praat", "media")
 
 private val PLAY = Regex("^play/[0-9a-fA-F-]{36}$")
 
-/** Een pagina die een intent van buiten mag openen (puur, getest in PureTest): de drie snelkoppelingen, of een film (widget). */
-fun allowedRoute(route: String?): String? = route?.takeIf { it in SHORTCUTS || PLAY.matches(it) }
+/** De pagina's van een melding van het platform (notify/Notifs.routeOf): een map of een bibliotheek. */
+private val NOTIFY_ROUTE = Regex("^(files|media/library)/[0-9a-fA-F-]{36}$")
+
+/** Een pagina die een intent van buiten mag openen (puur, getest in PureTest): de snelkoppelingen, een film (widget) of de pagina van een melding. */
+fun allowedRoute(route: String?): String? = route?.takeIf { it in SHORTCUTS || PLAY.matches(it) || NOTIFY_ROUTE.matches(it) }
 
 /** Jarvis (0.8.0): de assistent-knop (lang op Home drukken, als je de app als assistent koos) of
  * de spraakknop van een headset opent Jarvis die meteen luistert. Puur, getest in PureTest. */

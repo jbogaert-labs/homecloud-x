@@ -4,267 +4,695 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Platform</title>
+<!--
+  Het eigen venster van de desktop-app (0.5.0). Overzicht (synchronisatie, recente bestanden,
+  meldingen), Bestanden (bladeren, zoeken, openen, downloaden, uploaden, nieuwe map), Media (verder
+  kijken, volgende aflevering, nieuw), Meldingen en Instellingen. De API van het platform loopt via
+  de commando's van src-tauri/src/appui.rs: het venster ziet nooit een token. Alles wat de app zelf
+  niet heeft (de speler, Gesprekken, foto's ...) opent de web-app in hetzelfde venster.
+  Nederlands of Engels volgens de taal van het systeem: data-en op een element is de Engelse tekst.
+-->
 <style>
-  :root { --bg: #f6f7f9; --fg: #17202a; --muted: #5b6670; --card: #fff; --line: #d8dde2; --accent: #2f6fde; --error: #c62828; color-scheme: light dark; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #101418; --fg: #eef1f4; --muted: #a5afb8; --card: #1a2027; --line: #2d3741; --error: #ff8a80; } }
+  :root {
+    --bg: #f4f6f8; --fg: #17202a; --muted: #5b6670; --card: #fff; --line: #dde2e7; --hover: #eef2f6;
+    --accent: #2f6fde; --accent-soft: #e3ecfc; --error: #c62828; --ok: #2e7d32; --side: #fbfcfd;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1317; --fg: #eef1f4; --muted: #a0aab4; --card: #182027; --line: #29333d; --hover: #1f2933;
+      --accent-soft: #1c2b45; --error: #ff8a80; --ok: #81c784; --side: #131a20; }
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, "Segoe UI", sans-serif; }
-  main { max-width: 640px; margin: 0 auto; padding: 32px 16px; display: grid; gap: 16px; }
-  h1 { margin: 0; font-size: 26px; }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; }
-  h2 { margin: 0; font-size: 17px; }
-  label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
-  input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, "Segoe UI", sans-serif; }
+  h1 { margin: 0; font-size: 22px; font-weight: 650; }
+  h2 { margin: 0; font-size: 15px; font-weight: 650; }
+  button { font: inherit; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
+    color: var(--fg); cursor: pointer; }
+  button:hover { background: var(--hover); }
+  button:disabled { opacity: .55; cursor: default; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.link { border: 0; background: none; color: var(--accent); padding: 4px 6px; }
+  button.icon { padding: 4px 8px; border: 0; background: none; color: var(--muted); }
+  input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+  label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+  label.check { display: flex; gap: 8px; align-items: flex-start; color: var(--fg); font-size: 14px; }
   .muted { color: var(--muted); }
   .error { color: var(--error); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .grow { flex: 1; }
   [hidden] { display: none !important; }
+
+  /* Opbouw: zijbalk en inhoud */
+  .shell { display: grid; grid-template-columns: 220px 1fr; height: 100vh; }
+  .shell.setup { grid-template-columns: 1fr; }
+  .shell.setup nav { display: none; }
+  nav { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 16px 10px; gap: 2px; }
+  nav .brand { font-weight: 700; font-size: 18px; padding: 4px 10px 16px; display: flex; align-items: center; gap: 8px; }
+  nav .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  nav .brand .dot.ok { background: var(--ok); }
+  nav .brand .dot.busy { background: var(--accent); animation: pulse 1.2s infinite; }
+  nav .brand .dot.bad { background: var(--error); }
+  @keyframes pulse { 50% { opacity: .35; } }
+  nav a { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; color: var(--fg);
+    text-decoration: none; cursor: pointer; }
+  nav a:hover { background: var(--hover); }
+  nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  nav a svg { width: 18px; height: 18px; flex: none; }
+  nav .badge { margin-left: auto; background: var(--accent); color: #fff; border-radius: 10px; font-size: 11px; padding: 0 7px; line-height: 18px; }
+  nav .spacer { flex: 1; }
+  nav .who { padding: 8px 10px; font-size: 12px; }
+  main { overflow: auto; }
+  .page { max-width: 1100px; margin: 0 auto; padding: 24px 28px 40px; display: grid; gap: 18px; }
+  .head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 10px; }
+  .card p, .card ul { margin: 0; }
+  .card ul:empty { display: none; }
+  .card input[type=number] { max-width: 220px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stat { background: var(--bg); border-radius: 10px; padding: 10px 12px; }
+  .stat b { display: block; font-size: 20px; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+
+  /* Lijsten (bestanden, meldingen) */
+  .list { display: grid; }
+  .item { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px;
+    border-radius: 8px; cursor: default; }
+  .item:hover { background: var(--hover); }
+  .item .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .meta { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .acts { display: flex; gap: 2px; opacity: 0; }
+  .item:hover .acts, .item:focus-within .acts { opacity: 1; }
+  .item.unread .name { font-weight: 600; }
+  .item.clickable { cursor: pointer; }
+  .ico { width: 24px; height: 24px; color: var(--muted); }
+  .ico.folder { color: #e3a008; }
+  .crumbs { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; }
+  .crumbs button { border: 0; background: none; padding: 4px 6px; color: var(--accent); }
+  .crumbs span { color: var(--muted); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 0; }
+
+  /* Media */
+  .shelf { display: grid; gap: 8px; }
+  .posters { display: grid; grid-auto-flow: column; grid-auto-columns: 140px; gap: 12px; overflow-x: auto; padding: 4px 4px 8px; }
+  .poster { cursor: pointer; display: grid; gap: 6px; }
+  .poster .img { aspect-ratio: 2/3; border-radius: 10px; background: var(--line) center/cover no-repeat; position: relative; overflow: hidden; }
+  .poster .img .prog { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--accent); }
+  .poster:hover .img, .poster:focus .img { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .poster .t { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .poster .s { font-size: 12px; color: var(--muted); }
+
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg);
+    padding: 10px 16px; border-radius: 10px; box-shadow: 0 6px 24px #0004; max-width: 80vw; }
+  .setup-box { max-width: 460px; margin: 10vh auto; display: grid; gap: 16px; padding: 0 16px; }
 </style>
 </head>
 <body>
-<main>
-  <h1>Platform</h1>
+<div class="shell setup" id="shell">
+  <nav>
+    <div class="brand"><span class="dot" id="sync-dot"></span>Platform</div>
+    <a data-view="overzicht"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg><span data-en="Overview">Overzicht</span></a>
+    <a data-view="bestanden"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg><span data-en="Files">Bestanden</span></a>
+    <a data-view="media"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/></svg><span data-en="Media">Media</span></a>
+    <a data-view="meldingen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.630 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg><span data-en="Notifications">Meldingen</span><span class="badge" id="unread-badge" hidden></span></a>
+    <a data-view="instellingen"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.488.488 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.870c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg><span data-en="Settings">Instellingen</span></a>
+    <div class="spacer"></div>
+    <a id="open-web"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 19H5V5h7V3H5a2 2 0 00-2 2v14a2 2 0 002 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg><span data-en="Open web app">Web-app openen</span></a>
+    <div class="who muted" id="who"></div>
+  </nav>
 
-  <section id="server-box">
-    <h2>Je platform</h2>
-    <label>Adres<input id="server" type="url" placeholder="https://media.voorbeeld.be of http://192.168.1.10"></label>
-    <div class="row"><button class="primary" id="server-save">Verbinden</button></div>
-    <p class="error" id="server-error" hidden></p>
-  </section>
-
-  <section id="login-box" hidden>
-    <h2>Inloggen</h2>
-    <p class="muted">Om je bestanden op de achtergrond te synchroniseren. Het venster van het platform vraagt de eerste keer ook om in te loggen.</p>
-    <label>E-mailadres<input id="email" type="email" autocomplete="username"></label>
-    <label>Wachtwoord<input id="password" type="password" autocomplete="current-password"></label>
-    <label id="code-box" hidden>Code uit je authenticator-app<input id="code" inputmode="numeric" autocomplete="one-time-code"></label>
-    <div class="row"><button class="primary" id="login">Inloggen</button><button id="sso" hidden>Inloggen met Authentik</button></div>
-    <p class="error" id="login-error" hidden></p>
-  </section>
-
-  <section id="sync-box" hidden>
-    <h2>Synchroniseren</h2>
-    <p class="muted" id="who"></p>
-    <p>Map op deze computer: <strong id="folder">geen</strong></p>
-    <div class="row">
-      <button id="pick">Map kiezen</button>
-      <button id="reveal">Map openen</button>
-      <button id="unpick">Niet meer synchroniseren</button>
-      <button id="now">Nu synchroniseren</button>
+  <main>
+    <!-- Eerste keer: adres en inloggen -->
+    <div class="setup-box" id="setup">
+      <h1>Platform</h1>
+      <section class="card" id="server-box">
+        <h2 data-en="Your platform">Je platform</h2>
+        <label><span data-en="Address">Adres</span><input id="server" type="url" placeholder="https://media.voorbeeld.be of http://192.168.1.10"></label>
+        <div class="row"><button class="primary" id="server-save" data-en="Connect">Verbinden</button></div>
+        <p class="error" id="server-error" hidden></p>
+      </section>
+      <section class="card" id="login-box" hidden>
+        <h2 data-en="Sign in">Inloggen</h2>
+        <label><span data-en="Email address">E-mailadres</span><input id="email" type="email" autocomplete="username"></label>
+        <label><span data-en="Password">Wachtwoord</span><input id="password" type="password" autocomplete="current-password"></label>
+        <label id="code-box" hidden><span data-en="Code from your authenticator app">Code uit je authenticator-app</span><input id="code" inputmode="numeric" autocomplete="one-time-code"></label>
+        <div class="row"><button class="primary" id="login" data-en="Sign in">Inloggen</button><button id="sso" hidden></button></div>
+        <p class="error" id="login-error" hidden></p>
+      </section>
     </div>
-    <p class="muted">Iets overslaan: zet een bestand <code>.platformignore</code> in de map, één patroon per
-      regel (bv. <code>*.tmp</code> of <code>node_modules/</code>).</p>
-    <p>Meer mappen (elk met een eigen map op het platform):</p>
-    <ul id="extra"></ul>
-    <div class="row"><button id="add">Nog een map</button></div>
-    <label>Elke zoveel minuten (en meteen na een wijziging)<input id="interval" type="number" min="1" max="1440"></label>
-    <label>Hooguit zoveel KB/s (0 = geen grens, voor een trage verbinding)<input id="limit" type="number" min="0" max="1000000"></label>
-    <div id="virtual-box" hidden>
-      <label><input id="virtual" type="checkbox"> Virtuele bestanden (Windows): een map <strong>Platform</strong> met alles van het platform, pas gedownload als je een bestand opent (wolkje → vinkje)</label>
-      <p class="muted">Alleen lezen: verwijderen, hernoemen en nieuwe bestanden gaan niet naar het platform; daarvoor is de gewone sync hierboven. <span id="virtual-folder"></span></p>
-      <p class="error" id="virtual-error" hidden></p>
-    </div>
-    <p class="muted" id="state"></p>
-    <p class="error" id="sync-error" hidden></p>
-    <div id="conflicts-box" hidden>
-      <p>Conflicten (beide versies zijn bewaard; die van deze computer heeft "conflict" in de naam):</p>
-      <ul id="conflicts"></ul>
-      <div class="row"><button id="conflicts-clear">Lijst wissen</button></div>
-    </div>
-    <div class="row"><button id="logout">Uitloggen</button><button id="logs">Logboek openen</button></div>
-  </section>
 
-  <section id="about-box">
-    <h2>Over deze app</h2>
-    <p class="muted" id="version"></p>
-    <label><input id="test-channel" type="checkbox"> Testversies ontvangen (elke nieuwe build; uit: alleen stabiele versies)</label>
-    <div class="row"><button id="update">Op updates controleren</button></div>
-    <p class="muted" id="update-state" hidden></p>
-  </section>
+    <!-- Overzicht -->
+    <div class="page" id="view-overzicht" hidden>
+      <div class="head"><h1 class="grow" id="hello">Overzicht</h1>
+        <button id="now-2" class="primary" data-en="Sync now">Nu synchroniseren</button></div>
+      <section class="card">
+        <div class="row"><h2 class="grow" data-en="Sync">Synchroniseren</h2><span class="muted" id="ov-state"></span></div>
+        <div class="bar" id="ov-bar" hidden><span></span></div>
+        <div class="stats">
+          <div class="stat"><b id="st-files">–</b><span class="muted" data-en="files synced">bestanden in sync</span></div>
+          <div class="stat"><b id="st-size">–</b><span class="muted" data-en="on this computer">op deze computer</span></div>
+          <div class="stat"><b id="st-up">–</b><span class="muted" data-en="uploaded (last round)">geüpload (laatste ronde)</span></div>
+          <div class="stat"><b id="st-down">–</b><span class="muted" data-en="downloaded (last round)">gedownload (laatste ronde)</span></div>
+        </div>
+        <p class="error" id="ov-error" hidden></p>
+        <div class="row"><button id="ov-folder" data-en="Open sync folder">Sync-map openen</button>
+          <button id="ov-settings" class="link" data-en="Sync settings →">Instellingen synchronisatie →</button></div>
+      </section>
+      <div class="grid2">
+        <section class="card">
+          <div class="row"><h2 class="grow" data-en="Recent files">Recente bestanden</h2><button class="link" data-go="bestanden" data-en="All files →">Alle bestanden →</button></div>
+          <div class="list" id="ov-recent"></div>
+        </section>
+        <section class="card">
+          <div class="row"><h2 class="grow" data-en="Notifications">Meldingen</h2><button class="link" data-go="meldingen" data-en="All →">Alle →</button></div>
+          <div class="list" id="ov-notes"></div>
+        </section>
+      </div>
+      <section class="card" id="ov-media" hidden>
+        <div class="row"><h2 class="grow" data-en="Continue watching">Verder kijken</h2><button class="link" data-go="media" data-en="Media →">Media →</button></div>
+        <div class="posters" id="ov-continue"></div>
+      </section>
+    </div>
 
-  <div class="row"><button class="primary" id="open" hidden>Platform openen</button></div>
-  <p class="muted">Het venster sluiten houdt de app actief in het systeemvak; daar vind je ook Instellingen en Afsluiten.</p>
-</main>
+    <!-- Bestanden -->
+    <div class="page" id="view-bestanden" hidden>
+      <div class="head">
+        <h1 class="grow" data-en="Files">Bestanden</h1>
+        <input id="f-search" type="search" style="width: 260px" placeholder="Zoeken in je bestanden">
+        <button id="f-newfolder" data-en="New folder">Nieuwe map</button>
+        <button id="f-upload" class="primary" data-en="Upload">Uploaden</button>
+      </div>
+      <div class="crumbs" id="f-crumbs"></div>
+      <section class="card"><div class="list" id="f-list"></div></section>
+    </div>
+
+    <!-- Media -->
+    <div class="page" id="view-media" hidden>
+      <div class="head"><h1 class="grow" data-en="Media">Media</h1>
+        <button id="m-live" data-en="Live TV">Live tv</button>
+        <button id="m-all" data-en="Libraries in the web app">Bibliotheken in de web-app</button></div>
+      <div id="m-rows" style="display: grid; gap: 22px"></div>
+    </div>
+
+    <!-- Meldingen -->
+    <div class="page" id="view-meldingen" hidden>
+      <div class="head"><h1 class="grow" data-en="Notifications">Meldingen</h1>
+        <button id="n-all" data-en="Mark all read">Alles gelezen</button></div>
+      <section class="card"><div class="list" id="n-list"></div></section>
+    </div>
+
+    <!-- Instellingen: synchroniseren, account, over deze app -->
+    <div class="page" id="view-instellingen" hidden>
+      <h1 data-en="Settings">Instellingen</h1>
+      <section class="card" id="sync-box">
+        <h2 data-en="Sync">Synchroniseren</h2>
+        <p><span data-en="Folder on this computer:">Map op deze computer:</span> <strong id="folder"></strong></p>
+        <div class="row">
+          <button id="pick" data-en="Choose folder">Map kiezen</button>
+          <button id="reveal" data-en="Open folder">Map openen</button>
+          <button id="unpick" data-en="Stop syncing">Niet meer synchroniseren</button>
+          <button id="now" data-en="Sync now">Nu synchroniseren</button>
+        </div>
+        <p class="muted" data-en="Skip something: put a file .platformignore in the folder, one pattern per line (e.g. *.tmp or node_modules/).">Iets overslaan: zet een bestand .platformignore in de map, één patroon per regel (bv. *.tmp of node_modules/).</p>
+        <p data-en="More folders (each with its own folder on the platform):">Meer mappen (elk met een eigen map op het platform):</p>
+        <ul id="extra"></ul>
+        <div class="row"><button id="add" data-en="Another folder">Nog een map</button></div>
+        <label><span data-en="Every so many minutes (and right after a change)">Elke zoveel minuten (en meteen na een wijziging)</span><input id="interval" type="number" min="1" max="1440"></label>
+        <label><span data-en="At most this many KB/s (0 = no limit, for a slow connection)">Hooguit zoveel KB/s (0 = geen grens, voor een trage verbinding)</span><input id="limit" type="number" min="0" max="1000000"></label>
+        <div id="virtual-box" hidden>
+          <label class="check"><input id="virtual" type="checkbox"> <span data-en="Virtual files (Windows): a folder Platform with everything on the platform, downloaded only when you open a file (cloud → check mark)">Virtuele bestanden (Windows): een map Platform met alles van het platform, pas gedownload als je een bestand opent (wolkje → vinkje)</span></label>
+          <p class="muted"><span data-en="Read only: deleting, renaming and new files do not go to the platform; use the normal sync above for that.">Alleen lezen: verwijderen, hernoemen en nieuwe bestanden gaan niet naar het platform; daarvoor is de gewone sync hierboven.</span> <span id="virtual-folder"></span></p>
+          <p class="error" id="virtual-error" hidden></p>
+        </div>
+        <p class="muted" id="state"></p>
+        <p class="error" id="sync-error" hidden></p>
+        <div id="conflicts-box" hidden>
+          <p data-en='Conflicts (both versions are kept; the one from this computer has "conflict" in its name):'>Conflicten (beide versies zijn bewaard; die van deze computer heeft "conflict" in de naam):</p>
+          <ul id="conflicts"></ul>
+          <div class="row"><button id="conflicts-clear" data-en="Clear list">Lijst wissen</button></div>
+        </div>
+      </section>
+      <section class="card">
+        <h2 data-en="Account">Account</h2>
+        <p class="muted" id="who-2"></p>
+        <div class="row"><button id="logout" data-en="Sign out">Uitloggen</button><button id="logs" data-en="Open log">Logboek openen</button>
+          <button id="change-server" class="link" data-en="Other platform…">Ander platform…</button></div>
+      </section>
+      <section class="card" id="about-box">
+        <h2 data-en="About this app">Over deze app</h2>
+        <p class="muted" id="version"></p>
+        <label class="check"><input id="test-channel" type="checkbox"> <span data-en="Receive test versions (every new build; off: stable versions only)">Testversies ontvangen (elke nieuwe build; uit: alleen stabiele versies)</span></label>
+        <div class="row"><button id="update" data-en="Check for updates">Op updates controleren</button></div>
+        <p class="muted" id="update-state" hidden></p>
+        <p class="muted" data-en="Closing the window keeps the app running in the system tray; there you also find Notifications and Quit.">Het venster sluiten houdt de app actief in het systeemvak; daar vind je ook Meldingen en Afsluiten.</p>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast" hidden></div>
+
 <script>
 const { invoke } = window.__TAURI__.core;
-// Nederlands of Engels (0.4.3, tweetaligheid): volgens de taal van het systeem
+// Nederlands of Engels (0.4.3): volgens de taal van het systeem
 const EN = /^en/i.test(navigator.language || "");
 const T = (nl, en) => (EN ? en : nl);
-const STATIC_EN = {
-  "Je platform": "Your platform",
-  "Adres": "Address",
-  "Verbinden": "Connect",
-  "Inloggen": "Sign in",
-  "Om je bestanden op de achtergrond te synchroniseren. Het venster van het platform vraagt de eerste keer ook om in te loggen.":
-    "To sync your files in the background. The platform window also asks you to sign in the first time.",
-  "E-mailadres": "Email address",
-  "Wachtwoord": "Password",
-  "Code uit je authenticator-app": "Code from your authenticator app",
-  "Inloggen met Authentik": "Sign in with Authentik",
-  "Synchroniseren": "Sync",
-  "Map op deze computer:": "Folder on this computer:",
-  "geen": "none",
-  "Map kiezen": "Choose folder",
-  "Map openen": "Open folder",
-  "Niet meer synchroniseren": "Stop syncing",
-  "Nu synchroniseren": "Sync now",
-  "Iets overslaan: zet een bestand": "Skip something: put a file",
-  "in de map, één patroon per\n      regel (bv.": "in the folder, one pattern per line (e.g.",
-  "of": "or",
-  ").": ").",
-  "Meer mappen (elk met een eigen map op het platform):": "More folders (each with its own folder on the platform):",
-  "Nog een map": "Another folder",
-  "Elke zoveel minuten (en meteen na een wijziging)": "Every so many minutes (and right after a change)",
-  "Hooguit zoveel KB/s (0 = geen grens, voor een trage verbinding)": "At most this many KB/s (0 = no limit, for a slow connection)",
-  "Virtuele bestanden (Windows): een map": "Virtual files (Windows): a folder",
-  "met alles van het platform, pas gedownload als je een bestand opent (wolkje → vinkje)":
-    "with everything on the platform, downloaded only when you open a file (cloud → check mark)",
-  "Alleen lezen: verwijderen, hernoemen en nieuwe bestanden gaan niet naar het platform; daarvoor is de gewone sync hierboven.":
-    "Read only: deleting, renaming and new files do not go to the platform; use the normal sync above for that.",
-  "Conflicten (beide versies zijn bewaard; die van deze computer heeft \"conflict\" in de naam):":
-    "Conflicts (both versions are kept; the one from this computer has \"conflict\" in its name):",
-  "Lijst wissen": "Clear list",
-  "Uitloggen": "Sign out",
-  "Logboek openen": "Open log",
-  "Over deze app": "About this app",
-  "Testversies ontvangen (elke nieuwe build; uit: alleen stabiele versies)":
-    "Receive test versions (every new build; off: stable versions only)",
-  "Op updates controleren": "Check for updates",
-  "Platform openen": "Open Platform",
-  "Het venster sluiten houdt de app actief in het systeemvak; daar vind je ook Instellingen en Afsluiten.":
-    "Closing the window keeps the app running in the system tray; there you also find Settings and Quit.",
-};
 if (EN) {
   document.documentElement.lang = "en";
-  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-    const key = n.nodeValue.trim().replace(/\s+/g, " ");
-    const hit = STATIC_EN[key] ?? STATIC_EN[n.nodeValue.trim()];
-    if (hit !== undefined) n.nodeValue = n.nodeValue.replace(n.nodeValue.trim(), hit);
-  }
+  document.querySelectorAll("[data-en]").forEach((e) => { e.textContent = e.dataset.en; });
   document.getElementById("server").placeholder = "https://media.example.com or http://192.168.1.10";
+  document.getElementById("f-search").placeholder = "Search your files";
 }
 const $ = (id) => document.getElementById(id);
-function show(el, text) { el.hidden = !text; el.textContent = text || ""; }
-
-async function refresh() {
-  const s = await invoke("status");
-  $("server").value = s.server || $("server").value;
-  $("login-box").hidden = !s.server || s.logged_in;
-  $("sync-box").hidden = !s.logged_in;
-  $("open").hidden = !s.server;
-  $("who").textContent = s.user ? T(`Ingelogd als ${s.user}`, `Signed in as ${s.user}`) : "";
-  $("folder").textContent = s.folder || T("geen", "none");
-  $("unpick").hidden = !s.folder;
-  $("reveal").hidden = !s.folder;
-  const list = $("extra");
-  list.replaceChildren(...(s.extra || []).map((f) => {
-    const li = document.createElement("li");
-    const name = document.createElement("strong");
-    name.textContent = f;
-    const off = document.createElement("button");
-    off.textContent = T("Niet meer", "Stop");
-    off.onclick = async () => { await invoke("remove_folder", { folder: f }); await refresh(); };
-    li.append(name, " ", off);
-    return li;
-  }));
-  if (document.activeElement !== $("interval")) $("interval").value = s.interval_min;
-  if (document.activeElement !== $("limit")) $("limit").value = s.limit_kbps;
-  $("test-channel").checked = !!s.test_channel;
-  // Virtuele bestanden (0.4.0): alleen op Windows
-  $("virtual-box").hidden = !s.virtual_supported;
-  $("virtual").checked = !!s.virtual_folder;
-  $("virtual-folder").textContent = s.virtual_folder ? `${T("Map", "Folder")}: ${s.virtual_folder}` : "";
-  // Voortgang van het huidige bestand (0.2.13)
-  const busy = s.running && s.percent != null ? ` (${s.percent}% ${T("van", "of")} ${size(s.bytes_total)})` : "";
-  let state = s.running ? `${T("Bezig", "Busy")}: ${s.current || "…"}${busy}` :
-    s.last_run ? `${T("Laatst", "Last")}: ${new Date(s.last_run * 1000).toLocaleString()}` : T("Nog niet gesynchroniseerd", "Not synced yet");
-  if (s.counts && !s.running) {
-    const c = s.counts;
-    state += T(
-      ` (${c.up} geüpload, ${c.down} gedownload, ${c.conflicts} conflicten, ${c.removed} weggegooid)`,
-      ` (${c.up} uploaded, ${c.down} downloaded, ${c.conflicts} conflicts, ${c.removed} removed)`,
-    );
+function show(e, text) { e.hidden = !text; e.textContent = text || ""; }
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "style") e.style.cssText = v;
+    else e.setAttribute(k, v);
   }
-  if (s.indexed_files) state += T(
-    ` · ${s.indexed_files} bestanden (${size(s.indexed_bytes)}) gesynchroniseerd`,
-    ` · ${s.indexed_files} files (${size(s.indexed_bytes)}) synced`,
-  );
-  if (s.paused) state = T("Gepauzeerd (vinkje in het systeemvak). ", "Paused (check mark in the system tray). ") + state;
-  $("state").textContent = state;
-  show($("sync-error"), s.last_error);
-  // Conflicten (0.2.11): wat er sinds de start (of het wissen) dubbel veranderd was
-  const conflicts = s.conflicts || [];
-  $("conflicts-box").hidden = conflicts.length === 0;
-  $("conflicts").replaceChildren(...conflicts.map((c) => {
-    const li = document.createElement("li");
-    const name = document.createElement("strong");
-    name.textContent = c.path;
-    const when = document.createElement("span");
-    when.className = "muted";
-    when.textContent = ` ${new Date(c.at * 1000).toLocaleString()} `;
-    const open = document.createElement("button");
-    open.textContent = T("Map openen", "Open folder");
-    open.onclick = () => invoke("open_folder", { folder: c.dir }).catch(() => {});
-    li.append(name, when, open);
-    return li;
-  }));
-  // Inloggen via Authentik (0.2.4): de knop als het platform het aan heeft
-  if (s.server && !s.logged_in) {
-    invoke("sso_status").then((label) => {
-      $("sso").hidden = !label;
-      if (label) $("sso").textContent = T(`Inloggen met ${label}`, `Sign in with ${label}`);
-    }).catch(() => { $("sso").hidden = true; });
-  }
+  for (const kid of kids) if (kid != null && kid !== false) e.append(kid);
+  return e;
 }
-
-$("server-save").onclick = async () => {
-  show($("server-error"), "");
-  try { await invoke("set_server", { url: $("server").value }); await refresh(); }
-  catch (e) { show($("server-error"), T("Geen platform gevonden op dit adres. ", "No platform found at this address. ") + e); }
-};
-$("login").onclick = async () => {
-  show($("login-error"), "");
-  try {
-    await invoke("login", { email: $("email").value, password: $("password").value, code: $("code").value || null });
-    $("password").value = ""; $("code").value = "";
-    await refresh();
-  } catch (e) {
-    if (String(e) === "totp_required") { $("code-box").hidden = false; $("code").focus(); }
-    else show($("login-error"), String(e));
-  }
-};
-$("sso").onclick = async () => {
-  show($("login-error"), T("Log in in de browser die nu opengaat…", "Sign in in the browser that opens now…"));
-  $("sso").disabled = true;
-  try { await invoke("sso_login"); show($("login-error"), ""); await refresh(); }
-  catch (e) { show($("login-error"), String(e)); }
-  finally { $("sso").disabled = false; }
-};
-$("pick").onclick = async () => { await invoke("choose_folder"); await refresh(); };
+let toastTimer = 0;
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
+}
 function size(b) {
   if (b >= 1 << 30) return (b / (1 << 30)).toFixed(1) + " GB";
   if (b >= 1 << 20) return (b / (1 << 20)).toFixed(1) + " MB";
   if (b >= 1 << 10) return Math.round(b / (1 << 10)) + " kB";
   return b + " B";
 }
+const rtf = new Intl.RelativeTimeFormat(EN ? "en" : "nl", { numeric: "auto" });
+function ago(iso) {
+  const s = (Date.parse(iso) - Date.now()) / 1000;
+  if (!isFinite(s)) return "";
+  const a = Math.abs(s);
+  if (a < 60) return rtf.format(Math.round(s), "second");
+  if (a < 3600) return rtf.format(Math.round(s / 60), "minute");
+  if (a < 86400) return rtf.format(Math.round(s / 3600), "hour");
+  if (a < 86400 * 30) return rtf.format(Math.round(s / 86400), "day");
+  return new Date(iso).toLocaleDateString();
+}
+const ICONS = {
+  folder: "M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z",
+  image: "M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z",
+  video: "M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z",
+  audio: "M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z",
+  doc: "M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z",
+  bell: "M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z",
+};
+function icon(name, cls = "") {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "ico " + cls);
+  svg.setAttribute("fill", "currentColor");
+  const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  p.setAttribute("d", ICONS[name] || ICONS.doc);
+  svg.append(p);
+  return svg;
+}
+function iconOf(node) {
+  if (node.kind === "folder") return icon("folder", "folder");
+  const m = node.mime || "";
+  if (m.startsWith("image/")) return icon("image");
+  if (m.startsWith("video/")) return icon("video");
+  if (m.startsWith("audio/")) return icon("audio");
+  return icon("doc");
+}
+const api = {
+  get: (path) => invoke("api_get", { path }),
+  send: (method, path, body) => invoke("api_send", { method, path, body: body ?? null }),
+  image: (path) => invoke("api_image", { path }),
+};
 
+// --- Navigatie tussen de onderdelen (#overzicht, #bestanden ...) ------------------------------
+const VIEWS = ["overzicht", "bestanden", "media", "meldingen", "instellingen"];
+let status = null;
+function current() {
+  const v = location.hash.slice(1);
+  return VIEWS.includes(v) ? v : "overzicht";
+}
+function go(view) {
+  if (!VIEWS.includes(view)) view = "overzicht";
+  if (location.hash === "#" + view) render();
+  else location.hash = view; // hashchange roept render aan
+}
+document.querySelectorAll("nav a[data-view]").forEach((a) => { a.onclick = () => go(a.dataset.view); });
+document.querySelectorAll("[data-go]").forEach((b) => { b.onclick = () => go(b.dataset.go); });
+window.addEventListener("hashchange", render);
+$("open-web").onclick = () => invoke("open_platform");
+
+function render() {
+  const ready = !!(status && status.server && status.logged_in && !changingServer);
+  $("shell").classList.toggle("setup", !ready);
+  $("setup").hidden = ready;
+  const view = current();
+  for (const v of VIEWS) $("view-" + v).hidden = !ready || v !== view;
+  document.querySelectorAll("nav a[data-view]").forEach((a) => a.classList.toggle("active", a.dataset.view === view));
+  if (!ready) return;
+  if (view === "overzicht") loadOverview();
+  if (view === "bestanden") loadFolder();
+  if (view === "media") loadMedia();
+  if (view === "meldingen") loadNotes();
+}
+
+// --- Status van de app (synchronisatie, login), elke 3 s ---------------------------------------
+let changingServer = false;
+async function refresh() {
+  const s = await invoke("status");
+  const before = status;
+  status = s;
+  $("server").value = s.server || $("server").value;
+  $("server-box").hidden = !!s.server && !changingServer;
+  $("login-box").hidden = !s.server || s.logged_in || changingServer;
+  if (s.server && !s.logged_in && (!before || before.logged_in || before.server !== s.server)) {
+    invoke("sso_status").then((label) => {
+      $("sso").hidden = !label;
+      if (label) $("sso").textContent = T(`Inloggen met ${label}`, `Sign in with ${label}`);
+    }).catch(() => { $("sso").hidden = true; });
+  }
+  const who = s.user ? T(`Ingelogd als ${s.user}`, `Signed in as ${s.user}`) : "";
+  $("who").textContent = who;
+  $("who-2").textContent = who + (s.server ? ` · ${s.server}` : "");
+  // Het bolletje in de zijbalk: bezig, fout, in orde
+  $("sync-dot").className = "dot " + (s.running ? "busy" : s.last_error ? "bad" : s.last_run ? "ok" : "");
+  overviewStatus(s);
+  settingsStatus(s);
+  if (!before || before.logged_in !== s.logged_in || before.server !== s.server) {
+    render();
+    if (s.logged_in) countUnread();
+  }
+}
+
+function stateText(s) {
+  if (!s.folder && !(s.extra || []).length) return T("Nog geen map gekozen om te synchroniseren.", "No folder chosen to sync yet.");
+  const busy = s.running && s.percent != null ? ` (${s.percent}% ${T("van", "of")} ${size(s.bytes_total)})` : "";
+  let state = s.running ? `${T("Bezig", "Busy")}: ${s.current || "…"}${busy}` :
+    s.last_run ? `${T("Laatst", "Last")}: ${new Date(s.last_run * 1000).toLocaleString()}` : T("Nog niet gesynchroniseerd", "Not synced yet");
+  if (s.paused) state = T("Gepauzeerd. ", "Paused. ") + state;
+  return state;
+}
+
+function overviewStatus(s) {
+  $("ov-state").textContent = stateText(s);
+  $("st-files").textContent = (s.indexed_files || 0).toLocaleString();
+  $("st-size").textContent = size(s.indexed_bytes || 0);
+  $("st-up").textContent = s.counts ? s.counts.up : "–";
+  $("st-down").textContent = s.counts ? s.counts.down : "–";
+  $("ov-bar").hidden = !(s.running && s.percent != null);
+  $("ov-bar").firstElementChild.style.width = (s.percent || 0) + "%";
+  show($("ov-error"), s.last_error);
+}
+
+function settingsStatus(s) {
+  $("folder").textContent = s.folder || T("geen", "none");
+  $("unpick").hidden = !s.folder;
+  $("reveal").hidden = !s.folder;
+  $("extra").replaceChildren(...(s.extra || []).map((f) => {
+    const off = el("button", { onclick: async () => { await invoke("remove_folder", { folder: f }); await refresh(); } }, T("Niet meer", "Stop"));
+    return el("li", {}, el("strong", {}, f), " ", off);
+  }));
+  if (document.activeElement !== $("interval")) $("interval").value = s.interval_min;
+  if (document.activeElement !== $("limit")) $("limit").value = s.limit_kbps;
+  $("test-channel").checked = !!s.test_channel;
+  $("virtual-box").hidden = !s.virtual_supported;
+  $("virtual").checked = !!s.virtual_folder;
+  $("virtual-folder").textContent = s.virtual_folder ? `${T("Map", "Folder")}: ${s.virtual_folder}` : "";
+  let state = stateText(s);
+  if (s.counts && !s.running) {
+    const c = s.counts;
+    state += T(` (${c.up} geüpload, ${c.down} gedownload, ${c.conflicts} conflicten, ${c.removed} weggegooid)`,
+      ` (${c.up} uploaded, ${c.down} downloaded, ${c.conflicts} conflicts, ${c.removed} removed)`);
+  }
+  $("state").textContent = state;
+  show($("sync-error"), s.last_error);
+  const conflicts = s.conflicts || [];
+  $("conflicts-box").hidden = conflicts.length === 0;
+  $("conflicts").replaceChildren(...conflicts.map((c) => el("li", {},
+    el("strong", {}, c.path),
+    el("span", { class: "muted" }, ` ${new Date(c.at * 1000).toLocaleString()} `),
+    el("button", { onclick: () => invoke("open_folder", { folder: c.dir }).catch(() => {}) }, T("Map openen", "Open folder")))));
+}
+
+// --- Overzicht ----------------------------------------------------------------------------------
+function fileRow(node, path) {
+  const where = (path || []).map((p) => p.name).join(" / ");
+  const meta = [where, node.kind === "folder" ? "" : size(node.size), ago(node.modified_at)].filter(Boolean).join(" · ");
+  const row = el("div", { class: "item clickable", tabindex: "0" },
+    iconOf(node),
+    el("div", { style: "min-width: 0" }, el("div", { class: "name", title: node.name }, node.name), el("div", { class: "meta" }, meta)),
+    actions(node));
+  // Een map: één klik opent ze; een bestand: dubbelklik of Enter opent het
+  if (node.kind === "folder") row.addEventListener("click", () => openNode(node));
+  else row.addEventListener("dblclick", () => openNode(node));
+  row.addEventListener("keydown", (e) => { if (e.key === "Enter") openNode(node); });
+  return row;
+}
+function loadOverview() {
+  $("hello").textContent = status && status.user ? T(`Welkom, ${status.user}`, `Welcome, ${status.user}`) : T("Overzicht", "Overview");
+  api.get("/api/v1/recent?limit=8").then((r) => {
+    const rows = (r.results || []).map((h) => fileRow(h.node, h.path));
+    $("ov-recent").replaceChildren(...(rows.length ? rows : [el("div", { class: "empty" }, T("Nog geen bestanden", "No files yet"))]));
+  }).catch((e) => $("ov-recent").replaceChildren(el("div", { class: "error" }, String(e))));
+  loadNotes(5, $("ov-notes"));
+  api.get("/api/v1/media/home").then((h) => {
+    const cards = (h.continue || []).concat(h.next_up || []).slice(0, 12);
+    $("ov-media").hidden = cards.length === 0;
+    $("ov-continue").replaceChildren(...cards.map(posterCard));
+  }).catch(() => { $("ov-media").hidden = true; });
+}
+$("now-2").onclick = async () => { await invoke("sync_now"); toast(T("Synchroniseren gestart", "Sync started")); setTimeout(refresh, 500); };
+$("ov-folder").onclick = () => invoke("open_folder", { folder: null }).catch(() => go("instellingen"));
+$("ov-settings").onclick = () => go("instellingen");
+
+// --- Bestanden ----------------------------------------------------------------------------------
+// folderId: de map die open is (null: de hoofdmap); crumbs komen uit het pad van de API
+let folderId = null;
+let crumbs = [];
+let searching = "";
+let nextPage = null;
+const here = () => folderId || (crumbs.length ? crumbs[crumbs.length - 1].id : null);
+function actions(node) {
+  const box = el("div", { class: "acts" });
+  const btn = (label, text, fn) => el("button", { class: "icon", title: label, "aria-label": label,
+    onclick: (e) => { e.stopPropagation(); fn(); } }, text);
+  if (node.kind !== "folder") {
+    box.append(btn(T("Openen", "Open"), "↗", () => openNode(node)), btn(T("Downloaden", "Download"), "⤓", () => download(node, false)));
+  }
+  box.append(btn(T("In de web-app", "In the web app"), "⋯", () =>
+    invoke("open_web", { path: node.kind === "folder" ? `/map/${node.id}` : `/map/${node.parent_id}?bestand=${node.id}` })));
+  return box;
+}
+function openFolder(id) {
+  searching = "";
+  $("f-search").value = "";
+  folderId = id;
+  if (current() === "bestanden") loadFolder(); else go("bestanden");
+}
+function openNode(node) {
+  if (node.kind === "folder") { openFolder(node.id); return; }
+  const m = node.mime || "";
+  // Video en muziek: de speler van het platform; de rest met het programma van deze computer
+  if (m.startsWith("video/") || m.startsWith("audio/")) { invoke("open_web", { path: `/kijken/${node.id}` }); return; }
+  download(node, true);
+}
+async function download(node, open) {
+  toast(T(`${node.name} downloaden…`, `Downloading ${node.name}…`));
+  try {
+    const where = await invoke("download_file", { id: node.id, name: node.name, open });
+    toast(open ? T(`${node.name} geopend`, `${node.name} opened`) : T(`Opgeslagen in ${where}`, `Saved to ${where}`));
+  } catch (e) { toast(String(e)); }
+}
+const byName = (a, b) =>
+  (a.kind === "folder" ? 0 : 1) - (b.kind === "folder" ? 0 : 1) || a.name.localeCompare(b.name, undefined, { numeric: true });
+async function loadFolder(more = false) {
+  if (searching) return runSearch(searching);
+  const list = $("f-list");
+  try {
+    const base = folderId ? `/api/v1/files/${folderId}/children?limit=500` : "/api/v1/files/root";
+    const l = await api.get(more && nextPage ? `${base}${base.includes("?") ? "&" : "?"}after=${encodeURIComponent(nextPage)}` : base);
+    nextPage = folderId ? l.next || null : null;
+    const path = l.path && l.path.length ? l.path : [l.folder];
+    crumbs = path.map((p, i) => ({ id: p.id, name: i === 0 ? T("Mijn bestanden", "My files") : p.name, root: i === 0 }));
+    renderCrumbs();
+    const rows = (l.children || []).slice().sort(byName).map((n) => fileRow(n));
+    if (!more) list.replaceChildren();
+    list.querySelector(".more")?.remove();
+    if (!rows.length && !more) list.append(el("div", { class: "empty" }, T("Deze map is leeg", "This folder is empty")));
+    list.append(...rows);
+    if (nextPage) list.append(el("div", { class: "more row", style: "justify-content: center; padding: 8px" },
+      el("button", { onclick: () => loadFolder(true) }, T("Meer laden", "Load more"))));
+  } catch (e) {
+    list.replaceChildren(el("div", { class: "error" }, String(e)));
+  }
+}
+function renderCrumbs() {
+  const box = $("f-crumbs");
+  box.replaceChildren();
+  crumbs.forEach((c, i) => {
+    if (i) box.append(el("span", {}, "›"));
+    box.append(el("button", { onclick: () => openFolder(c.root ? null : c.id) }, c.name));
+  });
+  if (searching) box.append(el("span", {}, "›"), el("span", {}, T(`Zoeken: “${searching}”`, `Search: “${searching}”`)));
+}
+async function runSearch(q) {
+  renderCrumbs();
+  try {
+    const r = await api.get(`/api/v1/search?limit=50&q=${encodeURIComponent(q)}`);
+    const rows = (r.results || []).map((h) => fileRow(h.node, h.path));
+    $("f-list").replaceChildren(...(rows.length ? rows : [el("div", { class: "empty" }, T("Niets gevonden", "Nothing found"))]));
+  } catch (e) { $("f-list").replaceChildren(el("div", { class: "error" }, String(e))); }
+}
+let searchTimer = 0;
+$("f-search").oninput = () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { searching = $("f-search").value.trim(); loadFolder(); }, 300);
+};
+$("f-upload").onclick = async () => {
+  const id = here();
+  if (!id) return;
+  try {
+    const n = await invoke("upload_files", { folder: id });
+    if (n) { toast(T(`${n} bestand(en) geüpload`, `${n} file(s) uploaded`)); loadFolder(); }
+  } catch (e) { toast(String(e)); }
+};
+$("f-newfolder").onclick = async () => {
+  const id = here();
+  const name = prompt(T("Naam van de nieuwe map", "Name of the new folder"));
+  if (!name || !id) return;
+  try { await api.send("POST", `/api/v1/files/${id}/folders`, { name }); loadFolder(); }
+  catch (e) { toast(String(e)); }
+};
+
+// --- Media --------------------------------------------------------------------------------------
+function posterCard(c) {
+  const img = el("div", { class: "img" });
+  if (c.poster) api.image(c.poster).then((u) => { img.style.backgroundImage = `url("${u}")`; }).catch(() => {});
+  const p = c.progress;
+  if (p && p.duration_ms) img.append(el("div", { class: "prog", style: `width:${Math.min(100, (100 * p.position_ms) / p.duration_ms)}%` }));
+  const sub = c.season != null && c.episode != null ? `S${String(c.season).padStart(2, "0")}E${String(c.episode).padStart(2, "0")}` : (c.year || "");
+  return el("div", { class: "poster", tabindex: "0", title: c.title,
+    onclick: () => openCard(c), onkeydown: (e) => { if (e.key === "Enter") openCard(c); } },
+    img, el("div", { class: "t" }, c.title), el("div", { class: "s" }, String(sub)));
+}
+function openCard(c) {
+  if (c.node_id) invoke("open_web", { path: `/kijken/${c.node_id}` });
+  else if (c.show_id) invoke("open_web", { path: `/media/serie/${c.show_id}` });
+  else invoke("open_web", { path: "/media" });
+}
+async function loadMedia() {
+  const box = $("m-rows");
+  try {
+    const h = await api.get("/api/v1/media/home");
+    const shelves = [
+      [T("Verder kijken", "Continue watching"), h.continue],
+      [T("Volgende aflevering", "Next episode"), h.next_up],
+      [T("Nieuw toegevoegd", "Recently added"), h.recent],
+      [T("Net uitgekomen", "Just released"), h.released],
+      ...(h.library_rows || []).map((r) => [r.name, r.cards]),
+    ].filter(([, cards]) => cards && cards.length);
+    box.replaceChildren(...(shelves.length ? shelves.map(([title, cards]) =>
+      el("section", { class: "shelf" }, el("h2", {}, title), el("div", { class: "posters" }, ...cards.map(posterCard))))
+      : [el("div", { class: "empty" }, T("Nog geen media", "No media yet"))]));
+  } catch (e) {
+    box.replaceChildren(el("div", { class: "error" }, String(e)));
+  }
+}
+$("m-live").onclick = () => invoke("open_web", { path: "/live" });
+$("m-all").onclick = () => invoke("open_web", { path: "/media" });
+
+// --- Meldingen ----------------------------------------------------------------------------------
+async function loadNotes(limit = 0, target = $("n-list")) {
+  try {
+    const r = await api.get("/api/v1/notifications");
+    setUnread(r.unread || 0);
+    const items = limit ? (r.items || []).slice(0, limit) : (r.items || []);
+    target.replaceChildren(...(items.length ? items.map(noteRow) : [el("div", { class: "empty" }, T("Geen meldingen", "No notifications"))]));
+  } catch (e) { target.replaceChildren(el("div", { class: "error" }, String(e))); }
+}
+function noteRow(n) {
+  const btn = (label, text, fn) => el("button", { class: "icon", title: label, "aria-label": label,
+    onclick: async (e) => { e.stopPropagation(); await fn(); } }, text);
+  const row = el("div", { class: "item clickable" + (n.read ? "" : " unread"), tabindex: "0" },
+    icon("bell"),
+    el("div", { style: "min-width: 0" }, el("div", { class: "name", title: n.text }, n.text || T("Melding", "Notification")), el("div", { class: "meta" }, ago(n.at))),
+    el("div", { class: "acts" },
+      n.read ? null : btn(T("Gelezen", "Mark read"), "✓", () => markRead([n.id])),
+      btn(T("Verwijderen", "Delete"), "✕", async () => { await api.send("DELETE", `/api/v1/notifications/${n.id}`).catch(() => {}); render(); })));
+  const open = async () => {
+    if (!n.read) await markRead([n.id]);
+    if (!n.link || !n.link.startsWith("/") || n.link.startsWith("//")) return;
+    // Een map: in Bestanden van de app; de rest in de web-app
+    const m = n.link.match(/^\/map\/([0-9a-f-]{36})/i);
+    if (m) { openFolder(m[1]); return; }
+    invoke("open_web", { path: n.link });
+  };
+  row.addEventListener("click", open);
+  row.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
+  return row;
+}
+async function markRead(ids) {
+  await api.send("POST", "/api/v1/notifications/read", { ids }).catch(() => {});
+  render();
+}
+function setUnread(n) {
+  const b = $("unread-badge");
+  b.hidden = !n;
+  b.textContent = n > 99 ? "99+" : String(n);
+}
+function countUnread() { api.get("/api/v1/notifications").then((r) => setUnread(r.unread || 0)).catch(() => {}); }
+$("n-all").onclick = async () => { await api.send("POST", "/api/v1/notifications/read", { all: true }).catch(() => {}); render(); };
+
+// --- Inloggen en instellingen (zoals voor 0.5.0) ------------------------------------------------
+$("server-save").onclick = async () => {
+  show($("server-error"), "");
+  try { await invoke("set_server", { url: $("server").value }); changingServer = false; status = null; await refresh(); }
+  catch (e) { show($("server-error"), T("Geen platform gevonden op dit adres. ", "No platform found at this address. ") + e); }
+};
+$("change-server").onclick = async () => {
+  if (!confirm(T("Uitloggen en een ander platform kiezen?", "Sign out and choose another platform?"))) return;
+  await invoke("logout");
+  changingServer = true;
+  status = null;
+  await refresh();
+};
+$("login").onclick = async () => {
+  show($("login-error"), "");
+  try {
+    await invoke("login", { email: $("email").value, password: $("password").value, code: $("code").value || null });
+    $("password").value = ""; $("code").value = "";
+    location.hash = "overzicht";
+    await refresh();
+  } catch (e) {
+    if (String(e) === "totp_required") { $("code-box").hidden = false; $("code").focus(); }
+    else show($("login-error"), String(e));
+  }
+};
+$("password").onkeydown = (e) => { if (e.key === "Enter") $("login").click(); };
+$("sso").onclick = async () => {
+  show($("login-error"), T("Log in in de browser die nu opengaat…", "Sign in in the browser that opens now…"));
+  $("sso").disabled = true;
+  try { await invoke("sso_login"); show($("login-error"), ""); location.hash = "overzicht"; await refresh(); }
+  catch (e) { show($("login-error"), String(e)); }
+  finally { $("sso").disabled = false; }
+};
+$("pick").onclick = async () => { await invoke("choose_folder"); await refresh(); };
 $("logs").onclick = () => invoke("open_logs").catch(() => {});
 $("conflicts-clear").onclick = async () => { await invoke("clear_conflicts"); await refresh(); };
 $("reveal").onclick = () => invoke("open_folder", { folder: null }).catch(() => {});
 $("unpick").onclick = async () => { await invoke("clear_folder"); await refresh(); };
 $("add").onclick = async () => {
-  try {
-    await invoke("add_folder");
-    await refresh();
-  } catch (e) {
-    await refresh();
-    // Na refresh: die toont anders alleen de fout van de laatste ronde
-    $("sync-error").textContent = String(e);
-    $("sync-error").hidden = false;
-  }
+  try { await invoke("add_folder"); await refresh(); }
+  catch (e) { await refresh(); show($("sync-error"), String(e)); }
 };
 $("now").onclick = async () => { await invoke("sync_now"); setTimeout(refresh, 500); };
 $("interval").onchange = async () => { await invoke("set_interval", { minutes: Number($("interval").value) || 15 }); };
@@ -278,8 +706,7 @@ $("virtual").onchange = async () => {
 };
 $("test-channel").onchange = async () => { await invoke("set_test_channel", { on: $("test-channel").checked }); };
 $("limit").onchange = async () => { await invoke("set_limit", { kbps: Math.max(0, Number($("limit").value) || 0) }); };
-$("logout").onclick = async () => { await invoke("logout"); await refresh(); };
-$("open").onclick = () => invoke("open_platform");
+$("logout").onclick = async () => { await invoke("logout"); status = null; await refresh(); };
 invoke("app_version").then((v) => { $("version").textContent = `${T("Versie", "Version")} ${v}`; });
 $("update").onclick = async () => {
   show($("update-state"), T("Even kijken…", "Checking…"));
@@ -289,6 +716,9 @@ $("update").onclick = async () => {
     else show($("update-state"), c.latest ? T(`Je hebt de nieuwste versie (${c.current}).`, `You have the latest version (${c.current}).`) : T("Het platform heeft (nog) geen versie van deze app.", "The platform has no version of this app (yet)."));
   } catch (e) { show($("update-state"), T("Kon niet nakijken: ", "Could not check: ") + e); }
 };
+
+// De meldingen-teller ook zonder het onderdeel open (elke minuut), en sync-gebeurtenissen live
+setInterval(() => { if (status && status.logged_in) countUnread(); }, 60000);
 window.__TAURI__.event.listen("sync", () => refresh());
 refresh();
 setInterval(refresh, 3000);

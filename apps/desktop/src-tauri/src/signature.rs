@@ -23,19 +23,33 @@ pub fn pubkey() -> Option<&'static str> {
 fn text(b64: &str) -> Result<String> {
     let raw = base64::engine::general_purpose::STANDARD
         .decode(b64.trim())
-        .context("geen geldige base64")?;
-    String::from_utf8(raw).context("geen tekst")
+        .context(crate::taal::t("geen geldige base64", "not valid base64"))?;
+    String::from_utf8(raw).context(crate::taal::t("geen tekst", "not text"))
 }
 
 /// Klopt de handtekening (`.sig` zoals Tauri: base64 van de minisign-handtekening) van `data`
 /// met deze publieke sleutel (base64 van het minisign-.pub-bestand)?
 pub fn verify(pubkey_b64: &str, sig_b64: &str, data: &[u8]) -> Result<()> {
-    let key = PublicKey::decode(&text(pubkey_b64)?)
-        .map_err(|e| anyhow!("de sleutel van de app is ongeldig: {e}"))?;
-    let sig = Signature::decode(&text(sig_b64)?)
-        .map_err(|e| anyhow!("de handtekening is ongeldig: {e}"))?;
-    key.verify(data, &sig, false)
-        .map_err(|_| anyhow!("de handtekening klopt niet"))
+    let key = PublicKey::decode(&text(pubkey_b64)?).map_err(|e| {
+        if crate::taal::en() {
+            anyhow!("the app's key is invalid: {e}")
+        } else {
+            anyhow!("de sleutel van de app is ongeldig: {e}")
+        }
+    })?;
+    let sig = Signature::decode(&text(sig_b64)?).map_err(|e| {
+        if crate::taal::en() {
+            anyhow!("the signature is invalid: {e}")
+        } else {
+            anyhow!("de handtekening is ongeldig: {e}")
+        }
+    })?;
+    key.verify(data, &sig, false).map_err(|_| {
+        anyhow!(crate::taal::t(
+            "de handtekening klopt niet",
+            "the signature does not match"
+        ))
+    })
 }
 
 #[cfg(test)]

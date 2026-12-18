@@ -221,6 +221,21 @@
                 android:value="Keeps a connection open to the self-hosted server so the device can be made to ring when it is lost (find my device)" />
         </service>
 
+        <!-- Meldingen Meteen (0.9.0): de live stroom van het platform openhouden (notify/NotifyService.kt) -->
+        <service
+            android:name=".notify.NotifyService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a connection open to the user's self-hosted server so its notifications (messages, calls, reminders) arrive immediately, without Google services" />
+        </service>
+
+        <!-- Meldingen: "Gelezen" in een melding (notify/Notifs.kt) -->
+        <receiver
+            android:name=".notify.NotifyReadReceiver"
+            android:exported="false" />
+
         <!-- Toestel zoeken: "Stoppen" in de melding van het rinkelen (find/Ringer.kt) -->
         <receiver
             android:name=".find.RingStopReceiver"

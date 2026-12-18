@@ -9,6 +9,15 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+- **Notifications in the apps**: `GET /api/v1/notifications` now also gives each notification's
+  `text` (in the language of the request, as for ntfy), `priority` (1-5) and `push` (false for
+  bell-only ones). The Android app (0.9.0) and desktop app (0.5.0) show them as native
+  notifications, live via `/api/v1/events`, without the ntfy app.
+- **Samsung TV app** (`apps/tizen`): a small Tizen app that opens the TV mode, like the webOS app
+  for LG. TV mode now also understands the Tizen remote (Back 10009, Play/Pause 10252,
+  Channel +/–) and closes the Tizen app with Back on the home screen.
+
 ## [0.9.3] - 2026-12-17
 
 ### Added

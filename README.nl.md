@@ -50,7 +50,7 @@
 - **Gemaakt voor snelheid**: het vervangt een trage Nextcloud-installatie, en snelheid blijft de eerste prioriteit.
 - **Plugins** voor *Thuis* (voertuigen, planten, inventaris, onderhoud), *Studio*, weer, agenda en meer, elk optioneel.
 - **Meldingscentrum** voor al je self-hosted apps (compatibel met ntfy), met prioriteiten 1-5.
-- **Apps** voor Android (telefoon, tv, Android Auto), desktop en webOS, plus een installeerbare web-app.
+- **Apps** voor Android (telefoon, tv, Android Auto), desktop, webOS (LG) en Tizen (Samsung), plus een installeerbare web-app.
 - **Virusscan** van uploads (ClamAV, optioneel) en lokaal inloggen met MFA, SSO (OIDC) als optionele extra.
 - Interface in het Nederlands en Engels, ingebouwd **Over & updates**.
 

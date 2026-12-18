@@ -108,6 +108,11 @@ impl Api {
         let http = Client::builder()
             .connect_timeout(Duration::from_secs(15))
             .user_agent(concat!("platform-desktop/", env!("CARGO_PKG_VERSION")))
+            // De fouten van het platform in de taal van de app (zoals de Android-app, errors.py)
+            .default_headers(reqwest::header::HeaderMap::from_iter([(
+                reqwest::header::ACCEPT_LANGUAGE,
+                reqwest::header::HeaderValue::from_static(crate::taal::t("nl", "en")),
+            )]))
             .build()
             .expect("http-client");
         Api {
@@ -328,6 +333,56 @@ impl Api {
             return Ok(res);
         }
         bail!(crate::taal::t("Niet ingelogd", "Not signed in"))
+    }
+
+    /// Een JSON-verzoek voor het venster van de app (0.5.0, appui.rs).
+    pub async fn json(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<serde_json::Value>,
+    ) -> Result<serde_json::Value> {
+        let res = match body {
+            Some(b) => {
+                self.http_json(method, path, b.to_string().into_bytes())
+                    .await?
+            }
+            None => self.call(method, path, || None).await?,
+        };
+        if res.status() == StatusCode::NO_CONTENT {
+            return Ok(serde_json::Value::Null);
+        }
+        let bytes = res.bytes().await?;
+        if bytes.is_empty() {
+            return Ok(serde_json::Value::Null);
+        }
+        Ok(serde_json::from_slice(&bytes)?)
+    }
+
+    /// De bytes en het type van een afbeelding (poster, voorbeeld) voor het venster.
+    pub async fn image(&self, path: &str) -> Result<(String, Vec<u8>)> {
+        let res = self.call(Method::GET, path, || None).await?;
+        let kind = res
+            .headers()
+            .get(reqwest::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("image/jpeg")
+            .to_owned();
+        Ok((kind, res.bytes().await?.to_vec()))
+    }
+
+    /// Het belletje (0.5.0, meldingen.rs): de 50 nieuwste meldingen met hun tekst.
+    pub async fn notifications(&self) -> Result<crate::meldingen::List> {
+        Ok(self
+            .call(Method::GET, "/api/v1/notifications", || None)
+            .await?
+            .json()
+            .await?)
+    }
+
+    /// De live stroom (SSE) van het platform; de aanroeper leest de body in stukken.
+    pub async fn events(&self) -> Result<Response> {
+        self.call(Method::GET, "/api/v1/events", || None).await
     }
 
     pub async fn root(&self) -> Result<Listing> {

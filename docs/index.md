@@ -16,7 +16,7 @@ server or on a three-node cluster.
   subtitles, AI upscaling.
 - **Plugins**: everything beyond the core is a plugin you switch on or off in
   *Admin → Plugins*. Off means no code loaded, no routes, no background work.
-- **Apps** for Android, Windows, Linux, macOS and LG webOS; iPhone as a PWA.
+- **Apps** for Android, Windows, Linux, macOS, LG webOS and Samsung Tizen; iPhone as a PWA.
 - **Your data stays yours**: no telemetry, no account with us, no cloud needed.
   See [Privacy](privacy.md).
 - **English and Dutch**, per user and with a default per installation.

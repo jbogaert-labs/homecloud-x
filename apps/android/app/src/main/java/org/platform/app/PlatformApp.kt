@@ -27,6 +27,8 @@ class PlatformApp : Application(), ImageLoaderFactory {
         org.platform.app.find.Find.resume(this)
         // Meldingscentrum (0.5.0): om de 15 minuten de problemen van het centrale meldingsysteem
         org.platform.app.meldingen.MeldingenWorker.schedule(this)
+        // Meldingen op het toestel (0.9.0): het belletje van het platform als Android-meldingen
+        org.platform.app.notify.Notifs.resume(this)
         // Navigatie (0.6.0): routes via het platform, de dienst tijdens het navigeren
         org.platform.app.nav.Nav.init(this)
     }
@@ -43,6 +45,7 @@ class PlatformApp : Application(), ImageLoaderFactory {
         org.platform.app.find.Find.disable(this)
         // Meldingscentrum: de meldingen waren van dit account
         org.platform.app.meldingen.Meldingen.reset(this)
+        org.platform.app.notify.Notifs.reset(this)
         api.logout()
         profileAsked = false
         org.platform.app.media.RecentSearches.clear(this)

@@ -81,7 +81,8 @@ fn open_browser(url: &str) -> Result<()> {
         c.arg(url);
         c
     };
-    cmd.spawn().context("de browser openen")?;
+    cmd.spawn()
+        .context(crate::taal::t("de browser openen", "opening the browser"))?;
     Ok(())
 }
 
@@ -91,6 +92,14 @@ const PAGE_OK: &str = "<!doctype html><meta charset=utf-8><title>Platform</title
 const PAGE_FAIL: &str = "<!doctype html><meta charset=utf-8><title>Platform</title>\
 <body style=\"font-family:sans-serif;padding:2em\"><h2>Inloggen lukte niet</h2>\
 <p>Ga terug naar de app en probeer opnieuw.</p>";
+// Dezelfde pagina's in het Engels (tweetaligheid, volgens de taal van het systeem)
+const PAGE_OK_EN: &str = "<!doctype html><html lang=en><meta charset=utf-8><title>Platform</title>\
+<body style=\"font-family:sans-serif;padding:2em\"><h2>Signed in</h2>\
+<p>You can close this window and go back to the app.</p>";
+const PAGE_FAIL_EN: &str =
+    "<!doctype html><html lang=en><meta charset=utf-8><title>Platform</title>\
+<body style=\"font-family:sans-serif;padding:2em\"><h2>Sign-in failed</h2>\
+<p>Go back to the app and try again.</p>";
 
 /// Inloggen in de browser; geeft (code, verifier) terug om in te wisselen.
 pub async fn browser_login(server: &str) -> Result<(String, String)> {
@@ -126,7 +135,12 @@ pub async fn browser_login(server: &str) -> Result<(String, String)> {
             };
             let get = |k: &str| params.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
             let ok = get("state").as_deref() == Some(state.as_str()) && get("code").is_some();
-            let page = if ok { PAGE_OK } else { PAGE_FAIL };
+            let page = match (ok, crate::taal::en()) {
+                (true, false) => PAGE_OK,
+                (false, false) => PAGE_FAIL,
+                (true, true) => PAGE_OK_EN,
+                (false, true) => PAGE_FAIL_EN,
+            };
             let head = format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                 page.len()
@@ -134,20 +148,32 @@ pub async fn browser_login(server: &str) -> Result<(String, String)> {
             let _ = sock.write_all(head.as_bytes()).await;
             let _ = sock.write_all(page.as_bytes()).await;
             if get("state").as_deref() != Some(state.as_str()) {
-                bail!("het antwoord van de browser hoort niet bij deze poging");
+                bail!(crate::taal::t(
+                    "het antwoord van de browser hoort niet bij deze poging",
+                    "the answer from the browser does not belong to this attempt"
+                ));
             }
             if let Some(e) = get("error") {
+                if crate::taal::en() {
+                    bail!("signing in through the browser failed ({e})");
+                }
                 bail!("inloggen via de browser lukte niet ({e})");
             }
             return match get("code") {
                 Some(code) => Ok(code),
-                None => Err(anyhow::anyhow!("geen code van het platform")),
+                None => Err(anyhow::anyhow!(crate::taal::t(
+                    "geen code van het platform",
+                    "no code from the platform"
+                ))),
             };
         }
     };
-    let code = tokio::time::timeout(WAIT, wait)
-        .await
-        .map_err(|_| anyhow::anyhow!("geen antwoord van de browser binnen 5 minuten"))??;
+    let code = tokio::time::timeout(WAIT, wait).await.map_err(|_| {
+        anyhow::anyhow!(crate::taal::t(
+            "geen antwoord van de browser binnen 5 minuten",
+            "no answer from the browser within 5 minutes"
+        ))
+    })??;
     Ok((code, verifier))
 }
 

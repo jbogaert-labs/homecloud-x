@@ -53,6 +53,7 @@ import org.platform.app.ui.insecureServer
 import org.platform.app.ui.isUpdate
 import org.platform.app.ui.newer
 import org.platform.app.ui.sha256
+import org.platform.app.notify.NChannel
 
 /** Tests op de JVM (geen toestel nodig): de stukken zonder Android. */
 class PureTest {
@@ -673,5 +674,47 @@ class PureTest {
         assertTrue(org.platform.app.ui.TvKeys.opensMenu(175))
         assertFalse(org.platform.app.ui.TvKeys.opensMenu(23))
         assertFalse(org.platform.app.ui.TvKeys.opensMenu(4))
+    }
+
+    // Meldingen op het toestel (0.9.0, notify/Notifs.kt)
+    @Test
+    fun notifyChannels() {
+        val n = org.platform.app.notify.Notifs
+        assertEquals(NChannel.CHAT, n.channelOf("chat"))
+        assertEquals(NChannel.CALL, n.channelOf("call"))
+        val missed = Json.parseToJsonElement("""{"missed": true}""") as kotlinx.serialization.json.JsonObject
+        assertEquals(NChannel.CHAT, n.channelOf("call", missed))
+        assertEquals(NChannel.SOCIAL, n.channelOf("share"))
+        assertEquals(NChannel.REMINDER, n.channelOf("reminder"))
+        assertEquals(NChannel.MEDIA, n.channelOf("download"))
+        assertEquals(NChannel.SECURITY, n.channelOf("new_device"))
+        assertEquals(NChannel.SYSTEM, n.channelOf("iets_nieuws"))
+    }
+
+    @Test
+    fun notifyShowAndCancel() {
+        val n = org.platform.app.notify.Notifs
+        fun item(id: String, read: Boolean = false, push: Boolean = true, priority: Int = 3) =
+            org.platform.app.notify.NItem(id = id, read = read, push = push, priority = priority)
+        val items = listOf(item("a"), item("b", read = true), item("c", push = false), item("d", priority = 1), item("e"))
+        assertEquals(listOf("a"), n.toShow(items, setOf("e")).map { it.id })
+        // b is elders gelezen, x staat niet meer in de lijst (laten staan), e blijft ongelezen
+        assertEquals(setOf("b"), n.toCancel(items, setOf("b", "e", "x")))
+    }
+
+    @Test
+    fun notifyRoutes() {
+        val n = org.platform.app.notify.Notifs
+        val id = "123e4567-e89b-12d3-a456-426614174000"
+        assertEquals("files/$id", n.routeOf("/map/$id?bestand=x"))
+        assertEquals("chat", n.routeOf("/gesprekken/kamer"))
+        assertEquals("media/library/$id", n.routeOf("/media/bibliotheek/$id"))
+        assertEquals("media", n.routeOf("/media/torrents"))
+        assertNull(n.routeOf("/agenda"))
+        assertNull(n.routeOf("//evil.example/map/$id"))
+        assertNull(n.routeOf("https://evil.example"))
+        assertEquals("files/$id", allowedRoute("files/$id"))
+        assertEquals("notificaties", allowedRoute("notificaties"))
+        assertNull(allowedRoute("files/../x"))
     }
 }

@@ -7,6 +7,20 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.9.0** — *Meldingen op de telefoon*, zonder de ntfy-app: delingen, berichten en oproepen in
+  Gesprekken, herinneringen, downloads die klaar zijn, een nieuwe aanmelding op je account ...
+  komen als Android-meldingen, in de taal van de app. Elke soort heeft een eigen Android-kanaal
+  (Berichten, Oproepen met beltoon, Delen en opmerkingen, Herinneringen, Media en downloads,
+  Beveiliging, Systeem): geluid en "Niet storen" stel je per soort in. Tikken opent de juiste plek
+  in de app (een map, Gesprekken, een bibliotheek) en markeert ze gelezen; *Gelezen* staat in de
+  melding zelf. Elders gelezen (website, ander toestel): hier verdwijnt ze ook. Om de 15 minuten
+  en als je de app opent; met *Meteen* op het tabblad Synchroniseren binnen een paar seconden
+  (een live verbinding, geen Google-diensten). De bel bovenaan Media opent nu je eigen meldingen,
+  met het aantal ongelezen; het Meldingscentrum van de beheerder staat een tik verder.
+  *Engels*: de laatste vaste Nederlandse teksten zijn vertaald: "Track 3" en "6 ch."
+  bij audiosporen (ook in de afspeeldiagnose), "forced" bij ondertitels, de fout als het platform
+  geen adres om af te spelen geeft, en de redenen waarom het downloaden van een kaart voor
+  navigatie mislukt.
 - **0.8.5** — *Android TV*: op een tv staat het menu (Media, Muziek, Bestanden, Gesprekken,
   Synchroniseren) links in plaats van onderaan, met de pijltjes te bereiken, en de app is altijd
   donker. In de speler opent het tandwiel in de balk, of de toets Menu of CC van de
@@ -200,6 +214,21 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.5.0** — *Een eigen app-venster*: de app opent niet meer de web-app, maar een eigen venster
+  met een zijbalk: *Overzicht* (synchronisatie, recente bestanden, meldingen, verder kijken),
+  *Bestanden* (bladeren, zoeken, openen, downloaden, uploaden, nieuwe map), *Media* (verder kijken,
+  volgende aflevering, nieuw; afspelen in de speler van het platform), *Meldingen* (gelezen,
+  verwijderen, openen) en *Instellingen*. De web-app staat een klik verder (*Web-app openen*, ook
+  in het systeemvak).
+  *Meldingen op de computer*: de meldingen van het platform (delingen, berichten,
+  oproepen, herinneringen, downloads, beveiliging) komen als melding van Windows, macOS of Linux,
+  meteen via een live verbinding, in de taal van de computer. In het systeemvak *Meldingen (3)*
+  (opent het platform) en *Meldingen tonen* om ze uit te zetten. Geen oude meldingen na een
+  herstart.
+  *Engels*: ook de aanmeldpagina in de browser (Authentik), de fouten bij inloggen via
+  de browser, de update-controle (download of handtekening klopt niet) en de virtuele bestanden.
+  De app vraagt het platform zijn fouten in de taal van de computer (een fout wachtwoord was
+  bijvoorbeeld altijd in het Nederlands).
 - **0.4.3** — *Engels*: staat je computer in het Engels, dan zijn het venster, het systeemvak, de
   meldingen en de updatevragen in het Engels; anders in het Nederlands.
 - **0.4.2** — *Ondertekende updates*: de app installeert een update alleen nog als de
@@ -250,6 +279,12 @@ desktop: "Over deze app") en op `/apps`.
 - **0.2.0** — Update-check (een minuut na de start, elke 6 uur, en met de hand in het systeemvak),
   "Over deze app" met de versie.
 - **0.1.x** — Eerste versie: mappen synchroniseren met het platform, systeemvak.
+
+## Tizen (Samsung-tv)
+
+- **1.0.0** — Nieuw: de tv-app voor Samsung-tv's. Zoals de webOS-app opent ze de tv-stand van het
+  platform, met de media-, kleur- en kanaaltoetsen van de afstandsbediening. Het `.wgt`
+  onderteken je zelf met een Samsung-certificaat (`apps/tizen/README.nl.md`).
 
 ## webOS (LG-tv)
 

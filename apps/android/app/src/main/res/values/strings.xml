@@ -203,6 +203,10 @@
     </plurals>
     <string name="tracks_pending">nog bezig</string>
     <string name="tracks_failed">mislukt</string>
+    <string name="tracks_forced">geforceerd</string>
+    <string name="track_n">Spoor %1$d</string>
+    <string name="channels_n">%1$d kan.</string>
+    <string name="play_err_no_url">Het platform gaf geen adres om af te spelen.</string>
     <string name="close">Sluiten</string>
     <string name="save">Bewaren</string>
     <string name="cast_playing">Speelt op de Chromecast</string>
@@ -366,6 +370,9 @@
     <string name="nav_dl_gone">Deze kaart staat niet meer op het platform.</string>
     <string name="nav_dl_login">Log opnieuw in om kaarten te downloaden.</string>
     <string name="nav_dl_failed">Download mislukt: %1$s</string>
+    <string name="nav_dl_newer">Er staat intussen een nieuwere versie van deze kaart op het platform. Download ze opnieuw.</string>
+    <string name="nav_dl_incomplete">De download is onvolledig. Probeer het opnieuw.</string>
+    <string name="nav_dl_save">De kaart kon niet bewaard worden op dit toestel.</string>
     <!-- Media auto en Android Auto (0.7.0, launcher/, auto/) -->
     <string name="auto_title">Media auto</string>
     <string name="auto_where_to">Waar naartoe?</string>
@@ -397,4 +404,28 @@
     <string name="diag_error">Fout</string>
     <string name="diag_ttff">Tijd tot eerste beeld</string>
     <string name="diag_device">Toestel</string>
+    <!-- Meldingen op het toestel (0.9.0, notify/) -->
+    <string name="notify_title">Meldingen</string>
+    <string name="notify_all_read">Alles gelezen</string>
+    <string name="notify_admin_board">Meldingscentrum (beheer) →</string>
+    <string name="notify_empty">Geen meldingen</string>
+    <string name="notify_delete">Verwijderen</string>
+    <string name="notify_fallback">Nieuwe melding op het platform</string>
+    <string name="notify_mark_read">Gelezen</string>
+    <string name="notify_group">Meldingen van het platform</string>
+    <string name="notify_ch_chat">Berichten</string>
+    <string name="notify_ch_call">Oproepen</string>
+    <string name="notify_ch_social">Delen en opmerkingen</string>
+    <string name="notify_ch_reminder">Herinneringen</string>
+    <string name="notify_ch_media">Media en downloads</string>
+    <string name="notify_ch_security">Beveiliging</string>
+    <string name="notify_ch_system">Systeem</string>
+    <string name="notify_service_channel">Meldingen meteen (verbinding)</string>
+    <string name="notify_service_title">Meldingen meteen</string>
+    <string name="notify_service_text">Verbonden met je platform: meldingen komen meteen binnen.</string>
+    <string name="notify_section">Meldingen</string>
+    <string name="notify_on">Meldingen op dit toestel</string>
+    <string name="notify_direct">Meteen (verbinding openhouden)</string>
+    <string name="notify_direct_hint">Berichten, oproepen en herinneringen komen binnen een paar seconden, zonder Google-diensten. Android toont daarvoor een stille melding. Uit: om de 15 minuten en als je de app opent.</string>
+    <string name="notify_android_settings">Geluid en \"Niet storen\" per soort</string>
 </resources>

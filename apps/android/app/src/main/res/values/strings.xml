@@ -446,4 +446,45 @@
     <string name="podcasts_played">Gehoord</string>
     <string name="podcasts_on_server">Op de server</string>
     <string name="podcasts_count">%1$d afleveringen · %2$d nieuw</string>
+
+    <!-- Telefoon koppelen (0.10.0, telefoon/) -->
+    <string name="phone_section">Telefoon koppelen</string>
+    <string name="phone_hint">Zoals KDE Connect: de meldingen van deze telefoon rechtsonder in de browser, de telefoon bedienen vanuit de web-app (rinkelen, muziek, volume, klembord, een link), bestanden via de cloud en een afstandsbediening voor de browser, de desktop-app en de tv.</string>
+    <string name="phone_setting">Telefoon koppelen</string>
+    <string name="phone_plugin_off">Telefoon koppelen staat uit op het platform (Beheer → Plugins).</string>
+    <string name="phone_removed">Deze telefoon is ontkoppeld of verwijderd op het platform.</string>
+    <string name="phone_connected">Verbonden met het platform</string>
+    <string name="phone_connecting">Verbinden met het platform…</string>
+    <string name="phone_access_hint">Geef de app toegang tot je meldingen om ze in de browser te zien en de muziek van andere apps te bedienen.</string>
+    <string name="phone_access_open">Toegang tot meldingen</string>
+    <string name="phone_access_ok">Je meldingen gaan naar het platform (niet die van lopende dingen zoals muziek of navigatie).</string>
+    <string name="phone_files">Bestanden naar de cloud</string>
+    <string name="phone_files_hint">Komen in de map %1$s op het platform. Wat je vanuit de browser naar de telefoon stuurt, komt in Downloads.</string>
+    <string name="phone_files_busy">Uploaden naar %1$s…</string>
+    <string name="phone_remote">Afstandsbediening</string>
+    <string name="phone_remote_hint">Bedien wat er speelt in een browser, de desktop-app of op de tv, en laat er iets uit Verder kijken of een album spelen.</string>
+    <string name="phone_remote_none">Er is nergens anders het platform open. Open het in een browser, de desktop-app of op de tv.</string>
+    <string name="phone_status_playing">Speelt</string>
+    <string name="phone_status_paused">Gepauzeerd</string>
+    <string name="phone_status_idle">Speelt niets</string>
+    <string name="phone_previous">Vorige</string>
+    <string name="phone_next">Volgende</string>
+    <string name="phone_play">Afspelen</string>
+    <string name="phone_pause">Pauzeren</string>
+    <string name="phone_volume">Volume</string>
+    <string name="phone_play_on">Afspelen op %1$s</string>
+    <string name="phone_continue">Verder kijken</string>
+    <string name="phone_albums">Albums</string>
+    <string name="phone_channel_service">Telefoon koppelen</string>
+    <string name="phone_service_title">Gekoppeld met het platform</string>
+    <string name="phone_service_text">De browser kan deze telefoon bedienen en ziet zijn meldingen</string>
+    <string name="phone_channel">Van het platform</string>
+    <string name="phone_clip_label">Van het platform</string>
+    <string name="phone_clip_title">Op het klembord gezet</string>
+    <string name="phone_url_title">Link van het platform: tik om te openen</string>
+    <string name="phone_video_title">Tik om af te spelen</string>
+    <string name="phone_video_text">Een video van het platform</string>
+    <string name="phone_file_from">Van het platform</string>
+    <string name="phone_player_name">App op %1$s</string>
+    <string name="phone_listener_label">Platform: meldingen naar de browser</string>
 </resources>

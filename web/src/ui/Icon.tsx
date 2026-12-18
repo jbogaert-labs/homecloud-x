@@ -104,6 +104,8 @@ export const ICON_NAMES = [
   "printer",
   // Jarvis (plugin jarvis): de microfoon
   "mic",
+  // Telefoon koppelen (plugin telefoon): een smartphone
+  "phone",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

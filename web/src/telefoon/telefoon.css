@@ -1,0 +1,375 @@
+/* Telefoon koppelen (plugin telefoon): de pagina /telefoon en de meldingen rechtsonder. */
+
+/* --- Meldingen van de telefoon, rechtsonder (boven de gewone meldingen van de app) --- */
+.tf-stack {
+  position: fixed;
+  right: var(--space-4);
+  bottom: calc(var(--space-4) + 4.5rem);
+  z-index: var(--z-toast);
+  width: min(22rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.tf-stack ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.tf-card {
+  pointer-events: auto;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--bg);
+  box-shadow: var(--shadow-2);
+  animation: tf-in 160ms ease-out;
+}
+
+@keyframes tf-in {
+  from {
+    transform: translateY(0.5rem);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-card {
+    animation: none;
+  }
+}
+
+.tf-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.85em;
+}
+
+.tf-card-avatar {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+  flex: none;
+}
+
+.tf-card-app {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.tf-card-device {
+  font-weight: normal;
+  color: var(--muted);
+}
+
+.tf-card-x {
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 0.2rem;
+  cursor: pointer;
+  border-radius: var(--radius-s, 4px);
+}
+
+.tf-card-body {
+  display: grid;
+  gap: 0.1rem;
+  text-align: start;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tf-card-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tf-card-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-line;
+}
+
+.tf-card-actions,
+.tf-card-reply {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.tf-card-actions .btn {
+  padding-inline: var(--space-2);
+}
+
+.tf-card-reply input {
+  flex: 1;
+  min-width: 8rem;
+}
+
+/* --- De pagina --- */
+.tf-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.tf-intro {
+  margin: 0;
+  max-width: 60rem;
+}
+
+.tf-error {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
+  border-left: 4px solid var(--bad);
+  background: color-mix(in srgb, var(--bad) 10%, transparent);
+}
+
+.tf-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.tf-layout:has(.tf-devices) {
+  grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+}
+
+@media (max-width: 760px) {
+  .tf-layout:has(.tf-devices) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.tf-devices,
+.tf-players,
+.tf-files,
+.tf-notes,
+.tf-choices,
+.tf-choose {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.tf-device,
+.tf-player {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  text-align: start;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tf-device[aria-pressed="true"],
+.tf-player[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.tf-device-name,
+.tf-player-name {
+  font-weight: 600;
+}
+
+.tf-players {
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+}
+
+.tf-player-what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tf-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.tf-head h2 {
+  margin: 0;
+}
+
+.tf-head > :last-child {
+  margin-inline-start: auto;
+}
+
+.tf-reach,
+.tf-player-status {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+.tf-reach.on,
+.tf-status-playing {
+  color: var(--good, var(--accent));
+  font-weight: 600;
+}
+
+.tf-facts {
+  margin: 0;
+  color: var(--muted);
+}
+
+.tf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+  margin-top: var(--space-3);
+}
+
+.tf-block {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  align-content: start;
+}
+
+.tf-block h2,
+.tf-block h3,
+.tf-block h4 {
+  margin: 0;
+}
+
+.tf-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tf-sep {
+  width: var(--space-3);
+}
+
+.tf-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tf-inline label {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+
+.tf-inline input {
+  flex: 1;
+  min-width: 10rem;
+}
+
+.tf-now {
+  margin: 0;
+}
+
+.tf-hint,
+.tf-muted {
+  color: var(--muted);
+}
+
+.tf-hint {
+  margin: 0;
+  font-size: 0.9em;
+}
+
+.tf-files li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tf-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tf-notes li {
+  display: grid;
+  gap: 0.15rem;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.tf-note-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.tf-note-text {
+  white-space: pre-line;
+}
+
+.tf-remote-panel {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.tf-seek {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.tf-seek input {
+  flex: 1;
+}
+
+.tf-volume {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tf-choices {
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-1);
+}
+
+.tf-choices .btn {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: start;
+}

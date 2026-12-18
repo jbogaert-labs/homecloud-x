@@ -7,6 +7,15 @@ desktop: "About this app") and on `/apps`.
 
 ## Android
 
+- **0.10.0** — *Phone link* (with the telefoon plugin on), like KDE Connect: link the phone to the
+  platform on the Sync tab. The phone's notifications then appear at the bottom right of the
+  browser (and as computer notifications with the desktop app), where you dismiss them, reply or
+  use one of their buttons. From the web app you make the phone ring, control its music and
+  volume, put text on its clipboard, open a link and send a file (to Downloads). *Files to the
+  cloud* puts files in the Telefoon folder. *Remote*: control what plays in a browser, the desktop
+  app or on the TV and have it play something from Continue watching or an album; the app's own
+  music can be controlled from the web too. Notification access is one button; the app's own
+  notifications, ongoing ones (music, navigation) and secret ones are never sent.
 - **0.9.2** — *Podcasts* (with the podcasts plugin on): a Podcasts button on the Music tab with
   Continue listening, your subscriptions and subscribing by address. An episode continues where
   you stopped (also when you last listened in the browser) and the app sends the position back
@@ -217,6 +226,8 @@ desktop: "About this app") and on `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.6.0** — *Phone link* (telefoon plugin): the notifications of your linked Android phone also
+  as computer notifications, while the window is not in front. Off with *Show notifications*.
 - **0.5.0** — *Its own app window*: the app no longer opens the web app, but its own window with
   a sidebar: *Overview* (sync status, recent files, notifications, continue watching), *Files*
   (browse, search, open, download, upload, new folder), *Media* (continue watching, next episode,

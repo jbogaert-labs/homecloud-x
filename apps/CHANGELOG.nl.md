@@ -7,6 +7,16 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.10.0** — *Telefoon koppelen* (met de plugin telefoon aan), zoals KDE Connect: op het tabblad
+  Synchroniseren koppel je de telefoon met het platform. De meldingen van de telefoon komen dan
+  rechtsonder in de browser (en als melding op de computer met de desktop-app), waar je ze
+  wegklikt, beantwoordt of een knop ervan gebruikt. Vanuit de web-app laat je de telefoon
+  rinkelen, bedien je zijn muziek en volume, zet je tekst op zijn klembord, open je een link en
+  stuur je een bestand (naar Downloads). *Bestanden naar de cloud* zet bestanden in de map
+  Telefoon. *Afstandsbediening*: bedien wat er speelt in een browser, de desktop-app of op de tv
+  en laat er iets uit Verder kijken of een album spelen; de muziek van de app zelf is ook vanop
+  het web te bedienen. Toegang tot meldingen geef je met één knop; een melding van de app zelf,
+  lopende meldingen (muziek, navigatie) en geheime meldingen gaan nooit mee.
 - **0.9.2** — *Podcasts* (met de plugin podcasts aan): een knop Podcasts op het tabblad Muziek met
   Verder luisteren, je abonnementen en abonneren met een adres. Een aflevering gaat verder waar je
   stopte (ook als je het laatst in de browser luisterde) en de app stuurt de plek elke 15 seconden,
@@ -223,6 +233,10 @@ desktop: "Over deze app") en op `/apps`.
 - **0.1.x** — Eerste versie: bestanden, media, live tv, foto's en mappen synchroniseren.
 
 ## Desktop (Windows, Linux, macOS)
+
+- **0.6.0** — *Telefoon koppelen* (plugin telefoon): de meldingen van je gekoppelde Android-telefoon
+  ook als melding van de computer, zolang het venster niet vooraan staat. Uit met *Meldingen
+  tonen*.
 
 - **0.5.0** — *Een eigen app-venster*: de app opent niet meer de web-app, maar een eigen venster
   met een zijbalk: *Overzicht* (synchronisatie, recente bestanden, meldingen, verder kijken),

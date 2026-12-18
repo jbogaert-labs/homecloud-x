@@ -1,6 +1,6 @@
 [package]
 name = "platform-desktop"
-version = "0.5.0"
+version = "0.6.0"
 description = "Platform voor Windows en Linux: bestanden synchroniseren en media kijken"
 edition = "2021"
 license = "AGPL-3.0-only"

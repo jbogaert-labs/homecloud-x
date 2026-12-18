@@ -27,6 +27,14 @@ van het systeem (WebView2 op Windows, WebKitGTK op Linux). Dezelfde functies als
 De instellingen (adres, het refresh-token, de map) staan in `%APPDATA%\org.platform.desktop`
 (Windows) of `~/.config/org.platform.desktop` (Linux), alleen leesbaar voor de gebruiker.
 
+## Telefoon koppelen (0.6.0)
+
+Met de plugin *Telefoon koppelen* (Communicatie → Telefoon) komen de meldingen van je gekoppelde
+Android-telefoon ook als melding van de computer, zolang het venster niet vooraan staat (anders
+toont de web-app ze rechtsonder). Toont het venster het platform (*Platform openen*), dan is het
+ook een speler voor de afstandsbediening: je telefoon of een ander tabblad bedient wat er hier
+speelt. Uit met *Meldingen tonen*.
+
 ## Meldingen (0.5.0)
 
 De meldingen van het platform (delingen, berichten, oproepen, herinneringen, downloads,

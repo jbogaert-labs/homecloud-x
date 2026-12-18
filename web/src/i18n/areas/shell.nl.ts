@@ -40,6 +40,8 @@ export default {
     browser: "Browser",
     // Gesprekken (plugin gesprekken): chatten en bellen
     chat: "Gesprekken",
+    // Telefoon koppelen (plugin telefoon)
+    phone: "Telefoon",
     camera: "Camera's",
     // Websites volgen (plugin websites), niet voor een gast
     websites: "Websites",

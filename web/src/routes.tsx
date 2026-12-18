@@ -184,6 +184,8 @@ export const routes: readonly RouteDef[] = [
   }),
   // Gesprekken (plugin gesprekken, docs/gesprekken.md): chatten en bellen
   route("/gesprekken/:id?", () => import("./gesprekken/GesprekkenPage"), ["gesprekken"], "gesprekken.title", "chat", own),
+  // Telefoon koppelen (plugin telefoon, zoals KDE Connect): ?toestel=<id>
+  route("/telefoon", () => import("./telefoon/TelefoonPage"), ["telefoon"], "telefoon.title", "phone", own),
   // Budget (plugin budget, docs/budget.md): /budget, /budget/rekeningen/:id, /budget/rapporten, …
   route("/budget/:tab?/:id?", () => import("./budget/BudgetPage"), ["budget"], "budget.title", "budget", own),
   // Boodschappen (plugin boodschappen, docs/boodschappen.md)

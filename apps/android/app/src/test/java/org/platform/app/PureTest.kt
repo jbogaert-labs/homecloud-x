@@ -53,6 +53,7 @@ import org.platform.app.ui.insecureServer
 import org.platform.app.ui.isUpdate
 import org.platform.app.ui.newer
 import org.platform.app.ui.sha256
+import org.platform.app.notify.NChannel
 
 /** Tests op de JVM (geen toestel nodig): de stukken zonder Android. */
 class PureTest {
@@ -679,16 +680,15 @@ class PureTest {
     @Test
     fun notifyChannels() {
         val n = org.platform.app.notify.Notifs
-        val c = org.platform.app.notify.NChannel
-        assertEquals(c.CHAT, n.channelOf("chat"))
-        assertEquals(c.CALL, n.channelOf("call"))
+        assertEquals(NChannel.CHAT, n.channelOf("chat"))
+        assertEquals(NChannel.CALL, n.channelOf("call"))
         val missed = Json.parseToJsonElement("""{"missed": true}""") as kotlinx.serialization.json.JsonObject
-        assertEquals(c.CHAT, n.channelOf("call", missed))
-        assertEquals(c.SOCIAL, n.channelOf("share"))
-        assertEquals(c.REMINDER, n.channelOf("reminder"))
-        assertEquals(c.MEDIA, n.channelOf("download"))
-        assertEquals(c.SECURITY, n.channelOf("new_device"))
-        assertEquals(c.SYSTEM, n.channelOf("iets_nieuws"))
+        assertEquals(NChannel.CHAT, n.channelOf("call", missed))
+        assertEquals(NChannel.SOCIAL, n.channelOf("share"))
+        assertEquals(NChannel.REMINDER, n.channelOf("reminder"))
+        assertEquals(NChannel.MEDIA, n.channelOf("download"))
+        assertEquals(NChannel.SECURITY, n.channelOf("new_device"))
+        assertEquals(NChannel.SYSTEM, n.channelOf("iets_nieuws"))
     }
 
     @Test

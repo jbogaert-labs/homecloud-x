@@ -1236,6 +1236,68 @@ PLUGINS: tuple[Plugin, ...] = (
         data_dirs=("podcasts",),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Muziekherkenning (Jonas 18-12): Muziek → Herkennen, naast YouTube. Welk nummer speelt er
+    # (microfoon of bestand), en Spotify-achtig ontdekken: gelijkaardige artiesten, de populairste
+    # nummers en een radio uit je eigen bibliotheek. Gratis diensten met een eigen sleutel: AudD
+    # (300 herkenningen), AcoustID (open source), ListenBrainz (token). Standaard uit: het stuurt
+    # een fragment of vingerafdruk en MBID's naar buiten. Geen migratie (data_dir/muziekherkenning).
+    Plugin(
+        id="muziekherkenning",
+        category="integratie",
+        menu="media",
+        name="Muziekherkenning",
+        name_en="Music recognition",
+        description="Muziek → Herkennen: welk nummer speelt er? Neem een stukje op met de "
+        "microfoon of kies een bestand; staat het in je bibliotheek, dan speel je het meteen, "
+        "anders zoek je het op YouTube. Ontdekken zoals Spotify: gelijkaardige artiesten, hun "
+        "populairste nummers en een radio uit je eigen muziek (MusicBrainz en ListenBrainz). "
+        "Vraagt een gratis sleutel van AudD en/of AcoustID. Uit: de tab verdwijnt; je "
+        "geschiedenis blijft.",
+        description_en="Music → Recognize: what song is playing? Record a bit with the "
+        "microphone or pick a file; if it is in your library you play it right away, otherwise "
+        "you look it up on YouTube. Discover like Spotify: similar artists, their most popular "
+        "tracks and a radio from your own music (MusicBrainz and ListenBrainz). Needs a free key "
+        "from AudD and/or AcoustID. Off: the tab goes away; your history is kept.",
+        routers=("app.routers.muziekherkenning:router",),
+        permissions=("bestanden-lezen", "netwerk"),
+        off_by_default=True,
+        data_dirs=("muziekherkenning",),
+        options=(
+            Option(
+                key="audd_token",
+                label="API-token van AudD (microfoon)",
+                label_en="AudD API token (microphone)",
+                kind="secret",
+                help="Herkent ook een opname met achtergrondgeluid, zoals Shazam. Gratis: maak "
+                "een account op dashboard.audd.io (de eerste 300 herkenningen). Leeg: AcoustID.",
+                help_en="Also recognizes a recording with background noise, like Shazam. Free: "
+                "create an account on dashboard.audd.io (the first 300 recognitions). Empty: "
+                "AcoustID.",
+            ),
+            Option(
+                key="acoustid_key",
+                label="API-sleutel van AcoustID (bestanden)",
+                label_en="AcoustID API key (files)",
+                kind="secret",
+                help="Gratis voor open source: registreer een applicatie op "
+                "acoustid.org/new-application. Herkent volledige bestanden (ook uit je "
+                "bibliotheek); een opname met de microfoon vaak niet.",
+                help_en="Free for open source: register an application on "
+                "acoustid.org/new-application. Recognizes whole files (also from your library); "
+                "a microphone recording often not.",
+            ),
+            Option(
+                key="listenbrainz_token",
+                label="Token van ListenBrainz (populairste nummers)",
+                label_en="ListenBrainz token (top tracks)",
+                kind="secret",
+                help="Gratis: listenbrainz.org → Instellingen → User token. Leeg: Ontdekken toont "
+                "alleen gelijkaardige artiesten.",
+                help_en="Free: listenbrainz.org → Settings → User token. Empty: Discover only "
+                "shows similar artists.",
+            ),
+        ),
+    ),
     # Lidarr (fixlijst 26-11, punt 8): albums downloaden via de eigen container lidarr
     # (ARR=aan), klaar in de muziekbibliotheek. Was kern; ingebouwd en standaard aan. Uit = geen
     # ronde in de mediabeheer-taak en geen beheerroutes; de koppeling blijft bewaard.

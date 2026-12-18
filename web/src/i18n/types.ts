@@ -35,6 +35,7 @@ import type inbedden from "./areas/inbedden.nl";
 import type rustdesk from "./areas/rustdesk.nl";
 import type muziekmappen from "./areas/muziekmappen.nl";
 import type songteksten from "./areas/songteksten.nl";
+import type muziekherkenning from "./areas/muziekherkenning.nl";
 import type vaultx from "./areas/vaultx.nl";
 import type overdracht from "./areas/overdracht.nl";
 import type downloader from "./areas/downloader.nl";
@@ -166,6 +167,8 @@ export type Area =
   | "muziekmappen"
   // Songteksten in de muziekspeler (plugin songteksten)
   | "songteksten"
+  // Muziek → Herkennen (plugin muziekherkenning)
+  | "muziekherkenning"
   | "vaultx"
   | "overdracht"
   // Downloader (plugin downloader): de pagina /downloader
@@ -312,6 +315,7 @@ export interface Dictionaries {
   rustdesk: typeof rustdesk;
   muziekmappen: typeof muziekmappen;
   songteksten: typeof songteksten;
+  muziekherkenning: typeof muziekherkenning;
   vaultx: typeof vaultx;
   overdracht: typeof overdracht;
   downloader: typeof downloader;

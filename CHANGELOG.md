@@ -46,6 +46,18 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   stopped, per episode, across the web app, the Android app and Android Auto. Episodes that are
   not on the server are passed through by the server (the web app's CSP allows no other hosts).
   Feeds in the own network only for admins, as with calendar subscriptions. Migration `0068`.
+- **Music recognition** (plugin `muziekherkenning`, off by default): a new tab Music → Recognize
+  next to YouTube. *Listen* records up to 12 s with the microphone, or pick a file; the server
+  asks AudD (free token, works with background noise) or AcoustID (free key, Chromaprint
+  fingerprint made by the media worker). A found song plays right away when it is in your
+  library, otherwise one click searches it in Music → YouTube (`?yt=`). History per user.
+  *Discover* (Spotify-like): search an artist (MusicBrainz), see similar artists (ListenBrainz
+  LB Radio, no key) and the most popular tracks (ListenBrainz token), and start a radio from your
+  own library with the artist and similar artists. Covers come from the Cover Art Archive via the
+  server. Keys in Admin → Plugins → Music recognition. Outbound hosts: `api.audd.io`,
+  `api.acoustid.org`, `api.listenbrainz.org`, `musicbrainz.org`, `coverartarchive.org`.
+- Media worker: `fingerprint` takes `fp_format` (`raw` or `base64`, the compressed form
+  AcoustID expects).
 
 ## [0.9.4] - 2026-12-18
 

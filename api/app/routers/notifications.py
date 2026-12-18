@@ -1,6 +1,7 @@
 """Meldingen voor de web-app (BACKLOG punt 7; app/notify.py).
 
-GET    /api/v1/notifications              → NotificationsOut (nieuwste eerst, max. 50; unread)
+GET    /api/v1/notifications              → NotificationsOut (nieuwste eerst, max. 50; unread; per
+                                             melding ook text, priority en push voor de apps)
 POST   /api/v1/notifications/read         → 204; {"ids": [...]} of {"all": true}
 DELETE /api/v1/notifications/{id}         → 204
 
@@ -22,7 +23,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, update
 
-from app import notify, vertaal
+from app import notify, notify_text, vertaal
 from app.cluster import DISK_FULL
 from app.config import Settings, get_settings
 from app.db import Session
@@ -34,6 +35,22 @@ from app.security import CurrentUser
 router = APIRouter(
     prefix="/api/v1/notifications", tags=["meldingen"], dependencies=[Depends(vertaal.taal)]
 )
+
+
+def _out(n: Notification) -> NotificationOut:
+    params = _params(n.params or {})
+    key, body = notify_text.text(n.kind, n.params or {}, "en" if vertaal.ENGLISH.get() else "nl")
+    return NotificationOut(
+        id=n.id,
+        at=n.at,
+        kind=n.kind,
+        params=params,
+        link=n.link,
+        read=n.read_at is not None,
+        text=body,
+        priority=notify_text.PRIORITY.get(key, notify_text.PRIORITY.get(n.kind, 3)),
+        push=not notify.quiet(n.kind, n.params),
+    )
 
 
 def _params(params: dict[str, Any]) -> dict[str, Any]:
@@ -53,6 +70,11 @@ class NotificationOut(BaseModel):
     params: dict[str, Any]
     link: str | None
     read: bool
+    # Voor de Android- en desktop-app (meldingen op het toestel): de tekst in de taal van het
+    # verzoek (notify_text, zoals ntfy), de prioriteit 1-5 en of ze buiten het belletje mag komen
+    text: str = ""
+    priority: int = 3
+    push: bool = True
 
 
 class NotificationsOut(BaseModel):
@@ -117,17 +139,7 @@ async def notifications(
         .where(Notification.user_id == user_id, Notification.read_at.is_(None))
     )
     return NotificationsOut(
-        items=[
-            NotificationOut(
-                id=n.id,
-                at=n.at,
-                kind=n.kind,
-                params=_params(n.params or {}),
-                link=n.link,
-                read=n.read_at is not None,
-            )
-            for n in rows
-        ],
+        items=[_out(n) for n in rows],
         unread=int(unread or 0),
     )
 

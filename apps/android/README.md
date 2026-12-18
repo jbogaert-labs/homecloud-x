@@ -30,6 +30,20 @@ By topic; the version it arrived in is in brackets. What is new per version is i
   files (from Files or from the phone), calls with and without video. A call keeps going when
   you switch to another tab. Push notifications: via the ntfy app (plugin ntfy).
 
+### Notifications (0.9.0)
+
+- The platform's notifications (the bell: shares, messages and calls, reminders, downloads, a
+  new sign-in, ...) as Android notifications, without the ntfy app. The platform writes the text
+  in the app's language (`GET /api/v1/notifications`, fields `text`, `priority`, `push`).
+- One Android channel per type (Messages, Calls with a ringtone, Shares and comments, Reminders,
+  Media and downloads, Security, System): sound and Do Not Disturb per type in Android's settings.
+- Tap: opens the folder, Conversations or library and marks it read; *Mark read* in the
+  notification. Read elsewhere: removed here at the next round. After signing in no flood of old
+  ones.
+- Every 15 minutes (WorkManager) and when the app opens; *Instant* on the Sync tab keeps the live
+  stream (`/api/v1/events`) open with a silent notification. The screen *Notifications* (bell at
+  the top of Media, with the number unread). Code: `notify/`.
+
 ### Find my device (0.4.0)
 
 - On the *Sync* tab: *Find my device on* (the platform's plugin Find my device). The device

@@ -27,6 +27,14 @@ van het systeem (WebView2 op Windows, WebKitGTK op Linux). Dezelfde functies als
 De instellingen (adres, het refresh-token, de map) staan in `%APPDATA%\org.platform.desktop`
 (Windows) of `~/.config/org.platform.desktop` (Linux), alleen leesbaar voor de gebruiker.
 
+## Meldingen (0.5.0)
+
+De meldingen van het platform (delingen, berichten, oproepen, herinneringen, downloads,
+beveiliging) als meldingen van het besturingssysteem, meteen: de app houdt de live stroom
+(`/api/v1/events`) open en haalt bij elke nieuwe `GET /api/v1/notifications`, met de tekst in de
+taal van de computer. In het systeemvak *Meldingen (n)* en de schakelaar *Meldingen tonen*.
+Code: `src-tauri/src/meldingen.rs`.
+
 ## Virtuele bestanden (Windows, 0.4.0)
 
 Een aparte keuze naast de gewone sync (Instellingen → *Virtuele bestanden*): de map

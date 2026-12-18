@@ -41,6 +41,13 @@ pub struct Config {
     /// stabiele (tags clients-v*). Standaard uit
     #[serde(default)]
     pub test_channel: bool,
+    /// Meldingen van het platform op de computer (0.5.0, meldingen.rs): standaard aan
+    #[serde(default)]
+    pub notifications_off: bool,
+    /// Het tijdstip van de nieuwste melding die al getoond (of overgeslagen) is; leeg: nog niet
+    /// begonnen (de eerste ronde toont dan niets)
+    #[serde(default)]
+    pub notify_seen: Option<String>,
 }
 
 impl Config {

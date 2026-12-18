@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -165,9 +166,15 @@ fun MediaHomeScreen(app: PlatformApp, open: (String) -> Unit, onLoggedOut: () ->
                     IconButton(onClick = { open("media/search") }) {
                         Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.search_all))
                     }
-                    // Meldingscentrum (0.5.0): alleen nuttig voor de beheerder; anders zegt het scherm het
-                    IconButton(onClick = { open("meldingen") }) {
-                        Icon(Icons.Filled.Notifications, contentDescription = stringResource(R.string.meld_title))
+                    // Meldingen (0.9.0): het belletje van het platform, met het aantal ongelezen; het
+                    // Meldingscentrum van de beheerder staat bovenaan dat scherm
+                    val unread by org.platform.app.notify.Notifs.unread.collectAsState()
+                    IconButton(onClick = { open("notificaties") }) {
+                        androidx.compose.material3.BadgedBox(badge = {
+                            if (unread > 0) androidx.compose.material3.Badge { Text(if (unread > 99) "99+" else "$unread") }
+                        }) {
+                            Icon(Icons.Filled.Notifications, contentDescription = stringResource(R.string.notify_title))
+                        }
                     }
                     // Navigatie (0.6.0)
                     IconButton(onClick = { open("navigatie") }) {

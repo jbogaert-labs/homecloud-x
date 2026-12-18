@@ -27,6 +27,14 @@ window (WebView2 on Windows, WebKitGTK on Linux). The same features as the Andro
 The settings (address, the refresh token, the folder) are in `%APPDATA%\org.platform.desktop`
 (Windows) or `~/.config/org.platform.desktop` (Linux), readable only by the user.
 
+## Notifications (0.5.0)
+
+The platform's notifications (shares, messages, calls, reminders, downloads, security) as
+notifications of the operating system, right away: the app keeps the live stream
+(`/api/v1/events`) open and fetches `GET /api/v1/notifications` on each new one, with the text in
+the computer's language. The system tray shows *Notifications (n)* and the switch *Show
+notifications*. Code: `src-tauri/src/meldingen.rs`.
+
 ## Virtual files (Windows, 0.4.0)
 
 A separate choice next to the normal sync (Settings → *Virtual files*): the folder

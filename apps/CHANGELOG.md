@@ -7,7 +7,17 @@ desktop: "About this app") and on `/apps`.
 
 ## Android
 
-- **0.8.6** — *English*: the last fixed Dutch texts are translated: "Track 3" and "6 ch." for
+- **0.9.0** — *Notifications on the phone*, without the ntfy app: shares, messages and calls in
+  Conversations, reminders, finished downloads, a new sign-in on your account ... arrive as
+  Android notifications, in the app's language. Each type has its own Android channel (Messages,
+  Calls with a ringtone, Shares and comments, Reminders, Media and downloads, Security, System),
+  so you set sound and Do Not Disturb per type. Tap opens the right place in the app (a folder,
+  Conversations, a library) and marks it read; *Mark read* right in the notification. Read
+  elsewhere (website, other device): it disappears here too. Every 15 minutes and when you open
+  the app; with *Instant* on the Sync tab within seconds (a live connection, no Google services).
+  The bell at the top of Media now opens your own notifications, with the number unread; the
+  admin Notification centre is one tap further.
+  *English*: the last fixed Dutch texts are translated: "Track 3" and "6 ch." for
   audio tracks (also in the playback diagnostics), "forced" for subtitles, the error when the
   platform gives no address to play, and the reasons a map download for navigation fails.
 - **0.8.5** — *Android TV*: on a TV the menu (Media, Music, Files, Conversations, Sync) sits on
@@ -197,7 +207,12 @@ desktop: "About this app") and on `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
-- **0.4.4** — *English*: also the sign-in page in the browser (Authentik), the errors when signing
+- **0.5.0** — *Notifications on the computer*: the platform's notifications (shares, messages,
+  calls, reminders, downloads, security) appear as Windows, macOS or Linux notifications, right
+  away over a live connection, in the computer's language. The system tray shows *Notifications
+  (3)* (opens the platform) and *Show notifications* to turn them off. No old notifications after
+  a restart.
+  *English*: also the sign-in page in the browser (Authentik), the errors when signing
   in through the browser, the update check (download or signature not right) and virtual files.
   The app asks the platform for its errors in the language of the computer (a wrong password, for
   instance, was always in Dutch).

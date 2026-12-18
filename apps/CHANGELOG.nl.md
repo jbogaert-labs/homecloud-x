@@ -7,7 +7,17 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
-- **0.8.6** — *Engels*: de laatste vaste Nederlandse teksten zijn vertaald: "Track 3" en "6 ch."
+- **0.9.0** — *Meldingen op de telefoon*, zonder de ntfy-app: delingen, berichten en oproepen in
+  Gesprekken, herinneringen, downloads die klaar zijn, een nieuwe aanmelding op je account ...
+  komen als Android-meldingen, in de taal van de app. Elke soort heeft een eigen Android-kanaal
+  (Berichten, Oproepen met beltoon, Delen en opmerkingen, Herinneringen, Media en downloads,
+  Beveiliging, Systeem): geluid en "Niet storen" stel je per soort in. Tikken opent de juiste plek
+  in de app (een map, Gesprekken, een bibliotheek) en markeert ze gelezen; *Gelezen* staat in de
+  melding zelf. Elders gelezen (website, ander toestel): hier verdwijnt ze ook. Om de 15 minuten
+  en als je de app opent; met *Meteen* op het tabblad Synchroniseren binnen een paar seconden
+  (een live verbinding, geen Google-diensten). De bel bovenaan Media opent nu je eigen meldingen,
+  met het aantal ongelezen; het Meldingscentrum van de beheerder staat een tik verder.
+  *Engels*: de laatste vaste Nederlandse teksten zijn vertaald: "Track 3" en "6 ch."
   bij audiosporen (ook in de afspeeldiagnose), "forced" bij ondertitels, de fout als het platform
   geen adres om af te spelen geeft, en de redenen waarom het downloaden van een kaart voor
   navigatie mislukt.
@@ -204,7 +214,12 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
-- **0.4.4** — *Engels*: ook de aanmeldpagina in de browser (Authentik), de fouten bij inloggen via
+- **0.5.0** — *Meldingen op de computer*: de meldingen van het platform (delingen, berichten,
+  oproepen, herinneringen, downloads, beveiliging) komen als melding van Windows, macOS of Linux,
+  meteen via een live verbinding, in de taal van de computer. In het systeemvak *Meldingen (3)*
+  (opent het platform) en *Meldingen tonen* om ze uit te zetten. Geen oude meldingen na een
+  herstart.
+  *Engels*: ook de aanmeldpagina in de browser (Authentik), de fouten bij inloggen via
   de browser, de update-controle (download of handtekening klopt niet) en de virtuele bestanden.
   De app vraagt het platform zijn fouten in de taal van de computer (een fout wachtwoord was
   bijvoorbeeld altijd in het Nederlands).

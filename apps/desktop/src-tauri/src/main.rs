@@ -19,6 +19,7 @@ mod emblems;
 mod ignore;
 mod index;
 mod log;
+mod meldingen;
 mod popup;
 mod signature;
 mod sso;
@@ -202,8 +203,14 @@ async fn login(
 }
 
 #[tauri::command]
-async fn logout(app: State<'_, Shared>) -> Result<(), String> {
-    app.api.logout().await.map_err(err)
+async fn logout(handle: AppHandle, app: State<'_, Shared>) -> Result<(), String> {
+    app.api.logout().await.map_err(err)?;
+    // Meldingen (0.5.0): bij een volgende login weer stil beginnen, en de teller op nul
+    let _ = config::update(|c| c.notify_seen = None);
+    if let Some(item) = handle.try_state::<meldingen::NotifyItem>() {
+        let _ = item.0.set_text(meldingen::menu_text(0));
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -923,6 +930,24 @@ fn main() {
                 None::<&str>,
             )?;
             let progress_item = progress.clone();
+            // Meldingen van het platform (0.5.0, meldingen.rs): het aantal ongelezen, en aan of uit
+            let notes = MenuItem::with_id(
+                app,
+                "notifications",
+                meldingen::menu_text(0),
+                true,
+                None::<&str>,
+            )?;
+            app.manage(meldingen::NotifyItem(notes.clone()));
+            let notes_on = CheckMenuItem::with_id(
+                app,
+                "notifications_on",
+                taal::t("Meldingen tonen", "Show notifications"),
+                true,
+                !config::load().notifications_off,
+                None::<&str>,
+            )?;
+            let notes_on_item = notes_on.clone();
             let quit = MenuItem::with_id(
                 app,
                 "quit",
@@ -933,7 +958,8 @@ fn main() {
             let menu = Menu::with_items(
                 app,
                 &[
-                    &open, &folder, &settings, &now, &pause, &progress, &upd, &login, &quit,
+                    &open, &notes, &folder, &settings, &now, &pause, &progress, &notes_on, &upd,
+                    &login, &quit,
                 ],
             )?;
             let login_item = login.clone();
@@ -993,6 +1019,17 @@ fn main() {
                         let _ = config::update(|c| c.hide_progress = hide);
                         let _ = progress_item.set_checked(!hide);
                     }
+                    // Het belletje staat in het platform zelf: het venster op het platform
+                    "notifications" => {
+                        if let Some(w) = show(handle) {
+                            let _ = open_remote(&w);
+                        }
+                    }
+                    "notifications_on" => {
+                        let off = !config::load().notifications_off;
+                        let _ = config::update(|c| c.notifications_off = off);
+                        let _ = notes_on_item.set_checked(!off);
+                    }
                     "quit" => handle.exit(0),
                     _ => {}
                 })
@@ -1006,6 +1043,8 @@ fn main() {
             let loop_app = shared.clone();
             tauri::async_runtime::spawn(async move { sync_loop(handle, loop_app).await });
             tauri::async_runtime::spawn(update::auto(app.handle().clone(), shared.clone()));
+            // Meldingen van het platform, live (0.5.0)
+            tauri::async_runtime::spawn(meldingen::run(app.handle().clone(), shared.clone()));
             // Ingelogd en een adres: meteen naar het platform
             let cfg = config::load();
             let args: Vec<String> = std::env::args().collect();

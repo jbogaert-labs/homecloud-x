@@ -335,6 +335,20 @@ impl Api {
         bail!(crate::taal::t("Niet ingelogd", "Not signed in"))
     }
 
+    /// Het belletje (0.5.0, meldingen.rs): de 50 nieuwste meldingen met hun tekst.
+    pub async fn notifications(&self) -> Result<crate::meldingen::List> {
+        Ok(self
+            .call(Method::GET, "/api/v1/notifications", || None)
+            .await?
+            .json()
+            .await?)
+    }
+
+    /// De live stroom (SSE) van het platform; de aanroeper leest de body in stukken.
+    pub async fn events(&self) -> Result<Response> {
+        self.call(Method::GET, "/api/v1/events", || None).await
+    }
+
     pub async fn root(&self) -> Result<Listing> {
         Ok(self
             .call(Method::GET, "/api/v1/files/root", || None)

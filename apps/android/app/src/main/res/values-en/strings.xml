@@ -398,4 +398,28 @@
     <string name="diag_error">Error</string>
     <string name="diag_ttff">Time to first frame</string>
     <string name="diag_device">Device</string>
+    <!-- Meldingen op het toestel (0.9.0, notify/) -->
+    <string name="notify_title">Notifications</string>
+    <string name="notify_all_read">Mark all read</string>
+    <string name="notify_admin_board">Notification centre (admin) →</string>
+    <string name="notify_empty">No notifications</string>
+    <string name="notify_delete">Delete</string>
+    <string name="notify_fallback">New notification on the platform</string>
+    <string name="notify_mark_read">Mark read</string>
+    <string name="notify_group">Platform notifications</string>
+    <string name="notify_ch_chat">Messages</string>
+    <string name="notify_ch_call">Calls</string>
+    <string name="notify_ch_social">Shares and comments</string>
+    <string name="notify_ch_reminder">Reminders</string>
+    <string name="notify_ch_media">Media and downloads</string>
+    <string name="notify_ch_security">Security</string>
+    <string name="notify_ch_system">System</string>
+    <string name="notify_service_channel">Instant notifications (connection)</string>
+    <string name="notify_service_title">Instant notifications</string>
+    <string name="notify_service_text">Connected to your platform: notifications arrive right away.</string>
+    <string name="notify_section">Notifications</string>
+    <string name="notify_on">Notifications on this device</string>
+    <string name="notify_direct">Instant (keep a connection open)</string>
+    <string name="notify_direct_hint">Messages, calls and reminders arrive within seconds, without Google services. Android shows a silent notification for this. Off: every 15 minutes and when you open the app.</string>
+    <string name="notify_android_settings">Sound and Do Not Disturb per type</string>
 </resources>

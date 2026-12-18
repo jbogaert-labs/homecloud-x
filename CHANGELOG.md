@@ -9,6 +9,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-18
+
 ### Added
 - **Notifications in the apps**: `GET /api/v1/notifications` now also gives each notification's
   `text` (in the language of the request, as for ntfy), `priority` (1-5) and `push` (false for

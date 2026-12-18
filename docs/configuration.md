@@ -40,7 +40,7 @@ otherwise English.
 
 *Admin → Plugins* lists every plugin with its settings. Built-in plugins are on by default;
 plugins with a download (e.g. the editors) are installed with one click. Turning a plugin off
-never deletes data.
+never deletes data. Playing ROMs from a Games library: see [Emulators](emulators.md).
 
 ### DLNA media server
 

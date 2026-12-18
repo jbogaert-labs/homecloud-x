@@ -42,6 +42,20 @@ _STORYTOLD = "https://github.com/storytold"
 
 
 @dataclass(frozen=True)
+class Part:
+    """Een extra download bij een Asset (bv. de cores van EmulatorJS, elk een eigen npm-pakket):
+    een zip of een .tgz, met een eigen sha256. Wat onder `root` staat, komt in de map `dest` van
+    de plugin (relatief, "" = bovenaan)."""
+
+    url: str
+    sha256: str
+    size: int
+    root: str = ""
+    dest: str = ""
+    drop: tuple[str, ...] = ("README.md", "package.json")
+
+
+@dataclass(frozen=True)
 class Asset:
     """Een zip-bestand met een statische site (of andere bestanden) dat de server bij het
     installeren ophaalt en controleert. Een andere versie is een bewuste wijziging hier: versie,
@@ -60,6 +74,14 @@ class Asset:
     drop: tuple[str, ...] = (".htaccess", "_headers")
     # Achtervoegsels die er ook gzip naast krijgen (de server stuurt .gz als de browser het kan)
     gzip: tuple[str, ...] = (".wasm", ".js", ".html")
+    # Extra downloads die er na het hoofdbestand bij komen (elk met eigen sha256). Het hoofdbestand
+    # mag ook een .tgz zijn (npm): install.py herkent het aan de eerste bytes.
+    parts: tuple[Part, ...] = ()
+
+    @property
+    def total_size(self) -> int:
+        """Alles samen, voor /beheer en de voortgang."""
+        return self.size + sum(p.size for p in self.parts)
 
 
 @dataclass(frozen=True)
@@ -77,6 +99,22 @@ class Option:
     # "module:functie" die (settings, stand, host in de adresbalk) krijgt en teruggeeft wat er
     # geldt als het veld leeg blijft; Beheer → Plugins toont het grijs in het lege veld
     auto: str = ""
+
+
+_NPM = "https://registry.npmjs.org/@emulatorjs"
+_EJS = "4.2.3"
+
+
+def _ejs_core(core: str, size: int, sha256: str) -> Part:
+    """Eén core van EmulatorJS (npm @emulatorjs/core-<core>): de .data-bestanden en reports/ in
+    data/cores/, waar loader.js ze zoekt."""
+    return Part(
+        url=f"{_NPM}/core-{core}/-/core-{core}-{_EJS}.tgz",
+        sha256=sha256,
+        size=size,
+        root="package",
+        dest="data/cores",
+    )
 
 
 # Vaste haakpunten (docs/plugins.md, richtlijn 3): de kern vraagt `plugins.hooks(state, punt)`
@@ -2155,6 +2193,107 @@ PLUGINS: tuple[Plugin, ...] = (
         "size and cover per game.",
         routers=("app.routers.games:router",),
         permissions=("bestanden-lezen",),
+    ),
+    # Emulators (Jonas 18-12, "ingebedde emulators bij games"): spelen in de browser met
+    # EmulatorJS (github.com/EmulatorJS/EmulatorJS, GPL-3.0; de cores elk onder hun eigen licentie,
+    # vaste versie en sha256, nagekeken op 18-12-2026). De emulatie draait op het toestel van de
+    # speler (WebAssembly, WebGL voor beeld en shaders): de server heeft geen gpu nodig. ROMs en
+    # saves staan in de bibliotheek Games (app/emulators.py); er komen geen ROMs of BIOS mee.
+    Plugin(
+        id="emulators",
+        category="functie",
+        menu="media",
+        name="Emulators",
+        name_en="Emulators",
+        description="Speel je eigen ROMs uit de bibliotheek Games in de browser (EmulatorJS): "
+        "Game Boy (Advance), NES, SNES, Mega Drive, Nintendo 64, Nintendo DS, PlayStation en "
+        "PSP (PPSSPP). De emulatie draait op je eigen toestel; saves en savestates komen in de "
+        "bibliotheek. Er zitten geen ROMs of BIOS bij.",
+        description_en="Play your own ROMs from the Games library in the browser (EmulatorJS): "
+        "Game Boy (Advance), NES, SNES, Mega Drive, Nintendo 64, Nintendo DS, PlayStation and "
+        "PSP (PPSSPP). Emulation runs on your own device; saves and save states go into the "
+        "library. No ROMs or BIOS files are included.",
+        version=_EJS,
+        asset=Asset(
+            version=_EJS,
+            url=f"{_NPM}/emulatorjs/-/emulatorjs-{_EJS}.tgz",
+            sha256="8033a18a3398cae5efd7a4c12a633b10672435977290959633d671365b589639",
+            size=548_792,
+            root="package",
+            required=("data/loader.js", "data/src/emulator.js", "data/cores/mgba-wasm.data"),
+            drop=(".htaccess", "_headers", "index.html"),
+            gzip=(".js", ".json", ".css"),
+            parts=(
+                _ejs_core(
+                    "mgba",
+                    4_345_076,
+                    "9ea664b4f998f6304a49c31a427206e2c12a3c1aa3652765ec5aa6db42cad529",
+                ),
+                _ejs_core(
+                    "fceumm",
+                    4_333_221,
+                    "72d7ec8a1cace14448b9f2e177e64a37120543e117d274072b02b67576d54025",
+                ),
+                _ejs_core(
+                    "snes9x",
+                    4_500_669,
+                    "0b8481c27fb929693e3c8fa3aa8773c173fa9e220c5a5b84bec234cf451a765b",
+                ),
+                _ejs_core(
+                    "genesis_plus_gx",
+                    4_937_706,
+                    "3f4ac27829f3a86734cb1b27f62078a1f1413f08cb0bb7e421b95aec31a0dfa3",
+                ),
+                _ejs_core(
+                    "mupen64plus_next",
+                    5_963_169,
+                    "2b8952aabbe32dc620cbde31b4456a16d7ff96116f471283699dc9ae09724417",
+                ),
+                _ejs_core(
+                    "melonds",
+                    4_903_401,
+                    "6cbd17e0019bd0896265b2d03490a9f14627335ece3daeb6208ff89ee08d0045",
+                ),
+                _ejs_core(
+                    "pcsx_rearmed",
+                    4_282_111,
+                    "d641b90c4d4bea0a29e55803a5bc7bd02eb9980e7b4684be6e64618ff165d923",
+                ),
+                _ejs_core(
+                    "ppsspp",
+                    15_439_219,
+                    "38596bf7ee879b6fdb4570a58b165af3a6e4167c98b11a5d540c6ddfa4ae3278",
+                ),
+            ),
+        ),
+        requires=("games",),
+        routers=("app.routers.emulators:router", "app.routers.emulators:player"),
+        permissions=("bestanden-lezen", "bestanden-schrijven"),
+        options=(
+            Option(
+                key="shader",
+                label="Beeldfilter (shader)",
+                label_en="Picture filter (shader)",
+                default="",
+                help="Standaardfilter voor het beeld, op de gpu van de speler (WebGL): leeg = "
+                "scherp, of bv. 2xScaleHQ.glslp, 4xScaleHQ.glslp, sabr (opschalen) of "
+                "crt-easymode.glslp (oude tv). Elke speler kan het in het menu veranderen.",
+                help_en="Default picture filter, on the player's gpu (WebGL): empty = sharp, or "
+                "e.g. 2xScaleHQ.glslp, 4xScaleHQ.glslp, sabr (upscaling) or crt-easymode.glslp "
+                "(old TV). Every player can change it in the menu.",
+            ),
+            Option(
+                key="webgl2",
+                label="WebGL 2 gebruiken",
+                label_en="Use WebGL 2",
+                kind="bool",
+                default=True,
+                help="Snellere weergave met de gpu van het toestel. Uit voor oude toestellen "
+                "(dan de legacy-cores; PSP heeft altijd WebGL 2 nodig).",
+                help_en="Faster rendering with the device's gpu. Off for old devices (then the "
+                "legacy cores; PSP always needs WebGL 2).",
+            ),
+        ),
     ),
     # Boeken (Jonas 7-12, vervangt Readarr, docs/boeken.md): een bibliotheek Boeken (eigen
     # kopieën in het cluster) met schrijvers en boeken van Open Library, gevolgde boeken vanzelf

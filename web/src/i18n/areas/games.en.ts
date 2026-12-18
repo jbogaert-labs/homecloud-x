@@ -17,6 +17,8 @@ const en: Translation<typeof nl> = {
   emptyText:
     "Turn a folder into a library: Media → New library → kind Games. Each folder (or file) in it is a game; a cover.jpg in the folder becomes the cover. The administrator chooses on /beheer → Media how many copies the cluster keeps.",
   toMedia: "To Media",
+  play: "Play",
+  playName: "Play {name}",
 };
 
 export default en;

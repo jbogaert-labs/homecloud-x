@@ -154,7 +154,7 @@ def _out(
         error_en=error_en if status == "error" else None,
         version=row.get("version") if row.get("installed") else None,
         available_version=plugin.asset.version if plugin.asset else None,
-        size=plugin.asset.size if plugin.asset else None,
+        size=plugin.asset.total_size if plugin.asset else None,
         installed_at=row.get("installed_at"),
         progress=list(done) if done and status == "installing" else None,
         permissions=list(plugin.permissions),

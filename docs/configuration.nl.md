@@ -40,7 +40,7 @@ van de snelle start). Zonder allebei: de taal van de browser, anders Engels.
 
 *Beheer → Plugins* toont elke plugin met zijn instellingen. Ingebouwde plugins staan standaard
 aan; plugins met een download (bv. de editors) installeer je met één klik. Uitzetten wist nooit
-gegevens.
+gegevens. ROMs spelen uit een bibliotheek Games: zie [Emulators](emulators.nl.md).
 
 ### DLNA-mediaserver
 

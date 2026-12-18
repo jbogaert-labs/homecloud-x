@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>Emulator</title>
+    <link rel="stylesheet" href="/emulator/player.css" />
+  </head>
+  <body>
+    <!-- De spelerpagina van de plugin emulators (app/routers/emulators.py): EmulatorJS in een
+         eigen document met Cross-Origin-Isolation. player.js leest het speelticket uit de #. -->
+    <header class="bar">
+      <a class="back" href="/games" id="back">←&nbsp;<span id="back-label">Games</span></a>
+      <h1 id="title">Emulator</h1>
+      <span class="muted" id="system"></span>
+      <span class="saves muted" id="saves" role="status" aria-live="polite"></span>
+    </header>
+    <main class="stage">
+      <div id="game"></div>
+      <p class="status" id="status" role="alert" hidden></p>
+    </main>
+    <script src="/emulator/player.js"></script>
+  </body>
+</html>

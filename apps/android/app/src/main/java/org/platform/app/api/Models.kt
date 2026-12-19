@@ -316,6 +316,14 @@ data class AlbumCard(
 @Serializable
 data class AlbumPage(val items: List<AlbumCard> = emptyList(), val next: String? = null)
 
+/** Een regel van een songtekst (GET /api/v1/media/lyrics/{node}); ms null zonder tijden. */
+@Serializable
+data class LyricLine(val ms: Long? = null, val text: String = "")
+
+/** De songtekst van een nummer (plugin songteksten); geen tekst: source null en geen regels. */
+@Serializable
+data class Lyrics(val source: String? = null, val synced: Boolean = false, val lines: List<LyricLine> = emptyList())
+
 @Serializable
 data class MusicTrack(
     val node_id: String,

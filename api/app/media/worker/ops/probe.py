@@ -37,6 +37,8 @@ MAX_TAGS = 48
 MAX_PIXELS = 8192 * 4320
 TEXT = 200
 TAG_TEXT = 500
+LYRICS_TEXT = 16_000  # een songtekst (lyrics, lyrics-<taal>, unsyncedlyrics): media/lyrics.py
+_LYRICS_KEY = re.compile(r"^(?:unsynced)?lyrics(?:-[a-z]{2,3})?$")
 EXTRADATA_MAX = 64 * 1024
 LAST_WINDOW_S = 10.0
 STEP_LIMIT_S = 20.0
@@ -168,7 +170,7 @@ def _tags(raw: Any) -> dict[str, str]:
     out: dict[str, str] = {}
     for key, value in raw.items():
         name = str(key).strip().lower()[:64]
-        text = _text(value, TAG_TEXT)
+        text = _text(value, LYRICS_TEXT if _LYRICS_KEY.match(name) else TAG_TEXT)
         if name and text and name not in out:
             out[name] = text
         if len(out) >= MAX_TAGS:
@@ -392,6 +394,9 @@ def fit(data: dict, budget: int = wire.MAX_MESSAGE - 2048) -> dict:
 
     if size() <= budget:
         return data
+    if data["tags"]:
+        # Afgekapt: media/lyrics.py gebruikt dan geen songtekst uit de tags
+        data["truncated"]["tags"] = 1
     data["tags"] = {k: v[:100] for k, v in list(data["tags"].items())[:16]}
     for s in data["streams"]:
         s["title"] = (s.get("title") or "")[:40] or None

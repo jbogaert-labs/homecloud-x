@@ -87,6 +87,7 @@ const AREAS: Area[] = [
   "inbedden",
   "rustdesk",
   "muziekmappen",
+  "songteksten",
   "vaultx",
   "overdracht",
   "downloader",

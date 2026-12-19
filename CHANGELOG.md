@@ -58,6 +58,16 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   `api.acoustid.org`, `api.listenbrainz.org`, `musicbrainz.org`, `coverartarchive.org`.
 - Media worker: `fingerprint` takes `fp_format` (`raw` or `base64`, the compressed form
   AcoustID expects).
+- **Emulators** (plugin `emulators`, needs *Games*): play your own ROMs from a Games library in
+  the browser with EmulatorJS 4.2.3: Game Boy (Advance), NES, SNES, Mega Drive/Master
+  System/Game Gear, Nintendo 64, Nintendo DS, PlayStation and PSP (PPSSPP). A **Play** button
+  on the Games page opens the player (`/emulator/`, cross-origin isolated for PPSSPP's threads).
+  Saves and save states are stored in the library (`Saves/<player>/<game>/`, every save a new
+  version); an optional own BIOS goes in `BIOS/`. Emulation runs on the player's device
+  (WebAssembly + WebGL shaders), the server needs no GPU. No ROMs or BIOS are included. See
+  `docs/emulators.md`.
+- Plugins with a download can now consist of several archives (`Asset.parts`), as zip or
+  `.tgz` (npm), each with its own sha256.
 
 ## [0.9.4] - 2026-12-18
 

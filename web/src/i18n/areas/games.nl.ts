@@ -15,4 +15,6 @@ export default {
   emptyText:
     "Maak van een map een bibliotheek: Media → Nieuwe bibliotheek → soort Games. Elke map (of elk bestand) erin is een spel; een cover.jpg in de map wordt het hoesje. De beheerder kiest op /beheer → Media hoeveel kopieën het cluster bewaart.",
   toMedia: "Naar Media",
+  play: "Spelen",
+  playName: "{name} spelen",
 };

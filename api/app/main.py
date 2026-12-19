@@ -1111,7 +1111,8 @@ async def office_closed(path: str = ""):
 
 # De editors in de browser (/editors/<soort>/) zijn plugins (docs/plugins.md): hun routes staan in
 # app/routers/editors.py en bestaan alleen als de plugin aan staat. De catch-all hieronder geeft
-# voor /editors/ nooit index.html.
+# voor /editors/ nooit index.html. Zo ook de spelerpagina van de emulators (/emulator/,
+# app/routers/emulators.py).
 
 
 @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
@@ -1121,8 +1122,8 @@ async def web_app(
     """Serveert de gebouwde web-app; onbekende paden krijgen index.html (client-side routing).
     Een ontbrekend bestand onder assets/ of met een extensie geeft 404: een oud chunk na een
     nieuwe versie moet hard falen (de app herlaadt dan), niet als index.html terugkomen."""
-    if path in ("api", "office", "internal", "editors") or path.startswith(
-        ("api/", "office/", "internal/", "editors/")
+    if path in ("api", "office", "internal", "editors", "emulator") or path.startswith(
+        ("api/", "office/", "internal/", "editors/", "emulator/")
     ):
         raise errors.fail(404, "not_found", "Niet gevonden")
     root = settings.web_dist.resolve()

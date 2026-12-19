@@ -5,6 +5,9 @@ dezelfde delingen en dezelfde kopieën in het cluster (MediaLibrary.copies, app/
 eigen map blobs-r<n>/ en dus een eigen replicatie in SeaweedFS). Er is geen scan: een spel is
 gewoon een map (of een los bestand) direct in de bibliotheek. Deze module telt per spel de
 grootte en de bestanden in één query, en zoekt een hoesje (cover.jpg, folder.png, …).
+
+Emulators (plugin emulators, app/emulators.py): per spel ook de ROM en het systeem, als er een
+bestand met een bekende extensie is. De map Saves (de saves van de emulators) is geen spel.
 """
 
 from __future__ import annotations
@@ -17,6 +20,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app import emulators
 from app.models import Blob, MediaLibrary, Node
 
 COVER_STEMS = ("cover", "folder", "poster", "box", "boxart", "front", "icon")
@@ -33,6 +37,8 @@ class Game:
     files: int = 0
     modified_at: datetime | None = None
     cover: Blob | None = None
+    rom_id: uuid.UUID | None = None
+    system: str | None = None
 
 
 @dataclass
@@ -58,6 +64,7 @@ async def games_of(session: AsyncSession, library: MediaLibrary) -> list[Game]:
             .limit(MAX_GAMES)
         )
     ).all()
+    top = [row for row in top if not (row.kind == "dir" and emulators.is_saves_dir(row.name))]
     games = {
         row.id: Game(
             row.id,
@@ -69,6 +76,9 @@ async def games_of(session: AsyncSession, library: MediaLibrary) -> list[Game]:
         )
         for row in top
     }
+    for g in games.values():
+        if not g.dir and (found := emulators.system_of(g.name)) is not None:
+            g.rom_id, g.system = g.id, found.id
     dirs = [g.id for g in games.values() if g.dir]
     if dirs:
         # Alles onder elke map, met de map van het spel erbij (recursief, levend)
@@ -103,4 +113,21 @@ async def games_of(session: AsyncSession, library: MediaLibrary) -> list[Game]:
         for parent_id, name, blob in covers:
             if is_cover(name) and games[parent_id].cover is None:
                 games[parent_id].cover = blob
+        # De ROM: een bestand met een bekende extensie direct in de map van het spel
+        exts = (*emulators.SYSTEMS, *emulators.ARCHIVES)
+        roms = await session.execute(
+            select(Node.parent_id, Node.id, Node.name, Node.size).where(
+                Node.parent_id.in_(dirs),
+                Node.kind == "file",
+                Node.deleted_at.is_(None),
+                or_(*(func.lower(Node.name).like(f"%{ext}") for ext in exts)),
+            )
+        )
+        per_game: dict[uuid.UUID, list[tuple[uuid.UUID, str, int]]] = {}
+        for parent_id, node_id, name, size in roms:
+            per_game.setdefault(parent_id, []).append((node_id, name, size or 0))
+        for game_id, files in per_game.items():
+            picked = emulators.pick_rom(files)
+            if picked is not None:
+                games[game_id].rom_id, games[game_id].system = picked[0], picked[1].id
     return list(games.values())

@@ -2,6 +2,8 @@
 // hoesje, de grootte en het aantal bestanden. Een spel is een map (of een los bestand) direct in
 // de bibliotheek; openen gaat naar die map in Bestanden. Kopieën in het cluster kiest de
 // beheerder op /beheer → Media, downloaden via Media → Torrents (soort Games).
+// Emulators (plugin emulators, docs/emulators.md): een spel met een ROM die we kennen (system)
+// krijgt een knop Spelen; die opent de spelerpagina /emulator/ (een eigen document, niet de SPA).
 
 import { type JSX, useEffect, useState } from "react";
 import { api } from "../api";
@@ -27,6 +29,8 @@ export interface Game {
   files: number;
   modified_at: string | null;
   cover: string | null;
+  /** Het systeem van de ROM (gba, psp, …), of null/afwezig als het geen ROM is die we kennen. */
+  system?: string | null;
 }
 
 export interface Shelf {
@@ -51,14 +55,48 @@ export function matching(games: readonly Game[], query: string): Game[] {
   return q ? games.filter((g) => fold(g.name).includes(q)) : [...games];
 }
 
+/** Korte naam van een systeem op de kaart (de server stuurt de id van EmulatorJS). */
+export function systemLabel(system: string): string {
+  const labels: Record<string, string> = {
+    gba: "GBA",
+    gb: "Game Boy",
+    nes: "NES",
+    snes: "SNES",
+    segaMD: "Mega Drive",
+    segaMS: "Master System",
+    segaGG: "Game Gear",
+    n64: "N64",
+    nds: "DS",
+    psx: "PlayStation",
+    psp: "PSP",
+  };
+  return labels[system] ?? system;
+}
+
+/** Kan dit spel in de emulator (plugin aan en een bekende ROM)? */
+export function playable(game: Pick<Game, "system">, emulatorsOn: boolean): boolean {
+  return emulatorsOn && Boolean(game.system);
+}
+
+async function play(game: Game): Promise<void> {
+  try {
+    const { url } = await api.request<{ url: string }>("POST", "/api/v1/emulators/play", { game_id: game.id });
+    window.location.assign(url);
+  } catch (e) {
+    toast(errorText(e), { kind: "error" });
+  }
+}
+
 function fold(s: string): string {
   return s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 }
 
 function GameCard({ shelf, game }: { shelf: Shelf; game: Game }): JSX.Element {
   const [broken, setBroken] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const canPlay = playable(game, pluginOn("emulators"));
   return (
-    <li>
+    <li className="game-item">
       <Link to={gameHref(shelf, game)} className="game-card">
         <span className="game-cover" aria-hidden="true">
           {game.cover && !broken ? (
@@ -69,10 +107,25 @@ function GameCard({ shelf, game }: { shelf: Shelf; game: Game }): JSX.Element {
         </span>
         <span className="game-name">{game.name}</span>
         <span className="muted">
+          {game.system ? `${systemLabel(game.system)} · ` : ""}
           {fmt.bytes(game.size)}
           {game.dir ? ` · ${t("games.files", { n: game.files })}` : ""}
         </span>
       </Link>
+      {canPlay && (
+        <Button
+          variant="primary"
+          className="game-play"
+          busy={busy}
+          aria-label={t("games.playName", { name: game.name })}
+          onClick={() => {
+            setBusy(true);
+            void play(game).finally(() => setBusy(false));
+          }}
+        >
+          {t("games.play")}
+        </Button>
+      )}
     </li>
   );
 }

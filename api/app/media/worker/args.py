@@ -124,6 +124,9 @@ class FingerprintArgs(_Args):
     demuxer: Demuxer
     audio_index: Index = 0  # het hoeveelste audiospoor (-map 0:a:N)
     seconds: int = Field(default=600, ge=10, le=900)
+    # raw: de punten als uint32 (intro overslaan); base64: de gecomprimeerde vorm die AcoustID
+    # vraagt (plugin muziekherkenning), zoals fpcalc hem geeft
+    fp_format: Literal["raw", "base64"] = "raw"
 
 
 class MetaArgs(_Args):

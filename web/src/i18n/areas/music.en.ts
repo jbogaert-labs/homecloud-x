@@ -22,6 +22,7 @@ const en: Translation<typeof nl> = {
     youtube: "YouTube",
     listening: "Listening",
     podcasts: "Podcasts",
+    recognize: "Recognize",
   },
   sort: {
     label: "Sort",

@@ -10,7 +10,8 @@ import { useReloadOn } from "../events";
 import { errorText, fmt, lazyWithAreas, t } from "../i18n";
 import { usePlugins } from "../plugins";
 import { Link } from "../links";
-import { type RouteProps, useRestoreScroll } from "../router";
+import { navigate, type RouteProps, useRestoreScroll } from "../router";
+import { Button } from "../ui/Button";
 import NotFound from "../shellPages";
 import { EmptyState } from "../ui/EmptyState";
 import { Icon } from "../ui/Icon";
@@ -24,12 +25,14 @@ import { affectsLibrary } from "./library";
 import { ShowMatchAction } from "./match/Actions";
 import type { Card, ShowDetail } from "./types";
 import { SeasonUpscaleButton } from "./UpscaleButton";
+import { AboutFacts, SimilarRow, useAbout, WatchedButton, WatchlistButton } from "./Discover";
+import { randomEpisode } from "./discover";
 import "./media.css";
 
 // Film- en serie-info (plugin filminfo): eigen chunk, alleen als de plugin aan staat
 const FilmInfo = lazyWithAreas(() => import("../filminfo/FilmInfo"), ["filminfo"]);
 
-function Episode({ card, show }: { card: Card; show: string }): JSX.Element {
+function Episode({ card, show, onChanged }: { card: Card; show: string; onChanged(): void }): JSX.Element {
   const href = cardHref(card);
   const done = progressFraction(card.progress);
   const code = episodeCode(card.season, card.episode);
@@ -43,6 +46,9 @@ function Episode({ card, show }: { card: Card; show: string }): JSX.Element {
       {done > 0 && !card.watched && (
         <span className="muted">{t("media.card.progress", { percent: fmt.percent(done) })}</span>
       )}
+      {card.node_id && (
+        <WatchedButton compact watched={card.watched} target={{ node_ids: [card.node_id] }} onDone={onChanged} />
+      )}
     </li>
   );
 }
@@ -54,6 +60,15 @@ function ShowView({ detail, reload }: { detail: ShowDetail; reload(): void }): J
   const at = next?.resume ? resumeAt(next.card) : null;
   const total = seasons.reduce((n, s) => n + s.episodes.length, 0);
   const plugins = usePlugins();
+  // Zoals Plex: score, genres, makers, Op mijn lijst, alles gezien en Meer zoals dit
+  const [about, setAbout] = useAbout("show", show.id);
+  const onWatchlist = useCallback((on: boolean) => about && setAbout({ ...about, on_watchlist: on }), [about, setAbout]);
+  const all = seasons.flatMap((s) => s.episodes);
+  const allWatched = all.length > 0 && all.every((c) => c.watched);
+  const shuffle = useCallback(() => {
+    const pick = randomEpisode(all);
+    if (pick?.node_id) navigate(watchPath(pick.node_id));
+  }, [all]);
   return (
     <main className="wide media-page media-show">
       <PageTitle
@@ -80,10 +95,18 @@ function ShowView({ detail, reload }: { detail: ShowDetail; reload(): void }): J
                 {next.resume ? t("media.showPage.resume", { code: nextCode }) : t("media.showPage.play", { code: nextCode })}
               </Link>
             )}
+            {all.length > 1 && (
+              <Button icon="sync" onClick={shuffle} data-shuffle="">
+                {t("media.discover.shuffle")}
+              </Button>
+            )}
+            {about && <WatchlistButton kind="show" id={show.id} on={about.on_watchlist} onChange={onWatchlist} />}
+            {all.length > 0 && <WatchedButton watched={allWatched} target={{ show_id: show.id }} onDone={reload} />}
             {/* M8: een serie koppelen (alleen met schrijfrecht) */}
             <ShowMatchAction detail={detail} onChanged={reload} />
           </div>
           {show.overview && <p className="media-overview">{show.overview}</p>}
+          {about && <AboutFacts about={about} libraryId={show.library_id} />}
         </div>
       </div>
       {plugins?.has("filminfo") && (
@@ -99,15 +122,25 @@ function ShowView({ detail, reload }: { detail: ShowDetail; reload(): void }): J
             <div className="media-season-head">
               <h2 id={id}>{s.season === null ? t("media.showPage.episodes") : t("media.showPage.season", { n: s.season })}</h2>
               <SeasonUpscaleButton nodeIds={s.episodes.flatMap((c) => (c.node_id ? [c.node_id] : []))} />
+              <WatchedButton
+                watched={s.episodes.every((c) => c.watched)}
+                target={
+                  s.season === null
+                    ? { node_ids: s.episodes.flatMap((c) => (c.node_id ? [c.node_id] : [])) }
+                    : { show_id: show.id, season: s.season }
+                }
+                onDone={reload}
+              />
             </div>
             <ol className="media-episodes">
               {s.episodes.map((c) => (
-                <Episode key={cardKey(c)} card={c} show={show.title} />
+                <Episode key={cardKey(c)} card={c} show={show.title} onChanged={reload} />
               ))}
             </ol>
           </section>
         );
       })}
+      <SimilarRow about={about} />
     </main>
   );
 }

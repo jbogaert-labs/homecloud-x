@@ -17,6 +17,7 @@ import { PageTitle } from "../ui/PageTitle";
 import { Skeleton } from "../ui/Spinner";
 import { toast } from "../ui/toast";
 import { AlbumGrid, useMusicOwner } from "./parts";
+import { RadioButton, StarsButton } from "./plus";
 import { player } from "./player";
 import { artistName, toQueue } from "./tracks";
 
@@ -88,6 +89,8 @@ function Artist({ artistKey, params }: { artistKey: string; params: Record<strin
             <Button variant="primary" icon="play" busy={busy} onClick={() => void playAll()} data-play-artist="">
               {t("music.actions.play")}
             </Button>
+            <RadioButton mode="artist" seed={artistKey} />
+            <StarsButton kind="artist" target={artistKey} label={artistName(detail.name)} />
             <Link to={MUSIC_HOME} className="btn ghost">
               {t("music.title")}
             </Link>

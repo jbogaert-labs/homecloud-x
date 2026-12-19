@@ -181,6 +181,10 @@ def playlist_full(maximum: int) -> HTTPException:
     )
 
 
+def watchlist_full(maximum: int) -> HTTPException:
+    return fail(409, "media_watchlist_full", "Je lijst heeft hooguit {max} titels", max=maximum)
+
+
 def from_busy(exc: MediaBusy) -> HTTPException:
     return busy(exc.reason, exc.retry_after)
 

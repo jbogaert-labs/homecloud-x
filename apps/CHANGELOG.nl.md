@@ -7,6 +7,13 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.11.0** — *Media zoals Plex*: een filmpagina (afspelen of verder kijken, score, genres, regie
+  en cast, *Op mijn lijst*, gezien markeren, *Meer zoals dit*); filters in de bibliotheek (gezien,
+  genre, decennium, een persoon na een tik) en sorteren op score of willekeurig; *Willekeurige
+  aflevering* en gezien-knoppen per seizoen en serie; rijen *Op mijn lijst*, *Omdat je … keek* en
+  *Best beoordeeld* op de start, en *Verras me*. In Muziek: *Bibliotheekradio*, *Mijn favorieten*
+  en *Artiestradio* bij een album. Ook *"Speel X op Platform"*: spraakzoeken in Android Auto en
+  met de Google Assistent.
 - **0.10.0** — *Telefoon koppelen* (met de plugin telefoon aan), zoals KDE Connect: op het tabblad
   Synchroniseren koppel je de telefoon met het platform. De meldingen van de telefoon komen dan
   rechtsonder in de browser (en als melding op de computer met de desktop-app), waar je ze

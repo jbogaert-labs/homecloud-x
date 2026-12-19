@@ -215,7 +215,11 @@ export const LIMITS = {
   // afspeellijsten, ListenBrainz) staat nu in src/luisteren/ met een eigen woordenboek, en de teller
   // laadt pas bij het eerste nummer (-4,8 KB). Wat blijft: de tabs Podcasts, Herkennen en Luisteren
   // in MusicHome, de knop Songtekst in de muziekbalk en de haak van telefoon (gemeten 43,6 KB)
-  music: 43.8 * KB,
+  // 44,8 KB: muziek zoals Plexamp (19-12, gemeten 44,6 KB): sterren, radio en het menu Geluid
+  // zitten in src/musicplus/ (eigen chunk en woordenboek, lazy), gelijktrekken en overgang laden
+  // pas bij het eerste nummer. Wat blijft: de lazy ingang music/plus.tsx (met de lijst van
+  // preloads), de haak voor het volume in de speler en de knoppen op de pagina's
+  music: 44.8 * KB,
   // Fase 6 (Keuze 48). mapRoute en mapData staan in het ontwerp; search, dupes en people zijn
   // het voorstel van Z0: zoveel als een route van Bestanden of media
   search: 45 * KB,

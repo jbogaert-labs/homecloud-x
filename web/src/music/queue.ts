@@ -25,6 +25,8 @@ export interface QueueItem {
   /** Gesproken woord (een luisterboek, Boeken 13-12): de speler meldt de voortgang (verder
    * luisteren) en speelt op de eigen snelheid */
   spoken?: boolean;
+  /** ReplayGain van het nummer in dB (volume gelijktrekken, 19-12) */
+  gain_db?: number | null;
 }
 
 export interface QueueState {
@@ -79,6 +81,7 @@ function parseItem(raw: unknown): QueueItem | null {
     album_id: text(r.album_id),
     duration_ms: typeof ms === "number" && Number.isFinite(ms) && ms >= 0 ? ms : null,
     ...(r.spoken === true ? { spoken: true } : {}),
+    ...(typeof r.gain_db === "number" && Number.isFinite(r.gain_db) ? { gain_db: r.gain_db } : {}),
   };
 }
 

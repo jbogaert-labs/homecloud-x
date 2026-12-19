@@ -18,6 +18,7 @@ import { Link } from "../links";
 import { usePlugins } from "../plugins";
 import { type RouteProps, usePath, useRestoreScroll } from "../router";
 import { Button } from "../ui/Button";
+import { HomeMoreRows, SurpriseButton } from "./Discover";
 import { EmptyState } from "../ui/EmptyState";
 import { Icon } from "../ui/Icon";
 import { PageTitle } from "../ui/PageTitle";
@@ -138,6 +139,12 @@ function Home(): JSX.Element {
           void load();
         }}
       />
+      {/* Zoals Plex: Geschiedenis, en Verras me (een willekeurige film die past) */}
+      <Link to="/media/geschiedenis" className="btn" data-history="">
+        <Icon name="history" size={16} />
+        {t("media.discover.history")}
+      </Link>
+      {all?.libraries.some((l) => l.kind === "movies") && <SurpriseButton />}
       {!guest && (
         <>
           {plugins?.has("iptv") && (
@@ -186,6 +193,7 @@ function Home(): JSX.Element {
       )}
       {home && <ContinueRow cards={home.continue} />}
       {home && <NextUpRow cards={home.next_up} />}
+      {home && (kind === null || kind === "movies") && <HomeMoreRows reloadKey={all} />}
       {home && home.libraries.length > 0 && <LibraryList libraries={home.libraries} />}
       {home && home.recent.length > 0 && <CardRow id="recent" title={t("media.home.recent")} cards={home.recent} />}
       {home && (home.released ?? []).length > 0 && (

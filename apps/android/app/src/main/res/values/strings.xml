@@ -487,4 +487,37 @@
     <string name="phone_file_from">Van het platform</string>
     <string name="phone_player_name">App op %1$s</string>
     <string name="phone_listener_label">Platform: meldingen naar de browser</string>
+    <!-- Media zoals Plex (0.11.0) -->
+    <string name="sort_rating">Waardering</string>
+    <string name="sort_random">Willekeurig</string>
+    <string name="filter_all">Alles</string>
+    <string name="filter_unwatched">Niet gezien</string>
+    <string name="filter_progress">Bezig</string>
+    <string name="filter_watched">Gezien</string>
+    <string name="filter_any_genre">Alle genres</string>
+    <string name="filter_any_decade">Alle jaren</string>
+    <string name="filter_decade">Jaren %1$d</string>
+    <string name="filter_person">Met %1$s</string>
+    <string name="filter_clear">Filters wissen</string>
+    <string name="watchlist_add">Op mijn lijst</string>
+    <string name="watchlist_remove">Van mijn lijst</string>
+    <string name="mark_watched">Markeer als gezien</string>
+    <string name="mark_unwatched">Markeer als niet gezien</string>
+    <string name="season_mark_watched">Seizoen gezien</string>
+    <string name="season_mark_unwatched">Seizoen niet gezien</string>
+    <string name="media_play">Afspelen</string>
+    <string name="media_resume">Verder vanaf %1$s</string>
+    <string name="random_episode">Willekeurige aflevering</string>
+    <string name="similar">Meer zoals dit</string>
+    <string name="job_director">Regie</string>
+    <string name="job_creator">Bedacht door</string>
+    <string name="job_cast">Met</string>
+    <string name="row_watchlist">Op mijn lijst</string>
+    <string name="row_top_rated">Best beoordeeld, nog niet gezien</string>
+    <string name="row_because">Omdat je %1$s keek</string>
+    <string name="surprise">Verras me</string>
+    <string name="surprise_none">Niets gevonden om te kijken</string>
+    <string name="music_radio_library">Bibliotheekradio</string>
+    <string name="music_radio_favorites">Mijn favorieten</string>
+    <string name="music_radio_artist">Artiestradio</string>
 </resources>

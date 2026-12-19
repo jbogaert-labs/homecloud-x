@@ -28,4 +28,5 @@ export default {
   media_provider_unavailable: { en: "The provider cannot be reached" },
   media_provider_rate: { en: "The provider is slowing down requests; try again soon" },
   media_playlist_full: { en: "A playlist has at most {max} tracks" },
+  media_watchlist_full: { en: "Your watchlist holds at most {max} titles" },
 } satisfies Record<string, { en: string }>;

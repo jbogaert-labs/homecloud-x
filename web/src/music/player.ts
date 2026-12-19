@@ -24,6 +24,7 @@ import { mediaSourceClass, mseSupported } from "../player/mse";
 import { closeQuietly, isAbort, playBody, responseError } from "../player/session";
 import { installMediaHook } from "../telefoon/mediaHook";
 import { GaplessRun, PREFETCH_S, type RunTrack, trackSeconds } from "./gapless";
+import type * as Sound from "../musicplus/sound";
 import type { ListenTracker } from "../luisteren/teller";
 import {
   appendItems,
@@ -54,6 +55,9 @@ export interface PlayerState {
   error: string | null;
   /** De snelheid: 1, behalve bij gesproken woord (een luisterboek) */
   rate: number;
+  /** Volume gelijktrekken (ReplayGain) en de overgang in seconden (19-12, musicplus/sound.ts) */
+  normalize: boolean;
+  fade: number;
 }
 
 /** Terug naar het begin van het nummer in plaats van het vorige, na zoveel seconden. */
@@ -165,7 +169,14 @@ export class MusicPlayer {
     muted: false,
     error: null,
     rate: 1,
+    normalize: true,
+    fade: 0,
   };
+  /** Het volume dat de gebruiker koos; het element krijgt dat maal gain en overgang */
+  private userVolume = 1;
+  /** musicplus/sound.ts, lazy geladen bij het eerste nummer of het menu Geluid */
+  private sound: Promise<typeof Sound> | null = null;
+  private volumeFor: typeof Sound.volumeFor | null = null;
   private readonly listeners = new Set<() => void>();
   /** Gesproken woord: de snelheid, en per nummer (uid) de started_at van zijn sessie */
   private spokenRate = 1;
@@ -205,8 +216,9 @@ export class MusicPlayer {
     a.className = "music-audio";
     a.preload = "auto";
     a.hidden = true;
-    a.volume = readVolume();
-    this.state = { ...this.state, volume: a.volume };
+    this.userVolume = readVolume();
+    a.volume = this.userVolume;
+    this.state = { ...this.state, volume: this.userVolume };
     a.addEventListener("timeupdate", this.onTime);
     a.addEventListener("play", this.onPlayState);
     a.addEventListener("playing", this.onPlayState);
@@ -385,9 +397,35 @@ export class MusicPlayer {
 
   setVolume(v: number): void {
     const a = this.audio;
-    a.volume = Math.max(0, Math.min(1, v));
-    if (a.volume > 0 && a.muted) a.muted = false;
-    saveVolume(a.volume);
+    this.userVolume = Math.max(0, Math.min(1, v));
+    if (this.userVolume > 0 && a.muted) a.muted = false;
+    saveVolume(this.userVolume);
+    this.update({ volume: this.userVolume });
+    this.applyVolume();
+  }
+
+  /** Laadt gelijktrekken en overgang (musicplus/sound.ts) met de keuzes uit de browser. */
+  loadSound(): Promise<typeof Sound> {
+    this.sound ??= import("../musicplus/sound").then((m) => {
+      this.volumeFor = m.volumeFor;
+      this.setSound(m.readSound());
+      return m;
+    });
+    return this.sound;
+  }
+
+  /** Gelijktrekken en overgang (het menu Geluid bewaart ze zelf in de browser). */
+  setSound(s: Pick<PlayerState, "normalize" | "fade">): void {
+    this.update(s);
+    this.applyVolume();
+  }
+
+  /** Het volume van het element: wat de gebruiker koos, maal gain en overgang (musicplus/sound.ts). */
+  private applyVolume(): void {
+    const a = this.el;
+    if (!a) return;
+    const want = this.volumeFor ? this.volumeFor(this.userVolume, this.state, queue.snapshot()) : this.userVolume;
+    if (Math.abs(a.volume - want) > 0.004) a.volume = want;
   }
 
   toggleMute(): void {
@@ -505,6 +543,8 @@ export class MusicPlayer {
   private begin(item: QueueItem, out: PlayOut, startS: number, autoplay: boolean): void {
     const a = this.audio;
     this.startSpoken(item);
+    void this.loadSound();
+    this.applyVolume();
     const kind = runKind(out, mseSupported);
     const ms = mediaSourceClass();
     if (kind && ms) {
@@ -608,6 +648,7 @@ export class MusicPlayer {
     if (this.spoken && this.spoken.uid !== uid) this.report("end");
     if (i !== q.index) queue.set({ ...q, index: i, position: 0 });
     this.update({ duration: len });
+    this.applyVolume();
     this.setMetadata(q.items[i]);
     if (this.spoken?.uid !== uid) this.startSpoken(q.items[i]);
   }
@@ -675,6 +716,7 @@ export class MusicPlayer {
     }
     queue.setPosition(position);
     this.update({ position, duration });
+    this.applyVolume();
     this.countListen(position, duration, !a.paused);
     this.positionState(position, duration);
     if (this.spoken && !a.paused && Date.now() - this.lastTick >= TICK_MS) this.report("tick");
@@ -801,8 +843,9 @@ export class MusicPlayer {
   };
 
   private readonly onVolume = (): void => {
+    // Het volume van het element is volume × gain × overgang; alleen gedempt komt hiervandaan
     const a = this.el;
-    if (a) this.update({ volume: a.volume, muted: a.muted });
+    if (a) this.update({ muted: a.muted });
   };
 
   // --- Media Session ---

@@ -7,6 +7,12 @@ desktop: "About this app") and on `/apps`.
 
 ## Android
 
+- **0.11.0** — *Media like Plex*: a movie page (play or resume, score, genres, director and cast,
+  *On my list*, mark watched, *More like this*); library filters (watched, genre, decade, a
+  person from a tap) and sorting by rating or random; *Random episode* and watched buttons per
+  season and series; start page rows *On my list*, *Because you watched …* and *Top rated*, and
+  *Surprise me*. In Music: *Library radio*, *My favourites* and *Artist radio* on an album.
+  Also *"Play X on Platform"*: voice search in Android Auto and with the Google Assistant.
 - **0.10.0** — *Phone link* (with the telefoon plugin on), like KDE Connect: link the phone to the
   platform on the Sync tab. The phone's notifications then appear at the bottom right of the
   browser (and as computer notifications with the desktop app), where you dismiss them, reply or

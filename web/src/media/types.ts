@@ -39,6 +39,7 @@ export const MEDIA_ERROR_CODES = [
   "media_provider_unavailable",
   "media_provider_rate",
   "media_playlist_full",
+  "media_watchlist_full",
 ] as const;
 
 export type MediaErrorCode = (typeof MEDIA_ERROR_CODES)[number];
@@ -70,6 +71,7 @@ export const MEDIA_ERROR_STATUS: Readonly<Record<MediaErrorCode, number>> = {
   media_provider_unavailable: 503,
   media_provider_rate: 503,
   media_playlist_full: 409,
+  media_watchlist_full: 409,
 };
 
 /** De extra velden (params) per code; een code zonder regel heeft er geen. Retry-After staat
@@ -87,6 +89,7 @@ export interface MediaErrorParams {
   media_library_limit: { max: number };
   media_provider_rate: { retry_after: number };
   media_playlist_full: { max: number };
+  media_watchlist_full: { max: number };
 }
 
 /** Waarom de toelating (of de worker) nee zegt (503 media_busy, Keuze 26 en 12). */
@@ -300,7 +303,13 @@ export interface LibraryRow {
 /** GET /api/v1/media/libraries/{id}/items: de query. */
 export interface ItemsQuery {
   type?: "movie" | "show" | "video";
-  sort?: "title" | "added" | "year";
+  /** rating en random: zoals Plex (19-12); random geeft één pagina zonder next */
+  sort?: "title" | "added" | "year" | "rating" | "random";
+  /** De filters van 19-12 (media/discover.ts) */
+  genre?: string;
+  person?: string;
+  watched?: "unwatched" | "watched" | "progress";
+  decade?: number;
   cursor?: string;
   /** Standaard 60 */
   limit?: number;
@@ -696,6 +705,9 @@ export interface Track {
   disc: number | null;
   track: number | null;
   duration_ms: number | null;
+  /** ReplayGain in dB (19-12, volume gelijktrekken); null of weg zonder tag */
+  gain_db?: number | null;
+  album_gain_db?: number | null;
 }
 
 /** GET /api/v1/media/libraries/{id}/albums?sort=title|year|added&cursor= → Page<AlbumCard> */

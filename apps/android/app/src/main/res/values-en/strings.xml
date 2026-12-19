@@ -481,4 +481,37 @@
     <string name="phone_file_from">From the platform</string>
     <string name="phone_player_name">App on %1$s</string>
     <string name="phone_listener_label">Platform: notifications to the browser</string>
+    <!-- Media zoals Plex (0.11.0) -->
+    <string name="sort_rating">Rating</string>
+    <string name="sort_random">Random</string>
+    <string name="filter_all">All</string>
+    <string name="filter_unwatched">Unwatched</string>
+    <string name="filter_progress">In progress</string>
+    <string name="filter_watched">Watched</string>
+    <string name="filter_any_genre">All genres</string>
+    <string name="filter_any_decade">All years</string>
+    <string name="filter_decade">%1$ds</string>
+    <string name="filter_person">With %1$s</string>
+    <string name="filter_clear">Clear filters</string>
+    <string name="watchlist_add">Add to watchlist</string>
+    <string name="watchlist_remove">Remove from watchlist</string>
+    <string name="mark_watched">Mark as watched</string>
+    <string name="mark_unwatched">Mark as unwatched</string>
+    <string name="season_mark_watched">Season watched</string>
+    <string name="season_mark_unwatched">Season unwatched</string>
+    <string name="media_play">Play</string>
+    <string name="media_resume">Resume from %1$s</string>
+    <string name="random_episode">Random episode</string>
+    <string name="similar">More like this</string>
+    <string name="job_director">Director</string>
+    <string name="job_creator">Created by</string>
+    <string name="job_cast">Cast</string>
+    <string name="row_watchlist">My watchlist</string>
+    <string name="row_top_rated">Top rated, not yet watched</string>
+    <string name="row_because">Because you watched %1$s</string>
+    <string name="surprise">Surprise me</string>
+    <string name="surprise_none">Nothing found to watch</string>
+    <string name="music_radio_library">Library radio</string>
+    <string name="music_radio_favorites">My favourites</string>
+    <string name="music_radio_artist">Artist radio</string>
 </resources>

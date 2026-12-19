@@ -89,10 +89,12 @@ from app.routers import (
     groups,
     health,
     jobs_admin,
+    media_discover,
     media_library,
     media_listens,
     media_match,
     media_music,
+    media_musicplus,
     media_play,
     media_profiles,
     media_progress,
@@ -848,6 +850,8 @@ app.include_router(admin_search.router)
 # Media (fase 5, §2.0): stubs van M0 die 503 media_off geven tot hun pakket ze vult. Alles onder
 # /api/v1/stream/ gaat eerst langs sessions.guard (regel 6, de dependency van elke router)
 app.include_router(media_library.router)
+app.include_router(media_discover.router)
+app.include_router(media_musicplus.router)
 app.include_router(media_play.router)
 app.include_router(public_media.router)
 app.include_router(media_progress.router)

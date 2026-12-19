@@ -36,6 +36,7 @@ import type rustdesk from "./areas/rustdesk.nl";
 import type muziekmappen from "./areas/muziekmappen.nl";
 import type songteksten from "./areas/songteksten.nl";
 import type luisteren from "./areas/luisteren.nl";
+import type musicplus from "./areas/musicplus.nl";
 import type muziekherkenning from "./areas/muziekherkenning.nl";
 import type vaultx from "./areas/vaultx.nl";
 import type overdracht from "./areas/overdracht.nl";
@@ -171,6 +172,8 @@ export type Area =
   | "songteksten"
   // Muziek → Luisteren: statistieken, slimme afspeellijsten en ListenBrainz
   | "luisteren"
+  // Muziek zoals Plexamp: sterren, radio en geluid (src/musicplus/)
+  | "musicplus"
   // Muziek → Herkennen (plugin muziekherkenning)
   | "muziekherkenning"
   | "vaultx"
@@ -322,6 +325,7 @@ export interface Dictionaries {
   muziekmappen: typeof muziekmappen;
   songteksten: typeof songteksten;
   luisteren: typeof luisteren;
+  musicplus: typeof musicplus;
   muziekherkenning: typeof muziekherkenning;
   vaultx: typeof vaultx;
   overdracht: typeof overdracht;

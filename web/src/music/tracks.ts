@@ -28,6 +28,7 @@ export function toQueue(track: Track, album?: Pick<AlbumCard, "title" | "cover">
     album_id: track.album_id,
     duration_ms: track.duration_ms,
     cover: album?.cover ?? null,
+    ...(typeof track.gain_db === "number" ? { gain_db: track.gain_db } : {}),
   };
 }
 

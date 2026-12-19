@@ -6,7 +6,7 @@
 //
 // MediaCard (de kaart met poster, titel en voortgang) gebruikt ook de start (/media).
 
-import { type JSX, memo, useCallback, useEffect, useRef, useState } from "react";
+import { type JSX, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useReloadOn } from "../events";
 import { errorText, fmt, t } from "../i18n";
 import { Link } from "../links";
@@ -42,14 +42,26 @@ import {
   type ListType,
   parseSort,
   parseType,
-  SORTS,
   type Sort,
+  sortsFor,
   scanBusy,
   shownType,
   typesFor,
 } from "./library";
 import { hasReview, ReviewList } from "./match/ReviewList";
 import { OnlineLookup } from "./OnlineLookup";
+import { SurpriseButton } from "./Discover";
+import {
+  decades,
+  filtersFor,
+  filtersKey,
+  getGenres,
+  hasFilters,
+  type ListFilters,
+  type NameCount,
+  parseFilters,
+  WATCHED_FILTERS,
+} from "./discover";
 import type { Card, Library } from "./types";
 import "./media.css";
 
@@ -140,8 +152,8 @@ function emptyList(key: string): ListState {
 
 /** De kaarten van een bibliotheek, pagina voor pagina. Een antwoord op een oudere vraag (een
  * andere sortering, of intussen opnieuw geladen) telt niet meer. */
-function useCards(lib: Library, sort: Sort, type: ListType | undefined) {
-  const key = `${lib.id}|${sort}|${type ?? ""}`;
+function useCards(lib: Library, sort: Sort, type: ListType | undefined, filters: ListFilters) {
+  const key = `${lib.id}|${sort}|${type ?? ""}|${filtersKey(filters)}`;
   const [state, setState] = useState<ListState>(() => emptyList(key));
   const gen = useRef(0);
   const latest = useRef(state);
@@ -153,7 +165,7 @@ function useCards(lib: Library, sort: Sort, type: ListType | undefined) {
     async (limit: number) => {
       const g = ++gen.current;
       try {
-        const page = await listItems(lib.id, { sort, type, limit });
+        const page = await listItems(lib.id, { sort, type, limit, ...filters });
         if (g !== gen.current) return;
         setState({ key, cards: page.items, next: page.next, loading: false, loaded: true, error: null });
       } catch (e) {
@@ -176,7 +188,7 @@ function useCards(lib: Library, sort: Sort, type: ListType | undefined) {
     latest.current = { ...s, loading: true };
     setState((old) => ({ ...old, loading: true, error: null }));
     try {
-      const page = await listItems(lib.id, { sort, type, cursor: s.next, limit: PAGE_SIZE });
+      const page = await listItems(lib.id, { sort, type, cursor: s.next, limit: PAGE_SIZE, ...filters });
       if (g !== gen.current) return;
       setState((old) => ({ ...old, cards: mergePage(old.cards, page), next: page.next, loading: false }));
     } catch (e) {
@@ -284,13 +296,43 @@ function CardGrid({ cards, label, onRows }: GridProps): JSX.Element {
 
 // --- de pagina ---
 
+/** De genres van een bibliotheek met films of series (voor het filter); [] zonder TMDB. */
+function useGenres(lib: Library): NameCount[] {
+  const [genres, setGenres] = useState<NameCount[]>([]);
+  useEffect(() => {
+    if (!filtersFor(lib.kind)) return;
+    let live = true;
+    getGenres(lib.id).then(
+      (g) => live && setGenres(g),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [lib.id, lib.kind]);
+  return genres;
+}
+
 function LibraryView({ lib }: { lib: Library }): JSX.Element {
   const [sortParam, setSortParam] = useQueryParam("sort");
   const [typeParam, setTypeParam] = useQueryParam("type");
   const sort = parseSort(sortParam);
   const type = parseType(lib.kind, typeParam);
   const types = typesFor(lib.kind);
-  const list = useCards(lib, sort, type);
+  // Zoals Plex: filters op genre, persoon, gezien en decennium (?genre=&person=&watched=&decade=)
+  const [genreParam, setGenreParam] = useQueryParam("genre");
+  const [personParam, setPersonParam] = useQueryParam("person");
+  const [watchedParam, setWatchedParam] = useQueryParam("watched");
+  const [decadeParam, setDecadeParam] = useQueryParam("decade");
+  const filters = useMemo(
+    () =>
+      parseFilters((name) =>
+        name === "genre" ? genreParam : name === "person" ? personParam : name === "watched" ? watchedParam : decadeParam,
+      ),
+    [genreParam, personParam, watchedParam, decadeParam],
+  );
+  const genres = useGenres(lib);
+  const list = useCards(lib, sort, type, filters);
   const { more, reload } = list;
   const [scanning, setScanning] = useState(false);
 
@@ -383,13 +425,91 @@ function LibraryView({ lib }: { lib: Library }): JSX.Element {
             value={sort}
             onChange={(e) => setSortParam(e.target.value === "title" ? null : e.target.value, { replace: true })}
           >
-            {SORTS.map((s) => (
+            {sortsFor(lib.kind).map((s) => (
               <option key={s} value={s}>
                 {t(`media.list.sorts.${s}`)}
               </option>
             ))}
           </select>
         </label>
+        {genres.length > 0 && (
+          <label>
+            <span>{t("media.discover.genre")}</span>
+            <select
+              value={filters.genre ?? ""}
+              onChange={(e) => setGenreParam(e.target.value || null, { replace: true })}
+              data-filter-genre=""
+            >
+              <option value="">{t("media.discover.anyGenre")}</option>
+              {filters.genre && !genres.some((g) => g.name === filters.genre) && (
+                <option value={filters.genre}>{filters.genre}</option>
+              )}
+              {genres.map((g) => (
+                <option key={g.name} value={g.name}>
+                  {t("media.discover.genreCount", { name: g.name, n: g.count })}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label>
+          <span>{t("media.discover.watched")}</span>
+          <select
+            value={filters.watched ?? ""}
+            onChange={(e) => setWatchedParam(e.target.value || null, { replace: true })}
+            data-filter-watched=""
+          >
+            <option value="">{t("media.discover.watchedAll")}</option>
+            {WATCHED_FILTERS.map((w) => (
+              <option key={w} value={w}>
+                {t(`media.discover.watchedFilters.${w}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>{t("media.discover.decade")}</span>
+          <select
+            value={filters.decade ?? ""}
+            onChange={(e) => setDecadeParam(e.target.value || null, { replace: true })}
+            data-filter-decade=""
+          >
+            <option value="">{t("media.discover.anyDecade")}</option>
+            {decades().map((d) => (
+              <option key={d} value={d}>
+                {t("media.discover.decadeValue", { n: String(d) })}
+              </option>
+            ))}
+          </select>
+        </label>
+        {filters.person && (
+          <span className="media-chip" data-filter-person="">
+            {filters.person}
+            <button
+              type="button"
+              className="media-chip-x"
+              aria-label={t("media.discover.removePerson", { name: filters.person })}
+              onClick={() => setPersonParam(null, { replace: true })}
+            >
+              ×
+            </button>
+          </span>
+        )}
+        {hasFilters(filters) && (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setGenreParam(null, { replace: true });
+              setPersonParam(null, { replace: true });
+              setWatchedParam(null, { replace: true });
+              setDecadeParam(null, { replace: true });
+            }}
+            data-clear-filters=""
+          >
+            {t("media.discover.clearFilters")}
+          </Button>
+        )}
+        {lib.kind === "movies" && <SurpriseButton libraryId={lib.id} genres={genres} />}
         {types.length > 1 && shown && (
           <label>
             <span>{t("media.list.type")}</span>
@@ -407,7 +527,12 @@ function LibraryView({ lib }: { lib: Library }): JSX.Element {
         )}
       </div>
       {!list.loaded && <Skeleton lines={3} />}
-      {list.loaded && list.cards.length === 0 && !list.error && (
+      {list.loaded && list.cards.length === 0 && !list.error && hasFilters(filters) && (
+        <EmptyState icon="filter" title={t("media.discover.noMatchTitle")}>
+          <p>{t("media.discover.noMatchText")}</p>
+        </EmptyState>
+      )}
+      {list.loaded && list.cards.length === 0 && !list.error && !hasFilters(filters) && (
         <EmptyState icon={kindIcon(lib.kind)} title={t("media.list.emptyTitle")}>
           <p>{t("media.list.emptyText")}</p>
         </EmptyState>

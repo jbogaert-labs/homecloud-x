@@ -4,7 +4,7 @@
 // analyse. Een probe die mislukte, geeft de badge "Kan niet afspelen" met de reden (Keuze 46).
 // media.item en playback.progress van dit item laden de pagina opnieuw (de stand van kijken).
 
-import { type JSX, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { type JSX, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "../api";
 import { useReloadOn } from "../events";
 import { errorText, fmt, lazyWithAreas, t } from "../i18n";
@@ -22,6 +22,7 @@ import { libraryPath, showPath, watchPath } from "./index";
 import { affectsItem, analysisRows, extraKey, streamText } from "./library";
 import { ItemMatchActions } from "./match/Actions";
 import { CardRow } from "./rows/CardRow";
+import { AboutFacts, SimilarRow, useAbout, WatchedButton, WatchlistButton } from "./Discover";
 import { UpscaleButton } from "./UpscaleButton";
 import { WhisperButton } from "./WhisperButton";
 import { TmdbAttribution } from "./match/Attribution";
@@ -66,6 +67,11 @@ function ItemView({ item, reload }: { item: Item; reload(): void }): JSX.Element
     item.watched ? t("media.card.watched") : "",
   ].filter(Boolean);
   const analysis = analysisRows(item.analysis);
+  // Zoals Plex: score, genres, makers, Op mijn lijst en Meer zoals dit (media/discover.ts)
+  const [about, setAbout] = useAbout("item", item.node_id);
+  const listable = !item.extra && (item.kind === "movie" || item.kind === "video");
+  const onWatchlist = useCallback((on: boolean) => about && setAbout({ ...about, on_watchlist: on }), [about, setAbout]);
+  const marked = useMemo(() => ({ node_ids: [item.node_id] }), [item.node_id]);
   return (
     <main className="wide media-page media-item">
       <PageTitle
@@ -103,6 +109,10 @@ function ItemView({ item, reload }: { item: Item; reload(): void }): JSX.Element
                 {t("media.itemPage.resume", { time: fmt.duration(at) })}
               </Link>
             )}
+            {listable && about && (
+              <WatchlistButton kind="item" id={item.node_id} on={about.on_watchlist} onChange={onWatchlist} />
+            )}
+            {!item.extra && <WatchedButton watched={item.watched} target={marked} onDone={reload} />}
             {/* M8: Koppelen en Bewerken (alleen met schrijfrecht) */}
             <ItemMatchActions item={item} onChanged={reload} />
             {/* Fase 11, stap 5c: AI-upscaling (alleen beheerders) */}
@@ -116,6 +126,7 @@ function ItemView({ item, reload }: { item: Item; reload(): void }): JSX.Element
             </span>
           )}
           {item.overview && <p className="media-overview">{item.overview}</p>}
+          {about && <AboutFacts about={about} libraryId={item.library_id} />}
         </div>
       </div>
 
@@ -126,6 +137,8 @@ function ItemView({ item, reload }: { item: Item; reload(): void }): JSX.Element
       )}
 
       {item.kind === "movie" && !item.extra && <CollectionRow nodeId={item.node_id} />}
+
+      {item.kind === "movie" && !item.extra && <SimilarRow about={about} />}
 
       {item.parts.length > 1 && (
         <section className="media-section" aria-labelledby="media-parts">

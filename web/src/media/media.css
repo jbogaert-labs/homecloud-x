@@ -517,3 +517,108 @@ a.media-card:hover .media-card-title {
   align-items: center;
   gap: var(--space-2);
 }
+
+/* --- zoals Plex (19-12): info van TMDB, filters, Verras me, geschiedenis --- */
+
+.media-about {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-4);
+  max-width: 45rem;
+  margin: 0;
+}
+
+.media-about dt {
+  color: var(--muted);
+}
+
+.media-about dd {
+  margin: 0;
+}
+
+.media-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.media-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--fg);
+  font-size: var(--text-s);
+  line-height: 1.8;
+  text-decoration: none;
+  background: var(--surface);
+}
+
+a.media-chip:hover {
+  text-decoration: underline;
+}
+
+.media-chip-x {
+  padding: 0 0.15rem;
+  border: 0;
+  color: var(--muted);
+  font: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.media-episode .btn.ghost {
+  padding: 0 var(--space-1);
+  min-height: 0;
+}
+
+.media-surprise {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.media-surprise label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.media-surprise .media-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.media-surprise-pick {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.media-surprise-pick .media-actions {
+  margin-top: var(--space-2);
+}
+
+.media-history {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.media-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5, 1.5rem);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.media-stats strong {
+  font-size: var(--text-l, 1.25rem);
+}

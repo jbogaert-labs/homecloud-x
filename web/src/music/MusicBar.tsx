@@ -15,6 +15,7 @@ import { albumPath } from "../media";
 import { usePlugins } from "../plugins";
 import { Button, IconButton } from "../ui/Button";
 import { Cover, useMusicOwner } from "./parts";
+import { SoundMenu } from "./plus";
 import { player, RATES } from "./player";
 import { queue } from "./queue";
 import { artistName } from "./tracks";
@@ -256,6 +257,8 @@ export default function MusicBar(): JSX.Element {
           onClick={() => setPanel((p) => (p === "queue" ? null : "queue"))}
           data-music="queue"
         />
+        {/* Geluid (19-12, zoals Plexamp): volume gelijktrekken en een zachte overgang */}
+        <SoundMenu />
         <IconButton icon="close" label={t("music.bar.close")} onClick={() => player.stop()} data-music="close" />
       </div>
       {open && <QueuePanel id={panelId} onClose={closeQueue} />}

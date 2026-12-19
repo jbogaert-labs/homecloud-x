@@ -86,6 +86,7 @@ data class CardPage(val items: List<Card> = emptyList(), val next: String? = nul
 @Serializable
 data class Show(
     val id: String,
+    val library_id: String? = null,
     val title: String,
     val year: Int? = null,
     val overview: String? = null,
@@ -524,3 +525,62 @@ data class PodcastProgressIn(val position_s: Int, val duration_s: Int? = null, v
 
 @Serializable
 data class PodcastSubscribeIn(val url: String, val auto_download: Boolean = true)
+
+// --- Media zoals Plex (0.11.0): api/app/routers/media_discover.py en media_musicplus.py ---
+
+@Serializable
+data class Person(val name: String, val job: String = "cast")
+
+@Serializable
+data class About(
+    val genres: List<String> = emptyList(),
+    val rating: Double? = null,
+    val people: List<Person> = emptyList(),
+    val on_watchlist: Boolean = false,
+    val similar: List<Card> = emptyList(),
+)
+
+@Serializable
+data class HomeMore(
+    val watchlist: List<Card> = emptyList(),
+    val top_rated: List<Card> = emptyList(),
+    val because_title: String? = null,
+    val because: List<Card> = emptyList(),
+)
+
+@Serializable
+data class GenreCount(val name: String, val count: Int = 0)
+
+@Serializable
+data class WatchlistState(val on_watchlist: Boolean)
+
+/** GET /api/v1/media/items/{id}: wat het filmscherm nodig heeft (de rest van Item laten we weg). */
+@Serializable
+data class ItemBrief(
+    val node_id: String,
+    val library_id: String? = null,
+    val title: String,
+    val year: Int? = null,
+    val kind: String,
+    val poster: String? = null,
+    val backdrop: String? = null,
+    val overview: String? = null,
+    val duration_ms: Long? = null,
+    val progress: CardProgress? = null,
+    val watched: Boolean = false,
+)
+
+/** POST /api/v1/media/progress/batch: bestanden, of een serie (met een seizoen) als gezien markeren. */
+@Serializable
+data class ProgressBatchIn(
+    val node_ids: List<String>? = null,
+    val show_id: String? = null,
+    val season: Int? = null,
+    val watched: Boolean,
+)
+
+@Serializable
+data class ProgressBatchOut(val updated: Int = 0)
+
+@Serializable
+data class Radio(val mode: String, val title: String = "", val items: List<SmartTrack> = emptyList())

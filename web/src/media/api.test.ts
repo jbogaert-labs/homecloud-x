@@ -245,9 +245,9 @@ describe("de segmenten van map.json (mediatijd, spike punten 10 en 12)", () => {
 });
 
 describe("de codes van §3.4", () => {
-  it("25 codes, elk met zijn status; media_off is 503 (ook de stub)", () => {
-    expect(MEDIA_ERROR_CODES).toHaveLength(25);
-    expect(new Set(MEDIA_ERROR_CODES).size).toBe(25);
+  it("26 codes, elk met zijn status; media_off is 503 (ook de stub)", () => {
+    expect(MEDIA_ERROR_CODES).toHaveLength(26);
+    expect(new Set(MEDIA_ERROR_CODES).size).toBe(26);
     for (const code of MEDIA_ERROR_CODES) expect(MEDIA_ERROR_STATUS[code]).toBeGreaterThanOrEqual(400);
     expect(MEDIA_ERROR_STATUS.media_off).toBe(503);
     expect(MEDIA_ERROR_STATUS.media_session_gone).toBe(410);

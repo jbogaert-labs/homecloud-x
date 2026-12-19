@@ -24,6 +24,7 @@ import { PageTitle } from "../ui/PageTitle";
 import { Skeleton } from "../ui/Spinner";
 import { Tabs, tabPanelProps } from "../ui/Tabs";
 import { AlbumGrid, LinkList, playlistActions, playlistMeta, useMusicOwner, usePlaylists } from "./parts";
+import { RadioButton } from "./plus";
 import { artistName, newPlaylist } from "./tracks";
 import YouTubePanel from "./YouTubePanel";
 
@@ -314,7 +315,18 @@ function Music(): JSX.Element {
 
   return (
     <main className="wide music-page">
-      <PageTitle>{t("music.title")}</PageTitle>
+      <PageTitle
+        actions={
+          libs.length > 0 && (
+            <>
+              <RadioButton mode="library" />
+              <RadioButton mode="favorites" />
+            </>
+          )
+        }
+      >
+        {t("music.title")}
+      </PageTitle>
       <Tabs
         label={t("music.tabs.label")}
         idPrefix="music"

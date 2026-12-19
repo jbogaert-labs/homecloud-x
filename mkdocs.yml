@@ -23,6 +23,8 @@ exclude_docs: |
   !/configuration.nl.md
   !/emulators.md
   !/emulators.nl.md
+  !/streaming.md
+  !/streaming.nl.md
   !/backup.md
   !/backup.nl.md
   !/updating.md
@@ -81,6 +83,7 @@ nav:
   - Installation: install.md
   - Configuration: configuration.md
   - Emulators: emulators.md
+  - Streaming: streaming.md
   - Backup: backup.md
   - Updating: updating.md
   - Security: security.md

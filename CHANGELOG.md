@@ -66,6 +66,16 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   or black and white, computed in the background from the thumbnails) and **title or
   description**; titles and descriptions also show up in Search as their own group.
 - Migration 0071 adds the tables `photo_info` and `blob_color` (after 0070 of the Plex work).
+- **Streaming** (plugin `streaming`, off by default): a *Streaming* page in Media with Stremio,
+  Netflix, Prime Video, Apple TV, Disney+, YouTube, Spotify, Apple Music, Deezer, SoundCloud,
+  Tidal and YouTube Music. Netflix and the other paid video services forbid embedding and only
+  play with DRM on their own site or app, so they open in their own window (the Android app
+  starts their own app, also on Android TV). Stremio Web and your own services are embedded when
+  the server sees that the site allows it. *My players*: a link to a track, album, playlist,
+  artist, podcast or video from Spotify, Apple Music, Deezer, SoundCloud, Tidal or YouTube
+  becomes that service's own player in the page (stored per user, no migration). New endpoints
+  under `/api/v1/streaming`; plugins can add frame origins with `frame_extra`. See
+  `docs/streaming.md`.
 
 ### Changed
 - Web: *Music → Listening* (statistics, smart playlists, ListenBrainz) loads only when you open

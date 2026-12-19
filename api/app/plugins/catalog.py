@@ -201,6 +201,10 @@ class Plugin:
     # aan staat, komt de origin daarvan in frame-src van de CSP (plugins.frame_sources,
     # main.web_csp). Leeg: niets.
     frame_option: str = ""
+    # "module:functie" die (stand) krijgt en de origins teruggeeft die de web-app daarnaast mag
+    # inbedden zolang de plugin aan staat (plugin streaming: de spelers van de muziekdiensten,
+    # Stremio Web en eigen diensten). Pas geïmporteerd als de plugin aan staat. Leeg: niets.
+    frame_extra: str = ""
 
     @property
     def experimental(self) -> bool:
@@ -2081,6 +2085,65 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("netwerk",),
         frame_option="url",
+        off_by_default=True,
+    ),
+    # Streaming (Jonas 19-12, docs/streaming.md): bekende streamingdiensten vanuit Media. De grote
+    # videodiensten verbieden inbedden en spelen alleen met DRM in hun eigen site of app: die opent
+    # de web-app in een eigen venster en de Android-app in hun eigen app. Wat wel ingebed kan: de
+    # spelers van de muziekdiensten (een link wordt een speler) en Stremio Web als het mag.
+    Plugin(
+        id="streaming",
+        category="integratie",
+        menu="media",
+        name="Streaming",
+        name_en="Streaming",
+        description="Een pagina Streaming in Media met Stremio, Netflix, Prime Video, Apple TV, "
+        "Disney+, YouTube, Spotify, Apple Music, Deezer, SoundCloud, Tidal en YouTube Music. "
+        "Stremio Web staat ingebed als de site het toestaat; een link van een nummer, album of "
+        "afspeellijst wordt een speler in de pagina. Netflix en de andere betaaldiensten laten "
+        "zich niet inbedden (en spelen alleen met DRM in hun eigen site of app): die openen in "
+        "een eigen venster, en de Android-app (ook op Android TV) start hun eigen app.",
+        description_en="A Streaming page in Media with Stremio, Netflix, Prime Video, Apple TV, "
+        "Disney+, YouTube, Spotify, Apple Music, Deezer, SoundCloud, Tidal and YouTube Music. "
+        "Stremio Web is embedded when the site allows it; a link to a track, album or playlist "
+        "becomes a player in the page. Netflix and the other paid services cannot be embedded "
+        "(and only play with DRM in their own site or app): they open in their own window, and "
+        "the Android app (Android TV too) starts their own app.",
+        routers=("app.routers.streaming:router",),
+        options=(
+            Option(
+                key="diensten",
+                label="Getoonde diensten",
+                label_en="Services shown",
+                help="De ids, met komma's ertussen, in de volgorde van de pagina: stremio, "
+                "netflix, prime, appletv, disney, youtube, spotify, applemusic, deezer, "
+                "soundcloud, tidal, ytmusic. Leeg: allemaal.",
+                help_en="The ids, separated by commas, in page order: stremio, netflix, prime, "
+                "appletv, disney, youtube, spotify, applemusic, deezer, soundcloud, tidal, "
+                "ytmusic. Empty: all of them.",
+            ),
+            Option(
+                key="stremio_url",
+                label="Adres van Stremio Web",
+                label_en="Stremio Web address",
+                kind="url",
+                help="Leeg: https://web.stremio.com. Of je eigen Stremio Web (een eigen "
+                "container), liefst https op hetzelfde domein als media.",
+                help_en="Empty: https://web.stremio.com. Or your own Stremio Web (your own "
+                "container), preferably https on the same domain as media.",
+            ),
+            Option(
+                key="eigen",
+                label="Eigen diensten",
+                label_en="Own services",
+                help="Naam|https://adres|android.pakket, meerdere met een puntkomma ertussen; het "
+                "pakket mag weg. Bv. VRT MAX|https://www.vrt.be/vrtmax/|be.vrt.vrtnu",
+                help_en="Name|https://address|android.package, several separated by a semicolon; "
+                "the package is optional. E.g. VRT MAX|https://www.vrt.be/vrtmax/|be.vrt.vrtnu",
+            ),
+        ),
+        permissions=("netwerk",),
+        frame_extra="app.streaming.diensten:frame_origins",
         off_by_default=True,
     ),
     # Home Assistant in media (bugfixronde 8/12 punt 18, docs/inbedden.md): het dashboard van Home

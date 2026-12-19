@@ -514,4 +514,18 @@
     <string name="music_radio_library">Library radio</string>
     <string name="music_radio_favorites">My favourites</string>
     <string name="music_radio_artist">Artist radio</string>
+    <!-- Streaming (plugin streaming, 0.11.0) -->
+    <string name="streaming">Streaming</string>
+    <string name="streaming_intro">Tap a service to open its app. If it is not installed, the site opens.</string>
+    <string name="streaming_video">Movies and series</string>
+    <string name="streaming_music">Music</string>
+    <string name="streaming_pins">My players</string>
+    <string name="streaming_link">Link from Spotify, YouTube, Deezer, …</string>
+    <string name="streaming_add">Save</string>
+    <string name="streaming_pins_none">No players yet. Save a link to a track, album or playlist; it opens in the service\'s app.</string>
+    <string name="streaming_remove">Remove</string>
+    <string name="streaming_opens_app">Opens the app</string>
+    <string name="streaming_opens_site">App not found: opens the site</string>
+    <string name="streaming_no_app">No app or browser found to open this</string>
+    <string name="streaming_why">Netflix, Prime Video, Apple TV and Disney+ only play in their own app (DRM): install that app to start them from here.</string>
 </resources>

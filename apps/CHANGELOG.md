@@ -13,6 +13,10 @@ desktop: "About this app") and on `/apps`.
   season and series; start page rows *On my list*, *Because you watched …* and *Top rated*, and
   *Surprise me*. In Music: *Library radio*, *My favourites* and *Artist radio* on an album.
   Also *"Play X on Platform"*: voice search in Android Auto and with the Google Assistant.
+- **0.11.0** — *Streaming* (with the streaming plugin on): a Streaming button on the Media tab.
+  A tap starts the app of Netflix, Prime Video, Apple TV, Disney+, Stremio, Spotify and the
+  others; on Android TV their TV app first. Not installed: the site opens, otherwise the Play
+  Store. Links you save as players open in the service's app.
 - **0.10.0** — *Phone link* (with the telefoon plugin on), like KDE Connect: link the phone to the
   platform on the Sync tab. The phone's notifications then appear at the bottom right of the
   browser (and as computer notifications with the desktop app), where you dismiss them, reply or
@@ -232,6 +236,8 @@ desktop: "About this app") and on `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.7.0** — Windows the web app opens (such as Netflix or Spotify on the *Streaming* page) open
+  in your normal browser, where DRM and your logins work.
 - **0.6.0** — *Phone link* (telefoon plugin): the notifications of your linked Android phone also
   as computer notifications, while the window is not in front. Off with *Show notifications*.
 - **0.5.0** — *Its own app window*: the app no longer opens the web app, but its own window with

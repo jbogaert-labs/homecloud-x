@@ -421,6 +421,49 @@ fn reveal(dir: &std::path::Path) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Het hoofdvenster, uit tauri.conf.json (daar met "create": false). Een nieuw venster dat de
+/// web-app opent (target _blank, window.open; bv. Netflix of Spotify op de pagina Streaming,
+/// 0.7.0) gaat naar de gewone browser van het systeem: daar werken DRM (Widevine) en de logins
+/// van de gebruiker, in het venster van de app (WebKitGTK, WebView2) niet altijd.
+fn main_window(handle: &AppHandle) -> tauri::Result<()> {
+    let Some(config) = handle.config().app.windows.iter().find(|w| w.label == "main").cloned() else {
+        return Ok(());
+    };
+    tauri::WebviewWindowBuilder::from_config(handle, &config)?
+        .on_new_window(|url, _features| {
+            if external_url(url.as_str()) {
+                if let Err(e) = reveal_url(url.as_str()) {
+                    log::line(&format!("browser openen: {e:#}"));
+                }
+            }
+            tauri::webview::NewWindowResponse::Deny
+        })
+        .build()?;
+    Ok(())
+}
+
+/// Alleen http(s) naar de browser (puur, getest).
+fn external_url(url: &str) -> bool {
+    url.starts_with("https://") || url.starts_with("http://")
+}
+
+/// Een adres openen in de standaardbrowser van het systeem.
+fn reveal_url(url: &str) -> anyhow::Result<()> {
+    let mut c = if cfg!(target_os = "windows") {
+        let mut c = std::process::Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    } else if cfg!(target_os = "macos") {
+        std::process::Command::new("open")
+    } else {
+        std::process::Command::new("xdg-open")
+    };
+    c.arg(url)
+        .spawn()
+        .map_err(|e| anyhow::anyhow!("{}: {e}", taal::t("de browser openen", "opening the browser")))?;
+    Ok(())
+}
+
 /// De map met het logboek openen (0.2.12)
 #[tauri::command]
 fn open_logs() -> Result<(), String> {
@@ -868,6 +911,7 @@ fn main() {
         ])
         .setup(move |app| {
             log::line(&format!("start, versie {}", update::CURRENT));
+            main_window(app.handle())?;
             // Virtuele bestanden (0.4.0): weer verbinden als ze aan stonden (eigen draad: de
             // eerste vraag aan het platform mag de start niet ophouden)
             if let Some(vf) = config::load().virtual_folder {
@@ -1107,6 +1151,15 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_web_addresses_go_to_the_browser() {
+        assert!(external_url("https://www.netflix.com/browse"));
+        assert!(external_url("http://192.168.1.5:32400/web"));
+        assert!(!external_url("file:///etc/passwd"));
+        assert!(!external_url("javascript:alert(1)"));
+        assert!(!external_url("spotify:track:1"));
+    }
 
     #[test]
     fn tooltip_van_het_systeemvak() {

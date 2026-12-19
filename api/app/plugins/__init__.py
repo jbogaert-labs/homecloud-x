@@ -235,6 +235,16 @@ def frame_url(state: dict[str, dict[str, Any]], plugin_id: str) -> str:
     return value if origin_of(value) else ""
 
 
+def _frame_extra(ref: str, state: dict[str, dict[str, Any]]) -> list[str]:
+    """De origins van Plugin.frame_extra ("module:functie"); een fout erin kost alleen die."""
+    module, _, name = ref.partition(":")
+    try:
+        return list(getattr(importlib.import_module(module), name)(state))
+    except Exception:  # noqa: BLE001 - een kapotte plugin mag de CSP niet breken
+        log.exception("frame_extra %s", ref)
+        return []
+
+
 # [de stand waarvoor berekend, force, de origins met een spatie ertussen]
 _frames_for: list[Any] = [object(), "", ""]
 
@@ -248,11 +258,14 @@ def frame_sources() -> str:
     state = effective(_cache)
     found: list[str] = []
     for plugin in catalog.PLUGINS:
-        if not plugin.frame_option or not _is_on(state, plugin.id):
+        if not (plugin.frame_option or plugin.frame_extra) or not _is_on(state, plugin.id):
             continue
-        origin = origin_of(options_of(state, plugin.id).get(plugin.frame_option))
-        if origin and origin not in found:
-            found.append(origin)
+        origins = [origin_of(options_of(state, plugin.id).get(plugin.frame_option))]
+        if plugin.frame_extra:
+            origins += [origin_of(o) for o in _frame_extra(plugin.frame_extra, state)]
+        for origin in origins:
+            if origin and origin not in found:
+                found.append(origin)
     _frames_for[:] = [_cache, force, " ".join(found)]
     return _frames_for[2]
 

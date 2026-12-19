@@ -425,6 +425,8 @@ export type NavSection =
   | "games"
   | "dashboard"
   | "gaming"
+  // Streaming (plugin streaming)
+  | "streaming"
   | "remote"
   | "vaultx"
   | "transfer"

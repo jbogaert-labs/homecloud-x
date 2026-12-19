@@ -160,6 +160,9 @@ fun MediaHomeScreen(app: PlatformApp, open: (String) -> Unit, onLoggedOut: () ->
     val scope = rememberCoroutineScope()
     var round by remember { mutableStateOf(0) }
     val reloadHome = { round++ }
+    // Streaming (0.11.0): een knop als de plugin streaming aan staat
+    var streaming by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { streaming = org.platform.app.streaming.Streaming.overview(app) != null }
     Loaded(round, { app.api.get("/api/v1/media/home", MediaHome.serializer()) }) { home, _ ->
         LazyColumn(Modifier.fillMaxSize()) {
             item {
@@ -185,6 +188,7 @@ fun MediaHomeScreen(app: PlatformApp, open: (String) -> Unit, onLoggedOut: () ->
                     }
                     ProfileButton(app) { reloadHome() }
                     TextButton(onClick = { open("live") }) { Text(stringResource(R.string.live)) }
+                    if (streaming) TextButton(onClick = { open("streaming") }) { Text(stringResource(R.string.streaming)) }
                     TextButton(onClick = { open("media/offline") }) { Text(stringResource(R.string.offline)) }
                     TextButton(onClick = { scope.launch { app.signOut(); onLoggedOut() } }) {
                         Text(stringResource(R.string.logout))

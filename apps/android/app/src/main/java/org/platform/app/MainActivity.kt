@@ -367,6 +367,8 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             composable("sync") { SyncScreen(app, open = { nav.navigate(it) }) }
             // Telefoon koppelen (0.10.0): de afstandsbediening (telefoon/TelefoonScreens.kt)
             composable("telefoon") { org.platform.app.telefoon.RemoteScreen(app) }
+            // Streaming (0.11.0, plugin streaming): de apps van Netflix, Spotify, ... starten
+            composable("streaming") { org.platform.app.streaming.StreamingScreen(app) }
             // Gesprekken (0.3.0): chatten en bellen, de web-pagina in een WebView (ui/Chat.kt)
             composable("chat") { org.platform.app.ui.ChatScreen(app) { go(nav, "media") } }
             // Meldingscentrum (0.5.0): statusbord en problemen (meldingen/MeldingenScreen.kt)

@@ -25,6 +25,7 @@ export default {
     games: "Games",
     books: "Boeken",
     gaming: "Gaming",
+    streaming: "Streaming",
     homeAssistant: "Home Assistant",
     homepage: "Homepage",
     remote: "Op afstand",

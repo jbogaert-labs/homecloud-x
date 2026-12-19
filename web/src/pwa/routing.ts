@@ -23,8 +23,9 @@ const SHELL_FILES = /^\/(boot\.js|manifest\.webmanifest|favicon\.(svg|ico)|icons
 
 /** Paden die nooit door de service worker gaan, ook niet als navigatie. /office/ is de editor
  * (DS, via de proxy in de app): die heeft zijn eigen service worker onder /office/<versie>/, en
- * de onze komt er nooit aan, net als bij /api (Keuze 33). */
-const NEVER = /^\/(api(\/|$)|office(\/|$)|health$|ready$|\.well-known\/|sw\.js$)/;
+ * de onze komt er nooit aan, net als bij /api (Keuze 33). /emulator/ is de spelerpagina van de
+ * emulators: een eigen document met eigen koppen (Cross-Origin-Isolation), nooit de schil. */
+const NEVER = /^\/(api(\/|$)|office(\/|$)|emulator(\/|$)|health$|ready$|\.well-known\/|sw\.js$)/;
 
 function header(headers: RequestLike["headers"], name: string): string | null {
   if (!headers) return null;

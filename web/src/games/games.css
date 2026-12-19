@@ -41,3 +41,12 @@
 .game-card:focus-visible .game-name {
   text-decoration: underline;
 }
+/* Emulators (plugin emulators): de knop Spelen onder het hoesje */
+.game-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.game-play {
+  align-self: flex-start;
+}

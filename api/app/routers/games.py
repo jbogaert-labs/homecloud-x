@@ -30,6 +30,8 @@ class GameOut(BaseModel):
     files: int
     modified_at: datetime | None
     cover: str | None  # ondertekend adres van de thumbnail
+    # Emulators (app/emulators.py): het systeem van de ROM (gba, psp, …) of None
+    system: str | None = None
 
 
 class ShelfOut(BaseModel):
@@ -73,6 +75,7 @@ async def list_games(
                         files=g.files,
                         modified_at=g.modified_at,
                         cover=previews.info(secret, g.cover, exp)["thumb"] if g.cover else None,
+                        system=g.system,
                     )
                     for g in found
                 ],

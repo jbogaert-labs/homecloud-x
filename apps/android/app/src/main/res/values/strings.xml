@@ -432,4 +432,5 @@
     <string name="notify_direct">Meteen (verbinding openhouden)</string>
     <string name="notify_direct_hint">Berichten, oproepen en herinneringen komen binnen een paar seconden, zonder Google-diensten. Android toont daarvoor een stille melding. Uit: om de 15 minuten en als je de app opent.</string>
     <string name="notify_android_settings">Geluid en \"Niet storen\" per soort</string>
+    <string name="music_smart_empty">Hier staat nog niets. Speel eerst wat muziek af.</string>
 </resources>

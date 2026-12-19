@@ -426,4 +426,5 @@
     <string name="notify_direct">Instant (keep a connection open)</string>
     <string name="notify_direct_hint">Messages, calls and reminders arrive within seconds, without Google services. Android shows a silent notification for this. Off: every 15 minutes and when you open the app.</string>
     <string name="notify_android_settings">Sound and Do Not Disturb per type</string>
+    <string name="music_smart_empty">Nothing here yet. Play some music first.</string>
 </resources>

@@ -7,6 +7,11 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.9.1** — *Luisteren*: wat je in de app of in de auto beluistert, telt mee voor de
+  luisterstatistieken en slimme afspeellijsten van het platform (de helft van een nummer of 4
+  minuten; vooruitspoelen telt niet). Zonder verbinding (offline muziek) onthoudt de app het en
+  meldt ze later. Bovenaan Muziek speel je met één tik *Meest gespeeld*, *Lang niet gehoord* of
+  *Nieuw toegevoegd*; in Android Auto staan ze in de map *Slimme lijsten*.
 - **0.9.0** — *Meldingen op de telefoon*, zonder de ntfy-app: delingen, berichten en oproepen in
   Gesprekken, herinneringen, downloads die klaar zijn, een nieuwe aanmelding op je account ...
   komen als Android-meldingen, in de taal van de app. Elke soort heeft een eigen Android-kanaal

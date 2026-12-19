@@ -9,6 +9,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-19
+
 ### Added
 - **Media like Plex**: what Plex has for movies and series and Media still lacked.
   - **Filters** in a movie or series library: genre, person (director, creator or actor),

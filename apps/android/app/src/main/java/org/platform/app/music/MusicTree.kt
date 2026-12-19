@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import org.platform.app.PlatformApp
+import org.platform.app.R
 import org.platform.app.api.AlbumCard
 import org.platform.app.api.AlbumDetail
 import org.platform.app.api.AlbumPage
@@ -19,6 +20,10 @@ import org.platform.app.api.appLanguage
  * "album:<id>", "offline", "smart", "smart:<kind>"; een nummer heeft gewoon zijn node-id (zoals
  * in de wachtrij van de app). Slimme lijsten (18-12): meest gespeeld, lang niet gehoord en nieuw
  * toegevoegd (GET /api/v1/media/smart/{kind}).
+ *
+ * Podcasts (0.9.2, plugin podcasts): met abonnementen ook "podcasts" → Verder luisteren
+ * ("podlist:continue"), Nieuw ("podlist:new") en elk abonnement ("podfeed:<id>") →
+ * afleveringen ("podep:<id>", Podcasts.EP). Een aflevering begint waar je stopte (MusicService).
  */
 object MusicTree {
     const val ROOT = "root"
@@ -39,16 +44,24 @@ object MusicTree {
     }
     private const val LIB = "lib:"
     private const val ALBUM = "album:"
+    const val PODCASTS = "podcasts"
+    private const val PODLIST = "podlist:"
+    private const val PODFEED = "podfeed:"
 
     /** Hooguit zoveel albums per bibliotheek in de auto (een lange lijst leest daar niet). */
     const val MAX_ALBUMS = 500
 
-    /** Wat een id is (puur, getest in PureTest): ("lib"|"album"|"root"|"offline"|"smart"|"smartlist"|"track", id). */
+    /** Wat een id is (puur, getest in PureTest): ("lib"|"album"|"root"|"offline"|"smart"|"smartlist"|
+     * "podcasts"|"podlist"|"podfeed"|"podep"|"track", id). */
     fun parse(id: String): Pair<String, String> = when {
         id == ROOT -> "root" to ""
         id == OFFLINE -> "offline" to ""
         id == SMART -> "smart" to ""
         id.startsWith(SMART_PREFIX) -> "smartlist" to id.removePrefix(SMART_PREFIX)
+        id == PODCASTS -> "podcasts" to ""
+        id.startsWith(PODLIST) -> "podlist" to id.removePrefix(PODLIST)
+        id.startsWith(PODFEED) -> "podfeed" to id.removePrefix(PODFEED)
+        id.startsWith(Podcasts.EP) -> "podep" to id.removePrefix(Podcasts.EP)
         id.startsWith(LIB) -> "lib" to id.removePrefix(LIB)
         id.startsWith(ALBUM) -> "album" to id.removePrefix(ALBUM)
         else -> "track" to id
@@ -113,12 +126,38 @@ object MusicTree {
                     app.api.get("/api/v1/media/home", MediaHome.serializer()).libraries.filter { it.kind == "music" }
                 }.getOrDefault(emptyList())
                 val smart = if (libs.isNotEmpty()) listOf(folder(SMART, smartName(SMART), MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)) else emptyList()
-                smart + libs.map { folder(LIB + it.id, it.name, MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS) } + offline
+                // Podcasts alleen met de plugin aan en minstens één abonnement
+                val pods = if (Podcasts.feeds(app).isNullOrEmpty()) {
+                    emptyList()
+                } else {
+                    listOf(folder(PODCASTS, context.getString(R.string.podcasts), MediaMetadata.MEDIA_TYPE_FOLDER_PODCASTS))
+                }
+                smart + libs.map { folder(LIB + it.id, it.name, MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS) } + pods + offline
             }
             "smart" -> SMART_KINDS.map { folder(SMART_PREFIX + it, smartName(it), MediaMetadata.MEDIA_TYPE_PLAYLIST) }
             "smartlist" -> {
                 if (key !in SMART_KINDS) return emptyList()
                 smartTracks(app, app.api.get("/api/v1/media/smart/$key?limit=$SMART_MAX", SmartList.serializer()))
+            }
+            "podcasts" -> {
+                val feeds = Podcasts.feeds(app).orEmpty()
+                listOf(
+                    folder(PODLIST + "continue", context.getString(R.string.podcasts_continue), MediaMetadata.MEDIA_TYPE_FOLDER_PODCASTS),
+                    folder(PODLIST + "new", context.getString(R.string.podcasts_new), MediaMetadata.MEDIA_TYPE_FOLDER_PODCASTS),
+                ) + feeds.map { f ->
+                    folder(
+                        PODFEED + f.id,
+                        f.title,
+                        MediaMetadata.MEDIA_TYPE_PODCAST,
+                        f.author.takeIf { it.isNotEmpty() },
+                        f.cover.takeIf { it.isNotEmpty() }?.let { Uri.parse(app.api.url(it)) },
+                    )
+                }
+            }
+            "podlist" -> Podcasts.list(app, if (key == "new") "new" else "continue").map { Podcasts.item(app, it) }
+            "podfeed" -> {
+                val page = Podcasts.episodes(app, key)
+                page.items.map { Podcasts.item(app, it, page.feed.title, page.feed.cover) }
             }
             "offline" -> MusicOffline.albums(context).map { album(app, it.album) }
             "lib" -> {

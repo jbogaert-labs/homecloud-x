@@ -36,6 +36,8 @@ import org.platform.app.PlatformApp
 import org.platform.app.api.ListenIn
 import org.platform.app.api.PlayIn
 import org.platform.app.api.PlayOut
+import org.platform.app.api.PodcastEpisode
+import androidx.core.content.ContextCompat
 import org.platform.app.media.streamUrl
 import java.util.concurrent.ConcurrentHashMap
 
@@ -97,12 +99,54 @@ class MusicService : MediaLibraryService() {
         return uri
     }
 
+    /** Het antwoord van …/play per aflevering (adres met token, 12 uur geldig, en de plek). */
+    private val podcasts = ConcurrentHashMap<String, Pair<PodcastEpisode, Long>>()
+
+    private fun podcastInfo(app: PlatformApp, id: String, fresh: Boolean = false): PodcastEpisode {
+        val now = SystemClock.elapsedRealtime()
+        if (!fresh) podcasts[id]?.let { (ep, at) -> if (now - at < 6 * 3600_000L) return ep }
+        val ep = runBlocking { Podcasts.play(app, id) }
+        podcasts[id] = ep to now
+        return ep
+    }
+
+    private fun resolvePodcast(app: PlatformApp, id: String): Uri =
+        Uri.parse(app.api.url(podcastInfo(app, id).url ?: throw java.io.IOException("no url")))
+
+    /** De aflevering die nu speelt (de id, zonder "podep:"), voor het bewaren van de plek. */
+    private var podcastNow: String? = null
+
+    /** Stuurt de plek van de aflevering naar de server (op de achtergrond; een fout geeft niets). */
+    private fun savePodcast(app: PlatformApp, player: Player, id: String, played: Boolean? = null) {
+        val position = if (played == true) 0 else Podcasts.seconds(player.currentPosition) ?: return
+        val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }?.let { (it / 1000).toInt() }
+        podcasts.remove(id) // de volgende keer de nieuwe plek vragen
+        scope.launch { runCatching { Podcasts.progress(app, id, position, duration, played) } }
+    }
+
+    /** Een aflevering begint waar je stopte: de plek vragen en erheen springen. */
+    private fun resumePodcast(app: PlatformApp, player: Player, id: String) {
+        scope.launch {
+            val ep = runCatching { podcastInfo(app, id, fresh = true) }.getOrNull() ?: return@launch
+            val at = Podcasts.resumeMs(ep.position_s, ep.duration_s, ep.played)
+            if (at <= 0) return@launch
+            ContextCompat.getMainExecutor(this@MusicService).execute {
+                val current = player.currentMediaItem?.mediaId
+                if (current == Podcasts.mediaId(id) && player.currentPosition < 5_000) player.seekTo(at)
+            }
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         val app = application as PlatformApp
         val sources = ResolvingDataSource.Factory(DefaultDataSource.Factory(this)) { spec: DataSpec ->
             val uri = spec.uri
-            if (uri.scheme == MUSIC_SCHEME && uri.host != null) spec.withUri(resolve(app, uri.host!!)) else spec
+            when {
+                uri.scheme == MUSIC_SCHEME && uri.host != null -> spec.withUri(resolve(app, uri.host!!))
+                uri.scheme == PODCAST_SCHEME && uri.host != null -> spec.withUri(resolvePodcast(app, uri.host!!))
+                else -> spec
+            }
         }
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(sources))
@@ -120,19 +164,47 @@ class MusicService : MediaLibraryService() {
                 if (retried == id) return
                 retried = id
                 resolved.remove(id)
+                podcasts.remove(Podcasts.episodeId(id))
                 player.prepare()
                 player.play()
             }
 
-            override fun onIsPlayingChanged(isPlaying: Boolean) = countListen(player)
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                countListen(player)
+                val id = podcastNow ?: return
+                if (!isPlaying && player.playbackState != Player.STATE_ENDED) savePodcast(app, player, id)
+            }
 
-            // Een ander nummer, of hetzelfde opnieuw (herhalen): eerst het vorige afronden
+            // Een ander nummer, of hetzelfde opnieuw (herhalen): eerst het vorige afronden.
+            // Podcasts (0.9.2): verder waar je stopte, en de plek terug naar de server
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 countListen(player)
                 startListen(player)
+                val before = podcastNow
+                if (before != null && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                    savePodcast(app, player, before, played = true)
+                }
+                val id = mediaItem?.mediaId?.takeIf { Podcasts.isEpisode(it) }?.let { Podcasts.episodeId(it) }
+                podcastNow = id
+                if (id != null) resumePodcast(app, player, id)
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                val id = podcastNow ?: return
+                if (state == Player.STATE_ENDED) savePodcast(app, player, id, played = true)
             }
         })
         ticker.postDelayed(tick, TICK_MS)
+        // Elke 15 s tijdens het spelen de plek van een aflevering bewaren
+        val podTicker = android.os.Handler(mainLooper)
+        podTicker.post(object : Runnable {
+            override fun run() {
+                val id = podcastNow
+                if (id != null && player.isPlaying) savePodcast(app, player, id)
+                podTicker.postDelayed(this, 15_000)
+            }
+        })
+        this.podTicker = podTicker
         // Een MediaLibrarySession (0.2.41): Android Auto bladert in de boom van MusicTree
         session = MediaLibrarySession.Builder(this, player, object : MediaLibrarySession.Callback {
                 override fun onGetLibraryRoot(
@@ -167,7 +239,10 @@ class MusicService : MediaLibraryService() {
                     mediaItems: MutableList<MediaItem>,
                 ): ListenableFuture<MutableList<MediaItem>> =
                     Futures.immediateFuture(
-                        mediaItems.map { it.buildUpon().setUri(musicUri(it.mediaId)).build() }.toMutableList(),
+                        mediaItems.map {
+                            val uri = if (Podcasts.isEpisode(it.mediaId)) podcastUri(Podcasts.episodeId(it.mediaId)) else musicUri(it.mediaId)
+                            it.buildUpon().setUri(uri).build()
+                        }.toMutableList(),
                     )
             }).build()
     }
@@ -179,8 +254,12 @@ class MusicService : MediaLibraryService() {
         if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf()
     }
 
+    private var podTicker: android.os.Handler? = null
+
     override fun onDestroy() {
         ticker.removeCallbacks(tick)
+        podTicker?.removeCallbacksAndMessages(null)
+        podTicker = null
         session?.run {
             countListen(player)
             player.release()

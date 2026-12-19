@@ -299,6 +299,9 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             }
             composable("music") { MusicScreen(app, open = { nav.navigate(it) }) }
             composable("music/album/{id}") { e -> AlbumScreen(app, e.arguments?.getString("id").orEmpty()) }
+            // Podcasts (0.9.2, plugin podcasts)
+            composable("podcasts") { org.platform.app.music.PodcastsScreen(app, open = { nav.navigate(it) }) }
+            composable("podcasts/{id}") { e -> org.platform.app.music.PodcastFeedScreen(app, e.arguments?.getString("id").orEmpty()) }
             composable("files") { FilesScreen(app, null, open = { nav.navigate(it) }) }
             // Gedeeld met mij (0.2.50): een eigen naam, niet files/{id}
             composable("files_shared") { org.platform.app.ui.SharedScreen(app, open = { nav.navigate(it) }) }

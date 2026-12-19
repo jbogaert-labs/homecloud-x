@@ -1,0 +1,20 @@
+{
+  "id": "8876b95e-edd5-4648-8b32-9a08510f2110",
+  "feed_id": "8c71332b-b62a-4c52-8871-3fc634a682a5",
+  "title": "Ep 1",
+  "description": "",
+  "published_at": "2026-12-01T10:00:00+00:00",
+  "duration_s": 3723,
+  "image": "https://ex.org/c.jpg",
+  "mime": "audio/mpeg",
+  "size": 1000,
+  "downloaded": false,
+  "pinned": false,
+  "download_error": null,
+  "position_s": 600,
+  "played": false,
+  "listened_at": "2026-12-18T14:45:53.560514+00:00",
+  "feed_title": "Test Pod",
+  "cover": "/api/v1/podcasts/covers/8c71332b-b62a-4c52-8871-3fc634a682a5/7babf94c4db11af242479b8fc7c753a4",
+  "url": "/api/v1/podcasts/audio/token"
+}

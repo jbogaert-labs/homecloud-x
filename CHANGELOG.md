@@ -39,6 +39,13 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   profile made after linking are sent in the background (job `media.listenbrainz`, with
   MusicBrainz ids from the tags when present). A refused token pauses sending until you link
   again. `PLATFORM_LISTENBRAINZ_URL` points to a self-hosted ListenBrainz.
+- **Podcasts plugin** (`podcasts`, experimental): subscribe to a podcast with its RSS feed address
+  (or import an OPML file) in Music → Podcasts. New episodes are fetched every hour and, with
+  *Download automatically*, the newest episodes you haven't heard yet are kept on the server
+  (`data/podcasts`); a played one is removed again. *Continue listening* remembers where you
+  stopped, per episode, across the web app, the Android app and Android Auto. Episodes that are
+  not on the server are passed through by the server (the web app's CSP allows no other hosts).
+  Feeds in the own network only for admins, as with calendar subscriptions. Migration `0068`.
 
 ## [0.9.4] - 2026-12-18
 

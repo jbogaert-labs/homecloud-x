@@ -9,6 +9,7 @@ import type auth from "./areas/auth.nl";
 import type beeld from "./areas/beeld.nl";
 import type browser from "./areas/browser.nl";
 import type common from "./areas/common.nl";
+import type crashreporter from "./areas/crashreporter.nl";
 import type dupes from "./areas/dupes.nl";
 import type live from "./areas/live.nl";
 import type media from "./areas/media.nl";
@@ -217,6 +218,8 @@ export type Area =
   | "weer"
   // Over & updates (plugin updates): Beheer → Over & updates
   | "updates"
+  // Crashreporter: Beheer → Crashreporter
+  | "crashreporter"
   // Navigatie (plugin navigatie): de pagina /navigatie
   | "navigatie"
   // Budget (plugin budget): de pagina /budget
@@ -356,6 +359,7 @@ export interface Dictionaries {
   netwerk: typeof netwerk;
   weer: typeof weer;
   updates: typeof updates;
+  crashreporter: typeof crashreporter;
   navigatie: typeof navigatie;
   budget: typeof budget;
   webscraper: typeof webscraper;

@@ -29,6 +29,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import (
     __version__,
+    crashreporter,
     errors,
     events,
     jobs,
@@ -132,6 +133,7 @@ from app.routers import (
     uploads,
     viewer,
 )
+from app.routers import crashreporter as crash_routes
 from app.routers import events as live_events
 from app.routers import plugins as plugin_routes
 from app.routers import previews as preview_routes
@@ -667,6 +669,8 @@ async def lifespan(app: FastAPI):
     if not settings.rate_limits:
         log.warning("Rate limits staan uit (PLATFORM_RATE_LIMITS=false): alleen voor tests")
     settings.data_dir.mkdir(parents=True, exist_ok=True)
+    # Beheer → Crashreporter: fouten vanaf hier bewaren (app/crashreporter.py)
+    crashreporter.install(settings.data_dir, settings.node_name)
     await upgrade(settings)
     # Op PostgreSQL: de triggers van 0013 er (Settings.analyse_on), vóór alles wat de analyse
     # aanmeldt (de backfills, de rijen, de monitor). Op SQLite niets
@@ -822,6 +826,7 @@ app.include_router(shares.router)
 app.include_router(groups.router)
 app.include_router(public.router)
 app.include_router(admin.router)
+app.include_router(crash_routes.router)
 app.include_router(preview_routes.router)
 app.include_router(viewer.router)
 app.include_router(photos.router)

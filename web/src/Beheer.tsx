@@ -73,6 +73,9 @@ const INSIGHTS_TAB: TabInfo = { id: "insights", path: "inzichten", label: "admin
 /** Over & updates (plugin updates, docs/updates.md), voor Plugins. Geen sneltoets. */
 const UPDATES_TAB: TabInfo = { id: "updates", path: "over-updates", label: "admin.tabs.updates" };
 
+/** Crashreporter (Jonas 19/12), altijd, voor Plugins. Geen sneltoets. */
+const CRASH_TAB: TabInfo = { id: "crash", path: "crashreporter", label: "admin.tabs.crash" };
+
 /** Plugins (docs/plugins.md), altijd, als laatste. Geen sneltoets: Alt+0 … Alt+9 zijn op. */
 const PLUGINS_TAB: TabInfo = { id: "plugins", path: "plugins", label: "admin.tabs.plugins" };
 
@@ -89,7 +92,7 @@ export function tabsFor(
   tabs.push(SEARCH_TAB);
   if (insights) tabs.push(INSIGHTS_TAB);
   if (updates) tabs.push(UPDATES_TAB);
-  tabs.push(PLUGINS_TAB);
+  tabs.push(CRASH_TAB, PLUGINS_TAB);
   return tabs;
 }
 
@@ -111,6 +114,7 @@ const NasBlock = lazy(() => import("./admin/NasBlock"));
 const DownloadsTab = lazy(() => import("./admin/DownloadsTab"));
 const SearchTab = lazyWithAreas(() => import("./admin/SearchTab"), SEARCH_TAB_AREAS);
 const PluginsTab = lazy(() => import("./admin/PluginsTab"));
+const CrashreporterTab = lazyWithAreas(() => import("./crashreporter/CrashreporterTab"), ["crashreporter"]);
 const UpdatesTab = lazyWithAreas(() => import("./updates/UpdatesTab"), ["updates"]);
 const AdminInsights = lazyWithAreas<RouteProps>(
   () => import("./insights/InsightsPage").then((m) => ({ default: m.AdminInsights })),
@@ -192,6 +196,11 @@ export default function BeheerPage({ params }: RouteProps): JSX.Element | null {
         {current.id === "updates" && (
           <Suspense fallback={<p>{t("common.loading")}</p>}>
             <UpdatesTab />
+          </Suspense>
+        )}
+        {current.id === "crash" && (
+          <Suspense fallback={<p>{t("common.loading")}</p>}>
+            <CrashreporterTab />
           </Suspense>
         )}
         {current.id === "plugins" && (

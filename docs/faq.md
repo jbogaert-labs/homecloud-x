@@ -24,10 +24,13 @@ Either the installation is managed by ClusterForge (update there), the quick sta
 
 **Where are the logs?**
 `docker compose logs platform` in `/opt/platform/src/infra/single` (with
-`--env-file /opt/platform/.env`), and *Admin → Jobs* for background jobs.
+`--env-file /opt/platform/.env`), *Admin → Jobs* for background jobs, and *Admin → Crash reporter*
+for errors of the server and the web app (with export to `.txt` or `.json`).
 
 **How do I report a bug or a security problem?**
-Bugs: a GitHub issue with the template. Security problems: privately, see
+Bugs: *Admin → Crash reporter → Report a bug on GitHub* opens the issue template with the
+version and installation filled in; *Report this crash on GitHub* also adds that crash as the log.
+Check the log for personal data first. Security problems: privately, see
 [SECURITY.md](https://github.com/jbogaert-labs/media/blob/main/SECURITY.md).
 
 **What is the licence?**

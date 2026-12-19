@@ -1,0 +1,13 @@
+/* Beheer → Crashreporter */
+.crashreporter section + section { margin-top: 1.5rem; }
+.crash-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0.75rem 0; }
+.crash-facts dt { color: var(--muted, #666); }
+.crash-facts dd { margin: 0; }
+.crash-actions, .crash-filter { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.crash-list { list-style: none; padding: 0; margin: 0.5rem 0; }
+.crash-list li { border-bottom: 1px solid var(--line, rgba(127, 127, 127, 0.25)); padding: 0.4rem 0; }
+.crash-list summary { cursor: pointer; overflow-wrap: anywhere; }
+.crash-kind { display: inline-block; font-size: 0.8em; padding: 0 0.4rem; border-radius: 0.5rem; background: rgba(127, 127, 127, 0.15); }
+.crash-server { background: color-mix(in srgb, var(--danger, #b91c1c) 18%, transparent); }
+.crash-web { background: color-mix(in srgb, var(--accent, #2563eb) 18%, transparent); }
+.crash-detail { white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: 0.85em; max-height: 24rem; overflow: auto; padding: 0.5rem; background: rgba(127, 127, 127, 0.1); margin: 0.25rem 0 0.5rem; }

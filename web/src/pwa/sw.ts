@@ -12,7 +12,6 @@
 import { classify } from "./routing";
 
 declare const __PRECACHE__: string[];
-declare const __ASSETS__: string[];
 declare const __BUILD__: string;
 declare const __KILL_SWITCH__: boolean;
 
@@ -37,7 +36,19 @@ async function cleanUp(): Promise<void> {
   for (const name of await caches.keys()) {
     if (name.startsWith(PREFIX) && !keep.has(name)) await caches.delete(name);
   }
-  const known = new Set(__ASSETS__);
+  // De namen van de assets van deze build staan in /sw-assets.json (vite.config.ts), niet in
+  // sw.js: die lijst groeide met elke chunk. Lukt het ophalen niet (offline), dan blijft de cache
+  // staan tot de volgende activatie.
+  let known: Set<string>;
+  try {
+    const res = await fetch(`/sw-assets.json?v=${__BUILD__}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const list: unknown = await res.json();
+    if (!Array.isArray(list) || !list.length) return;
+    known = new Set(list.filter((x): x is string => typeof x === "string"));
+  } catch {
+    return;
+  }
   const assets = await caches.open(ASSET_CACHE);
   for (const request of await assets.keys()) {
     if (!known.has(new URL(request.url).pathname)) await assets.delete(request);

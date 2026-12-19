@@ -25,6 +25,7 @@ from app.config import Settings
 from app.db import get_engine
 from app.models import BudgetBook, BudgetPayee, BudgetSchedule, HomeItem, User
 from app.thuis.kinds import add_period
+from app.thuis.store import today as local_today
 
 log = logging.getLogger("platform.budget")
 
@@ -117,7 +118,7 @@ def upcoming(rows: list[BudgetSchedule], until: date) -> list[dict[str, Any]]:
 
 async def run_once(settings: Settings, today: date | None = None) -> int:
     """Boek alle automatische vaste transacties die vandaag (of eerder) vallen."""
-    today = today or date.today()
+    today = today or local_today()
     maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
     posted = 0
     async with maker() as session:
@@ -194,7 +195,7 @@ async def from_costs(
         try:
             nd = date.fromisoformat(str(d.get("volgende_betaling")))
         except ValueError:
-            nd = date.today()
+            nd = local_today()
         try:
             amount = -abs(store.cents(d["bedrag"]))
         except store.Invalid:

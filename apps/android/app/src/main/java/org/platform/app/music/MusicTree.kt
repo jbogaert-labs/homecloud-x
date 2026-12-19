@@ -10,6 +10,7 @@ import org.platform.app.api.AlbumCard
 import org.platform.app.api.AlbumDetail
 import org.platform.app.api.AlbumPage
 import org.platform.app.api.Api
+import org.platform.app.api.ArtistDetail
 import org.platform.app.api.MediaHome
 import org.platform.app.api.SmartList
 import org.platform.app.api.appLanguage
@@ -24,6 +25,8 @@ import org.platform.app.api.appLanguage
  * Podcasts (0.9.2, plugin podcasts): met abonnementen ook "podcasts" → Verder luisteren
  * ("podlist:continue"), Nieuw ("podlist:new") en elk abonnement ("podfeed:<id>") →
  * afleveringen ("podep:<id>", Podcasts.EP). Een aflevering begint waar je stopte (MusicService).
+ *
+ * Zoeken (19-12, VoiceSearch.kt): een artiest uit de resultaten is "artist:<key>" → zijn albums.
  */
 object MusicTree {
     const val ROOT = "root"
@@ -44,6 +47,7 @@ object MusicTree {
     }
     private const val LIB = "lib:"
     private const val ALBUM = "album:"
+    private const val ARTIST = "artist:"
     const val PODCASTS = "podcasts"
     private const val PODLIST = "podlist:"
     private const val PODFEED = "podfeed:"
@@ -51,8 +55,8 @@ object MusicTree {
     /** Hooguit zoveel albums per bibliotheek in de auto (een lange lijst leest daar niet). */
     const val MAX_ALBUMS = 500
 
-    /** Wat een id is (puur, getest in PureTest): ("lib"|"album"|"root"|"offline"|"smart"|"smartlist"|
-     * "podcasts"|"podlist"|"podfeed"|"podep"|"track", id). */
+    /** Wat een id is (puur, getest in PureTest): ("lib"|"album"|"artist"|"root"|"offline"|"smart"|
+     * "smartlist"|"podcasts"|"podlist"|"podfeed"|"podep"|"track", id). */
     fun parse(id: String): Pair<String, String> = when {
         id == ROOT -> "root" to ""
         id == OFFLINE -> "offline" to ""
@@ -64,6 +68,7 @@ object MusicTree {
         id.startsWith(Podcasts.EP) -> "podep" to id.removePrefix(Podcasts.EP)
         id.startsWith(LIB) -> "lib" to id.removePrefix(LIB)
         id.startsWith(ALBUM) -> "album" to id.removePrefix(ALBUM)
+        id.startsWith(ARTIST) -> "artist" to id.removePrefix(ARTIST)
         else -> "track" to id
     }
 
@@ -84,14 +89,19 @@ object MusicTree {
 
     fun root(): MediaItem = folder(ROOT, "Platform", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
 
-    private fun album(app: PlatformApp, a: AlbumCard): MediaItem =
+    fun artist(key: String, name: String, albums: Int): MediaItem =
+        folder(ARTIST + key, name, MediaMetadata.MEDIA_TYPE_ARTIST, albums.takeIf { it > 0 }?.toString())
+
+    fun album(app: PlatformApp, a: AlbumCard): MediaItem =
         folder(ALBUM + a.id, a.title, MediaMetadata.MEDIA_TYPE_ALBUM, a.album_artist, a.cover?.let { Uri.parse(app.api.url(it)) })
 
     private fun tracks(app: PlatformApp, d: AlbumDetail): List<MediaItem> = d.tracks.map { t ->
         track(t.node_id, t.title, t.artist ?: d.album.album_artist, d.album.title, d.album.cover?.let { Uri.parse(app.api.url(it)) })
     }
 
-    private fun smartTracks(app: PlatformApp, l: SmartList): List<MediaItem> = l.items.map { s ->
+    private fun smartTracks(app: PlatformApp, l: SmartList): List<MediaItem> = smartItems(app, l.items)
+
+    fun smartItems(app: PlatformApp, items: List<org.platform.app.api.SmartTrack>): List<MediaItem> = items.map { s ->
         track(s.track.node_id, s.track.title, s.track.artist, s.album, s.cover?.let { Uri.parse(app.api.url(it)) })
     }
 
@@ -171,6 +181,7 @@ object MusicTree {
                 }
                 out.take(MAX_ALBUMS).map { album(app, it) }
             }
+            "artist" -> app.api.get("/api/v1/media/artists/${Uri.encode(key)}", ArtistDetail.serializer()).albums.map { album(app, it) }
             "album" -> {
                 val d = runCatching { app.api.get("/api/v1/media/albums/$key", org.platform.app.api.AlbumDetail.serializer()) }
                     .getOrElse { e -> MusicOffline.album(context, key) ?: throw e }

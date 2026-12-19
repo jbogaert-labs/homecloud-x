@@ -14,7 +14,7 @@ import re
 import unicodedata
 
 # Zacht afbreekstreepje en de tekens zonder breedte (ook de BOM midden in een tekst)
-_DROP = dict.fromkeys(map(ord, "­​‌‍⁠﻿᠎"), None)
+_DROP = dict.fromkeys(map(ord, "\u00ad\u200b\u200c\u200d\u2060\ufeff\u180e"), None)
 # Stuurtekens (behalve tab en regeleinde) en losse surrogaten (die kan SQLite niet opslaan)
 _CONTROL = re.compile(r"[\x00-\x08\x0e-\x1f\x7f-\x9f\ud800-\udfff]")
 # Witruimte in twee stappen, elk lineair: eerst een reeks zonder regeleinde één spatie, dan een

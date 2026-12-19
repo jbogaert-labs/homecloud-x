@@ -22,8 +22,9 @@ import type { ClientProfile, PlayOut } from "../media/types";
 import { buildProfile } from "../player/caps";
 import { mediaSourceClass, mseSupported } from "../player/mse";
 import { closeQuietly, isAbort, playBody, responseError } from "../player/session";
+import { installMediaHook } from "../telefoon/mediaHook";
 import { GaplessRun, PREFETCH_S, type RunTrack, trackSeconds } from "./gapless";
-import { ListenTracker, reportListen } from "./listens";
+import type { ListenTracker } from "../luisteren/teller";
 import {
   appendItems,
   moveItem,
@@ -33,6 +34,9 @@ import {
   removeAt,
   replaceQueue,
 } from "./queue";
+
+// Zie player/mediasession.ts: de knoppen voor de afstandsbediening (plugin telefoon)
+installMediaHook();
 
 export type PlayerStatus = "idle" | "loading" | "playing" | "paused" | "error";
 
@@ -677,17 +681,37 @@ export class MusicPlayer {
     if (!this.run && this.fileSid && duration !== null && duration - position <= PREFETCH_S) void this.prefetch();
   };
 
-  // --- luisterbeurten (listens.ts): muziek, geen gesproken woord ---
+  // --- luisterbeurten (luisteren/teller.ts): muziek, geen gesproken woord ---
 
-  private readonly listens = new ListenTracker((nodeId, playedMs, startedAt) => {
-    // Een melding die niet aankomt, is geen ramp: geen nieuwe poging, geen fout in beeld
-    reportListen(nodeId, playedMs, startedAt).catch(() => {});
-  });
+  // De teller laadt pas bij het eerste muzieknummer (eigen chunk, niet in de muziekpagina's): de
+  // eerste fractie van een seconde telt dan niet mee, maar een nummer telt pas na 30 s of meer
+  private listens: ListenTracker | null = null;
+  private listensLoading = false;
+
+  private loadListens(): void {
+    if (this.listensLoading) return;
+    this.listensLoading = true;
+    import("../luisteren/teller").then(
+      ({ ListenTracker, reportListen }) => {
+        this.listens = new ListenTracker((nodeId, playedMs, startedAt) => {
+          // Een melding die niet aankomt, is geen ramp: geen nieuwe poging, geen fout in beeld
+          reportListen(nodeId, playedMs, startedAt).catch(() => {});
+        });
+      },
+      () => {
+        this.listensLoading = false; // bv. een nieuwe versie van de app: bij het volgende nummer opnieuw
+      },
+    );
+  }
 
   private countListen(position: number, duration: number | null, playing: boolean): void {
     const q = queue.snapshot();
     const cur = q.items[q.index];
     if (!cur || cur.spoken) return;
+    if (!this.listens) {
+      this.loadListens();
+      return;
+    }
     if (this.listenUid !== cur.uid) {
       this.listenUid = cur.uid;
       this.listens.start(cur.uid, cur.node_id, cur.duration_ms);

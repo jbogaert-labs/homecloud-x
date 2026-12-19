@@ -169,8 +169,18 @@ class Engine:
         self._server: asyncio.base_events.Server | None = None
         self._port = 0
         self._identity_mtime = 0.0
+        # Losse taken (dial, gevraagde mappen): asyncio houdt alleen een zwakke verwijzing bij,
+        # zonder deze set kan de GC een lopende taak opruimen
+        self._background: set[asyncio.Task] = set()
+        self._dialing: set[str] = set()
 
     # -- algemeen ----------------------------------------------------------------------------
+
+    def _spawn(self, coro) -> asyncio.Task:
+        task = asyncio.create_task(coro)
+        self._background.add(task)
+        task.add_done_callback(self._background.discard)
+        return task
 
     @property
     def name(self) -> str:
@@ -218,7 +228,9 @@ class Engine:
             await conn.close("platform stopt")
         for t in self.folder_tasks.values():
             t.cancel()
-        tasks = list(self.folder_tasks.values())
+        tasks = list(self.folder_tasks.values()) + list(self._background)
+        for t in self._background:
+            t.cancel()
         self.folder_tasks.clear()
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
@@ -307,7 +319,7 @@ class Engine:
                     await self._prune(cfg)
                     folder.wake_pull.set()
             if cfg.requested:
-                asyncio.create_task(self._requested(folder, cfg.requested))
+                self._spawn(self._requested(folder, cfg.requested))
 
         for dev_id, conn in list(self.conns.items()):
             dev = devices.get(dev_id)
@@ -500,11 +512,11 @@ class Engine:
         await asyncio.sleep(2)
         while True:
             for dev in list(self.devices.values()):
-                if dev.paused or self.connection(dev.id) is not None:
+                if dev.paused or dev.id in self._dialing or self.connection(dev.id) is not None:
                     continue
                 addresses = self._addresses(dev)
                 if addresses:
-                    asyncio.create_task(self._dial(dev, addresses))
+                    self._spawn(self._dial(dev, addresses))
             await asyncio.sleep(DIAL_S)
 
     def _addresses(self, dev: DeviceCfg) -> list[str]:
@@ -516,6 +528,15 @@ class Engine:
         return out
 
     async def _dial(self, dev: DeviceCfg, addresses: list[str]) -> None:
+        # Eén poging per toestel tegelijk: met veel adressen (10 s per adres) duurt een poging
+        # langer dan DIAL_S, en dan startte de volgende ronde een tweede ernaast
+        self._dialing.add(dev.id)
+        try:
+            await self._dial_addresses(dev, addresses)
+        finally:
+            self._dialing.discard(dev.id)
+
+    async def _dial_addresses(self, dev: DeviceCfg, addresses: list[str]) -> None:
         errors = []
         for address in addresses:
             if self.connection(dev.id) is not None:

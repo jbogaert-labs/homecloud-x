@@ -465,6 +465,22 @@ data class SmartTrack(
 
 @Serializable
 data class SmartList(val kind: String, val items: List<SmartTrack> = emptyList())
+
+// Muziek zoeken (19-12): GET /api/v1/media/music/search?q= (api/app/media/music_search.py), voor
+// "speel X op Platform" in Android Auto en de Assistent (music/VoiceSearch.kt)
+@Serializable
+data class MusicArtist(val key: String, val name: String, val album_count: Int = 0)
+
+@Serializable
+data class ArtistDetail(val name: String, val albums: List<AlbumCard> = emptyList())
+
+@Serializable
+data class MusicSearch(
+    val q: String = "",
+    val tracks: List<SmartTrack> = emptyList(),
+    val albums: List<AlbumCard> = emptyList(),
+    val artists: List<MusicArtist> = emptyList(),
+)
 // Podcasts (plugin podcasts, api/app/routers/podcasts.py; 0.9.2)
 
 @Serializable

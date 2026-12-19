@@ -64,6 +64,7 @@ from app.models import (
     User,
 )
 from app.security import CurrentUser
+from app.thuis.store import today as local_today
 
 router = APIRouter(prefix="/api/v1/budget", tags=["budget"])
 MAX_ACTUAL = 300 * 1024 * 1024
@@ -1037,7 +1038,7 @@ async def report(
     end: Annotated[str | None, Query(alias="to")] = None,
 ) -> dict[str, Any]:
     b = await _book(session, user, book_id)
-    e = _month(end) if end else calc.key(date.today())
+    e = _month(end) if end else calc.key(local_today())
     s = _month(start) if start else calc.add(e, -11)
     if s > e:
         s, e = e, s
@@ -1198,7 +1199,7 @@ async def list_schedules(book_id: uuid.UUID, user: Me, session: Session) -> dict
 
     return {
         "items": items,
-        "upcoming": schedules.upcoming(list(rows), date.today() + timedelta(days=14)),
+        "upcoming": schedules.upcoming(list(rows), local_today() + timedelta(days=14)),
     }
 
 

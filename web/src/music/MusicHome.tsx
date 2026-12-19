@@ -1,6 +1,6 @@
 // /muziek (fase 5, M9; Keuze 37): albums, artiesten en afspeellijsten in drie tabbladen
 // (?tab=albums|artiesten|lijsten), Luisteren (?tab=luisteren: statistieken, slimme afspeellijsten
-// en ListenBrainz, ListenPanel.tsx), en YouTube (?tab=youtube: zoeken, kijken, als mp3 bewaren). Albums en artiesten zijn per muziekbibliotheek (?bib=, de
+// en ListenBrainz, luisteren/ListenPanel.tsx), en YouTube (?tab=youtube: zoeken, kijken, als mp3 bewaren). Albums en artiesten zijn per muziekbibliotheek (?bib=, de
 // eerste als je niets kiest); afspeellijsten zijn van jou, over alle bibliotheken.
 //
 // Albums komen per pagina (60, "Meer laden"); een media.library-gebeurtenis van de bibliotheek
@@ -28,7 +28,7 @@ import { artistName, newPlaylist } from "./tracks";
 import YouTubePanel from "./YouTubePanel";
 
 // Luisteren: statistieken, slimme afspeellijsten en ListenBrainz, eigen chunk
-const ListenPanel = lazyWithAreas(() => import("./ListenPanel"), ["music"]);
+const ListenPanel = lazyWithAreas(() => import("../luisteren/ListenPanel"), ["luisteren"]);
 
 // Herkennen: plugin muziekherkenning (api/app/routers/muziekherkenning.py), eigen chunk
 const HerkennenPanel = lazyWithAreas(() => import("../muziekherkenning/HerkennenPanel"), ["muziekherkenning"]);

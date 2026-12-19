@@ -1,6 +1,7 @@
-// Luisterstatistieken, slimme afspeellijsten en ListenBrainz (18-12): de aanroepen, de typen en
-// de teller van de speler. De regels staan op de server (app/media/listens.py): een nummer van
-// minstens 30 s telt als je de helft hoorde of 4 minuten, wat het eerst komt.
+// De teller van luisterbeurten in de muziekspeler (18-12) en de melding aan de server. De regels
+// staan op de server (app/media/listens.py): een nummer van minstens 30 s telt als je de helft
+// hoorde of 4 minuten, wat het eerst komt. Statistieken, slimme afspeellijsten en ListenBrainz
+// staan in api.ts en ListenPanel.tsx. De speler (music/player.ts) laadt dit pas bij het eerste nummer.
 //
 // De teller (ListenTracker) telt de tijd dat de speler echt speelde: alleen kleine stapjes vooruit
 // van de positie (timeupdate komt een paar keer per seconde). Zoeken of terugspringen telt dus
@@ -8,7 +9,6 @@
 // een dubbele melding (een tweede tabblad, een nieuwe poging) toch maar één keer.
 
 import { api } from "../api";
-import type { AlbumCard, Track } from "../media/types";
 
 const MEDIA = "/api/v1/media";
 
@@ -17,50 +17,12 @@ export const CAP_MS = 4 * 60_000;
 /** Een sprong groter dan dit (s) tussen twee timeupdates is zoeken, geen luisteren. */
 export const STEP_MAX_S = 2;
 
-export type SmartKind = "most_played" | "forgotten" | "recent";
-export const SMART_KINDS: readonly SmartKind[] = ["most_played", "forgotten", "recent"];
-
 export interface ListenOut {
   counted: boolean;
   reason?: "short" | "duplicate" | "not_music" | null;
 }
 
-export interface SmartTrack {
-  track: Track;
-  album?: string | null;
-  cover?: string | null;
-  plays: number;
-  last_played?: string | null;
-}
-
-export interface SmartList {
-  kind: SmartKind;
-  items: SmartTrack[];
-}
-
-export interface ListenStats {
-  days: number;
-  plays: number;
-  listened_ms: number;
-  tracks: number;
-  artists: number;
-  top_tracks: SmartTrack[];
-  top_artists: { key: string; name: string; plays: number }[];
-  top_albums: { album: AlbumCard; plays: number }[];
-  per_day: { day: string; plays: number }[];
-}
-
-export interface LinkState {
-  connected: boolean;
-  username?: string | null;
-  ok: boolean;
-  error?: string | null;
-  waiting: number;
-  sent: number;
-  last_sent_at?: string | null;
-}
-
-// --- de aanroepen ---
+// --- de melding ---
 
 /** POST /media/listens */
 export function reportListen(nodeId: string, playedMs: number, listenedAt?: string): Promise<ListenOut> {
@@ -69,40 +31,6 @@ export function reportListen(nodeId: string, playedMs: number, listenedAt?: stri
     played_ms: Math.round(playedMs),
     ...(listenedAt ? { listened_at: listenedAt } : {}),
   });
-}
-
-/** DELETE /media/listens → 204 */
-export function forgetListens(): Promise<void> {
-  return api.request<void>("DELETE", `${MEDIA}/listens`);
-}
-
-/** GET /media/listens/stats?days= */
-export function getListenStats(days: number): Promise<ListenStats> {
-  return api.request<ListenStats>("GET", `${MEDIA}/listens/stats?days=${days}`);
-}
-
-/** GET /media/smart/{kind}?limit=&days= */
-export function getSmart(kind: SmartKind, opts: { limit?: number; days?: number } = {}): Promise<SmartList> {
-  const q = new URLSearchParams();
-  if (opts.limit) q.set("limit", String(opts.limit));
-  if (opts.days) q.set("days", String(opts.days));
-  const s = q.toString();
-  return api.request<SmartList>("GET", `${MEDIA}/smart/${kind}${s ? `?${s}` : ""}`);
-}
-
-/** GET /media/listenbrainz */
-export function getListenBrainz(): Promise<LinkState> {
-  return api.request<LinkState>("GET", `${MEDIA}/listenbrainz`);
-}
-
-/** PUT /media/listenbrainz {token} | 422 listenbrainz_token | 503 listenbrainz_unreachable */
-export function connectListenBrainz(token: string): Promise<LinkState> {
-  return api.request<LinkState>("PUT", `${MEDIA}/listenbrainz`, { token });
-}
-
-/** DELETE /media/listenbrainz → 204 */
-export function disconnectListenBrainz(): Promise<void> {
-  return api.request<void>("DELETE", `${MEDIA}/listenbrainz`);
 }
 
 // --- de regel en de teller (puur) ---

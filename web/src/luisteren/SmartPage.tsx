@@ -15,10 +15,10 @@ import { EmptyState } from "../ui/EmptyState";
 import { PageTitle } from "../ui/PageTitle";
 import { Skeleton } from "../ui/Spinner";
 import { parsePeriod, SmartActions, smartQueue, smartRows } from "./ListenPanel";
-import { getSmart, SMART_KINDS, type SmartKind, type SmartList } from "./listens";
-import { enqueueWithToast, TrackList, useMusicOwner, usePlayingNode } from "./parts";
-import { player } from "./player";
-import { totalMs } from "./tracks";
+import { getSmart, SMART_KINDS, type SmartKind, type SmartList } from "./api";
+import { enqueueWithToast, TrackList, useMusicOwner, usePlayingNode } from "../music/parts";
+import { player } from "../music/player";
+import { totalMs } from "../music/tracks";
 
 function Smart({ kind }: { kind: SmartKind }): JSX.Element {
   useMusicOwner();
@@ -42,7 +42,7 @@ function Smart({ kind }: { kind: SmartKind }): JSX.Element {
   useEffect(load, [load]);
   const rows = useMemo(() => (list ? smartRows(list) : []), [list]);
   const back = `${MUSIC_HOME}?tab=luisteren`;
-  const title = t(`music.listening.kinds.${kind}`);
+  const title = t(`luisteren.kinds.${kind}`);
   if (error) {
     return (
       <main className="music-page">
@@ -70,7 +70,7 @@ function Smart({ kind }: { kind: SmartKind }): JSX.Element {
           <>
             <SmartActions list={list} />
             <Link to={back} className="btn ghost">
-              {t("music.listening.title")}
+              {t("luisteren.title")}
             </Link>
           </>
         }
@@ -78,9 +78,9 @@ function Smart({ kind }: { kind: SmartKind }): JSX.Element {
         {title}
       </PageTitle>
       <p className="muted">
-        {t(`music.listening.kindText.${kind}`)} {meta.join(" · ")}
+        {t(`luisteren.kindText.${kind}`)} {meta.join(" · ")}
       </p>
-      {!list.items.length && <EmptyState icon="list" title={t(`music.listening.kindEmpty.${kind}`)} />}
+      {!list.items.length && <EmptyState icon="list" title={t(`luisteren.kindEmpty.${kind}`)} />}
       {rows.length > 0 && (
         <TrackList
           rows={rows}

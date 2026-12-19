@@ -27,6 +27,7 @@ from app.models import (
     BudgetTx,
     User,
 )
+from app.thuis.store import today as local_today
 
 MAX_BOOKS = 50
 MAX_TX = 500_000
@@ -220,7 +221,7 @@ async def create_account(
             BudgetTx(
                 book_id=b.id,
                 account_id=a.id,
-                date=day or date.today(),
+                date=day or local_today(),
                 amount=balance,
                 category_id=cat,
                 notes="Beginsaldo",
@@ -638,7 +639,7 @@ async def reconcile(
             BudgetTx(
                 book_id=b.id,
                 account_id=a.id,
-                date=date.today(),
+                date=local_today(),
                 amount=diff_,
                 payee_id=p.id if p else None,
                 notes="Correctie bij afstemmen",

@@ -26,10 +26,10 @@ import {
   SMART_KINDS,
   type SmartKind,
   type SmartList,
-} from "./listens";
-import { AlbumGrid, enqueueWithToast, TrackList, type TrackRow, usePlayingNode } from "./parts";
-import { player } from "./player";
-import { artistName, newPlaylist, toQueue } from "./tracks";
+} from "./api";
+import { AlbumGrid, enqueueWithToast, TrackList, type TrackRow, usePlayingNode } from "../music/parts";
+import { player } from "../music/player";
+import { artistName, newPlaylist, toQueue } from "../music/tracks";
 
 export const PERIODS = [7, 30, 365, 0] as const;
 export type Period = (typeof PERIODS)[number];
@@ -51,7 +51,7 @@ export function smartRows(list: SmartList, limit = list.items.length): TrackRow[
   return list.items.slice(0, limit).map((x, i) => ({
     key: `${x.track.node_id}:${i}`,
     track: x.track,
-    number: list.kind === "recent" ? String(i + 1) : t("music.listening.timesPlayed", { n: x.plays }),
+    number: list.kind === "recent" ? String(i + 1) : t("luisteren.timesPlayed", { n: x.plays }),
   }));
 }
 
@@ -77,7 +77,7 @@ export function SmartActions({ list }: { list: SmartList }): JSX.Element {
         disabled={!list.items.length}
         onClick={() => void newPlaylist(list.items.map((x) => x.track.node_id))}
       >
-        {t("music.listening.save")}
+        {t("luisteren.save")}
       </Button>
     </>
   );
@@ -105,15 +105,15 @@ function SmartBlock({ kind, days }: { kind: SmartKind; days: Period }): JSX.Elem
   return (
     <section className="music-smart" aria-labelledby={heading} data-smart={kind}>
       <div className="music-smart-head">
-        <h3 id={heading}>{t(`music.listening.kinds.${kind}`)}</h3>
+        <h3 id={heading}>{t(`luisteren.kinds.${kind}`)}</h3>
         {list && <SmartActions list={list} />}
         {list && list.items.length > PREVIEW && (
           <Link to={smartPath(kind) + (kind === "most_played" && days ? `?dagen=${days}` : "")} className="btn ghost">
-            {t("music.listening.showAll")}
+            {t("luisteren.showAll")}
           </Link>
         )}
       </div>
-      <p className="muted">{t(`music.listening.kindText.${kind}`)}</p>
+      <p className="muted">{t(`luisteren.kindText.${kind}`)}</p>
       {error && (
         <div role="alert" className="music-error">
           <p>{error}</p>
@@ -121,11 +121,11 @@ function SmartBlock({ kind, days }: { kind: SmartKind; days: Period }): JSX.Elem
         </div>
       )}
       {!list && !error && <Skeleton lines={2} />}
-      {list && !list.items.length && <p className="muted">{t(`music.listening.kindEmpty.${kind}`)}</p>}
+      {list && !list.items.length && <p className="muted">{t(`luisteren.kindEmpty.${kind}`)}</p>}
       {list && rows.length > 0 && (
         <TrackList
           rows={rows}
-          label={t(`music.listening.kinds.${kind}`)}
+          label={t(`luisteren.kinds.${kind}`)}
           playing={playing}
           onPlay={(i) => player.playItems(smartQueue(list), i)}
           menu={(i) => [
@@ -149,18 +149,18 @@ function Summary({ stats }: { stats: ListenStats }): JSX.Element {
     <>
       <p className="music-listen-summary" data-listen-summary="">
         {[
-          t("music.listening.plays", { n: stats.plays }),
-          `${t("music.listening.time")}: ${fmt.duration(Math.round(stats.listened_ms / 1000))}`,
-          t("music.listening.tracks", { n: stats.tracks }),
-          t("music.listening.artists", { n: stats.artists }),
+          t("luisteren.plays", { n: stats.plays }),
+          `${t("luisteren.time")}: ${fmt.duration(Math.round(stats.listened_ms / 1000))}`,
+          t("luisteren.tracks", { n: stats.tracks }),
+          t("luisteren.artists", { n: stats.artists }),
         ].join(" · ")}
       </p>
       {stats.top_tracks.length > 0 && (
         <section aria-labelledby="music-top-tracks">
-          <h3 id="music-top-tracks">{t("music.listening.topTracks")}</h3>
+          <h3 id="music-top-tracks">{t("luisteren.topTracks")}</h3>
           <TrackList
             rows={smartRows(top)}
-            label={t("music.listening.topTracks")}
+            label={t("luisteren.topTracks")}
             playing={playing}
             onPlay={(i) => player.playItems(smartQueue(top), i)}
             menu={(i) => [
@@ -176,12 +176,12 @@ function Summary({ stats }: { stats: ListenStats }): JSX.Element {
       )}
       {stats.top_artists.length > 0 && (
         <section aria-labelledby="music-top-artists">
-          <h3 id="music-top-artists">{t("music.listening.topArtists")}</h3>
+          <h3 id="music-top-artists">{t("luisteren.topArtists")}</h3>
           <ol className="music-top-artists">
             {stats.top_artists.map((a) => (
               <li key={a.key}>
                 <Link to={artistPath(a.key)}>{artistName(a.name)}</Link>{" "}
-                <span className="muted">{t("music.listening.timesPlayed", { n: a.plays })}</span>
+                <span className="muted">{t("luisteren.timesPlayed", { n: a.plays })}</span>
               </li>
             ))}
           </ol>
@@ -189,8 +189,8 @@ function Summary({ stats }: { stats: ListenStats }): JSX.Element {
       )}
       {stats.top_albums.length > 0 && (
         <section aria-labelledby="music-top-albums">
-          <h3 id="music-top-albums">{t("music.listening.topAlbums")}</h3>
-          <AlbumGrid albums={stats.top_albums.map((x) => x.album)} label={t("music.listening.topAlbums")} />
+          <h3 id="music-top-albums">{t("luisteren.topAlbums")}</h3>
+          <AlbumGrid albums={stats.top_albums.map((x) => x.album)} label={t("luisteren.topAlbums")} />
         </section>
       )}
     </>
@@ -214,7 +214,7 @@ function ListenBrainzBox(): JSX.Element {
   }, []);
   const fail = (e: unknown) => {
     const status = (e as { status?: unknown } | null)?.status;
-    setError(status === 403 ? t("music.listening.lb.mainOnly") : errorText(e));
+    setError(status === 403 ? t("luisteren.lb.mainOnly") : errorText(e));
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -235,7 +235,7 @@ function ListenBrainzBox(): JSX.Element {
     try {
       await disconnectListenBrainz();
       setState({ connected: false, ok: true, waiting: 0, sent: 0 });
-      toast(t("music.listening.lb.disconnected"), { kind: "ok" });
+      toast(t("luisteren.lb.disconnected"), { kind: "ok" });
     } catch (err) {
       fail(err);
     } finally {
@@ -245,29 +245,29 @@ function ListenBrainzBox(): JSX.Element {
   const linked = state?.connected === true;
   return (
     <section className="music-lb" aria-labelledby="music-lb" data-listenbrainz="">
-      <h3 id="music-lb">{t("music.listening.lb.title")}</h3>
-      <p className="muted">{t("music.listening.lb.text")}</p>
+      <h3 id="music-lb">{t("luisteren.lb.title")}</h3>
+      <p className="muted">{t("luisteren.lb.text")}</p>
       {!state && !error && <Skeleton lines={1} />}
       {linked && state && (
         <>
           <p>
-            {t("music.listening.lb.connected", { name: state.username ?? "?" })}
+            {t("luisteren.lb.connected", { name: state.username ?? "?" })}
             {" · "}
-            {t("music.listening.lb.sent", { n: state.sent })}
-            {state.waiting > 0 && ` · ${t("music.listening.lb.waiting", { n: state.waiting })}`}
-            {state.last_sent_at && ` · ${t("music.listening.lb.lastSent", { when: fmt.relative(state.last_sent_at) })}`}
+            {t("luisteren.lb.sent", { n: state.sent })}
+            {state.waiting > 0 && ` · ${t("luisteren.lb.waiting", { n: state.waiting })}`}
+            {state.last_sent_at && ` · ${t("luisteren.lb.lastSent", { when: fmt.relative(state.last_sent_at) })}`}
           </p>
           {!state.ok && (
             <p role="alert" className="field-error">
-              {t("music.listening.lb.badToken")}
+              {t("luisteren.lb.badToken")}
             </p>
           )}
-          {state.ok && state.error === "rejected" && <p className="muted">{t("music.listening.lb.rejected")}</p>}
+          {state.ok && state.error === "rejected" && <p className="muted">{t("luisteren.lb.rejected")}</p>}
         </>
       )}
       {state && (!linked || !state.ok) && (
         <form className="stack" onSubmit={(e) => void submit(e)}>
-          <Field label={t("music.listening.lb.token")} hint={t("music.listening.lb.tokenHelp")} error={error}>
+          <Field label={t("luisteren.lb.token")} hint={t("luisteren.lb.tokenHelp")} error={error}>
             {(c) => (
               <input
                 {...c}
@@ -282,7 +282,7 @@ function ListenBrainzBox(): JSX.Element {
           </Field>
           <div>
             <Button type="submit" variant="primary" busy={busy} disabled={!token.trim()}>
-              {t("music.listening.lb.connect")}
+              {t("luisteren.lb.connect")}
             </Button>
           </div>
         </form>
@@ -290,7 +290,7 @@ function ListenBrainzBox(): JSX.Element {
       {linked && (
         <p>
           <Button busy={busy} onClick={() => void unlink()}>
-            {t("music.listening.lb.disconnect")}
+            {t("luisteren.lb.disconnect")}
           </Button>
         </p>
       )}
@@ -327,15 +327,15 @@ export default function ListenPanel(): JSX.Element {
 
   const forget = async () => {
     const ok = await confirm({
-      title: t("music.listening.forget"),
-      message: t("music.listening.forgetConfirm"),
-      confirm: t("music.listening.forget"),
+      title: t("luisteren.forget"),
+      message: t("luisteren.forgetConfirm"),
+      confirm: t("luisteren.forget"),
       danger: true,
     });
     if (!ok) return;
     try {
       await forgetListens();
-      toast(t("music.listening.forgotten"), { kind: "ok" });
+      toast(t("luisteren.forgotten"), { kind: "ok" });
       setRound((r) => r + 1);
     } catch (e) {
       toast(errorText(e), { kind: "error" });
@@ -346,14 +346,14 @@ export default function ListenPanel(): JSX.Element {
     <div className="music-listen" key={round}>
       <div className="music-toolbar">
         <label>
-          <span>{t("music.listening.period")}</span>
+          <span>{t("luisteren.period")}</span>
           <select
             value={String(days)}
             onChange={(e) => setDays(e.target.value === "30" ? null : e.target.value, { replace: true })}
           >
             {PERIODS.map((p) => (
               <option key={p} value={String(p)}>
-                {t(`music.listening.periods.${p}`)}
+                {t(`luisteren.periods.${p}`)}
               </option>
             ))}
           </select>
@@ -367,11 +367,11 @@ export default function ListenPanel(): JSX.Element {
       )}
       {!stats && !error && <Skeleton lines={2} />}
       {stats && !stats.plays && (
-        <EmptyState icon="audio" title={t("music.listening.empty")}>
-          <p>{t("music.listening.emptyText")}</p>
+        <EmptyState icon="audio" title={t("luisteren.empty")}>
+          <p>{t("luisteren.emptyText")}</p>
         </EmptyState>
       )}
-      <h2 className="music-listen-title">{t("music.listening.smart")}</h2>
+      <h2 className="music-listen-title">{t("luisteren.smart")}</h2>
       {SMART_KINDS.map((k) => (
         <SmartBlock key={k} kind={k} days={days} />
       ))}
@@ -379,7 +379,7 @@ export default function ListenPanel(): JSX.Element {
       <ListenBrainzBox />
       <p>
         <Button icon="trash" onClick={() => void forget()}>
-          {t("music.listening.forget")}
+          {t("luisteren.forget")}
         </Button>
       </p>
     </div>

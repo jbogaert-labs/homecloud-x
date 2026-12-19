@@ -232,20 +232,77 @@ class MusicService : MediaLibraryService() {
                     return result
                 }
 
-                // Een item van de app heeft alleen de node-id (mediaId): het adres hier invullen
+                // Een item van de app heeft alleen de node-id (mediaId): het adres hier invullen.
+                // Een spraakopdracht ("speel X op Platform", 19-12) is een item zonder id met een
+                // zoektekst: VoiceSearch maakt daar nummers van.
                 override fun onAddMediaItems(
                     mediaSession: MediaSession,
                     controller: MediaSession.ControllerInfo,
                     mediaItems: MutableList<MediaItem>,
-                ): ListenableFuture<MutableList<MediaItem>> =
-                    Futures.immediateFuture(
-                        mediaItems.map {
-                            val uri = if (Podcasts.isEpisode(it.mediaId)) podcastUri(Podcasts.episodeId(it.mediaId)) else musicUri(it.mediaId)
-                            it.buildUpon().setUri(uri).build()
-                        }.toMutableList(),
-                    )
+                ): ListenableFuture<MutableList<MediaItem>> {
+                    if (mediaItems.none { VoiceSearch.isRequest(it) }) return Futures.immediateFuture(withUris(mediaItems))
+                    val result = SettableFuture.create<MutableList<MediaItem>>()
+                    scope.launch {
+                        val out = mutableListOf<MediaItem>()
+                        for (item in mediaItems) {
+                            if (VoiceSearch.isRequest(item)) {
+                                out += runCatching { VoiceSearch.resolve(app, this@MusicService, item) }.getOrDefault(emptyList())
+                            } else {
+                                out += item
+                            }
+                        }
+                        result.set(withUris(out))
+                    }
+                    return result
+                }
+
+                // Het zoekveld in de auto (19-12): eerst zoeken en het aantal melden, dan de lijst
+                override fun onSearch(
+                    session: MediaLibrarySession,
+                    browser: MediaSession.ControllerInfo,
+                    query: String,
+                    params: LibraryParams?,
+                ): ListenableFuture<LibraryResult<Void>> {
+                    scope.launch {
+                        val found = runCatching { VoiceSearch.search(app, query) }.getOrNull()
+                        val items = found?.let { VoiceSearch.results(app, it) }.orEmpty()
+                        searches[query] = items
+                        session.notifySearchResultChanged(browser, query, items.size, params)
+                    }
+                    return Futures.immediateFuture(LibraryResult.ofVoid(params))
+                }
+
+                override fun onGetSearchResult(
+                    session: MediaLibrarySession,
+                    browser: MediaSession.ControllerInfo,
+                    query: String,
+                    page: Int,
+                    pageSize: Int,
+                    params: LibraryParams?,
+                ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+                    val result = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+                    scope.launch {
+                        val all = searches[query]
+                            ?: runCatching { VoiceSearch.results(app, VoiceSearch.search(app, query)) }.getOrDefault(emptyList())
+                        val size = pageSize.coerceAtLeast(1)
+                        val from = (page.coerceAtLeast(0).toLong() * size).coerceAtMost(all.size.toLong()).toInt()
+                        val to = (from.toLong() + size).coerceAtMost(all.size.toLong()).toInt()
+                        result.set(LibraryResult.ofItemList(ImmutableList.copyOf(all.subList(from, to)), params))
+                    }
+                    return result
+                }
             }).build()
     }
+
+    /** De laatste zoekresultaten per zoektekst (het zoekveld in de auto vraagt ze in pagina's). */
+    private val searches = object : LinkedHashMap<String, List<MediaItem>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<MediaItem>>?) = size > 8
+    }.let { java.util.Collections.synchronizedMap(it) }
+
+    private fun withUris(items: List<MediaItem>): MutableList<MediaItem> = items.map {
+        val uri = if (Podcasts.isEpisode(it.mediaId)) podcastUri(Podcasts.episodeId(it.mediaId)) else musicUri(it.mediaId)
+        it.buildUpon().setUri(uri).build()
+    }.toMutableList()
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 

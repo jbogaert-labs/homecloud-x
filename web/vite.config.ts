@@ -24,6 +24,8 @@ interface ManifestChunk {
 
 /** VITE_SW=off bouwt een service worker die zichzelf uitschakelt (de noodknop). */
 const KILL_SWITCH = process.env.VITE_SW === "off";
+/** De lijst met assets die de service worker bij activeren ophaalt (src/pwa/sw.ts). */
+const SW_ASSETS = "sw-assets.json";
 
 /** Woordenboeken die de schil zonder netwerk nodig heeft: de basis in beide talen, de
  * offline-melding (pwa) en de Engelse foutteksten (ook photos_map.ts van fase 6: met _). */
@@ -101,7 +103,6 @@ function swPlugin(): Plugin {
           publicDir: false,
           define: {
             __PRECACHE__: JSON.stringify(precache),
-            __ASSETS__: JSON.stringify(assets),
             __BUILD__: JSON.stringify(hash),
             __KILL_SWITCH__: JSON.stringify(KILL_SWITCH),
           },
@@ -118,6 +119,9 @@ function swPlugin(): Plugin {
             },
           },
         });
+        // De namen van alle assets (voor het opruimen bij activeren) in een eigen bestand: in
+        // sw.js zelf groeide die lijst met elke lazy chunk (in 12-2026 al 7 van de 9 KB gzip)
+        writeFileSync(join(outDir, SW_ASSETS), JSON.stringify(assets));
         rmSync(join(outDir, ".vite"), { recursive: true, force: true });
       },
     },

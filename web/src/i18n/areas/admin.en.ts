@@ -15,6 +15,8 @@ const en: Translation<typeof nl> = {
     insights: "Insights",
     // Over & updates (plugin updates, 13/12)
     updates: "About & updates",
+    // Crashreporter (19/12)
+    crash: "Crash reporter",
     plugins: "Plugins",
   },
   keys: {

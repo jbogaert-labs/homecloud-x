@@ -83,6 +83,14 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   only the new lines (`offset`, `reset` when a new log started).
 - Under ClusterForge the page also lists what **not** to do (update a single node, mix versions,
   skip the dump), so the cluster can't get damaged. Same list in *Updating*.
+- **Crash reporter** (*Admin → Crash reporter*): keeps errors of the server (every `ERROR` log
+  line, unhandled errors in requests, tasks and threads) and, optionally, unhandled errors in
+  users' browsers, per node in `data_dir/crashreporter` (at most 500, repeats within a minute
+  counted). Turn it on or off, view each crash with its traceback, copy it, export everything as
+  `.txt` or `.json`, create a test crash, clear the list, and open a GitHub bug report with the
+  issue template already filled in (version, installation and, per crash, the log). Tokens,
+  passwords and secrets in URLs are removed before anything is stored. New endpoints under
+  `/api/v1/crashreporter`.
 
 ### Changed
 - Web: *Music → Listening* (statistics, smart playlists, ListenBrainz) loads only when you open

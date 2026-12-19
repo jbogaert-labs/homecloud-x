@@ -14,6 +14,8 @@ export default {
     insights: "Inzichten",
     // Over & updates (plugin updates, 13/12)
     updates: "Over & updates",
+    // Crashreporter (19/12)
+    crash: "Crashreporter",
     plugins: "Plugins",
   },
   keys: {

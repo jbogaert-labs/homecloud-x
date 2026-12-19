@@ -5,7 +5,7 @@ describe("de tabbladen van /beheer", () => {
   it("zonder office (of als de server het niet zegt) de zes van fase 3, en Zoeken en foto's (fase 6)", () => {
     for (const status of [null, { state: "off" as const }]) {
       const tabs = tabsFor(status);
-      expect(tabs.map((tab) => tab.id)).toEqual(["overview", "users", "storage", "jobs", "groups", "security", "search", "plugins"]);
+      expect(tabs.map((tab) => tab.id)).toEqual(["overview", "users", "storage", "jobs", "groups", "security", "search", "crash", "plugins"]);
       // /beheer/office is dan een onbekend tabblad: het overzicht
       expect(tabOf("office", tabs).id).toBe("overview");
     }
@@ -14,7 +14,7 @@ describe("de tabbladen van /beheer", () => {
   it("met office ingesteld (ook uitgezet of onbereikbaar) als zevende tabblad Office", () => {
     for (const state of ["starting", "ok", "down", "misconfigured"] as const) {
       const tabs = tabsFor({ state });
-      expect(tabs).toHaveLength(9);
+      expect(tabs).toHaveLength(10);
       expect(tabs[6]).toEqual({ id: "office", path: "office", label: "admin.office.tab" });
       expect(tabOf("office", tabs).id).toBe("office");
     }
@@ -38,10 +38,11 @@ describe("de tabbladen van /beheer", () => {
       "media",
       "downloads",
       "search",
+      "crash",
       "plugins",
     ]);
     const noOffice = tabsFor(null, true);
-    expect(noOffice.map((tab) => tab.id)).toEqual(["overview", "users", "storage", "jobs", "groups", "security", "media", "downloads", "search", "plugins"]);
+    expect(noOffice.map((tab) => tab.id)).toEqual(["overview", "users", "storage", "jobs", "groups", "security", "media", "downloads", "search", "crash", "plugins"]);
     expect(tabOf("media", noOffice)).toEqual({ id: "media", path: "media", label: "admin.media.tab" });
     expect(tabHref("media")).toBe("/beheer/media");
     expect(tabOf("downloaden", noOffice).id).toBe("downloads");
@@ -57,7 +58,7 @@ describe("de tabbladen van /beheer", () => {
     expect(keys[8].tab.id).toBe("search");
   });
 
-  it("Zoeken en foto's (fase 6) altijd vóór Plugins, het laatste tabblad, op /beheer/zoeken; met en zonder office en media", () => {
+  it("Zoeken en foto's (fase 6) en de Crashreporter altijd vóór Plugins, het laatste tabblad, op /beheer/zoeken; met en zonder office en media", () => {
     for (const [status, media] of [
       [null, false],
       [null, true],
@@ -65,7 +66,8 @@ describe("de tabbladen van /beheer", () => {
       [{ state: "ok" as const }, true],
     ] as const) {
       const tabs = tabsFor(status, media);
-      expect(tabs[tabs.length - 2]).toEqual({ id: "search", path: "zoeken", label: "admin.search.tab" });
+      expect(tabs[tabs.length - 3]).toEqual({ id: "search", path: "zoeken", label: "admin.search.tab" });
+      expect(tabs[tabs.length - 2]).toEqual({ id: "crash", path: "crashreporter", label: "admin.tabs.crash" });
       expect(tabs[tabs.length - 1]).toEqual({ id: "plugins", path: "plugins", label: "admin.tabs.plugins" });
       expect(tabs.filter((tab) => tab.id === "search")).toHaveLength(1);
       expect(tabOf("zoeken", tabs).id).toBe("search");
@@ -73,6 +75,6 @@ describe("de tabbladen van /beheer", () => {
     expect(tabHref("zoeken")).toBe("/beheer/zoeken");
     // Alt+9 is altijd Zoeken en foto's: het tabblad is er altijd, ook zonder Office en Media
     const alt9 = tabKeys().find((k) => k.combo === "alt+9");
-    expect(alt9?.tab).toEqual(tabsFor(null)[tabsFor(null).length - 2]);
+    expect(alt9?.tab).toEqual(tabsFor(null)[tabsFor(null).length - 3]);
   });
 });

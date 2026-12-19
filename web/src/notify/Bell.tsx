@@ -4,12 +4,17 @@
 // ("connected") laden we opnieuw.
 
 import { type JSX, useCallback, useEffect, useRef, useState } from "react";
+import { install as installCrashListener } from "../crashreporter/listen";
 import { useServerEvents } from "../events";
 import { fmt, loadAreas, t } from "../i18n";
 import { navigate } from "../router";
 import { Button, IconButton } from "../ui/Button";
 import { badge, groupOf, list, markRead, type Notice, type NoticeGroup, type Notices, noticeText, remove } from "./api";
 import "./notify.css";
+
+// Fouten uit de browser naar Beheer → Crashreporter: hier, omdat dit chunk voor elke ingelogde
+// gebruiker laadt en de eerste lading zo niet groeit (crashreporter/listen.ts)
+installCrashListener();
 
 function useNotices(): [Notices | null, () => void] {
   const [data, setData] = useState<Notices | null>(null);

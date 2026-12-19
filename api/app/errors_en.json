@@ -224,6 +224,8 @@
 "link_invalid": "This link is invalid or has expired",
 "link_not_found": "This link does not exist (anymore)",
 "link_only": "A password or label only belongs to a link",
+"listenbrainz_token": "ListenBrainz does not know this token",
+"listenbrainz_unreachable": "ListenBrainz cannot be reached right now",
 "logged_out": "You have been logged out on this device; please log in again",
 "login_locked": "Too many wrong passwords for this account. Please try again later.",
 "mac_no_data": "The list of manufacturers could not be fetched (internet?)",

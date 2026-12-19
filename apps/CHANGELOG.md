@@ -7,6 +7,11 @@ desktop: "About this app") and on `/apps`.
 
 ## Android
 
+- **0.9.1** — *Listening*: what you play in the app or in the car counts for the platform's
+  listening statistics and smart playlists (half a track or 4 minutes; seeking does not count).
+  Without a connection (offline music) the app remembers and reports them later. At the top of
+  Music, one tap plays *Most played*, *Not heard in a while* or *Recently added*; in Android Auto
+  they are in the folder *Smart playlists*.
 - **0.9.0** — *Notifications on the phone*, without the ntfy app: shares, messages and calls in
   Conversations, reminders, finished downloads, a new sign-in on your account ... arrive as
   Android notifications, in the app's language. Each type has its own Android channel (Messages,

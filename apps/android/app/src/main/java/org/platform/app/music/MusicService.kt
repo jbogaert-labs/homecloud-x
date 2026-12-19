@@ -2,6 +2,8 @@ package org.platform.app.music
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -31,6 +33,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.runBlocking
 import org.platform.app.PlatformApp
+import org.platform.app.api.ListenIn
 import org.platform.app.api.PlayIn
 import org.platform.app.api.PlayOut
 import org.platform.app.media.streamUrl
@@ -38,6 +41,9 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** Het adres in de wachtrij: platform-music://<node-id>; de echte stroom komt pas bij het spelen. */
 const val MUSIC_SCHEME = "platform-music"
+
+/** Zo vaak (ms) kijkt MusicService of het nummer dat speelt al als luisterbeurt telt. */
+const val TICK_MS = 5_000L
 
 fun musicUri(node: String): Uri = Uri.parse("$MUSIC_SCHEME://$node")
 
@@ -53,6 +59,30 @@ class MusicService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val resolved = ConcurrentHashMap<String, Pair<Uri, Long>>()
+
+    // Luisterbeurten (Listens.kt): de klok van wat echt speelde, elke TICK_MS nagekeken
+    private val counter = ListenCounter()
+    private val ticker = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            session?.player?.let { countListen(it) }
+            ticker.postDelayed(this, TICK_MS)
+        }
+    }
+
+    private fun startListen(player: Player) {
+        val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }
+        counter.start(player.currentMediaItem?.mediaId, duration, SystemClock.elapsedRealtime(), Listens.now(), player.isPlaying)
+    }
+
+    private fun countListen(player: Player) {
+        counter.duration(player.duration.takeIf { it != C.TIME_UNSET && it > 0 })
+        val played = counter.update(player.isPlaying, SystemClock.elapsedRealtime()) ?: return
+        val node = counter.nodeId?.takeIf { MusicTree.parse(it).first == "track" } ?: return
+        val item = ListenIn(node, played, counter.startedAt)
+        val app = application as PlatformApp
+        scope.launch { Listens.report(app, this@MusicService, item) }
+    }
 
     private fun resolve(app: PlatformApp, node: String): Uri {
         // Offline (0.2.36): staat het nummer helemaal op het toestel, dan van daar
@@ -93,7 +123,16 @@ class MusicService : MediaLibraryService() {
                 player.prepare()
                 player.play()
             }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) = countListen(player)
+
+            // Een ander nummer, of hetzelfde opnieuw (herhalen): eerst het vorige afronden
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                countListen(player)
+                startListen(player)
+            }
         })
+        ticker.postDelayed(tick, TICK_MS)
         // Een MediaLibrarySession (0.2.41): Android Auto bladert in de boom van MusicTree
         session = MediaLibrarySession.Builder(this, player, object : MediaLibrarySession.Callback {
                 override fun onGetLibraryRoot(
@@ -141,7 +180,9 @@ class MusicService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        ticker.removeCallbacks(tick)
         session?.run {
+            countListen(player)
             player.release()
             release()
         }

@@ -377,6 +377,32 @@ class PureTest {
         assertEquals("lib" to "abc", t.parse("lib:abc"))
         assertEquals("album" to "x-1", t.parse("album:x-1"))
         assertEquals("track" to "0000-1111", t.parse("0000-1111"))
+        assertEquals("smart" to "", t.parse("smart"))
+        assertEquals("smartlist" to "forgotten", t.parse("smart:forgotten"))
+        assertEquals("Lang niet gehoord", t.smartName("forgotten", en = false))
+        assertEquals("Recently added", t.smartName("recent", en = true))
+    }
+
+    @Test
+    fun luisterbeurten() {
+        val r = org.platform.app.music.ListenRule
+        assertEquals(100_000L, r.threshold(200_000))
+        assertEquals(r.CAP_MS, r.threshold(600_000))
+        assertEquals(null, r.threshold(20_000))
+        assertEquals(r.CAP_MS, r.threshold(null))
+
+        val c = org.platform.app.music.ListenCounter()
+        c.start("n1", 200_000, 0, "2026-12-18T10:00:00Z", playing = true)
+        assertEquals(null, c.update(true, 60_000))
+        assertEquals(null, c.update(false, 90_000)) // gepauzeerd op 90 s
+        assertEquals(null, c.update(false, 500_000)) // de pauze telt niet
+        assertEquals(null, c.update(true, 500_000))
+        assertEquals(100_000L, c.update(true, 510_000))
+        assertEquals(null, c.update(true, 600_000)) // één keer per keer afspelen
+        c.start("n1", 200_000, 600_000, "2026-12-18T10:10:00Z", playing = true) // herhaling
+        assertEquals(120_000L, c.update(true, 720_000))
+        c.start("kort", 20_000, 0, "x", playing = true)
+        assertEquals(null, c.update(true, 20_000))
     }
 
     @Test

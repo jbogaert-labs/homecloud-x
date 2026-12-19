@@ -10,25 +10,45 @@ import org.platform.app.api.AlbumDetail
 import org.platform.app.api.AlbumPage
 import org.platform.app.api.Api
 import org.platform.app.api.MediaHome
+import org.platform.app.api.SmartList
+import org.platform.app.api.appLanguage
 
 /**
  * De boom voor Android Auto en andere bladeraars (0.2.41): root → muziekbibliotheken (en
- * "Offline") → albums → nummers. Een id zegt wat het is: "lib:<id>", "album:<id>", "offline";
- * een nummer heeft gewoon zijn node-id (zoals in de wachtrij van de app).
+ * "Offline", en "Slimme lijsten") → albums → nummers. Een id zegt wat het is: "lib:<id>",
+ * "album:<id>", "offline", "smart", "smart:<kind>"; een nummer heeft gewoon zijn node-id (zoals
+ * in de wachtrij van de app). Slimme lijsten (18-12): meest gespeeld, lang niet gehoord en nieuw
+ * toegevoegd (GET /api/v1/media/smart/{kind}).
  */
 object MusicTree {
     const val ROOT = "root"
     const val OFFLINE = "offline"
+    const val SMART = "smart"
+    private const val SMART_PREFIX = "smart:"
+    val SMART_KINDS = listOf("most_played", "forgotten", "recent")
+
+    /** Hooguit zoveel nummers per slimme lijst in de auto. */
+    const val SMART_MAX = 100
+
+    /** De naam van een slimme lijst (de auto kent de strings van de app niet altijd). */
+    fun smartName(kind: String, en: Boolean = appLanguage() == "en"): String = when (kind) {
+        "most_played" -> if (en) "Most played" else "Meest gespeeld"
+        "forgotten" -> if (en) "Not heard in a while" else "Lang niet gehoord"
+        "recent" -> if (en) "Recently added" else "Nieuw toegevoegd"
+        else -> if (en) "Smart playlists" else "Slimme lijsten"
+    }
     private const val LIB = "lib:"
     private const val ALBUM = "album:"
 
     /** Hooguit zoveel albums per bibliotheek in de auto (een lange lijst leest daar niet). */
     const val MAX_ALBUMS = 500
 
-    /** Wat een id is (puur, getest in PureTest): ("lib"|"album"|"root"|"offline"|"track", id). */
+    /** Wat een id is (puur, getest in PureTest): ("lib"|"album"|"root"|"offline"|"smart"|"smartlist"|"track", id). */
     fun parse(id: String): Pair<String, String> = when {
         id == ROOT -> "root" to ""
         id == OFFLINE -> "offline" to ""
+        id == SMART -> "smart" to ""
+        id.startsWith(SMART_PREFIX) -> "smartlist" to id.removePrefix(SMART_PREFIX)
         id.startsWith(LIB) -> "lib" to id.removePrefix(LIB)
         id.startsWith(ALBUM) -> "album" to id.removePrefix(ALBUM)
         else -> "track" to id
@@ -55,22 +75,29 @@ object MusicTree {
         folder(ALBUM + a.id, a.title, MediaMetadata.MEDIA_TYPE_ALBUM, a.album_artist, a.cover?.let { Uri.parse(app.api.url(it)) })
 
     private fun tracks(app: PlatformApp, d: AlbumDetail): List<MediaItem> = d.tracks.map { t ->
+        track(t.node_id, t.title, t.artist ?: d.album.album_artist, d.album.title, d.album.cover?.let { Uri.parse(app.api.url(it)) })
+    }
+
+    private fun smartTracks(app: PlatformApp, l: SmartList): List<MediaItem> = l.items.map { s ->
+        track(s.track.node_id, s.track.title, s.track.artist, s.album, s.cover?.let { Uri.parse(app.api.url(it)) })
+    }
+
+    private fun track(node: String, title: String, artist: String?, album: String?, art: Uri?): MediaItem =
         MediaItem.Builder()
-            .setMediaId(t.node_id)
-            .setUri(musicUri(t.node_id))
+            .setMediaId(node)
+            .setUri(musicUri(node))
             .setMediaMetadata(
                 MediaMetadata.Builder()
-                    .setTitle(t.title)
-                    .setArtist(t.artist ?: d.album.album_artist)
-                    .setAlbumTitle(d.album.title)
-                    .setArtworkUri(d.album.cover?.let { Uri.parse(app.api.url(it)) })
+                    .setTitle(title)
+                    .setArtist(artist)
+                    .setAlbumTitle(album)
+                    .setArtworkUri(art)
                     .setIsBrowsable(false)
                     .setIsPlayable(true)
                     .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
                     .build(),
             )
             .build()
-    }
 
     /** De kinderen van `id`; zonder verbinding alleen wat offline staat. */
     suspend fun children(app: PlatformApp, context: Context, id: String): List<MediaItem> {
@@ -85,7 +112,13 @@ object MusicTree {
                 val libs = runCatching {
                     app.api.get("/api/v1/media/home", MediaHome.serializer()).libraries.filter { it.kind == "music" }
                 }.getOrDefault(emptyList())
-                libs.map { folder(LIB + it.id, it.name, MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS) } + offline
+                val smart = if (libs.isNotEmpty()) listOf(folder(SMART, smartName(SMART), MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)) else emptyList()
+                smart + libs.map { folder(LIB + it.id, it.name, MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS) } + offline
+            }
+            "smart" -> SMART_KINDS.map { folder(SMART_PREFIX + it, smartName(it), MediaMetadata.MEDIA_TYPE_PLAYLIST) }
+            "smartlist" -> {
+                if (key !in SMART_KINDS) return emptyList()
+                smartTracks(app, app.api.get("/api/v1/media/smart/$key?limit=$SMART_MAX", SmartList.serializer()))
             }
             "offline" -> MusicOffline.albums(context).map { album(app, it.album) }
             "lib" -> {

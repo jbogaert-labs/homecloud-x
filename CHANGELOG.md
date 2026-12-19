@@ -25,6 +25,20 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   music bar. The probe now keeps lyrics tags up to 16 kB (other tags stay at 500 characters);
   files probed before this keep their cut-off tag until they are probed again, and a cut-off tag
   is never shown.
+- **Listening statistics and smart playlists** (Music → *Listening*): the web player and the
+  Android app report a *listen* once you heard half of a track or 4 minutes (tracks of at least
+  30 s; seeking does not count), stored per user and profile (`media_listen`, migration 0067).
+  The tab shows listens, listening time and the top tracks, artists and albums for the last 7,
+  30 or 365 days or all time, and three smart playlists: *Most played*, *Not heard in a while*
+  (played at least twice, but not in the last 60 days) and *Recently added* (last 30 days).
+  Play them, queue tracks or save them as a normal playlist. Also in Android Auto (folder
+  *Smart playlists*). API: `POST/DELETE /api/v1/media/listens`,
+  `GET /api/v1/media/listens/stats?days=`, `GET /api/v1/media/smart/{most_played|forgotten|recent}`.
+- **Scrobbling to ListenBrainz** (optional, per user): link your ListenBrainz user token under
+  Music → *Listening*. The token is tested first and stored encrypted; listens of your own
+  profile made after linking are sent in the background (job `media.listenbrainz`, with
+  MusicBrainz ids from the tags when present). A refused token pauses sending until you link
+  again. `PLATFORM_LISTENBRAINZ_URL` points to a self-hosted ListenBrainz.
 
 ## [0.9.4] - 2026-12-18
 

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -79,6 +80,7 @@ import org.platform.app.PlatformApp
 import org.platform.app.R
 import org.platform.app.api.AlbumCard
 import org.platform.app.api.AlbumDetail
+import org.platform.app.api.SmartList
 import org.platform.app.api.AlbumPage
 import org.platform.app.api.Api
 import org.platform.app.api.MediaHome
@@ -304,7 +306,40 @@ fun MusicScreen(app: PlatformApp, open: (String) -> Unit) {
                     }
                 }
             }
+            SmartChips(app)
             Albums(app, chosen, open)
+        }
+    }
+}
+
+/** De slimme lijsten (18-12): een tik speelt meest gespeeld, lang niet gehoord of nieuw toegevoegd. */
+@Composable
+private fun SmartChips(app: PlatformApp) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val empty = stringResource(R.string.music_smart_empty)
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(MusicTree.SMART_KINDS) { kind ->
+            AssistChip(
+                onClick = {
+                    scope.launch {
+                        val list = runCatching {
+                            app.api.get("/api/v1/media/smart/$kind?limit=${MusicTree.SMART_MAX}", SmartList.serializer())
+                        }.getOrNull()
+                        val tracks = list?.items?.map { it.track }.orEmpty()
+                        if (tracks.isEmpty()) {
+                            android.widget.Toast.makeText(context, empty, android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            Music.play(app, context, tracks, 0, null)
+                        }
+                    }
+                },
+                label = { Text(MusicTree.smartName(kind)) },
+                leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
+            )
         }
     }
 }

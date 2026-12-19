@@ -68,6 +68,17 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   `docs/emulators.md`.
 - Plugins with a download can now consist of several archives (`Asset.parts`), as zip or
   `.tgz` (npm), each with its own sha256.
+- **Phone link plugin** (`telefoon`, experimental, Communication → Phone), like KDE Connect.
+  Link the Android app (0.10.0) and the phone's notifications appear at the bottom right of every
+  page of the web app (dismiss, reply, or use one of their buttons), and as computer notifications
+  in the desktop app (0.6.0). Control the phone from the web app: ring, its music and volume,
+  clipboard, open a link, send a file (it downloads to Downloads; also right-click → *Send to
+  your phone* in Files). Files from the phone go into the folder `Telefoon` (option *Folder for
+  files*). *Remote*: every tab of the web app, the desktop app, the TV apps (webOS, Tizen) and the
+  Android app's music are players that the phone or another tab controls (play/pause, previous,
+  next, seek, volume) and can start something from Continue watching or an album. Notifications,
+  players and commands are only kept in memory; the linked phones are in a new table, migration
+  `0069`.
 
 ## [0.9.4] - 2026-12-18
 

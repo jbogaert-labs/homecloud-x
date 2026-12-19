@@ -59,6 +59,7 @@ const PAGES: readonly Row[] = [
   ["/meldingen", "shell.nav.alerts", "meldingscentrum meldingen status storingen problemen alerts brandjes clusterforge", "plugin:meldingen"],
   ["/pushmeldingen", "search.goto.push", "pushmeldingen ntfy meldingen notificaties push notifications", "plugin:ntfy-client"],
   ["/gesprekken", "shell.nav.chat", "gesprekken chat bellen videobellen berichten talk call", "plugin:gesprekken"],
+  ["/telefoon", "shell.nav.phone", "telefoon koppelen kde connect gsm android meldingen afstandsbediening klembord bestanden phone link remote", "plugin:telefoon"],
   ["/extern", "search.goto.extern", "externe opslag nas smb sftp ftp nfs share server external storage", "plugin:extern"],
   ["/downloader", "shell.nav.downloader", "downloader downloaden pyload jdownloader links download ftp video torrent", "plugin:downloader"],
   ["/overdracht", "shell.nav.transfer", "bestandsoverdracht overdracht wetransfer gokapi versturen delen transfer", "plugin:overdracht"],

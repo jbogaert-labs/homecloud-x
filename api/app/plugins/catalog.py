@@ -1942,6 +1942,43 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Telefoon koppelen (Jonas 18-12, "zoals KDE Connect"; app/telefoon): de Android-app (0.10.0)
+    # koppelt zich met een eigen sleutel. Meldingen van de telefoon rechtsonder in de web-app, de
+    # telefoon bedienen, bestanden over de cloud en de afstandsbediening tussen tabbladen en apps.
+    # Meldingen en spelers alleen in het geheugen; uit = geen routes, geen JS, de koppelingen
+    # blijven (tabel phone_link, 0069).
+    Plugin(
+        id="telefoon",
+        category="functie",
+        menu="communicatie",
+        name="Telefoon koppelen",
+        name_en="Phone link",
+        description="Je Android-telefoon en de web-app samen, zoals KDE Connect: de meldingen "
+        "van je telefoon rechtsonder in de browser (wegklikken of antwoorden), de telefoon "
+        "bedienen (rinkelen, muziek, volume, klembord, een link openen), bestanden via de cloud "
+        "van en naar je telefoon, en je telefoon of een ander tabblad als afstandsbediening voor "
+        "albums, films en series die in een browser spelen.",
+        description_en="Your Android phone and the web app together, like KDE Connect: your "
+        "phone's notifications at the bottom right of the browser (dismiss or reply), control "
+        "the phone (ring, music, volume, clipboard, open a link), files via the cloud to and from "
+        "your phone, and your phone or another tab as a remote for albums, films and series "
+        "playing in a browser.",
+        routers=("app.routers.telefoon:router",),
+        migrations=("0069",),
+        options=(
+            Option(
+                key="folder",
+                label="Map voor bestanden",
+                label_en="Folder for files",
+                default="Telefoon",
+                help="In de hoofdmap van elke gebruiker: wat de telefoon naar de cloud stuurt en "
+                "wat je vanuit de browser naar de telefoon stuurt.",
+                help_en="In each user's home folder: what the phone sends to the cloud and what "
+                "you send from the browser to the phone.",
+            ),
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
+    ),
     # ntfy-client (Jonas 7/12): de web-app als ntfy-app. Servers toevoegen (meerdere), topics
     # volgen, berichten lezen, als gelezen markeren, wissen en sturen (docs/ntfy-client.md). Los
     # van de plugin ntfy (die stuurt meldingen van het platform naar ntfy). Eigen tabel (0045);

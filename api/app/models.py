@@ -3741,3 +3741,34 @@ class PodcastEpisode(Base):
     position_s: Mapped[int] = mapped_column(Integer, default=0)
     played: Mapped[bool] = mapped_column(Boolean, default=False)
     listened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PhoneLink(Base):
+    """Een gekoppelde telefoon (plugin telefoon, zoals KDE Connect). De Android-app meldt zich aan
+    met de login van de gebruiker en krijgt een eigen sleutel (`token_hash` = sha256 ervan; null =
+    ontkoppeld op de telefoon). Daarmee houdt de telefoon een stroom open voor opdrachten en meldt
+    hij zijn meldingen en stand. De meldingen zelf staan nooit in de database (app/telefoon)."""
+
+    __tablename__ = "phone_link"
+    __table_args__ = (
+        UniqueConstraint("user_id", "install_id", name="uq_phone_link_install"),
+        UniqueConstraint("token_hash", name="uq_phone_link_token"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    install_id: Mapped[str] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(80))
+    model: Mapped[str] = mapped_column(String(120), default="")
+    os: Mapped[str] = mapped_column(String(40), default="")
+    app_version: Mapped[str] = mapped_column(String(20), default="")
+    token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    battery: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    charging: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    network: Mapped[str] = mapped_column(String(20), default="")
+    # Meldingen van de telefoon doorsturen (de telefoon zegt of hij toegang heeft)
+    notifications: Mapped[bool] = mapped_column(Boolean, default=False)

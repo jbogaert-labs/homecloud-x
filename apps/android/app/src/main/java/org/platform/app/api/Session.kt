@@ -53,6 +53,18 @@ class Session(context: Context) {
         get() = prefs.getString("find_device", null)
         set(value) = put("find_device", value)
 
+    /**
+     * Telefoon koppelen (0.10.0): de eigen sleutel van deze telefoon (tp_...) en zijn id op het
+     * platform. Zoals bij Toestel zoeken blijft ze bij een verlopen login; uitloggen ontkoppelt.
+     */
+    var phoneToken: String?
+        get() = prefs.getString("phone_token", null)
+        set(value) = put("phone_token", value)
+
+    var phoneDevice: String?
+        get() = prefs.getString("phone_device", null)
+        set(value) = put("phone_device", value)
+
     private fun put(key: String, value: String?) {
         if (value == null) prefs.edit().remove(key).apply() else prefs.edit().putString(key, value).apply()
     }

@@ -3,7 +3,8 @@
 GET  /api/v1/updates             versie, commit, builddatum, wie bijwerkt, links, laatste status
 GET  /api/v1/updates/releases    releases van GitHub (cache 15 min; ?vernieuwen=1 haalt opnieuw)
 POST /api/v1/updates/start       zelfupdate naar een tag (alleen zonder ClusterForge)
-GET  /api/v1/updates/log         de laatste regels van de laatste zelfupdate
+GET  /api/v1/updates/log         de laatste regels van de laatste zelfupdate; met ?vanaf=<byte>
+                                 alleen wat er sindsdien bijkwam (live uitvoer tijdens een update)
 """
 
 from __future__ import annotations
@@ -68,5 +69,12 @@ async def start(body: Start, admin: AdminUser, settings: Cfg) -> dict[str, Any]:
 
 
 @router.get("/log")
-async def log(_: AdminUser, settings: Cfg) -> dict[str, Any]:
-    return {"lines": updates.log_tail(settings)}
+async def log(
+    _: AdminUser,
+    settings: Cfg,
+    vanaf: Annotated[int | None, Query(ge=0)] = None,
+) -> dict[str, Any]:
+    if vanaf is None:
+        tail = updates.log_since(settings, -1)
+        return {**tail, "lines": tail["lines"][-200:], "running": updates.running(settings)}
+    return {**updates.log_since(settings, vanaf), "running": updates.running(settings)}

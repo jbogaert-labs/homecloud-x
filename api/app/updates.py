@@ -118,16 +118,33 @@ def pending(settings: Settings) -> bool:
     return (updates_dir(settings) / "aanvraag.json").exists()
 
 
-def log_tail(settings: Settings, lines: int = 200) -> list[str]:
+def log_since(settings: Settings, offset: int = 0) -> dict[str, Any]:
+    """Voor de live uitvoer: wat er sinds byte `offset` in `laatste.log` kwam (hooguit 64 kB per
+    keer, alleen hele regels). Is het bestand korter dan `offset` (een nieuwe update begon een
+    nieuw logboek), dan begint het opnieuw: `reset` is dan waar en `lines` is het hele begin."""
+    path = updates_dir(settings) / "laatste.log"
     try:
-        with (updates_dir(settings) / "laatste.log").open("rb") as f:
+        with path.open("rb") as f:
             f.seek(0, os.SEEK_END)
             size = f.tell()
-            f.seek(max(0, size - 64_000))
-            text = f.read().decode("utf-8", "replace")
+            reset = offset < 0 or offset > size
+            start = 0 if reset else offset
+            if reset and size > 64_000:
+                start = size - 64_000
+            f.seek(start)
+            chunk = f.read(64_000)
     except OSError:
-        return []
-    return text.splitlines()[-lines:]
+        return {"lines": [], "offset": 0, "size": 0, "reset": offset != 0}
+    # Een halve regel aan het eind blijft liggen tot de rest er is
+    cut = chunk.rfind(b"\n") + 1
+    if cut == 0 and len(chunk) == 64_000:
+        cut = len(chunk)  # een regel langer dan 64 kB: toch tonen
+    body = chunk[:cut]
+    text = body.decode("utf-8", "replace")
+    lines = text.splitlines()
+    if reset and start > 0 and lines:
+        lines = lines[1:]  # de eerste regel is waarschijnlijk afgesneden
+    return {"lines": lines, "offset": start + len(body), "size": size, "reset": reset}
 
 
 def running(settings: Settings) -> bool:

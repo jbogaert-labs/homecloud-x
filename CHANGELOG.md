@@ -76,6 +76,13 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   becomes that service's own player in the page (stored per user, no migration). New endpoints
   under `/api/v1/streaming`; plugins can add frame origins with `frame_extra`. See
   `docs/streaming.md`.
+- *Admin → About & updates* shows **New since X (up to Y)**: the release notes of every version
+  between yours and the newest, oldest first, with the update button below.
+- The update log is **live** during a self-update: it opens by itself and shows every 2 seconds
+  what was added, also while the platform restarts. `GET /api/v1/updates/log?vanaf=<byte>` returns
+  only the new lines (`offset`, `reset` when a new log started).
+- Under ClusterForge the page also lists what **not** to do (update a single node, mix versions,
+  skip the dump), so the cluster can't get damaged. Same list in *Updating*.
 
 ### Changed
 - Web: *Music → Listening* (statistics, smart playlists, ListenBrainz) loads only when you open

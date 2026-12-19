@@ -18,7 +18,9 @@ Open the release under *Admin → About & updates* and press **Update to vX.Y.Z*
 3. a health check runs;
 4. if anything fails, the previous version and the backup are restored automatically.
 
-The page shows each step and the log. The work is done by a small service on the host
+At the top, *New since …* lists the release notes of every version between yours and the newest,
+oldest first, with the button below. During the update the page shows each step and the log
+**live** (every 2 seconds whatever was added, also while the platform restarts). The work is done by a small service on the host
 (`platform-zelfupdate.path`) that only accepts a version tag; the code always comes from the git
 source of your server.
 
@@ -46,6 +48,14 @@ The page lists the exact steps with the newest tag filled in:
 3. *Commando's → Platform bijwerken* and *Platform terug*: the tag in the script address → *Bewaren*.
 4. *Commando's → Platform bijwerken → Uitvoeren…* on all nodes. If it says `NOG NIET KLAAR`, run it again.
 5. Reload the page with Ctrl+Shift+R.
+
+Don't do this, or you can damage the cluster:
+
+- don't update a single node (no `install.sh`, `zelfupdate.sh`, `git pull` or
+  `docker compose pull` on a node itself);
+- don't run nodes with different versions together: a new version can update the database
+  (migrations), and an old node then writes data in a shape that no longer fits;
+- don't skip the dump: without a dump there is no way back if a migration goes wrong.
 
 Back to the previous version: *Commando's → Platform terug* on the whole cluster. ClusterForge
 updates itself with its own self-update.

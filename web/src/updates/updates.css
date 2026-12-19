@@ -18,3 +18,8 @@
 .updates-steps { padding-left: 1.4rem; }
 .updates-steps li { margin: 0.25rem 0; }
 .updates-managed h3 { font-size: 1em; margin: 0.75rem 0 0.25rem; }
+.updates-livelog h3 { font-size: 1em; margin: 0.75rem 0 0.25rem; display: flex; gap: 0.5rem; align-items: center; }
+.updates-live::before { content: ""; display: inline-block; width: 0.5em; height: 0.5em; border-radius: 50%; background: currentColor; margin-right: 0.3em; animation: updates-pulse 1.2s ease-in-out infinite; }
+@keyframes updates-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .updates-live::before { animation: none; } }
+.updates-notes h3 { font-size: 1em; margin: 0.75rem 0 0.25rem; }

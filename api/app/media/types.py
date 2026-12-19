@@ -929,6 +929,9 @@ class Track(BaseModel):
     disc: int | None = None
     track: int | None = None
     duration_ms: int | None = None
+    # ReplayGain in dB (19-12, "volume gelijktrekken" in de speler); None zonder tag
+    gain_db: float | None = None
+    album_gain_db: float | None = None
 
 
 class AlbumInfo(AlbumCard):

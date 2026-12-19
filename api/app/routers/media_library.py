@@ -9,7 +9,8 @@ PATCH  /api/v1/media/libraries/{id}            LibraryPatch → 200 Library
 DELETE /api/v1/media/libraries/{id}            → 204 (de bestanden blijven)
 POST   /api/v1/media/libraries/{id}/scan       → 202
 GET    /api/v1/media/home                      → MediaHome
-GET    /api/v1/media/libraries/{id}/items      ?type=&sort=&cursor=&limit=60 → CardPage
+GET    /api/v1/media/libraries/{id}/items      ?type=&sort=&cursor=&limit=60&q=&genre=&person=
+                                               &watched=&decade= → CardPage
 GET    /api/v1/media/items/{node_id}           → Item
 GET    /api/v1/media/items/{node_id}/collection → Collection | null (fase 11)
 GET    /api/v1/media/shows/{show_id}           → ShowDetail
@@ -27,6 +28,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from app.config import Settings, get_settings
 from app.db import Session
 from app.media import (
+    discover,
     importer,  # noqa: F401 - registreert media.import (rij import)
     lookup,
     progress,
@@ -168,16 +170,28 @@ async def library_items(
     session: Session,
     settings: Config,
     type: Literal["movie", "show", "video"] | None = None,
-    sort: Literal["title", "added", "year"] = "title",
+    sort: Literal["title", "added", "year", "rating", "random"] = "title",
     cursor: Annotated[str | None, Query(max_length=500)] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = ITEMS_PAGE,
     q: Annotated[str | None, Query(max_length=100)] = None,
+    genre: Annotated[str | None, Query(max_length=60)] = None,
+    person: Annotated[str | None, Query(max_length=120)] = None,
+    watched: Literal["unwatched", "watched", "progress"] | None = None,
+    decade: Annotated[int | None, Query(ge=1800, le=2200, multiple_of=10)] = None,
 ):
+    """De lijst, met de filters van Plex (genre, persoon, gezien, decennium; app/media/
+    discover.py) en sorteren op score of willekeurig."""
     runtime.require(request)
     found = await media_library.get_seen(session, user, library_id)
     reader = media_items.Reader(session, settings, user)
     text = (q or "").strip() or None
-    return await media_items.page(reader, found.library, type, sort, cursor, limit, text)
+    filters = discover.Filters(
+        genre=(genre or "").strip() or None,
+        person=(person or "").strip() or None,
+        watched=watched,
+        decade=decade,
+    )
+    return await media_items.page(reader, found.library, type, sort, cursor, limit, text, filters)
 
 
 @router.get("/items/{node_id}", response_model=Item)

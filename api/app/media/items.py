@@ -312,7 +312,7 @@ def encode_cursor(values: list[Any]) -> str:
 
 
 def decode_cursor(cursor: str, kinds: str) -> list[Any]:
-    """kinds per waarde: s (tekst), i (getal), d (tijd) en u (uuid)."""
+    """kinds per waarde: s (tekst), i (getal), f (kommagetal), d (tijd) en u (uuid)."""
     try:
         raw = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4))
         values = json.loads(raw)
@@ -324,6 +324,8 @@ def decode_cursor(cursor: str, kinds: str) -> list[Any]:
                 out.append(value)
             elif kind == "i" and isinstance(value, int) and not isinstance(value, bool):
                 out.append(value)
+            elif kind == "f" and isinstance(value, int | float) and not isinstance(value, bool):
+                out.append(float(value))
             elif kind == "d" and isinstance(value, str):
                 out.append(dt.datetime.fromisoformat(value))
             elif kind == "u" and isinstance(value, str):
@@ -626,6 +628,13 @@ def default_type(kind: str) -> str:
     )
 
 
+def _rating_join(query: Any, kind: str, ids: Any) -> Any:
+    """De score uit media_facts erbij (sorteren op score, zoals Plex); zonder score achteraan."""
+    return query.outerjoin(
+        MediaFacts, and_(MediaFacts.kind == kind, MediaFacts.tmdb_id == ids["tmdb"].as_string())
+    )
+
+
 async def page(
     reader: Reader,
     library: MediaLibrary,
@@ -634,16 +643,30 @@ async def page(
     cursor: str | None,
     limit: int,
     q: str | None = None,
+    filters: Any = None,
 ) -> CardPage:
     """Eén pagina van de lijst van een bibliotheek, met een cursor (keyset): zonder extra's en
     zonder wat in de prullenbak ligt. `q`: alleen titels die dat stuk tekst bevatten (zoeken in
-    de bibliotheek, hoofdletters maken niet uit)."""
+    de bibliotheek, hoofdletters maken niet uit). `filters`: discover.Filters (genre, persoon,
+    gezien, decennium). sort random: een willekeurige pagina, zonder volgende."""
+    from app.media import discover
+
     wanted = type or default_type(library.kind)
     if wanted == "show":
-        return await _show_page(reader, library, sort, cursor, limit, q)
+        return await _show_page(reader, library, sort, cursor, limit, q, filters)
     kinds = LISTED.get(wanted, (wanted,))
     year_key = literal(0) - func.coalesce(MediaItem.year, 0)  # zonder jaar achteraan
-    if sort == "added":
+    # Alleen bij sorteren op score de join met media_facts (de rest blijft één index-scan)
+    rating_key = (
+        literal(0.0) - func.coalesce(MediaFacts.rating, -1.0) if sort == "rating" else literal(0.0)
+    )
+    if sort == "rating":
+        columns = [(rating_key, False), (MediaItem.sort_title, False), (MediaItem.node_id, False)]
+        types = "fsu"
+    elif sort == "random":
+        columns = []
+        types = ""
+    elif sort == "added":
         columns = [(MediaItem.added_at, True), (MediaItem.node_id, True)]
         types = "du"
     elif sort == "year":
@@ -652,24 +675,34 @@ async def page(
     else:
         columns = [(MediaItem.sort_title, False), (MediaItem.node_id, False)]
         types = "su"
-    query = select(MediaItem).where(
+    query = select(MediaItem, rating_key).where(
         MediaItem.library_id == library.id,
         MediaItem.present.is_(True),
         MediaItem.kind.in_(kinds),
     )
+    if sort == "rating":
+        query = _rating_join(query, "movie", MediaItem.ids)
     if q:
         query = query.where(MediaItem.title.ilike(title_pattern(q), escape="\\"))
-    if cursor:
-        query = query.where(after(columns, decode_cursor(cursor, types)))
-    query = query.order_by(*(c.desc() if d else c.asc() for c, d in columns)).limit(limit + 1)
-    rows = list((await reader.session.scalars(query)).all())
-    more = len(rows) > limit
+    if filters is not None and filters.any():
+        query = await discover.filter_items(query, reader.session, reader, filters)
+    if sort == "random":
+        query = query.order_by(func.random()).limit(limit)
+    else:
+        if cursor:
+            query = query.where(after(columns, decode_cursor(cursor, types)))
+        query = query.order_by(*(c.desc() if d else c.asc() for c, d in columns)).limit(limit + 1)
+    result = (await reader.session.execute(query)).all()
+    rows = [r[0] for r in result]
+    more = sort != "random" and len(rows) > limit
     rows = rows[:limit]
     next_cursor = None
     if more and rows:
         last = rows[-1]
-        if sort == "added":
-            values: list[Any] = [last.added_at.isoformat(), str(last.node_id)]
+        if sort == "rating":
+            values: list[Any] = [float(result[limit - 1][1]), last.sort_title, str(last.node_id)]
+        elif sort == "added":
+            values = [last.added_at.isoformat(), str(last.node_id)]
         elif sort == "year":
             values = [-(last.year or 0), last.sort_title, str(last.node_id)]
         else:
@@ -692,7 +725,10 @@ async def _show_page(
     cursor: str | None,
     limit: int,
     q: str | None = None,
+    filters: Any = None,
 ) -> CardPage:
+    from app.media import discover
+
     latest = (
         select(MediaItem.show_id.label("show_id"), func.max(MediaItem.added_at).label("added"))
         .where(MediaItem.library_id == library.id, MediaItem.present.is_(True))
@@ -701,7 +737,16 @@ async def _show_page(
         .subquery()
     )
     year_key = literal(0) - func.coalesce(MediaShow.year, 0)
-    if sort == "added":
+    rating_key = (
+        literal(0.0) - func.coalesce(MediaFacts.rating, -1.0) if sort == "rating" else literal(0.0)
+    )
+    if sort == "rating":
+        columns = [(rating_key, False), (MediaShow.sort_title, False), (MediaShow.id, False)]
+        types = "fsu"
+    elif sort == "random":
+        columns = []
+        types = ""
+    elif sort == "added":
         columns = [(latest.c.added, True), (MediaShow.id, True)]
         types = "du"
     elif sort == "year":
@@ -711,29 +756,38 @@ async def _show_page(
         columns = [(MediaShow.sort_title, False), (MediaShow.id, False)]
         types = "su"
     query = (
-        select(MediaShow, latest.c.added)
+        select(MediaShow, latest.c.added, rating_key)
         .join(latest, latest.c.show_id == MediaShow.id)
         .where(MediaShow.library_id == library.id)
     )
+    if sort == "rating":
+        query = _rating_join(query, "tv", MediaShow.ids)
     if q:
         query = query.where(MediaShow.title.ilike(title_pattern(q), escape="\\"))
-    if cursor:
-        query = query.where(after(columns, decode_cursor(cursor, types)))
-    query = query.order_by(*(c.desc() if d else c.asc() for c, d in columns)).limit(limit + 1)
+    if filters is not None and filters.any():
+        query = await discover.filter_shows(query, reader.session, reader, filters)
+    if sort == "random":
+        query = query.order_by(func.random()).limit(limit)
+    else:
+        if cursor:
+            query = query.where(after(columns, decode_cursor(cursor, types)))
+        query = query.order_by(*(c.desc() if d else c.asc() for c, d in columns)).limit(limit + 1)
     rows = list((await reader.session.execute(query)).all())
-    more = len(rows) > limit
+    more = sort != "random" and len(rows) > limit
     rows = rows[:limit]
     next_cursor = None
     if more and rows:
-        last, added = rows[-1]
-        if sort == "added":
-            values: list[Any] = [_iso(added), str(last.id)]
+        last, added, rating = rows[-1]
+        if sort == "rating":
+            values: list[Any] = [float(rating), last.sort_title, str(last.id)]
+        elif sort == "added":
+            values = [_iso(added), str(last.id)]
         elif sort == "year":
             values = [-(last.year or 0), last.sort_title, str(last.id)]
         else:
             values = [last.sort_title, str(last.id)]
         next_cursor = encode_cursor(values)
-    shows = await reader.visible_shows([s for s, _ in rows])
+    shows = await reader.visible_shows([s for s, _, _ in rows])
     return CardPage(items=await reader.show_cards(shows), next=next_cursor)
 
 

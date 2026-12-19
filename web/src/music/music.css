@@ -581,3 +581,16 @@ button.youtube-channel:focus-visible {
 .music-top-artists li {
   margin-block: 0.25rem;
 }
+
+/* Sterren (19-12, zoals Plexamp) */
+.music-stars {
+  letter-spacing: 0.05em;
+  color: var(--accent, var(--fg));
+}
+
+.music-track-stars {
+  flex: none;
+  color: var(--accent, var(--muted));
+  font-size: var(--text-s);
+  letter-spacing: 0.05em;
+}

@@ -10,6 +10,43 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Added
+- **Media like Plex**: what Plex has for movies and series and Media still lacked.
+  - **Filters** in a movie or series library: genre, person (director, creator or actor),
+    watched / in progress / unwatched and decade, plus sorting by **rating** and **random**.
+    Genres and names on a movie or series page are links to the filtered library.
+  - **Score, genres, director/creators and cast** on the movie, episode and series page, and a
+    **More like this** row (same genres, director or actors, in your own libraries). Stored per
+    TMDB title in `media_facts` (migration 0070) by the existing TMDB round; titles fetched
+    before this get the new fields in the next rounds.
+  - **Watchlist** (*On my list*) for movies, videos and series, per profile, with a row on the
+    media start page. A movie drops off once you watched it, a series once you watched every
+    episode.
+  - **Mark watched / unwatched** on the movie page, per episode, per season and for a whole
+    series, and **Random episode** on the series page.
+  - Start page rows **Top rated** (what you have not seen yet) and **Because you watched …**.
+  - **History** (`/media/geschiedenis`): everything you finished, newest first, with a **year in
+    review** (movies, episodes, hours, your genres and series, busiest month).
+  - **Surprise me** (own idea): a random unwatched movie, optionally of one genre and short
+    enough to be over by a time you pick (bedtime).
+  - New endpoints under `/api/v1/media`: `home/more`, `items/{id}/about`, `shows/{id}/about`,
+    `libraries/{id}/genres`, `watchlist`, `surprise`, `history`, `history/stats`; the items list
+    takes `genre`, `person`, `watched`, `decade` and `sort=rating|random`.
+- **Music like Plexamp**:
+  - **Star ratings** (1–5) for tracks, albums and artists, per user and profile
+    (`media_rating`, migration 0070), shown in the track list and on album and artist pages.
+  - **Radio**: an endless-feeling mixed queue from an artist (*Artist radio*), from one track,
+    from the whole library or from your favourites (4–5 stars). Similar artists by shared genres,
+    never more than two tracks of the same artist in a row, 1-star tracks left out.
+  - **Normalise volume** with ReplayGain / R128 tags (track gain, album gain within one album)
+    and a **crossfade** of 2–10 seconds between tracks of different albums (*Sound* menu in the
+    music bar).
+  - New endpoints: `PUT /api/v1/media/ratings/{kind}/{target}`, `POST /api/v1/media/ratings/lookup`,
+    `GET /api/v1/media/radio?mode=artist|track|library|favorites&seed=`.
+- **Android / Android TV app 0.11.0**: a movie page (play or resume, score, genres, people,
+  *On my list*, mark watched, *More like this*), library filters (watched, genre, decade, a
+  person from a tap) and sorting by rating or random, *Random episode*, *On my list* and
+  watched buttons per season and series, the new start page rows and *Surprise me*, and
+  *Library radio*, *My favourites* and *Artist radio* in Music.
 - **"Play X on Platform"** in Android Auto and with the Google Assistant: voice search plays a
   matching track, album or artist from your music libraries ("play music" without a name plays
   *Most played*). Android Auto also gets a search field. New endpoint

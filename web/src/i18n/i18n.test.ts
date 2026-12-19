@@ -89,6 +89,7 @@ const AREAS: Area[] = [
   "muziekmappen",
   "songteksten",
   "luisteren",
+  "musicplus",
   "muziekherkenning",
   "vaultx",
   "overdracht",

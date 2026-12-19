@@ -8,9 +8,14 @@ import { permissionOf } from "../sharing";
 import type { IconName } from "../ui/Icon";
 import type { AnalysisState, AnalysisStep, Card, ExtraKind, Library, LibraryKind, MediaHome, ScanState, StreamBrief } from "./types";
 
-/** De sorteringen van GET /libraries/{id}/items (sort=). */
-export type Sort = "title" | "added" | "year";
-export const SORTS: readonly Sort[] = ["title", "added", "year"];
+/** De sorteringen van GET /libraries/{id}/items (sort=); score en willekeurig zoals Plex. */
+export type Sort = "title" | "added" | "year" | "rating" | "random";
+export const SORTS: readonly Sort[] = ["title", "added", "year", "rating", "random"];
+
+/** De sorteringen die bij een bibliotheek horen: op score alleen bij films en series (TMDB). */
+export function sortsFor(kind: LibraryKind): readonly Sort[] {
+  return kind === "movies" || kind === "shows" ? SORTS : SORTS.filter((s) => s !== "rating");
+}
 
 /** De soorten in een lijst (type=); een bibliotheek muziek kent ze niet (dat is M9). */
 export type ListType = "movie" | "show" | "video";

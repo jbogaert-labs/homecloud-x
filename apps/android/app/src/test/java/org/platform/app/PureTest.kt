@@ -825,4 +825,29 @@ class PureTest {
         assertEquals("ac dc", vs.norm("AC/DC"))
         assertEquals("artist" to "queen", org.platform.app.music.MusicTree.parse("artist:queen"))
     }
+
+    @Test
+    fun discoverLikePlex() {
+        val d = org.platform.app.media.Discover
+        val f = org.platform.app.media.Discover.Filters(genre = "Sci-Fi & Fantasy", person = "Ana de Armas", watched = "unwatched", decade = 1990)
+        assertEquals(
+            "&cursor=abc&q=dune&sort=rating&genre=Sci-Fi+%26+Fantasy&person=Ana+de+Armas&watched=unwatched&decade=1990",
+            d.libraryQuery("abc", "dune", "rating", f),
+        )
+        assertEquals("", d.libraryQuery("", "", "title", org.platform.app.media.Discover.Filters()))
+        assertFalse(org.platform.app.media.Discover.Filters().any)
+        assertTrue(org.platform.app.media.Discover.Filters(decade = 2000).any)
+        assertEquals(listOf(2020, 2010), d.decades(2026).take(2))
+        assertEquals(1920, d.decades(2026).last())
+        val seen = Card(node_id = "a", title = "1", kind = "episode", watched = true)
+        val fresh = Card(node_id = "b", title = "2", kind = "episode")
+        val gone = Card(node_id = null, title = "3", kind = "episode")
+        assertEquals("b", d.randomEpisode(listOf(ShowSeason(1, listOf(seen, fresh, gone))))?.node_id)
+        assertEquals("a", d.randomEpisode(listOf(ShowSeason(1, listOf(seen, gone))))?.node_id)
+        assertNull(d.randomEpisode(listOf(ShowSeason(1, listOf(gone)))))
+        assertEquals("media/item/m", d.open(Card(node_id = "m", title = "F", kind = "movie")))
+        assertEquals("play/v", d.open(Card(node_id = "v", title = "V", kind = "video")))
+        assertEquals("1:42:00", d.clock(6_120_000))
+        assertEquals("4:05", d.clock(245_000))
+    }
 }

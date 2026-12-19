@@ -295,8 +295,25 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
                     onLoggedOut = onLoggedOut,
                 )
             }
-            composable("media/library/{id}") { e ->
-                LibraryScreen(app, e.arguments?.getString("id").orEmpty(), open = { nav.navigate(it) })
+            // Filters uit een tik op een genre of persoon (0.11.0): ?genre= en ?person=
+            composable(
+                "media/library/{id}?genre={genre}&person={person}",
+                arguments = listOf(
+                    androidx.navigation.navArgument("genre") { defaultValue = "" },
+                    androidx.navigation.navArgument("person") { defaultValue = "" },
+                ),
+            ) { e ->
+                LibraryScreen(
+                    app,
+                    e.arguments?.getString("id").orEmpty(),
+                    open = { nav.navigate(it) },
+                    genre = e.arguments?.getString("genre").orEmpty(),
+                    person = e.arguments?.getString("person").orEmpty(),
+                )
+            }
+            // Een film (0.11.0): over, op mijn lijst, meer zoals dit
+            composable("media/item/{id}") { e ->
+                org.platform.app.media.ItemScreen(app, e.arguments?.getString("id").orEmpty(), open = { nav.navigate(it) })
             }
             composable("media/show/{id}") { e ->
                 ShowScreen(app, e.arguments?.getString("id").orEmpty(), open = { nav.navigate(it) })

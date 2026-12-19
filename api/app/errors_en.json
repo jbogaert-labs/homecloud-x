@@ -259,6 +259,7 @@
 "media_transcode_failed": "Converting this video failed",
 "media_unavailable": "This file cannot be played",
 "media_unsupported": "This file cannot be played on this device",
+"media_watchlist_full": "Your watchlist holds at most {max} titles",
 "media_worker_down": "The media worker cannot be reached right now",
 "memories_bad_hide": "This cannot be hidden from your memories",
 "message_not_found": "Message not found",

@@ -319,6 +319,15 @@ fun MusicScreen(app: PlatformApp, open: (String) -> Unit) {
     }
 }
 
+/** Radio (0.11.0, GET /api/v1/media/radio): een gemixte wachtrij die meteen speelt. */
+suspend fun playRadio(app: PlatformApp, context: android.content.Context, mode: String, seed: String?, empty: String) {
+    val q = "mode=$mode" + (seed?.let { "&seed=${Api.q(it)}" } ?: "")
+    val tracks = runCatching { app.api.get("/api/v1/media/radio?$q", org.platform.app.api.Radio.serializer()) }
+        .getOrNull()?.items?.map { it.track }.orEmpty()
+    if (tracks.isEmpty()) android.widget.Toast.makeText(context, empty, android.widget.Toast.LENGTH_SHORT).show()
+    else Music.play(app, context, tracks, 0, null)
+}
+
 /** De slimme lijsten (18-12): een tik speelt meest gespeeld, lang niet gehoord of nieuw toegevoegd. */
 @Composable
 private fun SmartChips(app: PlatformApp) {
@@ -345,6 +354,14 @@ private fun SmartChips(app: PlatformApp) {
                     }
                 },
                 label = { Text(MusicTree.smartName(kind)) },
+                leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
+            )
+        }
+        // Radio zoals Plexamp (0.11.0): de hele bibliotheek, of je favorieten (sterren)
+        items(listOf("library", "favorites")) { mode ->
+            AssistChip(
+                onClick = { scope.launch { playRadio(app, context, mode, null, empty) } },
+                label = { Text(stringResource(if (mode == "library") R.string.music_radio_library else R.string.music_radio_favorites)) },
                 leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
             )
         }
@@ -474,6 +491,13 @@ fun AlbumScreen(app: PlatformApp, id: String) {
                             }
                             OutlinedButton(onClick = { Music.play(app, context, d.tracks, (d.tracks.indices).random(), d.album, shuffle = true) }, enabled = d.tracks.isNotEmpty()) {
                                 Icon(Icons.Filled.Shuffle, contentDescription = stringResource(R.string.music_shuffle))
+                            }
+                            // Artiestradio (0.11.0): deze artiest en wie erop lijkt
+                            if (d.album.album_artist.isNotBlank()) {
+                                val empty = stringResource(R.string.music_smart_empty)
+                                OutlinedButton(onClick = { scope.launch { playRadio(app, context, "artist", d.album.album_artist, empty) } }) {
+                                    Text(stringResource(R.string.music_radio_artist))
+                                }
                             }
                         }
                         // Aan de wachtrij (0.2.28): hierna of achteraan

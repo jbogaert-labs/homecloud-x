@@ -31,6 +31,7 @@ import { useColumns, useRovingFocus, useVirtualRows } from "../ui/virtual";
 import { player } from "./player";
 import { type QueueInput, queue } from "./queue";
 import { addTracksTo, albumSub, newPlaylist, validName } from "./tracks";
+import { LoadTrackRatings, plusSlot, RowStars } from "./plus";
 import "./music.css";
 
 /** De rij en de speler horen bij de ingelogde gebruiker (een rij uit sessionStorage van een
@@ -371,6 +372,8 @@ export function TrackList({
   const body = useRef<HTMLDivElement>(null);
   const [focus, setFocus] = useState(0);
   const current = Math.min(focus, Math.max(0, rows.length - 1));
+  // Sterren (19-12): één vraag voor de hele lijst (src/musicplus, lazy)
+  const ids = rows.map((r) => r.track.node_id).join(",");
   const virtual = useVirtualRows({
     count: rows.length,
     rowHeight: TRACK_ROW_H,
@@ -433,12 +436,13 @@ export function TrackList({
             {tr.artist && <span className="music-track-artist muted">{tr.artist}</span>}
           </span>
           <span className="music-track-time muted">
+            <RowStars nodeId={tr.node_id} />
             {tr.duration_ms ? fmt.duration(Math.round(tr.duration_ms / 1000)) : ""}
           </span>
         </button>
         <RowMenu
           label={t("music.actions.more", { title: tr.title })}
-          items={() => menu(i)}
+          items={() => [...menu(i), ...(plusSlot.trackMenu?.(tr.node_id) ?? [])]}
           tabbable={i === current}
           onFocus={() => setFocus(i)}
         />
@@ -453,6 +457,7 @@ export function TrackList({
       <div ref={body} className="music-tracks-body" style={{ height: virtual.totalHeight }}>
         {out}
       </div>
+      <LoadTrackRatings ids={ids} />
     </div>
   );
 }

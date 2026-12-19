@@ -1197,6 +1197,12 @@ class MediaFacts(Base):
     collection_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     collection_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     age: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Migratie 0070 (zoals Plex: filters, sorteren op score, "Meer zoals dit"): de genres, de
+    # score van TMDB (0-10, NULL bij te weinig stemmen) en [{name, job}] van regie, makers en
+    # acteurs. genres NULL: van voor 0070, komt bij de volgende ronde opnieuw aan de beurt.
+    genres: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    rating: Mapped[float | None] = mapped_column(Float, nullable=True)
+    people: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -1295,6 +1301,42 @@ class PlaybackState(Base):
     play_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # De laatste overgang naar gezien of end
     watched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class MediaWatchlist(Base):
+    """Op mijn lijst (migratie 0070, zoals de Watchlist van Plex): films, video's en series
+    die iemand nog wil zien, per gebruiker en profiel. target: de node van een film of video
+    (kind item) of het id van een serie (kind show); zonder FK, want het zijn twee tabellen:
+    wat weg is, valt bij het lezen weg (app/media/discover.py)."""
+
+    __tablename__ = "media_watchlist"
+    __table_args__ = (Index("ix_media_watchlist_user", "user_id", "profile", "added_at"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    profile: Mapped[str] = mapped_column(String(36), primary_key=True, default="")
+    kind: Mapped[str] = mapped_column(String(8), primary_key=True)  # item | show
+    target: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class MediaRating(Base):
+    """Sterren (1-5) op een nummer, album of artiest (migratie 0070, zoals Plex en Plexamp), per
+    gebruiker en profiel. target: de node van een nummer, het id van een album, of de sleutel van
+    een artiest (music.artist_key). 5 sterren is ook "favoriet" (het hartje)."""
+
+    __tablename__ = "media_rating"
+    __table_args__ = (Index("ix_media_rating_user", "user_id", "profile", "kind", "stars"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
+    )
+    profile: Mapped[str] = mapped_column(String(36), primary_key=True, default="")
+    kind: Mapped[str] = mapped_column(String(8), primary_key=True)  # track | album | artist
+    target: Mapped[str] = mapped_column(String(255), primary_key=True)
+    stars: Mapped[int] = mapped_column(Integer)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

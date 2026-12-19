@@ -4,6 +4,7 @@ GET    /api/v1/media/libraries/{id}/albums?sort=&cursor=  → AlbumPage
 GET    /api/v1/media/albums/{id}                    → AlbumDetail
 GET    /api/v1/media/libraries/{id}/artists         → [Artist]
 GET    /api/v1/media/artists/{key}?library=         → ArtistDetail
+GET    /api/v1/media/music/search?q=&limit=          → MusicSearch (nummers, albums, artiesten)
 GET    /api/v1/media/playlists                      → [Playlist]
 POST   /api/v1/media/playlists                      PlaylistIn → 201 Playlist
 GET    /api/v1/media/playlists/{id}                 → PlaylistDetail
@@ -30,7 +31,7 @@ from app.config import Settings, get_settings
 from app.db import Session
 from app.media import items as media_items
 from app.media import library as media_library
-from app.media import music, playlists, runtime
+from app.media import music, music_search, playlists, runtime
 from app.media import viewer as media_viewer
 from app.media.types import (
     AlbumDetail,
@@ -104,6 +105,21 @@ async def artist(
     runtime.require(request)
     reader = media_items.Reader(session, settings, user)
     return await music.artist_detail(reader, key, library)
+
+
+@router.get("/music/search", response_model=music_search.MusicSearch)
+async def search_music(
+    user: CurrentUser,
+    request: Request,
+    session: Session,
+    settings: Config,
+    q: Annotated[str, Query(max_length=100)] = "",
+    limit: Annotated[int, Query(ge=1, le=music_search.MAX_LIMIT)] = 20,
+):
+    """Zoeken in alle muziekbibliotheken die je ziet (spraak in Android Auto, de Assistent)."""
+    runtime.require(request)
+    reader = media_items.Reader(session, settings, user)
+    return await music_search.search(reader, q, limit)
 
 
 @router.get("/playlists", response_model=list[Playlist])

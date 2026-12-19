@@ -131,6 +131,7 @@ class MainActivity : AppCompatActivity() {
         val app = application as PlatformApp
         ssoReturn(intent)
         takeRoute(intent)
+        playFromSearch(intent)
         ContinueWidget.refreshAll(this)
         setContent {
             PlatformTheme {
@@ -166,6 +167,27 @@ class MainActivity : AppCompatActivity() {
         setIntent(intent)
         ssoReturn(intent)
         takeRoute(intent)
+        playFromSearch(intent)
+    }
+
+    /**
+     * "Speel X op Platform" via de Google Assistent (19-12): MEDIA_PLAY_FROM_SEARCH met de tekst
+     * in SearchManager.QUERY. MusicService zoekt en speelt (music/VoiceSearch.kt), net als in de auto.
+     */
+    private fun playFromSearch(intent: android.content.Intent?) {
+        if (intent?.action != android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) return
+        val app = application as PlatformApp
+        if (!app.session.loggedIn) return
+        val query = intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty()
+        val item = org.platform.app.music.VoiceSearch.request(query, intent.extras)
+        intent.action = null // niet nog eens bij een draai van het scherm
+        val f = org.platform.app.music.Music.controller(this)
+        f.addListener({
+            val c = runCatching { f.get() }.getOrNull() ?: return@addListener
+            c.setMediaItems(listOf(item))
+            c.prepare()
+            c.play()
+        }, androidx.core.content.ContextCompat.getMainExecutor(this))
     }
 
     private fun ssoReturn(intent: android.content.Intent?) {

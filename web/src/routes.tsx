@@ -119,7 +119,7 @@ export const routes: readonly RouteDef[] = [
   route("/muziek/album/:id", () => import("./music/AlbumPage"), music, "music.album", "music"),
   route("/muziek/artiest/:key", () => import("./music/ArtistPage"), music, "music.artist", "music"),
   route("/muziek/lijst/:id", () => import("./music/PlaylistPage"), music, "music.playlist", "music"),
-  route("/muziek/slim/:kind", () => import("./music/SmartPage"), music, "music.listening.smart", "music"),
+  route("/muziek/slim/:kind", () => import("./luisteren/SmartPage"), ["music", "luisteren"], "luisteren.smart", "music"),
   // Recent: je laatst gewijzigde bestanden over alle mappen heen (recent/RecentPage.tsx)
   route("/recent", () => import("./recent/RecentPage"), ["recent", "browser"], "recent.title", "files", own),
   // Favorieten: eigen mappen en bestanden met een ster (recent/FavoritesPage.tsx)

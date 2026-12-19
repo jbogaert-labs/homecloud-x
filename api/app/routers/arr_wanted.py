@@ -36,6 +36,7 @@ from app.media.providers.base import ProviderAuth, ProviderRate, ProviderUnavail
 from app.media.providers.secrets import load as load_tmdb
 from app.models import ArrGrab, ArrWanted, MediaLibrary
 from app.security import AdminUser
+from app.thuis.store import today as local_today
 
 router = APIRouter(prefix="/api/v1/arr", tags=["mediabeheer"], dependencies=[Depends(vertaal.taal)])
 Config = Annotated[Settings, Depends(get_settings)]
@@ -294,7 +295,7 @@ async def calendar(
     if not rows:
         return []
     tmdb_provider = await provider(session, settings)
-    today = dt.date.today()
+    today = local_today()
     until = today + dt.timedelta(days=days)
     out: list[CalendarEntry] = []
     for row in rows:

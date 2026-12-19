@@ -155,7 +155,10 @@ export const LIMITS = {
   // 117,4 KB: songteksten (plugin songteksten, 18-12): de basis stond op 117,2 KB (al rood); de
   // twee woordenboeken van het gebied songteksten in de lijst van i18n (+0,1 KB). Het paneel zelf
   // is een eigen chunk die pas laadt als je het opent
-  initialJs: 117.4 * KB,
+  // 118 KB: v0.9.5 (19-12) zette de eerste lading op 118,0 KB: routes en menu-items van podcasts,
+  // emulators, telefoon en muziekherkenning, en de lazy PhoneHost in App.tsx. De haak van telefoon
+  // (telefoon/mediaHook.ts) ging uit de eerste lading naar de spelers (gemeten 117,8 KB)
+  initialJs: 118 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
@@ -197,7 +200,9 @@ export const LIMITS = {
   // 36 KB: bugs 6/12: beeld-in-beeld over pagina's heen (14), menu weg na stilte op de tv (16)
   // 36,5 KB: bugfixronde 1 van 8/12: Nederlandse ondertitels standaard aan per profiel
   // (media/prefs.ts, de keuze in tracks.ts en de knop in het menu)
-  player: 36.5 * KB,
+  // 36,8 KB: de haak van telefoon (telefoon/mediaHook.ts, ±0,3 KB) laadt nu met de speler in
+  // plaats van in de eerste lading (19-12, gemeten 36,5 KB)
+  player: 36.8 * KB,
   // 40,5 KB: YouTube (8-12): de kanaalpagina met albums en afspeellijsten, een eigen lazy chunk
   // (YouTubeArtists) die pas laadt als je een kanaal opent
   // 42 KB: Boeken deel 2 (13-12, gemeten 41,7 KB): luisterboeken in de muziekspeler (snelheid,
@@ -206,7 +211,11 @@ export const LIMITS = {
   // aan imports tussen de chunks
   // 42,5 KB: songteksten (18-12, gemeten 42,1 KB): de knop en het lazy paneel in de muziekbalk;
   // het paneel, de tekst en de css zitten in src/songteksten/ (eigen chunk)
-  music: 42.5 * KB,
+  // 43,8 KB: v0.9.5 (19-12) bracht muziek op 48,4 KB. Luisteren (statistieken, slimme
+  // afspeellijsten, ListenBrainz) staat nu in src/luisteren/ met een eigen woordenboek, en de teller
+  // laadt pas bij het eerste nummer (-4,8 KB). Wat blijft: de tabs Podcasts, Herkennen en Luisteren
+  // in MusicHome, de knop Songtekst in de muziekbalk en de haak van telefoon (gemeten 43,6 KB)
+  music: 43.8 * KB,
   // Fase 6 (Keuze 48). mapRoute en mapData staan in het ontwerp; search, dupes en people zijn
   // het voorstel van Z0: zoveel als een route van Bestanden of media
   search: 45 * KB,

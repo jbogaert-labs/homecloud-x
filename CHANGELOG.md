@@ -9,6 +9,23 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+- **"Play X on Platform"** in Android Auto and with the Google Assistant: voice search plays a
+  matching track, album or artist from your music libraries ("play music" without a name plays
+  *Most played*). Android Auto also gets a search field. New endpoint
+  `GET /api/v1/media/music/search?q=` (tracks by tag title/artist, albums, artists).
+
+### Changed
+- Web: *Music → Listening* (statistics, smart playlists, ListenBrainz) loads only when you open
+  it, the listen counter only with the first track, and the service worker no longer carries the
+  list of all assets (`/sw-assets.json`): `sw.js` went from 9.0 to 2.1 KB gzip.
+
+### Fixed
+- Budget, Books (start date, monitoring) and Wanted used the container's date (UTC) instead of
+  `PLATFORM_TIMEZONE`: between midnight and 1–2 AM local time they used yesterday.
+- Sync: background dial tasks could be garbage-collected, and a second dial to the same device
+  could start while the first was still running.
+
 ## [0.9.5] - 2026-12-19
 
 ### Added

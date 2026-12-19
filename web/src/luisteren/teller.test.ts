@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CAP_MS, ListenTracker, thresholdMs } from "./listens";
+import { CAP_MS, ListenTracker, thresholdMs } from "./teller";
 
 describe("thresholdMs (de regel van ListenBrainz)", () => {
   it("de helft, hooguit 4 minuten; korter dan 30 s telt nooit; zonder duur 4 minuten", () => {

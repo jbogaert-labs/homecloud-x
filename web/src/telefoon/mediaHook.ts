@@ -1,7 +1,8 @@
 // Telefoon koppelen (plugin telefoon): de afstandsbediening moet de knoppen kunnen gebruiken die
 // de videospeler en de muziekspeler bij de Media Session zetten (vorige, volgende, zoeken). De
-// browser geeft die niet terug, dus onthouden we ze hier: main.tsx roept dit aan vóór een speler
-// iets zet. Klein gehouden (dit zit in het begin van de app); de rest staat in remote.ts.
+// browser geeft die niet terug, dus onthouden we ze hier: player/mediasession.ts en music/player.ts
+// roepen dit aan zodra ze laden, dus vóór een speler iets zet (niet meer in main.tsx: zo zit het
+// niet in de eerste lading). Klein gehouden; de rest staat in remote.ts.
 
 type Action = MediaSessionAction;
 

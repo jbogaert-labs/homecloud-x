@@ -3,6 +3,13 @@
 // melding en op het vergrendelscherm geen tijdbalk en kan je er niet in zoeken; zonder
 // playbackState toont hij soms "spelen" terwijl de video gepauzeerd is.
 
+import { installMediaHook } from "../telefoon/mediaHook";
+
+// De afstandsbediening van de plugin telefoon onthoudt de knoppen die een speler zet: de haak
+// moet erin staan vóór de eerste setActionHandler. Hier (en in music/player.ts) in plaats van in
+// main.tsx, zodat hij niet in de eerste lading zit maar met een speler meekomt.
+installMediaHook();
+
 export interface PositionState {
   duration: number;
   position: number;

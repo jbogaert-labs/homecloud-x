@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.widget.Toast
+import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.compose.runtime.rememberCoroutineScope
@@ -431,6 +433,8 @@ fun OfflineScreen(app: PlatformApp, open: (String) -> Unit) {
     }
 }
 
+// PlayerView (setShowSubtitleButton, de ondertitelstijl) is UnstableApi in media3
+@OptIn(UnstableApi::class)
 @Composable
 fun OfflinePlayer(app: PlatformApp, name: String) {
     val context = LocalContext.current

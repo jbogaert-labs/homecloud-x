@@ -798,4 +798,31 @@ class PureTest {
         assertEquals("–", org.platform.app.telefoon.clock(null))
         assertEquals("telefoon", allowedRoute("telefoon"))
     }
+
+    @Test
+    fun voiceSearchPicksWhatToPlay() {
+        val vs = org.platform.app.music.VoiceSearch
+        fun track(id: String, title: String) = org.platform.app.api.SmartTrack(org.platform.app.api.MusicTrack(id, title, "Queen"))
+        val found = org.platform.app.api.MusicSearch(
+            q = "queen",
+            tracks = listOf(track("t1", "Bohemian Rhapsody"), track("t2", "Love of My Life")),
+            albums = listOf(org.platform.app.api.AlbumCard("a1", title = "A Night at the Opera", album_artist = "Queen")),
+            artists = listOf(org.platform.app.api.MusicArtist("queen", "Queen", 1)),
+        )
+        assertEquals(org.platform.app.music.VoiceSearch.Pick.Smart, vs.pick("", null, null, null, org.platform.app.api.MusicSearch()))
+        // Precies de naam van een artiest: die artiest, niet de nummers
+        assertEquals(org.platform.app.music.VoiceSearch.Pick.Artist("queen"), vs.pick("Queen", null, null, null, found))
+        // Precies een titel: dat nummer eerst (ook met andere hoofdletters en leestekens)
+        assertEquals(org.platform.app.music.VoiceSearch.Pick.Tracks(1), vs.pick("love of my life!", null, null, null, found))
+        assertEquals(org.platform.app.music.VoiceSearch.Pick.Album("a1"), vs.pick("a night at the opéra", null, null, null, found))
+        // De Assistent zegt "album"
+        assertEquals(org.platform.app.music.VoiceSearch.Pick.Album("a1"), vs.pick("queen", vs.FOCUS_ALBUM, null, null, found))
+        // Iets dat alleen ergens in past: de nummers
+        assertEquals(org.platform.app.music.VoiceSearch.Pick.Tracks(0), vs.pick("rhaps", null, null, null, found))
+        assertEquals(org.platform.app.music.VoiceSearch.Pick.Nothing, vs.pick("zzz", null, null, null, org.platform.app.api.MusicSearch()))
+        assertEquals(listOf(3, 1, 2, 4), vs.first(listOf(1, 2, 3, 4), 2))
+        assertEquals(listOf(1, 2), vs.first(listOf(1, 2), 5))
+        assertEquals("ac dc", vs.norm("AC/DC"))
+        assertEquals("artist" to "queen", org.platform.app.music.MusicTree.parse("artist:queen"))
+    }
 }

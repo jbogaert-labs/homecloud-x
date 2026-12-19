@@ -1,9 +1,10 @@
 // Beheer → Over & updates (plugin updates, docs/updates.md): de versie van deze installatie,
-// releases van GitHub met hun notities, bijwerken met één klik (alleen zonder ClusterForge), links
+// releases van GitHub met hun notities (en alles wat nieuw is sinds deze versie op één plek), bijwerken
+// met één klik (alleen zonder ClusterForge) met de uitvoer van het updatelog live erbij, links
 // naar de documentatie en de knoppen "Sponsor on GitHub" en "Buy me a coffee" (Jonas 14/12; alleen
 // als het adres is ingevuld, nooit een pop-up). Eigen chunk: met de plugin uit laadt de browser hier niets van.
 
-import { type JSX, useCallback, useEffect, useState } from "react";
+import { type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { errorText, fmt, t } from "../i18n";
 import { Button } from "../ui/Button";
@@ -82,6 +83,124 @@ export function cfTarget(rel: Pick<Releases, "latest" | "releases"> | null): Rel
   return rel?.latest ?? rel?.releases[0] ?? null;
 }
 
+/** De releases tussen deze versie en de nieuwste, oudste eerst: de changelog die een update meebrengt. */
+export function changesSince(rel: Pick<Releases, "releases"> | null): Release[] {
+  return (rel?.releases ?? []).filter((r) => r.newer).reverse();
+}
+
+export interface LogChunk {
+  lines: string[];
+  offset: number;
+  reset: boolean;
+}
+
+/** Voeg een stuk van het logboek toe; begon er een nieuw logboek, dan vervangt het de oude regels.
+ * Hooguit `max` regels blijven staan. */
+export function appendLog(cur: string[], chunk: Pick<LogChunk, "lines" | "reset">, max = 2000): string[] {
+  const next = chunk.reset ? chunk.lines : chunk.lines.length ? [...cur, ...chunk.lines] : cur;
+  return next.length > max ? next.slice(-max) : next;
+}
+
+/** Het logboek van de laatste update. Loopt er een update, dan open en live (elke 2 s wat er
+ * bijkwam; tijdens de herstart is het platform even weg, fouten negeren). Scrolt mee tot je zelf
+ * omhoog scrolt. */
+function LiveLog({ running, open }: { running: boolean; open: boolean }): JSX.Element | null {
+  const [lines, setLines] = useState<string[]>([]);
+  const offset = useRef<number | null>(null);
+  const box = useRef<HTMLPreElement>(null);
+  const follow = useRef(true);
+  const show = open || running;
+
+  useEffect(() => {
+    if (!show) return;
+    let stop = false;
+    let timer = 0;
+    const tick = async () => {
+      try {
+        const q = offset.current === null ? "" : `?vanaf=${offset.current}`;
+        const r = await api.request<LogChunk & { running: boolean }>("GET", `${API}/log${q}`);
+        if (stop) return;
+        offset.current = r.offset;
+        setLines((cur) => appendLog(cur, r));
+      } catch {
+        // platform even weg (herstart tijdens de update)
+      }
+      if (!stop && running) timer = window.setTimeout(() => void tick(), 2000);
+    };
+    void tick();
+    return () => {
+      stop = true;
+      window.clearTimeout(timer);
+    };
+  }, [show, running]);
+
+  useEffect(() => {
+    const el = box.current;
+    if (el && follow.current) el.scrollTop = el.scrollHeight;
+  }, [lines]);
+
+  if (!show) return null;
+  return (
+    <div className="updates-livelog" data-admin="updates-log">
+      <h3>
+        {t("updates.log")}
+        {running && (
+          <span className="badge accent updates-live" aria-hidden="true">
+            {t("updates.live")}
+          </span>
+        )}
+      </h3>
+      <pre
+        ref={box}
+        className="updates-log"
+        aria-label={t("updates.log")}
+        aria-live={running ? "polite" : undefined}
+        tabIndex={0}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+        }}
+      >
+        {lines.length ? lines.join("\n") : t("updates.logEmpty")}
+      </pre>
+    </div>
+  );
+}
+
+/** Alles wat er nieuw is tussen deze versie en de nieuwste, oudste release eerst. */
+function WhatsNew({
+  o,
+  rel,
+  onUpdate,
+}: {
+  o: Overview;
+  rel: Releases | null;
+  onUpdate: ((r: Release) => void) | null;
+}): JSX.Element | null {
+  const list = changesSince(rel);
+  if (!list.length) return null;
+  const target = rel?.latest ?? list[list.length - 1];
+  return (
+    <section aria-labelledby="updates-whatsnew" data-admin="updates-whatsnew">
+      <h2 id="updates-whatsnew">{t("updates.whatsNew", { from: o.version, to: list[list.length - 1].tag })}</h2>
+      {list.map((r) => (
+        <article key={r.tag} className="updates-notes">
+          <h3>
+            {r.name} <code>{r.tag}</code>
+            {r.published_at && <span className="muted"> · {fmt.date(r.published_at)}</span>}
+          </h3>
+          {r.notes ? <pre>{r.notes}</pre> : <p className="muted">{t("updates.noNotes")}</p>}
+        </article>
+      ))}
+      {onUpdate && (
+        <p>
+          <Button onClick={() => onUpdate(target)}>{t("updates.update", { tag: target.tag })}</Button>
+        </p>
+      )}
+    </section>
+  );
+}
+
 /** Onder ClusterForge: geen knop, wel een waarschuwing en de exacte stappen in ClusterForge, met
  * de tag en de branch van de nieuwste release ingevuld (menupaden uit ClusterForge main). */
 function ClusterForgeSteps({ o, target }: { o: Overview; target: Release | null }): JSX.Element {
@@ -92,6 +211,12 @@ function ClusterForgeSteps({ o, target }: { o: Overview; target: Release | null 
         <strong>{t("updates.managedWarning")}</strong>
       </p>
       <p className="muted">{t("updates.managedText")}</p>
+      <h3>{t("updates.cfDontTitle")}</h3>
+      <ul className="updates-steps" data-admin="updates-clusterforge-dont">
+        <li>{t("updates.cfDont.node")}</li>
+        <li>{t("updates.cfDont.mixed")}</li>
+        <li>{t("updates.cfDont.dump")}</li>
+      </ul>
       <h3>{target ? t("updates.cfSteps", { tag }) : t("updates.cfStepsNone")}</h3>
       {target && (
         <dl className="updates-facts">
@@ -174,7 +299,7 @@ export default function UpdatesTab(): JSX.Element {
   const [rel, setRel] = useState<Releases | null>(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [log, setLog] = useState<string[] | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
 
   const loadOverview = useCallback(async () => {
@@ -191,7 +316,7 @@ export default function UpdatesTab(): JSX.Element {
       const r = await api.request<Releases>("GET", `${API}/releases${fresh ? "?vernieuwen=1" : ""}`);
       setRel(r);
       setError(null);
-      setOpen((cur) => cur ?? r.latest?.tag ?? null);
+      // Nieuwere releases staan al open onder "Nieuw sinds …": hier niets dubbel openklappen
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -231,18 +356,6 @@ export default function UpdatesTab(): JSX.Element {
     }
   }
 
-  async function toggleLog() {
-    if (log) {
-      setLog(null);
-      return;
-    }
-    try {
-      setLog((await api.request<{ lines: string[] }>("GET", `${API}/log`)).lines);
-    } catch (e) {
-      toast(errorText(e));
-    }
-  }
-
   if (!o) return <p>{error ?? t("common.loading")}</p>;
   const text = statusText(o);
   const canUpdate = o.managed_by === null && o.self_update && !o.running;
@@ -271,17 +384,17 @@ export default function UpdatesTab(): JSX.Element {
         {text && (
           <p className="updates-status" role="status">
             <strong>{t("updates.status")}:</strong> {text}{" "}
-            <Button variant="ghost" onClick={() => void toggleLog()}>
-              {log ? t("updates.hideLog") : t("updates.showLog")}
-            </Button>
+            {!o.running && (
+              <Button variant="ghost" onClick={() => setLogOpen(!logOpen)}>
+                {logOpen ? t("updates.hideLog") : t("updates.showLog")}
+              </Button>
+            )}
           </p>
         )}
-        {log && (
-          <pre className="updates-log" aria-label={t("updates.log")}>
-            {log.join("\n")}
-          </pre>
-        )}
+        <LiveLog running={o.running} open={logOpen} />
       </section>
+
+      <WhatsNew o={o} rel={rel} onUpdate={canUpdate ? (r) => void update(r) : null} />
 
       <section aria-labelledby="updates-releases" data-admin="updates-releases">
         <h2 id="updates-releases">{t("updates.releases")}</h2>

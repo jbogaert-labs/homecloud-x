@@ -1,0 +1,69 @@
+/* Songtekst in de muziekbalk (plugin songteksten) */
+
+.music-lyrics {
+  grid-column: 1 / -1;
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--line);
+}
+
+.music-lyrics-list {
+  max-height: min(50vh, 24rem);
+  overflow: auto;
+  margin: var(--space-2) 0 0;
+  padding: 0 var(--space-2);
+  list-style: none;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.music-lyrics-list > li.gap {
+  height: 1em;
+}
+
+.music-lyrics-list.synced > li {
+  color: var(--muted);
+}
+
+.music-lyrics-list.synced button {
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-s);
+  transition: color 0.2s;
+}
+
+.music-lyrics-list.synced button:hover {
+  background: var(--hover);
+}
+
+.music-lyrics-list.synced button:focus-visible {
+  outline: var(--focus-w) solid var(--focus);
+  outline-offset: -2px;
+}
+
+.music-lyrics-list.synced > li.now {
+  color: var(--fg);
+  font-size: var(--text-l);
+  font-weight: 600;
+}
+
+.music-lyrics-note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-s, 0.875rem);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-lyrics-list.synced button {
+    transition: none;
+  }
+}
+
+.music-lyrics-head h2 {
+  margin: 0;
+  font-size: var(--text-m);
+}

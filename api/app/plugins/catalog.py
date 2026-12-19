@@ -2129,6 +2129,22 @@ PLUGINS: tuple[Plugin, ...] = (
         routers=("app.routers.muziekmappen:router",),
         permissions=("bestanden-lezen",),
     ),
+    # Songteksten (idee 8, 18-12): de tekst van een nummer in de muziekspeler, meescrollend met
+    # tijden (LRC) uit een .lrc naast het nummer of uit de tag in het bestand (media/lyrics.py).
+    # Geen migratie. Uit = geen route, en de knop in de speler is weg.
+    Plugin(
+        id="songteksten",
+        category="functie",
+        menu="media",
+        name="Songteksten",
+        name_en="Lyrics",
+        description="Songteksten in de muziekspeler: meescrollend en per regel oplichtend als er "
+        "tijden zijn (LRC). Uit een .lrc-bestand naast het nummer of uit de tag in het bestand.",
+        description_en="Lyrics in the music player: scrolling along and highlighting line by line "
+        "when they are timed (LRC). From an .lrc file next to the track or from the file's tag.",
+        routers=("app.routers.media_lyrics:router",),
+        permissions=("bestanden-lezen",),
+    ),
     # VaultX-ontvangst (Jonas 6-12, docs/vaultx.md): VaultX zet versleutelde alleen-lezen
     # snapshots van kluizen en notities op media (protocol van VaultX, /api/vaultx-sync/v1).
     # Media bewaart de bytes en toont de viewer van VaultX in een sandbox. Geen migratie

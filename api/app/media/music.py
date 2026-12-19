@@ -535,7 +535,10 @@ async def _tracks(session: AsyncSession, library: MediaLibrary) -> list[TrackIn]
                 node_id=node_id,
                 name=name,
                 dirs=list(reversed(chain)),
-                tags=tags if isinstance(tags, dict) else {},
+                # Zonder de songtekst (tot 16 kB, media/lyrics.py): die hoort niet bij groeperen
+                tags={k: v for k, v in tags.items() if "lyrics" not in k}
+                if isinstance(tags, dict)
+                else {},
                 duration_ms=duration,
                 title=title,
                 artist=artist,

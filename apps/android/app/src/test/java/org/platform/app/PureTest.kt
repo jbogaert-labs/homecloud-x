@@ -767,4 +767,35 @@ class PureTest {
         assertEquals("notificaties", allowedRoute("notificaties"))
         assertNull(allowedRoute("files/../x"))
     }
+
+    @Test
+    fun telefoonKoppelen() {
+        val l = org.platform.app.telefoon.PhoneListener
+        assertTrue(l.forward("org.whatsapp", "org.platform.app", false, false, false, "Mama", "Eten!"))
+        assertFalse(l.forward("org.platform.app", "org.platform.app", false, false, false, "x", "y"))
+        assertFalse(l.forward("com.spotify", "org.platform.app", true, false, false, "Song", ""))
+        assertFalse(l.forward("org.whatsapp", "org.platform.app", false, true, false, "3 berichten", ""))
+        assertFalse(l.forward("org.bank", "org.platform.app", false, false, true, "Code", "123456"))
+        assertFalse(l.forward("org.x", "org.platform.app", false, false, false, " ", ""))
+
+        val api = org.platform.app.telefoon.TelefoonApi
+        assertTrue(api.gone(401, """{"detail": {"code": "telefoon_token", "message": "weg"}}"""))
+        assertFalse(api.gone(401, """{"detail": {"code": "toestel_token"}}"""))
+        val c = api.json.decodeFromString(
+            org.platform.app.telefoon.PhoneCommand.serializer(),
+            """{"id":"1","kind":"player","action":"open","item":{"kind":"album","id":"abc","title":"T"},"extra":1}""",
+        )
+        assertEquals("player", c.kind)
+        assertEquals("abc", c.item?.id)
+        val f = api.json.decodeFromString(
+            org.platform.app.telefoon.PhoneCommand.serializer(),
+            """{"id":"2","kind":"file","name":"a.pdf","size":14,"url":"/api/v1/download/x?token=y"}""",
+        )
+        assertEquals(14L, f.size)
+
+        assertEquals("1:23", org.platform.app.telefoon.clock(83.4))
+        assertEquals("1:06:40", org.platform.app.telefoon.clock(4000.0))
+        assertEquals("–", org.platform.app.telefoon.clock(null))
+        assertEquals("telefoon", allowedRoute("telefoon"))
+    }
 }

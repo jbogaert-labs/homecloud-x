@@ -38,7 +38,7 @@ import java.util.Date
 
 /** Synchroniseren: camera-upload aan of uit, een map van het toestel kiezen, alleen via wifi. */
 @Composable
-fun SyncScreen(app: PlatformApp) {
+fun SyncScreen(app: PlatformApp, open: (String) -> Unit = {}) {
     val context = LocalContext.current
     val prefs = remember { SyncPrefs(context) }
     var camera by remember { mutableStateOf(prefs.camera) }
@@ -121,6 +121,9 @@ fun SyncScreen(app: PlatformApp) {
 
         // Toestel zoeken (0.4.0): de plek melden, laten rinkelen
         FindSection(app)
+
+        // Telefoon koppelen (0.10.0): meldingen, bediening en bestanden met het platform
+        org.platform.app.telefoon.TelefoonSection(app, open)
 
         // Updates (0.8.2): kanaal stabiel of test, per toestel
         Text(stringResource(R.string.update_section), style = MaterialTheme.typography.titleMedium)

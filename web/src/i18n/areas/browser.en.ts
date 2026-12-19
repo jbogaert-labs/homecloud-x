@@ -135,6 +135,7 @@ const en: Translation<typeof nl> = {
     pdfTools: "PDF tools…",
     sign: "Sign…",
     print: "Print…",
+    toPhone: "Send to your phone",
     translate: "Translate…",
     insights: "Analyse in Insights",
     editIn: {

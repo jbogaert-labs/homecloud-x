@@ -67,6 +67,7 @@ export const APPS: readonly AppDef[] = [
   { id: "documenten", to: "/thuis/documenten", label: "shell.nav.thuis.documents", icon: "lock", cat: "bestanden", section: "documents", who: "own", plugins: ["thuis-documenten"] },
   { id: "mail", to: "/mail", label: "shell.nav.mail", icon: "mail", cat: "communicatie", section: "messages", who: "own", plugins: ["mail"] },
   { id: "gesprekken", to: "/gesprekken", label: "shell.nav.chat", icon: "comment", cat: "communicatie", section: "chat", who: "own", plugins: ["gesprekken"] },
+  { id: "telefoon", to: "/telefoon", label: "shell.nav.phone", icon: "phone", cat: "communicatie", section: "phone", who: "own", plugins: ["telefoon"] },
   { id: "meldingscentrum", to: "/meldingen", label: "shell.nav.push", icon: "bell", cat: "communicatie", section: "messages", who: "admin", plugins: ["meldingen"] },
   { id: "meldingen", to: "/pushmeldingen", label: "shell.nav.push", icon: "bell", cat: "communicatie", section: "messages", who: "own", plugins: ["ntfy-client"], insteadOf: "meldingscentrum" },
   { id: "films", to: "/media/films", label: "shell.nav.films", icon: "video", cat: "media", section: "media", who: "all", media: true },

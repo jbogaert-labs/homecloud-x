@@ -27,6 +27,14 @@ window (WebView2 on Windows, WebKitGTK on Linux). The same features as the Andro
 The settings (address, the refresh token, the folder) are in `%APPDATA%\org.platform.desktop`
 (Windows) or `~/.config/org.platform.desktop` (Linux), readable only by the user.
 
+## Phone link (0.6.0)
+
+With the *Phone link* plugin (Communication → Phone), the notifications of your linked Android
+phone also appear as computer notifications while the window is not in front (otherwise the web
+app shows them at the bottom right). When the window shows the platform (*Open platform*), it is
+also a player for the remote: your phone or another tab controls what plays here. Off with *Show
+notifications*.
+
 ## Notifications (0.5.0)
 
 The platform's notifications (shares, messages, calls, reminders, downloads, security) as

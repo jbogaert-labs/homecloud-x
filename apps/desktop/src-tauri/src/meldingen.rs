@@ -7,6 +7,10 @@
 //! gebeurtenis "notification". Valt de stroom weg, dan opnieuw na 5 s, 10 s ... tot 5 minuten,
 //! en om de 15 minuten toch een ronde. Wat al getoond is, onthoudt de app (het tijdstip van de
 //! nieuwste, in de config): na een herstart geen oude meldingen opnieuw.
+//!
+//! Telefoon koppelen (0.6.0, plugin telefoon): een melding van je gekoppelde telefoon (gebeurtenis
+//! "telefoon_melding") komt ook als melding van de computer, zolang het venster niet vooraan staat
+//! (anders toont de web-app ze zelf rechtsonder).
 
 use crate::{api, config, log, taal};
 use anyhow::Result;
@@ -149,6 +153,72 @@ pub async fn check(handle: &AppHandle, api: &api::Api) -> Result<u64> {
     Ok(list.unread)
 }
 
+/// Een melding van de gekoppelde telefoon (de data van "telefoon_melding"): (titel, tekst), of None.
+/// Puur, getest.
+pub fn phone_note(data: &str) -> Option<(String, String)> {
+    let v: serde_json::Value = serde_json::from_str(data).ok()?;
+    let note = v.get("note")?;
+    let text_of = |k: &str| {
+        note.get(k)
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_owned()
+    };
+    let app = {
+        let name = text_of("app_name");
+        if name.is_empty() {
+            text_of("app")
+        } else {
+            name
+        }
+    };
+    let device = v
+        .get("device")
+        .and_then(|x| x.as_str())
+        .unwrap_or("")
+        .trim();
+    let title = text_of("title");
+    let text = text_of("text");
+    if title.is_empty() && text.is_empty() {
+        return None;
+    }
+    let head = match (app.is_empty(), device.is_empty()) {
+        (false, false) => format!("{app} · {device}"),
+        (false, true) => app,
+        (true, false) => device.to_owned(),
+        (true, true) => taal::t("Telefoon", "Phone").to_owned(),
+    };
+    let body = match (title.is_empty(), text.is_empty()) {
+        (false, false) => format!("{title}\n{text}"),
+        (false, true) => title,
+        _ => text,
+    };
+    Some((head, body.chars().take(400).collect()))
+}
+
+/// Een melding van de telefoon tonen, als de meldingen aan staan en het venster niet vooraan staat.
+fn show_phone_note(handle: &AppHandle, data: &str) {
+    if config::load().notifications_off {
+        return;
+    }
+    let in_front = handle
+        .get_webview_window("main")
+        .map(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false))
+        .unwrap_or(false);
+    if in_front {
+        return;
+    }
+    if let Some((title, body)) = phone_note(data) {
+        let _ = handle
+            .notification()
+            .builder()
+            .title(title)
+            .body(body)
+            .show();
+    }
+}
+
 /// Het aantal ongelezen in het systeemvak zetten (menu-item en tooltip blijven van de sync).
 fn show_unread(handle: &AppHandle, unread: u64) {
     if let Some(item) = handle.try_state::<NotifyItem>() {
@@ -198,6 +268,7 @@ async fn stream(handle: &AppHandle, api: &api::Api) -> Result<()> {
     let mut res = api.events().await?;
     let mut buf = String::new();
     let mut kind = String::new();
+    let mut data = String::new();
     let until = tokio::time::Instant::now() + Duration::from_secs(15 * 60);
     loop {
         let chunk = tokio::select! {
@@ -217,10 +288,18 @@ async fn stream(handle: &AppHandle, api: &api::Api) -> Result<()> {
                         Ok(n) => show_unread(handle, n),
                         Err(e) => log::line(&format!("meldingen: {e:#}")),
                     }
+                } else if kind == "telefoon_melding" {
+                    show_phone_note(handle, &data);
                 }
                 kind.clear();
+                data.clear();
             } else if let Some(v) = line.strip_prefix("event:") {
                 kind = v.trim().to_owned();
+            } else if let Some(v) = line.strip_prefix("data:") {
+                if !data.is_empty() {
+                    data.push('\n');
+                }
+                data.push_str(v.strip_prefix(' ').unwrap_or(v));
             }
         }
     }
@@ -280,6 +359,21 @@ mod tests {
         assert_eq!(menu_text(0), "Meldingen");
         assert_eq!(menu_text(3), "Meldingen (3)");
         assert_eq!(menu_text(120), "Meldingen (99+)");
+    }
+
+    #[test]
+    fn melding_van_de_telefoon() {
+        let (t, b) = phone_note(
+            r#"{"device_id":"x","device":"Pixel","note":{"key":"k","app":"org.w","app_name":"WhatsApp","title":"Mama","text":"Eten!"}}"#,
+        )
+        .unwrap();
+        assert_eq!(t, "WhatsApp · Pixel");
+        assert_eq!(b, "Mama\nEten!");
+        let (t, b) = phone_note(r#"{"note":{"key":"k","app":"org.w","text":"Hoi"}}"#).unwrap();
+        assert_eq!(t, "org.w");
+        assert_eq!(b, "Hoi");
+        assert!(phone_note(r#"{"note":{"key":"k","app":"x"}}"#).is_none());
+        assert!(phone_note("geen json").is_none());
     }
 
     #[test]

@@ -440,4 +440,45 @@
     <string name="podcasts_played">Played</string>
     <string name="podcasts_on_server">On the server</string>
     <string name="podcasts_count">%1$d episodes · %2$d new</string>
+
+    <!-- Phone link (0.10.0, telefoon/) -->
+    <string name="phone_section">Phone link</string>
+    <string name="phone_hint">Like KDE Connect: this phone\'s notifications at the bottom right of the browser, control the phone from the web app (ring, music, volume, clipboard, a link), files via the cloud and a remote for the browser, the desktop app and the TV.</string>
+    <string name="phone_setting">Phone link</string>
+    <string name="phone_plugin_off">Phone link is turned off on the platform (Admin → Plugins).</string>
+    <string name="phone_removed">This phone was unlinked or removed on the platform.</string>
+    <string name="phone_connected">Connected to the platform</string>
+    <string name="phone_connecting">Connecting to the platform…</string>
+    <string name="phone_access_hint">Give the app access to your notifications to see them in the browser and to control other apps\' music.</string>
+    <string name="phone_access_open">Notification access</string>
+    <string name="phone_access_ok">Your notifications go to the platform (not ongoing ones such as music or navigation).</string>
+    <string name="phone_files">Files to the cloud</string>
+    <string name="phone_files_hint">They go into the folder %1$s on the platform. What you send from the browser to the phone goes into Downloads.</string>
+    <string name="phone_files_busy">Uploading to %1$s…</string>
+    <string name="phone_remote">Remote</string>
+    <string name="phone_remote_hint">Control what is playing in a browser, the desktop app or on the TV, and have it play something from Continue watching or an album.</string>
+    <string name="phone_remote_none">The platform is not open anywhere else. Open it in a browser, the desktop app or on the TV.</string>
+    <string name="phone_status_playing">Playing</string>
+    <string name="phone_status_paused">Paused</string>
+    <string name="phone_status_idle">Not playing</string>
+    <string name="phone_previous">Previous</string>
+    <string name="phone_next">Next</string>
+    <string name="phone_play">Play</string>
+    <string name="phone_pause">Pause</string>
+    <string name="phone_volume">Volume</string>
+    <string name="phone_play_on">Play on %1$s</string>
+    <string name="phone_continue">Continue watching</string>
+    <string name="phone_albums">Albums</string>
+    <string name="phone_channel_service">Phone link</string>
+    <string name="phone_service_title">Linked with the platform</string>
+    <string name="phone_service_text">The browser can control this phone and sees its notifications</string>
+    <string name="phone_channel">From the platform</string>
+    <string name="phone_clip_label">From the platform</string>
+    <string name="phone_clip_title">Copied to the clipboard</string>
+    <string name="phone_url_title">Link from the platform: tap to open</string>
+    <string name="phone_video_title">Tap to play</string>
+    <string name="phone_video_text">A video from the platform</string>
+    <string name="phone_file_from">From the platform</string>
+    <string name="phone_player_name">App on %1$s</string>
+    <string name="phone_listener_label">Platform: notifications to the browser</string>
 </resources>

@@ -25,6 +25,8 @@ class PlatformApp : Application(), ImageLoaderFactory {
         org.platform.app.sync.SyncWorker.schedule(this)
         // Toestel zoeken (0.4.0): de meldingen en direct bereikbaar (als het aan staat)
         org.platform.app.find.Find.resume(this)
+        // Telefoon koppelen (0.10.0): de verbinding met het platform (als het aan staat)
+        org.platform.app.telefoon.Telefoon.resume(this)
         // Meldingscentrum (0.5.0): om de 15 minuten de problemen van het centrale meldingsysteem
         org.platform.app.meldingen.MeldingenWorker.schedule(this)
         // Meldingen op het toestel (0.9.0): het belletje van het platform als Android-meldingen
@@ -43,6 +45,8 @@ class PlatformApp : Application(), ImageLoaderFactory {
     suspend fun signOut() {
         // Toestel zoeken uit: de sleutel hoort bij dit account (0.4.0)
         org.platform.app.find.Find.disable(this)
+        // Telefoon koppelen uit: de sleutel hoort bij dit account (0.10.0)
+        org.platform.app.telefoon.Telefoon.disable(this)
         // Meldingscentrum: de meldingen waren van dit account
         org.platform.app.meldingen.Meldingen.reset(this)
         org.platform.app.notify.Notifs.reset(this)

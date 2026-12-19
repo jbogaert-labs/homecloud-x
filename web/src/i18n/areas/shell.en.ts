@@ -39,6 +39,7 @@ const en: Translation<typeof nl> = {
     jarvis: "Jarvis",
     browser: "Browser",
     chat: "Conversations",
+    phone: "Phone",
     camera: "Cameras",
     websites: "Websites",
     webscraper: "Web scraper",

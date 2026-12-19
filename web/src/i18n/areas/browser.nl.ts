@@ -136,6 +136,7 @@ export default {
     pdfTools: "PDF-tools…",
     sign: "Ondertekenen…",
     print: "Afdrukken…",
+    toPhone: "Naar je telefoon",
     translate: "Vertalen…",
     insights: "Analyseren in Inzichten",
     editIn: {

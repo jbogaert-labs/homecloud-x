@@ -555,6 +555,22 @@ const BUILT_IN: BrowserAction[] = [
     run: (sel) => navigate(`/ondertekenen?bestand=${encodeURIComponent(sel[0].id)}`),
   },
   {
+    // Naar je telefoon (plugin telefoon): de telefoon downloadt het bestand. Eigen chunk
+    id: "toPhone",
+    labelKey: "browser.actions.toPhone",
+    icon: "phone",
+    group: "share",
+    when: (sel, _folder, env) => (!env.guest && pluginOn("telefoon") && single(sel) && sel[0].kind === "file" ? OK : HIDDEN),
+    run: async (sel) => {
+      try {
+        const m = await import("../telefoon/SendToPhone");
+        await m.sendToPhone(sel[0]);
+      } catch (e) {
+        toast(errorText(e), { kind: "error" });
+      }
+    },
+  },
+  {
     // Afdrukken (plugin printserver): PDF, afbeeldingen, tekst of PostScript naar een printer.
     // Eigen chunk met het woordenboek printers
     id: "print",

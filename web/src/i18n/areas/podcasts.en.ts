@@ -1,0 +1,67 @@
+import type { Translation } from "../types";
+import type nl from "./podcasts.nl";
+
+const en: Translation<typeof nl> = {
+  views: { label: "Podcasts", continue: "Continue listening", new: "New", feeds: "Subscriptions" },
+  add: {
+    title: "Subscribe",
+    url: "RSS feed address",
+    placeholder: "https://…/feed.xml",
+    auto: "Download new episodes automatically",
+    submit: "Subscribe",
+    added: "Subscribed to {title}",
+    opml: "Import OPML",
+    opmlDone: { one: "{n} subscription imported", other: "{n} subscriptions imported" },
+    opmlFailed: { one: "{n} address failed", other: "{n} addresses failed" },
+    export: "Export OPML",
+  },
+  feed: {
+    open: "Open {title}",
+    episodes: { one: "{n} episode", other: "{n} episodes" },
+    unplayed: { one: "{n} new", other: "{n} new" },
+    downloaded: { one: "{n} on the server", other: "{n} on the server" },
+    back: "All subscriptions",
+    refresh: "Refresh",
+    refreshed: { one: "{n} new episode", other: "{n} new episodes" },
+    noNew: "No new episodes",
+    auto: "Download automatically",
+    keep: "How many to keep",
+    keepHint: "The newest episodes you haven't heard yet; a played one is removed again.",
+    allPlayed: "Mark all as played",
+    unsubscribe: "Unsubscribe",
+    confirm: "Unsubscribe from {title}? Downloaded episodes are removed.",
+    removed: "Unsubscribed",
+    error: "Last refresh failed: {error}",
+    more: "Load more",
+  },
+  episode: {
+    play: "Play {title}",
+    resume: "Continue from {time}",
+    played: "Played",
+    markPlayed: "Mark as played",
+    markNew: "Mark as unplayed",
+    download: "Put on the server",
+    downloading: "Downloading…",
+    removeDownload: "Remove from the server",
+    onServer: "On the server",
+    notes: "Show notes",
+    left: "{time} left",
+  },
+  player: {
+    label: "Podcast player",
+    play: "Play",
+    pause: "Pause",
+    back: "Back 15 seconds",
+    forward: "Forward 30 seconds",
+    speed: "Speed",
+    close: "Close",
+    seek: "Position",
+  },
+  empty: {
+    feeds: "No subscriptions yet. Paste the address of an RSS feed above.",
+    continue: "You're not listening to anything.",
+    new: "No new episodes.",
+  },
+};
+
+export default en;

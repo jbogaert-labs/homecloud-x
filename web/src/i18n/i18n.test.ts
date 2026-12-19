@@ -99,6 +99,7 @@ const AREAS: Area[] = [
   "boodschappen",
   "workouts",
   "voeding",
+  "podcasts",
   "diagram",
   "gesprekken",
   "extern",

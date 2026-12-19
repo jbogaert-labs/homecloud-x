@@ -46,6 +46,7 @@ import type chromium from "./areas/chromium.nl";
 import type boodschappen from "./areas/boodschappen.nl";
 import type workouts from "./areas/workouts.nl";
 import type voeding from "./areas/voeding.nl";
+import type podcasts from "./areas/podcasts.nl";
 import type diagram from "./areas/diagram.nl";
 import type gesprekken from "./areas/gesprekken.nl";
 import type extern from "./areas/extern.nl";
@@ -183,6 +184,8 @@ export type Area =
   | "workouts"
   // Voeding (plugin voeding, het voedingsdeel van wger)
   | "voeding"
+  // Podcasts (plugin podcasts): de tab Podcasts in Muziek
+  | "podcasts"
   | "diagram"
   | "gesprekken"
   // Externe opslag (plugin extern)
@@ -320,6 +323,7 @@ export interface Dictionaries {
   boodschappen: typeof boodschappen;
   workouts: typeof workouts;
   voeding: typeof voeding;
+  podcasts: typeof podcasts;
   diagram: typeof diagram;
   gesprekken: typeof gesprekken;
   extern: typeof extern;

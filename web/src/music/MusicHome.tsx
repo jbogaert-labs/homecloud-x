@@ -33,10 +33,17 @@ const ListenPanel = lazyWithAreas(() => import("./ListenPanel"), ["music"]);
 // Mappen en Profielen: plugin muziekmappen (docs/muziekmappen.md), eigen chunk
 const FoldersPanel = lazyWithAreas(() => import("../muziekmappen/FoldersPanel"), ["muziekmappen"]);
 const ProfilesPanel = lazyWithAreas(() => import("../muziekmappen/ProfilesPanel"), ["muziekmappen"]);
+// Podcasts: plugin podcasts (docs/podcasts.md), eigen chunk
+const PodcastsPanel = lazyWithAreas(() => import("../podcasts/PodcastsPanel"), ["podcasts"]);
 
-const TABS = ["albums", "artiesten", "mappen", "profielen", "lijsten", "luisteren", "youtube"] as const;
+const TABS = ["albums", "artiesten", "mappen", "profielen", "lijsten", "luisteren", "youtube", "podcasts"] as const;
 /** De tabs van een plugin, en welke */
-const PLUGIN_TABS: Partial<Record<Tab, string>> = { mappen: "muziekmappen", profielen: "muziekmappen", youtube: "youtube" };
+const PLUGIN_TABS: Partial<Record<Tab, string>> = {
+  mappen: "muziekmappen",
+  profielen: "muziekmappen",
+  youtube: "youtube",
+  podcasts: "podcasts",
+};
 type Tab = (typeof TABS)[number];
 const SORTS = ["title", "year", "added"] as const;
 type Sort = (typeof SORTS)[number];
@@ -76,6 +83,7 @@ const TAB_LABEL: Record<
   | "music.tabs.playlists"
   | "music.tabs.listening"
   | "music.tabs.youtube"
+  | "music.tabs.podcasts"
   | "muziekmappen.tabs.folders"
   | "muziekmappen.tabs.profiles"
 > = {
@@ -86,6 +94,7 @@ const TAB_LABEL: Record<
   luisteren: "music.tabs.listening",
   profielen: "muziekmappen.tabs.profiles",
   youtube: "music.tabs.youtube",
+  podcasts: "music.tabs.podcasts",
 };
 
 // --- albums ---
@@ -288,12 +297,12 @@ function Music(): JSX.Element {
   const shown = (id: Tab): boolean => {
     const plugin = PLUGIN_TABS[id];
     if (!plugin) return true;
-    if (plugin === "youtube") return plugins === null || plugins.has(plugin);
+    if (plugin === "youtube" || plugin === "podcasts") return plugins === null || plugins.has(plugin);
     return plugins?.has(plugin) === true && areaReady;
   };
   const areaReady = useMuziekmappenArea(plugins?.has("muziekmappen") === true);
   const parsed = parseTab(tabParam);
-  const tab = shown(parsed) || (plugins === null && parsed !== "youtube") ? parsed : "albums";
+  const tab = shown(parsed) || (plugins === null && parsed !== "youtube" && parsed !== "podcasts") ? parsed : "albums";
   const lib = libs.find((l) => l.id === bibParam) ?? libs[0] ?? null;
 
   return (
@@ -348,6 +357,11 @@ function Music(): JSX.Element {
           </Suspense>
         )}
         {tab === "youtube" && <YouTubePanel libs={libs} />}
+        {tab === "podcasts" && (
+          <Suspense fallback={<Skeleton lines={4} />}>
+            <PodcastsPanel />
+          </Suspense>
+        )}
       </section>
     </main>
   );

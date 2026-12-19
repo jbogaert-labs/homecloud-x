@@ -1667,6 +1667,40 @@ class PhotoPref(Base):
     beeld: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
+class PhotoInfo(Base):
+    """Wat de eigenaar zelf bij een foto of video zette (zoals in PhotoPrism): een titel, een
+    omschrijving, gearchiveerd (weg van de tijdlijn, niet weg uit Bestanden) en of de opnamedatum
+    met de hand gezet is (date_set = 1: photodate.retime_nodes laat hem dan staan). Per node en
+    alleen van de eigenaar; weg met de node. Zonder rij: niets gezet."""
+
+    __tablename__ = "photo_info"
+    __table_args__ = (Index("ix_photo_info_owner_archived", "owner_id", "archived_at"),)
+
+    node_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("node.id", ondelete="CASCADE"), primary_key=True
+    )
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    title: Mapped[str | None] = mapped_column(Text, nullable=True)
+    caption: Mapped[str | None] = mapped_column(Text, nullable=True)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    date_set: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class BlobColor(Base):
+    """De hoofdkleur van een afbeelding (uit de thumbnail, app/photo_color.py), zoals PhotoPrism:
+    een naam uit photo_color.COLORS, en mono = 1 voor zwart-wit. Per inhoud; weg met de blob."""
+
+    __tablename__ = "blob_color"
+    __table_args__ = (Index("ix_blob_color_color", "color"),)
+
+    blob_sha: Mapped[str] = mapped_column(
+        ForeignKey("blob.sha256", ondelete="CASCADE"), primary_key=True
+    )
+    color: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    mono: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
 class MemoryHide(Base):
     """Een herinnering die iemand niet meer wil zien: kind day, folder of person."""
 

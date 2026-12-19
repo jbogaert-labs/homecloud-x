@@ -51,6 +51,7 @@ const AREAS: Area[] = [
   "photos_people",
   // Fase 6 (Z0b)
   "photos_faces",
+  "photos_extra",
   "beeld",
   // Fase 6 (X1)
   "ocr",

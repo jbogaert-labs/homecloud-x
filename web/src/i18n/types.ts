@@ -73,6 +73,7 @@ import type photos from "./areas/photos.nl";
 import type photosFaces from "./areas/photos_faces.nl";
 import type photosMap from "./areas/photos_map.nl";
 import type photosPeople from "./areas/photos_people.nl";
+import type photosExtra from "./areas/photos_extra.nl";
 import type player from "./areas/player.nl";
 import type publicArea from "./areas/public.nl";
 import type reset from "./areas/reset.nl";
@@ -119,6 +120,8 @@ export type Area =
   | "photos_people"
   // Fase 6 (Z0b): de gebieden van X2 en X3 (Keuze 55)
   | "photos_faces"
+  // Foto's zoals PhotoPrism: favorieten, archief, bewerken, kalender, mappen, jaaroverzicht
+  | "photos_extra"
   | "beeld"
   // Fase 6 (X1): tekst in beeld (OCR)
   | "ocr"
@@ -296,6 +299,7 @@ export interface Dictionaries {
   dupes: typeof dupes;
   photos_people: typeof photosPeople;
   photos_faces: typeof photosFaces;
+  photos_extra: typeof photosExtra;
   beeld: typeof beeld;
   ocr: typeof ocr;
   about: typeof about;

@@ -29,7 +29,50 @@ export interface PhotoFilters {
    * vindt "canon eos 5d", niet "canonical"; hoofdletters en witruimte doen er niet toe (de server
    * vouwt) */
   camera: string | null;
+  /** Zoals PhotoPrism (photos/extra): alleen favorieten, een objectief (zoals camera), direct in
+   * deze eigen map, en het archief (gearchiveerde foto's staan anders nooit op de tijdlijn) */
+  favorite: boolean;
+  lens: string | null;
+  folder: string | null;
+  archived: boolean;
+  /** Staand, liggend, vierkant of panorama; een kleur (of "mono", zwart-wit); woorden in titel,
+   * omschrijving of naam */
+  orientation: Orientation | null;
+  color: PhotoColor | null;
+  q: string | null;
 }
+
+export type Orientation = "portrait" | "landscape" | "square" | "panorama";
+export const ORIENTATIONS: readonly Orientation[] = ["portrait", "landscape", "square", "panorama"];
+export type PhotoColor =
+  | "red"
+  | "orange"
+  | "yellow"
+  | "green"
+  | "teal"
+  | "blue"
+  | "purple"
+  | "pink"
+  | "brown"
+  | "black"
+  | "white"
+  | "grey"
+  | "mono";
+export const COLORS: readonly PhotoColor[] = [
+  "red",
+  "orange",
+  "yellow",
+  "green",
+  "teal",
+  "blue",
+  "purple",
+  "pink",
+  "brown",
+  "black",
+  "white",
+  "grey",
+  "mono",
+];
 
 export const NO_FILTERS: PhotoFilters = {
   person: [],
@@ -39,6 +82,13 @@ export const NO_FILTERS: PhotoFilters = {
   place: null,
   country: null,
   camera: null,
+  favorite: false,
+  lens: null,
+  folder: null,
+  archived: false,
+  orientation: null,
+  color: null,
+  q: null,
 };
 
 /** Zo lang mag een camera zijn (de API: max_length 200, zoals blob_meta hem opslaat). */
@@ -55,11 +105,19 @@ export function hasFilters(f: PhotoFilters): boolean {
     f.to !== null ||
     f.place !== null ||
     f.country !== null ||
-    f.camera !== null
+    f.camera !== null ||
+    f.favorite ||
+    f.lens !== null ||
+    f.folder !== null ||
+    f.archived ||
+    f.orientation !== null ||
+    f.color !== null ||
+    f.q !== null
   );
 }
 
-/** Hoeveel filters er aan staan (de periode telt als één). */
+/** Hoeveel filters er aan staan (de periode telt als één; map en archief zijn de pagina zelf, die
+ * tellen niet). */
 export function filterCount(f: PhotoFilters): number {
   return (
     f.person.length +
@@ -67,7 +125,12 @@ export function filterCount(f: PhotoFilters): number {
     (f.from || f.to ? 1 : 0) +
     (f.place !== null ? 1 : 0) +
     (f.country ? 1 : 0) +
-    (f.camera ? 1 : 0)
+    (f.camera ? 1 : 0) +
+    (f.favorite ? 1 : 0) +
+    (f.lens ? 1 : 0) +
+    (f.orientation ? 1 : 0) +
+    (f.color ? 1 : 0) +
+    (f.q ? 1 : 0)
   );
 }
 
@@ -96,6 +159,13 @@ export function filterQuery(f: PhotoFilters, extra: Record<string, string | numb
     place: f.place,
     country: f.country,
     camera: f.camera,
+    favorite: f.favorite ? "true" : null,
+    lens: f.lens,
+    folder: f.folder,
+    archived: f.archived ? "true" : null,
+    orientation: f.orientation,
+    color: f.color,
+    q: f.q,
   });
 }
 
@@ -108,6 +178,13 @@ export function sameFilters(a: PhotoFilters, b: PhotoFilters): boolean {
     a.place === b.place &&
     a.country === b.country &&
     a.camera === b.camera &&
+    a.favorite === b.favorite &&
+    a.lens === b.lens &&
+    a.folder === b.folder &&
+    a.archived === b.archived &&
+    a.orientation === b.orientation &&
+    a.color === b.color &&
+    a.q === b.q &&
     a.person.length === b.person.length &&
     a.person.every((p, i) => p === b.person[i])
   );
@@ -139,11 +216,7 @@ export const filteredApi = {
 };
 
 /** Bladert vanaf a tot en met b; a en b in de volgorde van de tijdlijn (nieuwste eerst). */
-export async function pagedIds(
-  page: (after: string) => Promise<PhotoPage>,
-  a: Placed,
-  b: Placed,
-): Promise<IdRange> {
+export async function pagedIds(page: (after: string) => Promise<PhotoPage>, a: Placed, b: Placed): Promise<IdRange> {
   const ids = [a.id];
   if (a.id === b.id) return { ids, truncated: false };
   let after: string | null = cursorOf(a);

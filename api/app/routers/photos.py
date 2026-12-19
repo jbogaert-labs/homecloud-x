@@ -20,6 +20,11 @@ aanmeldt; een tag die niet van jou is, een bibliotheek die je niet ziet en een m
 ziet (of in de prullenbak) zijn 404. Een persoon die niet van jou is, geeft niets. De query
 string van /photos komt nooit in de log (QUERY_PATHS in app/main.py). /photos/ids heeft geen
 filters: from en to zijn daar de cursors van de reeks.
+
+Daarnaast (zoals PhotoPrism, app/photo_info.py) filters die alleen voor de tijdlijn gelden:
+favorite (alleen favorieten), lens (een objectief, zoals camera), folder (direct in deze eigen
+map) en archived (alleen het archief). Gearchiveerde foto's staan zonder archived nooit op de
+tijdlijn, ook niet in /photos/ids.
 """
 
 import base64
@@ -36,7 +41,7 @@ from sqlalchemy import ColumnElement, Select, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from app import errors, previews
+from app import errors, photo_info, previews
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import Blob, Node, User
@@ -73,6 +78,9 @@ class PhotoItem(BaseModel):
     large: str | None = None
     # Er staat een deling of link op (alleen voor de eigenaar; anders altijd false)
     shared: bool = False
+    # Een stack (alleen voor de eigenaar): het RAW-bestand met dezelfde naam ernaast
+    raw: uuid.UUID | None = None
+    raw_name: str | None = None
 
 
 class PublicPhotoItem(BaseModel):
@@ -165,8 +173,11 @@ def live_dirs(root_id: uuid.UUID | None):
     return found.union_all(step)
 
 
-def on_timeline(owner_id: uuid.UUID, root_id: uuid.UUID | None) -> list[ColumnElement[bool]]:
-    """De voorwaarden voor "op de tijdlijn van owner": eigen bestand, met opnamedag, levend."""
+def on_timeline(
+    owner_id: uuid.UUID, root_id: uuid.UUID | None, *, archived: bool = False
+) -> list[ColumnElement[bool]]:
+    """De voorwaarden voor "op de tijdlijn van owner": eigen bestand, met opnamedag, levend, en
+    niet gearchiveerd (met archived: juist alleen wat gearchiveerd is)."""
     dirs = live_dirs(root_id)
     return [
         Node.owner_id == owner_id,
@@ -174,6 +185,9 @@ def on_timeline(owner_id: uuid.UUID, root_id: uuid.UUID | None) -> list[ColumnEl
         Node.kind == "file",
         Node.deleted_at.is_(None),
         Node.parent_id.in_(select(dirs.c.id)),
+        photo_info.archived(Node) if archived else photo_info.not_archived(Node),
+        # Een stack: een RAW naast een JPEG of HEIC met dezelfde naam staat er niet apart op
+        ~photo_info.raw_hidden(Node),
     ]
 
 
@@ -254,8 +268,16 @@ async def photo_items(
     exp = previews.expiry(period=previews.url_period(settings))
     mine = [r.id for r in rows if user is not None and r.owner_id == user.id]
     shared = await shared_ids(session, mine) if mine else set()
+    mine_set = set(mine)
+    raws = await photo_info.raw_partners(session, [r for r in rows if r.id in mine_set])
     items = [
-        PhotoItem.model_construct(**item_dict(r, secret, exp), shared=r.id in shared) for r in rows
+        PhotoItem.model_construct(
+            **item_dict(r, secret, exp),
+            shared=r.id in shared,
+            raw=raws[r.id][0] if r.id in raws else None,
+            raw_name=raws[r.id][1] if r.id in raws else None,
+        )
+        for r in rows
     ]
     if user is not None:
         previews.to_front(
@@ -321,6 +343,7 @@ def photo_filters(
 
 
 Filters = Annotated[SearchParams | None, Depends(photo_filters)]
+Extra = Annotated[photo_info.Extra, Depends(photo_info.extra_filters)]
 
 
 async def check_filters(session: AsyncSession, user: User, p: SearchParams | None) -> None:
@@ -346,13 +369,16 @@ def filtered(query: Select, user: User, p: SearchParams | None) -> Select:
 
 
 @router.get("/photos/months")
-async def months(user: CurrentUser, session: Session, filters: Filters) -> Months:
+async def months(user: CurrentUser, session: Session, filters: Filters, extra: Extra) -> Months:
     """Hoeveel foto's en video's per maand, nieuwste maand eerst (met de filters: alleen wat
     erop past)."""
     owner_only(user)
     await check_filters(session, user, filters)
+    await photo_info.check_extra(session, user, extra)
     month = (Node.taken_day // 100).label("month")
-    query = select(month, func.count()).where(*on_timeline(user.id, user.root_id))
+    query = select(month, func.count()).where(
+        *on_timeline(user.id, user.root_id, archived=extra.archived), *extra.where(Node, user)
+    )
     rows = await session.execute(
         filtered(query, user, filters).group_by(month).order_by(month.desc())
     )
@@ -366,6 +392,7 @@ async def photos(
     settings: Annotated[Settings, Depends(get_settings)],
     background: BackgroundTasks,
     filters: Filters,
+    extra: Extra,
     month: Annotated[str | None, Query(max_length=7)] = None,
     after: Annotated[str | None, Query(max_length=300)] = None,
     limit: Limit = MAX_PAGE,
@@ -374,7 +401,12 @@ async def photos(
     Keuze 43 alleen wat erop past); next is de cursor voor de volgende pagina, of null."""
     owner_only(user)
     await check_filters(session, user, filters)
-    where = on_timeline(user.id, user.root_id) + page_where(after)
+    await photo_info.check_extra(session, user, extra)
+    where = (
+        on_timeline(user.id, user.root_id, archived=extra.archived)
+        + extra.where(Node, user)
+        + page_where(after)
+    )
     if month:
         start, end = month_range(month)
         where += [Node.taken_day >= start, Node.taken_day < end]

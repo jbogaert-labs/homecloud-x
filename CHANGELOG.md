@@ -51,6 +51,21 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   matching track, album or artist from your music libraries ("play music" without a name plays
   *Most played*). Android Auto also gets a search field. New endpoint
   `GET /api/v1/media/music/search?q=` (tracks by tag title/artist, albums, artists).
+- **Photos like PhotoPrism**: favorites on the timeline (star in the viewer and the selection
+  bar, filter *Favorites only*), an **archive** (`/fotos/archief`: archived photos leave the
+  timeline and memories but stay in Files, albums and search), **title and description** per
+  photo, **change the date taken** (one photo or many: shift by days/hours/minutes for a wrong
+  camera clock, or set one moment; a date set by hand survives re-reading EXIF), a **lens**
+  filter with suggestions for camera and lens, a **calendar** (`/fotos/kalender`), **folders**
+  (`/fotos/mappen`, a folder as its own timeline) and a **slideshow** in the viewer (S).
+- **Year in review** (`/fotos/jaar`): photos, videos and days per year, a chart per month, the
+  busiest day, top places and people, and highlights (favorites first) with a slideshow.
+- **Stacks**: a RAW file next to a JPEG or HEIC with the same name in the same folder is shown
+  once on the timeline (badge *RAW*, download from the info panel).
+- Photo filters for **shape** (portrait, landscape, square, panorama), **color** (dominant color
+  or black and white, computed in the background from the thumbnails) and **title or
+  description**; titles and descriptions also show up in Search as their own group.
+- Migration 0071 adds the tables `photo_info` and `blob_color` (after 0070 of the Plex work).
 
 ### Changed
 - Web: *Music → Listening* (statistics, smart playlists, ListenBrainz) loads only when you open

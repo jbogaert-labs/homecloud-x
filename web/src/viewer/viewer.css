@@ -667,3 +667,18 @@ table.csv th,
   padding: var(--space-4);
   text-align: center;
 }
+
+/* Favoriet en diavoorstelling (Foto's zoals PhotoPrism) */
+.viewer-starred svg {
+  fill: currentColor;
+}
+
+.viewer-playing .viewer-head {
+  opacity: 0.35;
+  transition: opacity 0.3s;
+}
+
+.viewer-playing .viewer-head:hover,
+.viewer-playing .viewer-head:focus-within {
+  opacity: 1;
+}

@@ -413,6 +413,11 @@ const PhotoCell = memo(function PhotoCell({
           {it.duration !== null && fmt.duration(it.duration)}
         </span>
       )}
+      {it?.raw && (
+        <span className="photo-badge photo-badge-raw" aria-hidden="true">
+          RAW
+        </span>
+      )}
       {note && (
         <span className="photo-note" aria-hidden="true">
           {note}
@@ -434,6 +439,7 @@ function cellLabel(it: PhotoItem): string {
       it.media === "video"
         ? t("photos.cell.video", { name: it.name, date })
         : t("photos.cell.photo", { name: it.name, date });
+    if (it.raw_name) label += ` + ${it.raw_name}`;
     labels.set(it, label);
   }
   return label;

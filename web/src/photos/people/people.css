@@ -362,3 +362,8 @@
 .photo-switch:empty {
   display: none;
 }
+
+/* Alleen favorieten (Filters) */
+.filter-favorite {
+  align-self: end;
+}

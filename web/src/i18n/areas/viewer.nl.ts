@@ -14,7 +14,13 @@ export default {
   pending: "Het voorbeeld wordt gemaakt…",
   failed: "Het voorbeeld kon niet worden gemaakt.",
   noPreview: "Van dit soort bestand is er geen voorbeeld.",
+  slideshow: "Diavoorstelling",
+  slideshowStop: "Diavoorstelling stoppen",
+  favorite: "Favoriet maken",
+  unfavorite: "Geen favoriet meer",
   keys: {
+    slideshow: "Diavoorstelling starten of stoppen",
+    favorite: "Favoriet aan of uit",
     close: "Viewer sluiten",
     prev: "Vorig bestand",
     next: "Volgend bestand",

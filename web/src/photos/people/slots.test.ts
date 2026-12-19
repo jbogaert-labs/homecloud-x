@@ -127,13 +127,13 @@ describe("de filters op /fotos", () => {
     expect(filterBar.match(/country: e\.target\.value/g)).toBeNull();
   });
 
-  it("de volgorde in de balk: Persoon, Soort, de periode, Land, Plaats, Camera", async () => {
+  it("de volgorde in de balk: Persoon, Soort, de periode, Land, Plaats, Camera, Objectief, Vorm, Kleur, Titel", async () => {
     await loadAreas(["photos_people"]);
     const html = renderToStaticMarkup(
       createElement(FilterBar, { filters: NO_FILTERS, onChange: () => {}, places: [AMSTERDAM] }),
     );
     const labels = [...html.matchAll(/<label[^>]*>([^<]+)<\/label>/g)].map((m) => m[1]);
-    expect(labels).toEqual(["Persoon", "Soort", "Vanaf", "Tot en met", "Land", "Plaats", "Camera"]);
+    expect(labels).toEqual(["Persoon", "Soort", "Vanaf", "Tot en met", "Land", "Plaats", "Camera", "Objectief", "Vorm", "Kleur", "Titel of omschrijving"]);
   });
 
   it("het blok Foto's toont eerst alleen zijn kop (de instellingen komen van de API)", async () => {

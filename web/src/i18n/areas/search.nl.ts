@@ -67,6 +67,7 @@ export default {
   groups: {
     people: "Personen",
     places: "Plaatsen",
+    photos: "Foto's met deze titel of omschrijving",
     count: "{name} ({n})",
   },
   // Ga naar (Ctrl+F, search/goto.ts)

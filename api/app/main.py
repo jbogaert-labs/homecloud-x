@@ -114,6 +114,7 @@ from app.routers import (
     pages_words,
     passkeys,
     people,
+    photo_info,
     photo_prefs,
     photos,
     photos_map,
@@ -845,6 +846,8 @@ app.include_router(duplicates.router)
 app.include_router(people.router)
 app.include_router(memories.router)
 app.include_router(photo_prefs.router)
+# Foto's zoals PhotoPrism: titel, archief, datum, kalender, mappen, jaaroverzicht (0071)
+app.include_router(photo_info.router)
 app.include_router(albums_rule.router)
 app.include_router(admin_search.router)
 # Media (fase 5, §2.0): stubs van M0 die 503 media_off geven tot hun pakket ze vult. Alles onder

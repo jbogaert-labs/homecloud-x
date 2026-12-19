@@ -28,6 +28,7 @@ from app import dbdialect, errors
 from app.config import Settings
 from app.models import Blob, MemoryHide, Node, Person, PhotoPerson, User
 from app.people.types import MemoryHide as HideOut
+from app.photo_info import not_archived
 from app.prefs import photo_prefs
 from app.routers.files import get_live_dir
 from app.routers.photos import COLUMNS
@@ -85,13 +86,17 @@ async def _first_year(db: AsyncSession, user: User) -> int | None:
 
 async def _ranked(db: AsyncSession, user: User, wanted: list[date]):
     """De rijen van photo_query met hun plaats op hun dag (rank, nieuwste eerst): eigen, levend,
-    op een van deze dagen, en niet verborgen (memory_hide)."""
+    op een van deze dagen, niet verborgen (memory_hide) en niet gearchiveerd (photo_info)."""
     rows = (
         await db.execute(
             select(MemoryHide.kind, MemoryHide.ref).where(MemoryHide.user_id == user.id)
         )
     ).all()
-    where = [own_live(Node, user.id), Node.taken_day.in_([_taken_day(d) for d in wanted])]
+    where = [
+        own_live(Node, user.id),
+        Node.taken_day.in_([_taken_day(d) for d in wanted]),
+        not_archived(Node),
+    ]
     days = [_taken_day(date.fromisoformat(ref)) for kind, ref in rows if kind == "day"]
     if days:
         where.append(Node.taken_day.not_in(days))

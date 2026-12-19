@@ -30,8 +30,10 @@ interface Props {
   detail: ViewerDetail;
   source: Source;
   kind: "video" | "audio";
-  /** Audio: na het einde het volgende bestand */
+  /** Audio (en een video in een diavoorstelling): na het einde het volgende bestand */
   onEnded?: () => void;
+  /** Een diavoorstelling: een video gaat na het einde ook naar het volgende bestand */
+  autoPlay?: boolean;
 }
 
 /** Wat de speler van M6 in de viewer krijgt (het contract van de haak; frozen na M0). */
@@ -100,7 +102,7 @@ async function probe(url: string): Promise<number> {
 }
 
 /** De speler van de browser (fase 3), met de sneltoetsen Spatie, K, J, L en M. */
-function NativeMedia({ item, detail, source, kind, onEnded }: Props): JSX.Element {
+function NativeMedia({ item, detail, source, kind, onEnded, autoPlay: slideshow }: Props): JSX.Element {
   const media = useRef<HTMLVideoElement & HTMLAudioElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [problem, setProblem] = useState<MediaProblem>(null);
@@ -212,7 +214,7 @@ function NativeMedia({ item, detail, source, kind, onEnded }: Props): JSX.Elemen
       if (el && resumeAt.current) el.currentTime = resumeAt.current;
       resumeAt.current = 0;
     },
-    onEnded: kind === "audio" ? onEnded : undefined,
+    onEnded: kind === "audio" || slideshow ? onEnded : undefined,
   };
 
   return (

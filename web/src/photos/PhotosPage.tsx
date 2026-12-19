@@ -14,8 +14,9 @@ import { useReloadOn } from "../events";
 import { errorText, loadAreas, t, useAreas } from "../i18n";
 import { Link } from "../links";
 import { markReady } from "../perf";
-import { type RouteProps, useRestoreScroll } from "../router";
+import { navigate, type RouteProps, useLocation, useRestoreScroll } from "../router";
 import { Button } from "../ui/Button";
+import { MenuButton } from "../ui/Menu";
 import { EmptyState } from "../ui/EmptyState";
 import { useScope, useShortcuts } from "../ui/keys";
 import { LazySlot } from "../ui/LazySlot";
@@ -26,6 +27,8 @@ import { useColumns } from "../ui/virtual";
 import AddToAlbumDialog from "./AddToAlbum";
 import { type MonthCount, monthLabel } from "./api";
 import { downloadZip, SelectionBar, usePhotoBrowser, useStoreVersion } from "./browse";
+import { SelectionActions } from "./extra/actions";
+import { extraApi, PHOTOS_CHANGED } from "./extra/api";
 import { GAP, type GridControl, MIN_CELL, PhotoGrid } from "./Grid";
 import { reorders, useThumbPatches } from "./live";
 import type { MemoriesProps } from "./Memories";
@@ -33,7 +36,7 @@ import { places } from "./map/api";
 import type { Place } from "./map/types";
 import { memories } from "./people/api";
 import type { FilterBarProps } from "./people/FilterBar";
-import { filteredApi, hasFilters, NO_FILTERS, type PhotoFilters, sameFilters } from "./people/filters";
+import { filterCount, filteredApi, hasFilters, NO_FILTERS, type PhotoFilters, sameFilters } from "./people/filters";
 import { type MemoryYear, PEOPLE_CHANGED } from "./people/types";
 import type { Placed } from "./range";
 import { Scrubber } from "./Scrubber";
@@ -82,17 +85,35 @@ function loadTop(): Promise<Top> {
   ]).then(([Bar, Memories, years, placeList]) => ({ Bar, Memories, years, places: placeList }));
 }
 
-export default function PhotosPage(_: RouteProps): JSX.Element {
+/** Welke tijdlijn: alles, het archief (/fotos/archief) of één map (/fotos/map/:id). Het archief
+ * en de map zijn filters die blijven staan (ook na Filters wissen). */
+export function baseFilters(path: string, params: Record<string, string>): Partial<PhotoFilters> {
+  if (path.replace(/\/$/, "") === "/fotos/archief") return { archived: true };
+  if (params.id) return { folder: params.id };
+  return {};
+}
+
+/** ?maand=JJJJ-MM: naar die maand scrollen (vanuit de kalender). */
+const MONTH = /^\d{4}-\d{2}$/;
+
+export default function PhotosPage({ params }: RouteProps): JSX.Element {
   useScope("photos");
+  const location = useLocation();
+  const base = useMemo(() => baseFilters(location.path, params), [location.path, params]);
+  const start = useMemo<PhotoFilters>(() => ({ ...NO_FILTERS, ...base }), [base]);
+  const archive = base.archived === true;
+  const folder = base.folder ?? null;
+  const [folderName, setFolderName] = useState<string | null>(null);
+  useAreas(["photos_extra"]);
   const [months, setMonths] = useState<MonthCount[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState<string[] | null>(null);
-  const [filters, setFilters] = useState<PhotoFilters>(NO_FILTERS);
-  const filtersRef = useRef<PhotoFilters>(NO_FILTERS);
+  const [filters, setFilters] = useState<PhotoFilters>(start);
+  const filtersRef = useRef<PhotoFilters>(start);
   /** De filters waar de getoonde maanden bij horen. Tussen een wijziging en het nieuwe antwoord
    * zijn dat nog de oude: wis je de filters terwijl er niets paste, dan blijft de balk staan (met
    * de focus erin) tot de hele tijdlijn er is. */
-  const [monthsFor, setMonthsFor] = useState<PhotoFilters>(NO_FILTERS);
+  const [monthsFor, setMonthsFor] = useState<PhotoFilters>(start);
   const root = useRef<HTMLElement>(null);
   /** De filters waarvoor de tijdlijn opnieuw begint (niets van de vorige maanden houden) */
   const fresh = useRef<PhotoFilters | null>(null);
@@ -165,6 +186,7 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
       e.type === "connected" ||
       e.type.startsWith("node.") ||
       reorders(e) ||
+      e.type === PHOTOS_CHANGED ||
       (e.type === PEOPLE_CHANGED && filtersRef.current.person.length > 0),
     () => void loadMonths(),
     RELOAD_MS,
@@ -173,6 +195,8 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
 
   const counts = useMemo(() => (months ?? []).map((m) => m.count), [months]);
   const layout = useMemo(() => buildLayout(counts, columns, rowHeight, HEADER_H), [counts, columns, rowHeight]);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
   const labels = useMemo(() => (months ?? []).map((m) => monthLabel(m.month)), [months]);
   // Een nieuwe functie bij elke nieuwe versie van de store; de rijen van een maand tekenen
   // alleen opnieuw als juist die maand veranderde (een nieuwe array)
@@ -189,7 +213,8 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
 
   /** Andere filters: een nieuwe tijdlijn (niets van de oude blijft, ook de selectie niet). */
   const changeFilters = useCallback(
-    (f: PhotoFilters) => {
+    (next: PhotoFilters) => {
+      const f = { ...next, ...base };
       if (sameFilters(f, filtersRef.current)) return;
       filtersRef.current = f;
       fresh.current = f;
@@ -197,8 +222,48 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
       clear();
       void loadMonths();
     },
-    [loadMonths, clear],
+    [loadMonths, clear, base],
   );
+
+  // Een andere pagina met dezelfde component (Tijdlijn, Archief, een map): opnieuw beginnen
+  useEffect(() => {
+    changeFilters(start);
+  }, [start, changeFilters]);
+
+  // De naam van de map (voor de titel)
+  useEffect(() => {
+    setFolderName(null);
+    if (!folder) return;
+    let live = true;
+    extraApi.folders().then(
+      (r) => {
+        const f = r.folders.find((x) => x.id === folder);
+        if (live) setFolderName(f ? f.name || t("photos_extra.folder.root") : "");
+      },
+      () => live && setFolderName(""),
+    );
+    return () => {
+      live = false;
+    };
+  }, [folder]);
+
+  // ?maand= (vanuit de kalender): één keer naar die maand, als de maanden er zijn
+  const jumped = useRef<string | null>(null);
+  const wantMonth = location.query.get("maand");
+  useEffect(() => {
+    if (!months || !wantMonth || !MONTH.test(wantMonth) || jumped.current === wantMonth) return;
+    const s = months.findIndex((m) => m.month <= wantMonth);
+    if (s < 0) return;
+    jumped.current = wantMonth;
+    requestAnimationFrame(() =>
+      window.scrollTo({
+        top: Math.max(
+          0,
+          (control.current?.listTop() ?? 0) + (layoutRef.current?.offsets[layoutRef.current.firstRow[s]] ?? 0),
+        ),
+      }),
+    );
+  }, [months, wantMonth]);
 
   useRestoreScroll(months !== null);
   useEffect(() => {
@@ -241,7 +306,7 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
 
   /** Filters wissen vanuit de lege staat: die verdwijnt, dus de focus naar het veld Persoon. */
   function clearFromEmpty() {
-    changeFilters(NO_FILTERS);
+    changeFilters(start);
     requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(".photo-filters [role=combobox]")?.focus());
   }
 
@@ -254,30 +319,88 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
     <main ref={root} className="wide photos-page">
       <PageTitle
         actions={
-          <>
-            {peopleArea && (
-              <Link to="/zoeken?mode=image" className="btn">
-                {t("photos_people.filters.beeld")}
+          archive || folder ? (
+            <>
+              {months && months.length > 0 && (
+                <Button icon="play" onClick={() => b.startSlideshow()}>
+                  {t("photos_extra.nav.slideshow")}
+                </Button>
+              )}
+              {folder && (
+                <Link to={`/map/${folder}`} className="btn">
+                  {t("photos_extra.folder.open")}
+                </Link>
+              )}
+              <Link to="/fotos" className="btn">
+                {t("photos_extra.nav.timeline")}
               </Link>
-            )}
-            <Link to="/fotos/ontdekken" className="btn">
-              {t("photos.explore.title")}
-            </Link>
-            {/* Fase 6 (golf 3): de kaart en de duplicaten (Z5) hadden geen ingang op /fotos */}
-            <Link to="/fotos/kaart" className="btn">
-              {t("photos.map")}
-            </Link>
-            <Link to="/dubbel" className="btn">
-              {t("photos.dupes")}
-            </Link>
-            <Link to="/albums" className="btn">
-              {t("photos.albums")}
-            </Link>
-          </>
+            </>
+          ) : (
+            <>
+              {months && months.length > 0 && (
+                <Button icon="play" onClick={() => b.startSlideshow()}>
+                  {t("photos_extra.nav.slideshow")}
+                </Button>
+              )}
+              {peopleArea && (
+                <Link to="/zoeken?mode=image" className="btn">
+                  {t("photos_people.filters.beeld")}
+                </Link>
+              )}
+              <Link to="/fotos/ontdekken" className="btn">
+                {t("photos.explore.title")}
+              </Link>
+              {/* Fase 6 (golf 3): de kaart en de duplicaten (Z5) hadden geen ingang op /fotos */}
+              <Link to="/fotos/kaart" className="btn">
+                {t("photos.map")}
+              </Link>
+              <Link to="/dubbel" className="btn">
+                {t("photos.dupes")}
+              </Link>
+              <Link to="/albums" className="btn">
+                {t("photos.albums")}
+              </Link>
+              <MenuButton
+                label={t("photos_extra.nav.more")}
+                icon="more"
+                items={[
+                  {
+                    id: "kalender",
+                    label: t("photos_extra.nav.calendar"),
+                    icon: "calendar",
+                    onSelect: () => navigate("/fotos/kalender"),
+                  },
+                  {
+                    id: "mappen",
+                    label: t("photos_extra.nav.folders"),
+                    icon: "folder",
+                    onSelect: () => navigate("/fotos/mappen"),
+                  },
+                  {
+                    id: "jaar",
+                    label: t("photos_extra.nav.year"),
+                    icon: "chart",
+                    onSelect: () => navigate("/fotos/jaar"),
+                  },
+                  {
+                    id: "archief",
+                    label: t("photos_extra.nav.archive"),
+                    icon: "archive",
+                    onSelect: () => navigate("/fotos/archief"),
+                  },
+                ]}
+              />
+            </>
+          )
         }
       >
-        {t("photos.title")}
+        {archive
+          ? t("photos_extra.archive.title")
+          : folder
+            ? t("photos_extra.folder.title", { name: folderName ?? "…" })
+            : t("photos.title")}
       </PageTitle>
+      {archive && <p className="muted photos-intro">{t("photos_extra.archive.intro")}</p>}
       {/* Het wachten staat boven wat erna komt en gaat dan weg: wat op zijn plek komt, is nieuw en
           verschuift niets (een raster dat al stond en omlaag ging, telde wel als layout shift) */}
       {months === null && !error && <Skeleton />}
@@ -301,7 +424,12 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
             <p>{t("photos.empty.text")}</p>
           </EmptyState>
         )}
-        {empty && shownFiltered && peopleArea && (
+        {empty && archive && filterCount(monthsFor) === 0 && (
+          <EmptyState icon="archive" title={t("photos_extra.archive.emptyTitle")}>
+            <p>{t("photos_extra.archive.emptyText")}</p>
+          </EmptyState>
+        )}
+        {empty && shownFiltered && filterCount(monthsFor) > 0 && peopleArea && (
           <EmptyState
             icon="filter"
             title={t("photos_people.filters.empty")}
@@ -326,9 +454,7 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
           />
         )}
       </div>
-      {months && months.length > 1 && (
-        <Scrubber layout={layout} months={monthKeys} listTop={listTop} />
-      )}
+      {months && months.length > 1 && <Scrubber layout={layout} months={monthKeys} listTop={listTop} />}
       <SelectionBar count={selected.size} onClear={b.clear} onGone={b.focusGrid}>
         <Button icon="album" onClick={() => setAdding(ids)}>
           {t("photos.addToAlbum")}
@@ -336,13 +462,20 @@ export default function PhotosPage(_: RouteProps): JSX.Element {
         <Button icon="download" onClick={() => void downloadZip(ids, t("photos.title"))}>
           {t("photos.download")}
         </Button>
+        <SelectionActions
+          ids={ids}
+          archived={archive}
+          scope="photos"
+          onDone={() => {
+            b.clear();
+            void loadMonths();
+          }}
+        />
         <Button icon="trash" variant="danger" onClick={() => void trash(ids)}>
           {t("photos.trash")}
         </Button>
       </SelectionBar>
-      {adding && (
-        <AddToAlbumDialog nodeIds={adding} onClose={() => setAdding(null)} />
-      )}
+      {adding && <AddToAlbumDialog nodeIds={adding} onClose={() => setAdding(null)} />}
       {b.viewer}
     </main>
   );

@@ -26,4 +26,6 @@ export interface ViewerProps {
   /** Dit bestand (id) meteen bewerken als het tekst is: een nieuw tekstbestand (0.8.3, Nieuw →
    * Tekstbestand). De ouder haalt het weg zodra de viewer iets anders toont. */
   editText?: string | null;
+  /** Meteen als diavoorstelling beginnen (Foto's: Diavoorstelling) */
+  slideshow?: boolean;
 }

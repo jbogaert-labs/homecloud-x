@@ -378,3 +378,15 @@
 .explore-round { border-radius: 50%; }
 .explore-cover img { width: 100%; height: 100%; object-fit: cover; }
 .explore-name { font-weight: 600; overflow-wrap: anywhere; }
+
+/* Een stack: RAW naast deze JPEG of HEIC (photos/extra) */
+.photo-badge-raw {
+  top: var(--space-1);
+  bottom: auto;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.photo-badge-raw::before {
+  content: none;
+}

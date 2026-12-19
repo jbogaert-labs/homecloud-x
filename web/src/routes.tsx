@@ -69,13 +69,19 @@ export const routes: readonly RouteDef[] = [
   route("/prullenbak", () => import("./Trash"), ["trash", "browser"], "trash.title", "files", {
     roles: ["admin", "user"],
   }),
-  route("/fotos", () => import("./photos/PhotosPage"), photos, "photos.title", "photos", { roles: ["admin", "user"] }),
+  route("/fotos", () => import("./photos/PhotosPage"), [...photos, "photos_extra"], "photos.title", "photos", { roles: ["admin", "user"] }),
   route("/albums", () => import("./photos/AlbumsPage"), photos, "photos.albums", "photos", { roles: ["admin", "user"] }),
   route("/album/:id", () => import("./photos/AlbumPage"), photos, "photos.album", "photos"),
   // Ontdekken (idee J4): personen, plaatsen en dingen; gebruikt ook de teksten van photos_people
   route("/fotos/ontdekken", () => import("./photos/ExplorePage"), ["photos", "photos_people"], "photos.explore.title", "photos", own),
   // Fase 6 (Z0, Keuze 48): elk een eigen chunk en een eigen gebied, gevuld door Z5 en Z6. Alleen
   // eigen bestanden, dus niet voor gasten (die hebben er geen)
+  // Zoals PhotoPrism: kalender, mappen, archief, een map als tijdlijn en het jaaroverzicht
+  route("/fotos/kalender", () => import("./photos/extra/CalendarPage"), ["photos", "photos_extra"], "photos_extra.calendar.title", "photos", own),
+  route("/fotos/mappen", () => import("./photos/extra/FoldersPage"), ["photos", "photos_extra"], "photos_extra.folders.title", "photos", own),
+  route("/fotos/archief", () => import("./photos/PhotosPage"), [...photos, "photos_extra"], "photos_extra.archive.title", "photos", own),
+  route("/fotos/map/:id", () => import("./photos/PhotosPage"), [...photos, "photos_extra"], "photos.title", "photos", own),
+  route("/fotos/jaar/:year?", () => import("./photos/extra/YearPage"), ["photos", "photos_extra"], "photos_extra.nav.year", "photos", own),
   route("/fotos/kaart", () => import("./photos/map/MapPage"), ["photos_map"], "photos_map.title", "photos", own),
   route("/fotos/personen", () => import("./photos/people/PeoplePage"), people, "photos_people.title", "photos", own),
   route("/fotos/personen/:id", () => import("./photos/people/PersonPage"), people, "photos_people.person", "photos", own),

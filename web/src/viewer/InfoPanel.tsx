@@ -26,6 +26,8 @@ const PeopleRow = lazyWithAreas<InfoRowProps>(() => import("./PeopleRow"), ["pho
 const LikeRow = lazyWithAreas<InfoRowProps>(() => import("./LikeRow"), ["beeld"]);
 const FacesRow = lazyWithAreas<InfoRowProps>(() => import("../photos/faces/FacesRow"), ["photos_faces"]);
 const OcrRow = lazyWithAreas<InfoRowProps>(() => import("../ocr/OcrRow"), ["ocr"]);
+// Zoals PhotoPrism: titel, omschrijving, datum en archief (photos/extra/InfoRow.tsx)
+const PhotoInfoRow = lazyWithAreas<InfoRowProps>(() => import("../photos/extra/InfoRow"), ["photos_extra"]);
 
 function num(v: number | string | undefined): number | null {
   if (v === undefined || v === null || v === "") return null;
@@ -125,6 +127,9 @@ export default function InfoPanel({
       )}
       {showPhotoRows(kind, item, signedIn) && (
         <>
+          <LazySlot key={`over-${item.id}`}>
+            <PhotoInfoRow item={item} detail={detail} kind={kind} />
+          </LazySlot>
           <LazySlot key={`plek-${item.id}`}>
             <LocationRow item={item} detail={detail} kind={kind} />
           </LazySlot>

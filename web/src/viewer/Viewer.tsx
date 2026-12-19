@@ -27,6 +27,8 @@ import {
   useState,
 } from "react";
 import { formatBytes } from "../api";
+import { useCurrentUser } from "../currentUser";
+import { isFavorite, loadFavorites, setFavorite, subscribeFavorites } from "../favorites/store";
 import { liveEvents } from "../events";
 import { errorText, t } from "../i18n";
 import { useOfficeStatus } from "../office";
@@ -60,6 +62,20 @@ const PENDING_ROUNDS = 20;
 const PENDING_MS = 3000;
 /** Zo ver (px) vegen is naar het volgende bestand. */
 const SWIPE = 60;
+/** Een diavoorstelling: zo lang (ms) staat een foto in beeld; een video speelt tot het eind. */
+export const SLIDE_MS = 5000;
+
+/** Of dit bestand een ster heeft (null: weet niet, de lijst is er nog niet); volgt de lijst. */
+function useFavorite(id: string | undefined, on: boolean): boolean | null {
+  const user = useCurrentUser();
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!on || !user) return;
+    loadFavorites(user.id).catch(() => {});
+    return subscribeFavorites(() => setTick((n) => n + 1));
+  }, [on, user]);
+  return on && id ? isFavorite(id) : null;
+}
 /** Wijzigingen in een tekst die nog niet zijn opgeslagen: weggooien? */
 function askLeave(): Promise<boolean> {
   return confirm({
@@ -113,6 +129,7 @@ export default function Viewer({
   onNeedMore,
   source,
   editText,
+  slideshow = false,
 }: ViewerProps): JSX.Element | null {
   const src = sourceOf(source);
   // Hooguit één keer sluiten: Esc komt zowel als sneltoets als als cancel van de <dialog>, en
@@ -132,6 +149,7 @@ export default function Viewer({
   const getDetail = useDetails(src);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [info, setInfo] = useState(false);
+  const [playing, setPlaying] = useState(slideshow);
   const [error, setError] = useState<string | null>(null);
   const zoomed = useRef(false);
   const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -142,6 +160,7 @@ export default function Viewer({
   const office = useOfficeStatus(src.kind === "user");
   const target = item as (ViewerItem & OfficeTarget) | undefined;
   const editHook = target && src.kind === "user" ? canEdit(target, office) : NO_HOOK;
+  const favorite = useFavorite(item?.id, src.kind === "user" && !item?.version);
   const pdfHook = target && src.kind === "user" ? canPdf(target, office) : NO_HOOK;
 
   // De pagina verlaten met tekst die nog niet is opgeslagen: de browser vraagt het. Terug of
@@ -304,8 +323,23 @@ export default function Viewer({
     }
   }
 
+  async function toggleFavorite() {
+    if (!item || favorite === null) return;
+    try {
+      await setFavorite(item.id, !favorite);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }
+
+  function toggleSlideshow() {
+    setPlaying((p) => !p);
+  }
+
   function toggleFullscreen() {
-    const done = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+    const done = document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen?.();
     done?.catch(() => setError(t("viewer.fullscreenFailed")));
   }
 
@@ -325,11 +359,32 @@ export default function Viewer({
       { combo: "f", run: toggleFullscreen, label: t("viewer.keys.fullscreen") },
       { combo: "i", run: () => setInfo((v) => !v), label: t("viewer.keys.info") },
       { combo: "d", run: () => void download(), label: t("viewer.keys.download") },
+      {
+        combo: "s",
+        run: toggleSlideshow,
+        when: () => items.length > 1 || !!onNeedMore,
+        label: t("viewer.keys.slideshow"),
+      },
+      { combo: "*", run: () => void toggleFavorite(), when: () => favorite !== null, label: t("viewer.keys.favorite") },
       { combo: "e", run: edit, when: () => editHook.visible, label: t("viewer.office.keys.edit") },
       { combo: "?", run: openShortcutHelp, label: t("viewer.keys.help") },
     ],
     { scope: "viewer" },
   );
+
+  // De diavoorstelling: een foto (of iets anders zonder eigen eind) SLIDE_MS in beeld, zodra hij er
+  // is; een video gaat verder als hij af is (onEnded). Aan het eind stopt hij.
+  const shownKind = loaded && loaded.key === key && loaded.detail && item ? viewKind(item, loaded.detail.meta) : null;
+  const atEnd = index >= items.length - 1 && !onNeedMore;
+  useEffect(() => {
+    if (!playing || shownKind === null || shownKind === "video" || shownKind === "audio") return;
+    if (atEnd) {
+      const stop = setTimeout(() => setPlaying(false), SLIDE_MS);
+      return () => clearTimeout(stop);
+    }
+    const timer = setTimeout(() => go(1), SLIDE_MS);
+    return () => clearTimeout(timer);
+  }, [playing, shownKind, key, atEnd, go]);
 
   if (!item) return null;
 
@@ -391,7 +446,8 @@ export default function Viewer({
         detail={detail}
         source={src}
         kind={kind}
-        onEnded={index < items.length - 1 ? () => go(1) : undefined}
+        autoPlay={playing}
+        onEnded={index < items.length - 1 || (playing && onNeedMore) ? () => go(1) : undefined}
       />
     );
   } else if (kind === "text") {
@@ -409,7 +465,7 @@ export default function Viewer({
   return (
     <dialog
       ref={dialog}
-      className="viewer"
+      className={playing ? "viewer viewer-playing" : "viewer"}
       aria-label={item.name}
       onCancel={(e) => {
         e.preventDefault(); // de ouder beslist; die haalt de viewer weg
@@ -450,6 +506,26 @@ export default function Viewer({
               onClick={edit}
             />
           )}
+          {favorite !== null && (
+            <IconButton
+              icon="star"
+              className={favorite ? "ghost viewer-starred" : "ghost"}
+              label={favorite ? t("viewer.unfavorite") : t("viewer.favorite")}
+              pressed={favorite}
+              aria-keyshortcuts="*"
+              onClick={() => void toggleFavorite()}
+            />
+          )}
+          {(items.length > 1 || !!onNeedMore) && (
+            <IconButton
+              icon={playing ? "pause" : "play"}
+              className="ghost"
+              label={playing ? t("viewer.slideshowStop") : t("viewer.slideshow")}
+              pressed={playing}
+              aria-keyshortcuts="S"
+              onClick={toggleSlideshow}
+            />
+          )}
           <IconButton icon="download" className="ghost" label={t("viewer.download")} onClick={download} />
           {pdfHook.visible && (
             <IconButton
@@ -461,7 +537,13 @@ export default function Viewer({
               onClick={() => void pdf()}
             />
           )}
-          <IconButton icon="info" className="ghost" label={t("viewer.details")} pressed={info} onClick={() => setInfo((v) => !v)} />
+          <IconButton
+            icon="info"
+            className="ghost"
+            label={t("viewer.details")}
+            pressed={info}
+            onClick={() => setInfo((v) => !v)}
+          />
           <IconButton icon="link" className="ghost" label={t("viewer.newTab")} onClick={openInTab} />
           <IconButton icon="fullscreen" className="ghost" label={t("viewer.fullscreen")} onClick={toggleFullscreen} />
           <IconButton icon="close" className="ghost" label={t("common.close")} onClick={onClose} />

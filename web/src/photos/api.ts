@@ -24,6 +24,9 @@ export interface PhotoItem extends Placed {
   large: string | null;
   /** Alleen ingelogd: er staat een deling op */
   shared?: boolean;
+  /** Een stack (alleen de eigenaar): het RAW-bestand met dezelfde naam ernaast */
+  raw?: string | null;
+  raw_name?: string | null;
 }
 
 export interface PhotoPage {

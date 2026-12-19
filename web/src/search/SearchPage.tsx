@@ -401,7 +401,7 @@ export default function SearchPage(_: RouteProps): JSX.Element {
           )}
           {!canSearch(query) && <p className="muted">{t("search.hint")}</p>}
           <Notices list={list} />
-          {groups && (groups.people.length > 0 || places.length > 0) && (
+          {groups && (groups.people.length > 0 || places.length > 0 || (groups.photos?.length ?? 0) > 0) && (
             <div className="search-groups">
               {groups.people.length > 0 && (
                 <section aria-labelledby="zoek-personen">
@@ -422,6 +422,24 @@ export default function SearchPage(_: RouteProps): JSX.Element {
                     {places.map((p) => (
                       <li key={p.id}>
                         <Link to={queryHref({ place: Number(p.id) })}>{t("search.groups.count", { name: p.name, n: p.n })}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {(groups.photos?.length ?? 0) > 0 && (
+                <section aria-labelledby="zoek-fotos" className="search-group-photos">
+                  <h2 id="zoek-fotos">{t("search.groups.photos")}</h2>
+                  <ul>
+                    {groups.photos?.map((p) => (
+                      <li key={p.id}>
+                        <Link
+                          to={`${p.parent_id ? `/map/${p.parent_id}` : "/"}?bestand=${p.id}`}
+                          title={p.title ?? p.name}
+                        >
+                          {p.thumb && <img src={p.thumb} alt="" decoding="async" loading="lazy" />}
+                          <span>{p.title ?? p.name}</span>
+                        </Link>
                       </li>
                     ))}
                   </ul>

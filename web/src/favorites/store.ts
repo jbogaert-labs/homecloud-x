@@ -48,6 +48,15 @@ export async function setFavorite(id: string, on: boolean): Promise<void> {
   changed();
 }
 
+/** Na een wijziging van veel sterren tegelijk (Foto's: POST /photos/edit): de lijst opnieuw laden
+ * bij de volgende vraag. */
+export function forgetFavorites(): void {
+  ids = null;
+  loading = null;
+  changed();
+  if (owner) void loadFavorites(owner).catch(() => {});
+}
+
 export function subscribeFavorites(cb: () => void): () => void {
   listeners.add(cb);
   return () => {

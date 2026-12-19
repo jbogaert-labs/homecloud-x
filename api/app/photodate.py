@@ -22,12 +22,12 @@ from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import bindparam, update
+from sqlalchemy import bindparam, exists, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import render_meta
 from app.db import lock_tree
-from app.models import Blob, Node
+from app.models import Blob, Node, PhotoInfo
 
 # Jaren daarbuiten zijn een kapotte klok of een kapot bestand
 FIRST_YEAR, LAST_YEAR = 1900, 2100
@@ -142,14 +142,19 @@ async def retime_nodes(session: AsyncSession, taken: list[tuple[str, datetime]])
     """De opnamedatum (sha, taken_at) naar alle bestanden met die inhoud die op de tijdlijn
     staan (taken_day gezet), voor veel blobs in één statement (executemany): de backfill
     houdt het schrijfslot van SQLite zo maar kort vast. Op PostgreSQL eerst het slot van de
-    boom: bestanden met dezelfde inhoud liggen overal (db.lock_tree)."""
+    boom: bestanden met dezelfde inhoud liggen overal (db.lock_tree). Een bestand waarvan de
+    eigenaar de datum met de hand zette (photo_info.date_set), houdt die."""
     if not taken:
         return
     await lock_tree(session)
     node = Node.__table__
     statement = (
         update(node)
-        .where(node.c.blob_id == bindparam("b_sha"), node.c.taken_day.is_not(None))
+        .where(
+            node.c.blob_id == bindparam("b_sha"),
+            node.c.taken_day.is_not(None),
+            ~exists().where(PhotoInfo.node_id == node.c.id, PhotoInfo.date_set == 1),
+        )
         .values(taken_at=bindparam("b_taken"), taken_day=bindparam("b_day"))
     )
     conn = await session.connection()

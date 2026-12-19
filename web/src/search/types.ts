@@ -162,6 +162,16 @@ export interface GroupItem {
 export interface Groups {
   people: GroupItem[];
   places: GroupItem[];
+  /** Eigen foto's waarvan de titel of omschrijving past (Foto's zoals PhotoPrism) */
+  photos?: PhotoGroupItem[];
+}
+
+export interface PhotoGroupItem {
+  id: string;
+  parent_id: string | null;
+  name: string;
+  title: string | null;
+  thumb: string | null;
 }
 
 /** Tijdens de backfill: hoeveel van de tekst al in de index staat, 0–1. */

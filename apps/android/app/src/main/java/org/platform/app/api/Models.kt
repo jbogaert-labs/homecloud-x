@@ -584,3 +584,41 @@ data class ProgressBatchOut(val updated: Int = 0)
 
 @Serializable
 data class Radio(val mode: String, val title: String = "", val items: List<SmartTrack> = emptyList())
+
+// Streaming (plugin streaming, api/app/routers/streaming.py; 0.11.0)
+
+@Serializable
+data class StreamingService(
+    val id: String,
+    val name: String,
+    val kind: String = "video",
+    val web: String = "",
+    val mode: String = "window",
+    val android: String = "",
+    val android_tv: String = "",
+    val embeds_links: Boolean = false,
+    val note: String = "",
+    val note_en: String = "",
+    val custom: Boolean = false,
+)
+
+@Serializable
+data class StreamingPin(
+    val id: String,
+    val link: String,
+    val title: String = "",
+    val service: String = "",
+    val kind: String = "",
+    val url: String = "",
+    val height: Int = 0,
+    val video: Boolean = false,
+)
+
+@Serializable
+data class StreamingOverview(
+    val services: List<StreamingService> = emptyList(),
+    val pins: List<StreamingPin> = emptyList(),
+)
+
+@Serializable
+data class StreamingPinIn(val link: String, val title: String = "")

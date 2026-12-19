@@ -179,4 +179,17 @@ class ContractTest {
         val play = read("podcast_play", PodcastEpisode.serializer())
         assertTrue(play.url!!.startsWith("/api/v1/podcasts/audio/"))
     }
+
+    @Test
+    fun streaming() {
+        // Streaming (0.11.0): GET /api/v1/streaming van een echte server
+        val o = read("streaming", org.platform.app.api.StreamingOverview.serializer())
+        val netflix = o.services.first { it.id == "netflix" }
+        assertEquals("com.netflix.ninja", netflix.android_tv)
+        assertEquals("window", netflix.mode)
+        assertTrue(o.services.any { it.custom })
+        val pin = o.pins.first { it.service == "spotify" }
+        assertTrue(pin.url.startsWith("https://open.spotify.com/embed/"))
+        assertTrue(pin.link.startsWith("https://open.spotify.com/"))
+    }
 }

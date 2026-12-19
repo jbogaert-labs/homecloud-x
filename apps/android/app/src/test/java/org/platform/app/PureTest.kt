@@ -850,4 +850,16 @@ class PureTest {
         assertEquals("1:42:00", d.clock(6_120_000))
         assertEquals("4:05", d.clock(245_000))
     }
+
+    @Test
+    fun streamingCandidates() {
+        val s = org.platform.app.api.StreamingService(id = "netflix", name = "Netflix", android = "com.netflix.mediaclient", android_tv = "com.netflix.ninja")
+        assertEquals(listOf("com.netflix.ninja", "com.netflix.mediaclient"), org.platform.app.streaming.Streaming.candidates(s, tv = true))
+        assertEquals(listOf("com.netflix.mediaclient", "com.netflix.ninja"), org.platform.app.streaming.Streaming.candidates(s, tv = false))
+        val same = s.copy(android = "com.stremio.one", android_tv = "com.stremio.one")
+        assertEquals(listOf("com.stremio.one"), org.platform.app.streaming.Streaming.candidates(same, tv = true))
+        assertEquals(emptyList<String>(), org.platform.app.streaming.Streaming.candidates(s.copy(android = "", android_tv = ""), tv = false))
+        assertEquals("en", org.platform.app.streaming.Streaming.noteOf(s.copy(note = "nl", note_en = "en"), english = true))
+        assertEquals("nl", org.platform.app.streaming.Streaming.noteOf(s.copy(note = "nl", note_en = ""), english = true))
+    }
 }

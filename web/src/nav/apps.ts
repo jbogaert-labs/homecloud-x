@@ -76,6 +76,7 @@ export const APPS: readonly AppDef[] = [
   { id: "muziek", to: "/muziek", label: "shell.nav.music", icon: "audio", cat: "media", section: "music", who: "all", media: true },
   { id: "boeken", to: "/boeken", label: "shell.nav.books", icon: "book", cat: "media", section: "books", who: "all", media: true, plugins: ["boeken"] },
   { id: "games", to: "/games", label: "shell.nav.games", icon: "gamepad", cat: "media", section: "games", who: "all", media: true, plugins: ["games"] },
+  { id: "streaming", to: "/streaming", label: "shell.nav.streaming", icon: "tv", cat: "media", section: "streaming", who: "own", plugins: ["streaming"] },
   { id: "gaming", to: "/gaming", label: "shell.nav.gaming", icon: "play", cat: "media", section: "games", who: "own", plugins: ["gaming"], insteadOf: "games" },
   { id: "camera", to: "/camera", label: "shell.nav.camera", icon: "camera", cat: "camera", section: "camera", who: "own", plugins: ["camera"] },
   { id: "jarvis", to: "/jarvis", label: "shell.nav.jarvis", icon: "mic", cat: "jarvis", section: "jarvis", who: "own", plugins: ["jarvis"] },

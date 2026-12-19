@@ -520,4 +520,18 @@
     <string name="music_radio_library">Bibliotheekradio</string>
     <string name="music_radio_favorites">Mijn favorieten</string>
     <string name="music_radio_artist">Artiestradio</string>
+    <!-- Streaming (plugin streaming, 0.11.0) -->
+    <string name="streaming">Streaming</string>
+    <string name="streaming_intro">Tik op een dienst om zijn app te openen. Staat die er niet op, dan opent de site.</string>
+    <string name="streaming_video">Films en series</string>
+    <string name="streaming_music">Muziek</string>
+    <string name="streaming_pins">Mijn spelers</string>
+    <string name="streaming_link">Link van Spotify, YouTube, Deezer, …</string>
+    <string name="streaming_add">Bewaren</string>
+    <string name="streaming_pins_none">Nog geen spelers. Bewaar een link van een nummer, album of afspeellijst; hij opent in de app van de dienst.</string>
+    <string name="streaming_remove">Weghalen</string>
+    <string name="streaming_opens_app">Opent de app</string>
+    <string name="streaming_opens_site">App niet gevonden: opent de site</string>
+    <string name="streaming_no_app">Geen app of browser gevonden om dit te openen</string>
+    <string name="streaming_why">Netflix, Prime Video, Apple TV en Disney+ spelen alleen in hun eigen app (DRM): installeer die app om ze van hieruit te starten.</string>
 </resources>

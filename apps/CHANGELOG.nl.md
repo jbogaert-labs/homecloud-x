@@ -14,6 +14,10 @@ desktop: "Over deze app") en op `/apps`.
   *Best beoordeeld* op de start, en *Verras me*. In Muziek: *Bibliotheekradio*, *Mijn favorieten*
   en *Artiestradio* bij een album. Ook *"Speel X op Platform"*: spraakzoeken in Android Auto en
   met de Google Assistent.
+- **0.11.0** — *Streaming* (met de plugin streaming aan): een knop Streaming op het tabblad Media.
+  Een tik start de app van Netflix, Prime Video, Apple TV, Disney+, Stremio, Spotify en de andere;
+  op Android TV eerst hun tv-app. Niet geïnstalleerd: de site opent, anders de Play Store. Links
+  die je als speler bewaart, openen in de app van de dienst.
 - **0.10.0** — *Telefoon koppelen* (met de plugin telefoon aan), zoals KDE Connect: op het tabblad
   Synchroniseren koppel je de telefoon met het platform. De meldingen van de telefoon komen dan
   rechtsonder in de browser (en als melding op de computer met de desktop-app), waar je ze
@@ -241,6 +245,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.7.0** — Vensters die de web-app opent (zoals Netflix of Spotify op de pagina *Streaming*)
+  openen in je gewone browser, waar DRM en je logins werken.
 - **0.6.0** — *Telefoon koppelen* (plugin telefoon): de meldingen van je gekoppelde Android-telefoon
   ook als melding van de computer, zolang het venster niet vooraan staat. Uit met *Meldingen
   tonen*.

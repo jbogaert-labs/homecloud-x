@@ -21,6 +21,7 @@ export default {
     youtube: "YouTube",
     listening: "Luisteren",
     podcasts: "Podcasts",
+    recognize: "Herkennen",
   },
   sort: {
     label: "Sorteren",

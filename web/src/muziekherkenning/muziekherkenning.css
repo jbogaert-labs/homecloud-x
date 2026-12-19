@@ -1,0 +1,149 @@
+/* Muziek → Herkennen (plugin muziekherkenning) */
+.mh {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.mh section {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.mh h2,
+.mh h3 {
+  margin: 0;
+}
+
+.mh-head {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.mh-buttons {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.mh-big {
+  min-height: 3rem;
+  padding-inline: var(--space-4);
+  border-radius: 999px;
+  font-size: var(--text-l);
+}
+
+.mh-big.on {
+  animation: mh-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes mh-pulse {
+  50% {
+    box-shadow: 0 0 0 0.5rem color-mix(in srgb, var(--accent) 25%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mh-big.on {
+    animation: none;
+  }
+}
+
+.mh-note {
+  font-size: var(--text-s);
+}
+
+.mh-matches,
+.mh-rows,
+.mh-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mh-matches {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.mh-match {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.mh-match.big {
+  background: var(--surface-2);
+}
+
+.mh-match.big strong {
+  font-size: var(--text-l);
+}
+
+.mh-info {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1;
+}
+
+.mh-info strong,
+.mh-info span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mh-badge {
+  justify-self: start;
+  font-size: var(--text-s);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.mh-cover {
+  flex: none;
+  object-fit: cover;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+}
+
+.mh-rows {
+  display: grid;
+}
+
+.mh-rows li {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.mh-rows .toolbar {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.mh-n {
+  width: 1.5rem;
+  text-align: end;
+  color: var(--muted);
+}
+
+.mh-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.mh-own {
+  border-color: var(--accent);
+}

@@ -30,19 +30,22 @@ import YouTubePanel from "./YouTubePanel";
 // Luisteren: statistieken, slimme afspeellijsten en ListenBrainz, eigen chunk
 const ListenPanel = lazyWithAreas(() => import("./ListenPanel"), ["music"]);
 
+// Herkennen: plugin muziekherkenning (api/app/routers/muziekherkenning.py), eigen chunk
+const HerkennenPanel = lazyWithAreas(() => import("../muziekherkenning/HerkennenPanel"), ["muziekherkenning"]);
 // Mappen en Profielen: plugin muziekmappen (docs/muziekmappen.md), eigen chunk
 const FoldersPanel = lazyWithAreas(() => import("../muziekmappen/FoldersPanel"), ["muziekmappen"]);
 const ProfilesPanel = lazyWithAreas(() => import("../muziekmappen/ProfilesPanel"), ["muziekmappen"]);
 // Podcasts: plugin podcasts (docs/podcasts.md), eigen chunk
 const PodcastsPanel = lazyWithAreas(() => import("../podcasts/PodcastsPanel"), ["podcasts"]);
 
-const TABS = ["albums", "artiesten", "mappen", "profielen", "lijsten", "luisteren", "youtube", "podcasts"] as const;
+const TABS = ["albums", "artiesten", "mappen", "profielen", "lijsten", "luisteren", "youtube", "podcasts", "herkennen"] as const;
 /** De tabs van een plugin, en welke */
 const PLUGIN_TABS: Partial<Record<Tab, string>> = {
   mappen: "muziekmappen",
   profielen: "muziekmappen",
   youtube: "youtube",
   podcasts: "podcasts",
+  herkennen: "muziekherkenning",
 };
 type Tab = (typeof TABS)[number];
 const SORTS = ["title", "year", "added"] as const;
@@ -84,6 +87,7 @@ const TAB_LABEL: Record<
   | "music.tabs.listening"
   | "music.tabs.youtube"
   | "music.tabs.podcasts"
+  | "music.tabs.recognize"
   | "muziekmappen.tabs.folders"
   | "muziekmappen.tabs.profiles"
 > = {
@@ -95,6 +99,7 @@ const TAB_LABEL: Record<
   profielen: "muziekmappen.tabs.profiles",
   youtube: "music.tabs.youtube",
   podcasts: "music.tabs.podcasts",
+  herkennen: "music.tabs.recognize",
 };
 
 // --- albums ---
@@ -297,7 +302,9 @@ function Music(): JSX.Element {
   const shown = (id: Tab): boolean => {
     const plugin = PLUGIN_TABS[id];
     if (!plugin) return true;
-    if (plugin === "youtube" || plugin === "podcasts") return plugins === null || plugins.has(plugin);
+    if (plugin === "youtube" || plugin === "podcasts" || plugin === "muziekherkenning") {
+      return plugins === null || plugins.has(plugin);
+    }
     return plugins?.has(plugin) === true && areaReady;
   };
   const areaReady = useMuziekmappenArea(plugins?.has("muziekmappen") === true);
@@ -360,6 +367,11 @@ function Music(): JSX.Element {
         {tab === "podcasts" && (
           <Suspense fallback={<Skeleton lines={4} />}>
             <PodcastsPanel />
+          </Suspense>
+        )}
+        {tab === "herkennen" && (
+          <Suspense fallback={<Skeleton lines={3} />}>
+            <HerkennenPanel />
           </Suspense>
         )}
       </section>

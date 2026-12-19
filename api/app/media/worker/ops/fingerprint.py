@@ -3,7 +3,10 @@
 Voor intro overslaan (app/media/intro.py):
 
     nice -n 15 ionice -c 3 ffmpeg {invoer} -map 0:a:{N} -t {S} -ac 1 -f chromaprint
-      -fp_format raw pipe:1
+      -fp_format raw|base64 pipe:1
+
+Met fp_format base64 (plugin muziekherkenning) is de uitvoer de gecomprimeerde vingerafdruk in
+base64, zoals AcoustID hem vraagt (dezelfde vorm als fpcalc).
 
 {invoer} is die van elke invoer (§3.3, zoals frame). De punten (uint32, little-endian) gaan
 rechtstreeks naar de schrijfkant van de app; de worker leest ze niet. Zonder dat audiospoor stopt
@@ -30,7 +33,7 @@ def argv(args: FingerprintArgs) -> list[str]:
         "-format_whitelist", WHITELIST, "-threads", str(THREADS),
         "-f", args.demuxer, "-fd", "3", "-i", "fd:",
         "-map", f"0:a:{args.audio_index}", "-t", str(args.seconds), "-vn", "-sn", "-dn",
-        "-ac", "1", "-f", "chromaprint", "-fp_format", "raw", "pipe:1",
+        "-ac", "1", "-f", "chromaprint", "-fp_format", args.fp_format, "pipe:1",
     ]  # fmt: skip
 
 

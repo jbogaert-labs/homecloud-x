@@ -207,6 +207,7 @@ COOP = (b"cross-origin-opener-policy", b"same-origin-allow-popups")
 # - Navigatie (plugin navigatie): "Mijn locatie" en rijden in de browser vragen de plek. Met
 #   geolocation=() faalde dat altijd, ook met toestemming (review 13-12).
 # - Jarvis (plugin jarvis): alleen de microfoon (het wekwoord en de vragen).
+# - Muziekherkenning (plugin muziekherkenning): alleen de microfoon (Muziek → Herkennen, Luisteren).
 def _permissions_policy(calls: bool, location: bool, voice: bool = False) -> tuple[bytes, bytes]:
     media = (
         "camera=(self), microphone=(self), display-capture=(self)"
@@ -229,7 +230,9 @@ def _security_headers() -> list[tuple[bytes, bytes]]:
 
     if _policy_for[0] is not plugins._cache:
         policy = _permissions_policy(
-            plugins.on("gesprekken"), plugins.on("navigatie"), plugins.on("jarvis")
+            plugins.on("gesprekken"),
+            plugins.on("navigatie"),
+            plugins.on("jarvis") or plugins.on("muziekherkenning"),
         )
         _policy_for[:] = [plugins._cache, [*SECURITY_HEADERS[:3], policy, COOP]]
     return list(_policy_for[1])

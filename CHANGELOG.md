@@ -9,6 +9,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-19
+
 ### Added
 - **DLNA media server** (plugin `dlna`, off by default): movies, series and music on TVs,
   receivers and apps that speak DLNA/UPnP, without an app of our own. SSDP discovery, a

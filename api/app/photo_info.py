@@ -130,22 +130,27 @@ async def raw_partners(
             )
         ):
             parents[nid] = (parent, owner, stem(name))
-    wanted = {p for p, _o, _s in parents.values() if p is not None}
+    wanted = sorted({p for p, _o, _s in parents.values() if p is not None})
     if not wanted:
         return {}
-    lower = func.lower(Node.name)
+    # Only the names a RAW partner can have (stem + RAW extension), through the index
+    # (parent_id, kind, search_name): a folder with thousands of photos is not scanned for
+    # every page (GET /photos/memories, §4.4). search_name is fold(name); the exact match on
+    # stem() below keeps the result the same as a comparison without capitals.
+    names = sorted({fold(f"{s}.{ext}") for _p, _o, s in parents.values() for ext in RAW_EXT})
     raws: dict[tuple[uuid.UUID, uuid.UUID, str], tuple[uuid.UUID, str]] = {}
-    plist = list(wanted)
-    for i in range(0, len(plist), 500):
-        for nid, parent, owner, name in await session.execute(
-            select(Node.id, Node.parent_id, Node.owner_id, Node.name).where(
-                Node.parent_id.in_(plist[i : i + 500]),
-                Node.kind == "file",
-                Node.dead == 0,
-                or_(*(lower.like(f"%.{ext}") for ext in RAW_EXT)),
-            )
-        ):
-            raws.setdefault((parent, owner, stem(name)), (nid, name))
+    for i in range(0, len(wanted), 100):
+        for j in range(0, len(names), 400):
+            for nid, parent, owner, name in await session.execute(
+                select(Node.id, Node.parent_id, Node.owner_id, Node.name).where(
+                    Node.parent_id.in_(wanted[i : i + 100]),
+                    Node.kind == "file",
+                    Node.search_name.in_(names[j : j + 400]),
+                    Node.dead == 0,
+                )
+            ):
+                if is_raw_name(name):
+                    raws.setdefault((parent, owner, stem(name)), (nid, name))
     out = {}
     for nid, (parent, owner, base) in parents.items():
         found = raws.get((parent, owner, base)) if parent is not None else None

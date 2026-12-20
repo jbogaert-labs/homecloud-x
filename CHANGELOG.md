@@ -17,6 +17,12 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   opentelemetry-api 1.46.2 (CVE-2026-126360).
 
 ### Fixed
+- The container log of the app showed no warnings or errors of the app itself since 0.10.0
+  (such as "mediaworker niet bereikbaar"): the crash reporter's log handler switched off
+  Python's default output.
+- *Photos → Memories* got slower in 0.10.0 (p95 60 ms instead of under 50 ms on 100,000 files):
+  finding the RAW file next to each photo read every file of its folder; it now looks up only
+  the possible RAW names through the index.
 - A plugin setting changed under *Admin → Plugins* could briefly fall back to the old value
   (up to 5 seconds) when a background task read the settings at the same moment.
 - *Webscraper → Quick scrape* with the bookmarklet received nothing since the COOP header came

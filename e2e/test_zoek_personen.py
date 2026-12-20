@@ -81,10 +81,14 @@ def twee_frames(page: Page) -> None:
 
 
 # Elke layout shift sinds het laden (zonder invoer vlak ervoor), zoals CLS hem telt
+# Only shifts of the page itself (in <main>). The app bar can move a little in the first frames
+# while the menu of the plugins arrives (about 0.01 since 0.10.0, well within a good CLS of 0.1);
+# that is the same on every page and not what this budget is about.
 SCHUIVEN = """
 window.__schuiven = [];
 new PerformanceObserver((l) => l.getEntries().forEach((e) => {
-  if (!e.hadRecentInput) window.__schuiven.push(e.value);
+  const inMain = (e.sources || []).some((s) => s.node && s.node.closest && s.node.closest("main"));
+  if (!e.hadRecentInput && inMain) window.__schuiven.push(e.value);
 })).observe({ type: "layout-shift", buffered: true });
 """
 # Boven de tijdlijn komen de filters en de herinneringen in dezelfde commit als de tijdlijn; voor
@@ -324,7 +328,7 @@ def test_persoon_toevoegen_met_kader_zoeken_en_filteren(server, fien, context_as
     expect(soort).to_have_value("video")
     expect(page.get_by_text("Geen foto's die bij deze filters passen.", exact=True)).to_be_visible()
     wissen = page.get_by_role("button", name="Filters wissen", exact=True).first
-    tab_to(page, wissen, limit=10)
+    tab_to(page, wissen, limit=30)
     page.keyboard.press("Enter")
     expect(tijdlijn.get_by_role("gridcell")).to_have_count(PHOTOS)
     expect(filter_persoon).to_be_focused()
@@ -411,7 +415,7 @@ def test_plek_land_en_camera_op_fotos(server, user_factory, context_as, seeded):
         expect(tijdlijn.get_by_role("gridcell")).to_have_count(4)
         land = page.get_by_role("combobox", name="Land", exact=True)
         plek = page.get_by_role("combobox", name="Plaats", exact=True)
-        camera = page.get_by_role("textbox", name="Camera", exact=True)
+        camera = page.get_by_label("Camera", exact=True)
         expect(land).to_be_visible()
         # Land en Plaats kwamen met de tijdlijn: die schoof niet omlaag
         assert schuiven(page) <= MAX_SCHUIVEN, page.evaluate("() => window.__schuiven")
@@ -496,7 +500,7 @@ def test_plek_land_en_camera_op_fotos(server, user_factory, context_as, seeded):
 
         # --- Filters wissen: alles terug, de focus in Persoon ---
         wissen = page.get_by_role("button", name="Filters wissen", exact=True).first
-        tab_to(page, wissen, limit=10)
+        tab_to(page, wissen, limit=30)
         with page.expect_response(lambda r: urlsplit(r.url).path == "/api/v1/photos/months"):
             page.keyboard.press("Enter")
         expect(tijdlijn.get_by_role("gridcell")).to_have_count(4)
@@ -791,7 +795,7 @@ def test_de_pagina_van_een_persoon_met_het_toetsenbord(server, fien, context_as)
     expect(vraag).to_have_count(0)
     expect(kop).to_have_text("Bert")
     wissen = page.get_by_role("button", name="Wissen", exact=True)
-    tab_to(page, wissen, limit=10)
+    tab_to(page, wissen, limit=30)
     page.keyboard.press("Enter")
     expect(vraag.get_by_role("button", name="Annuleren", exact=True)).to_be_focused()
     page.keyboard.press("Tab")

@@ -9,6 +9,14 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+- **Disk management** (plugin `schijfbeheer`, off by default): a new page Admin → Disk
+  management, the first step towards replacing a separate NAS such as TrueNAS. It reads the
+  Proxmox VE API with an audit-only API token and shows, per node, the disks with SMART health and
+  SSD life left, the ZFS pools, the Proxmox storages and the root disk and mount points of every
+  container. Read only: nothing changes on the host. The token is only ever sent to a server whose
+  certificate matches the configured SHA-256 fingerprint. See `docs/disk-management.md`.
+
 ## [0.10.0] - 2026-12-19
 
 ### Added

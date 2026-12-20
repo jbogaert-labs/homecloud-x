@@ -61,6 +61,7 @@ import type thuis from "./areas/thuis.nl";
 import type netwerk from "./areas/netwerk.nl";
 import type weer from "./areas/weer.nl";
 import type updates from "./areas/updates.nl";
+import type schijfbeheer from "./areas/schijfbeheer.nl";
 import type navigatie from "./areas/navigatie.nl";
 import type budget from "./areas/budget.nl";
 import type webscraper from "./areas/webscraper.nl";
@@ -220,6 +221,8 @@ export type Area =
   | "updates"
   // Crashreporter: Beheer → Crashreporter
   | "crashreporter"
+  // Disk management (plugin schijfbeheer): Admin → Disk management
+  | "schijfbeheer"
   // Navigatie (plugin navigatie): de pagina /navigatie
   | "navigatie"
   // Budget (plugin budget): de pagina /budget
@@ -360,6 +363,7 @@ export interface Dictionaries {
   weer: typeof weer;
   updates: typeof updates;
   crashreporter: typeof crashreporter;
+  schijfbeheer: typeof schijfbeheer;
   navigatie: typeof navigatie;
   budget: typeof budget;
   webscraper: typeof webscraper;

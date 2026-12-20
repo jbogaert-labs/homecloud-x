@@ -1,0 +1,8 @@
+/* Admin → Disk management (plugin schijfbeheer) */
+.schijfbeheer .schijf-title { display: flex; gap: 0.5rem; align-items: center; }
+.schijf-node { margin-top: 1.5rem; }
+.schijf-node h3 { font-size: 1em; margin: 1rem 0 0.25rem; }
+.schijf-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.schijf-problem { color: var(--bad); }
+.schijf-commands { white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: 0.85em; padding: 0.5rem; background: rgba(127, 127, 127, 0.1); }
+.schijf-ct th { text-align: left; padding-top: 0.75rem; }

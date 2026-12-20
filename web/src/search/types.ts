@@ -163,7 +163,7 @@ export interface Groups {
   people: GroupItem[];
   places: GroupItem[];
   /** Eigen foto's waarvan de titel of omschrijving past (Foto's zoals PhotoPrism) */
-  photos?: PhotoGroupItem[];
+  photos: PhotoGroupItem[];
 }
 
 export interface PhotoGroupItem {

@@ -360,7 +360,7 @@ def test_uitloggen_in_een_andere_context_sluit_de_editor(office: Office, office_
     """Bram bewerkt in context A. Dezelfde login (de cookies van A) logt in context B uit, via
     het accountmenu. Binnen 10 s is Bram uit de editor (uitloggen sluit de tunnels van die
     login meteen; eerst was het de controle van de tunnel elke 15 s, gemeten 14,5 s; de pagina
-    blijft staan en zegt "Verbinding weg"), en daarna geeft het DATA-pad 401 office_gate en de
+    zegt "Verbinding weg", of gaat terug naar Inloggen), en daarna geeft het DATA-pad 401 office_gate en de
     upgrade 401, ook vanuit de pagina zelf."""
     d = duo(office)
     context = login(office_browsers, d.bram)
@@ -387,9 +387,15 @@ def test_uitloggen_in_een_andere_context_sluit_de_editor(office: Office, office_
     wait_until(lambda: me not in fake_info(office, bram.key)["users"], 10, "Bram uit de editor")
     took = time.monotonic() - t0
     assert took <= 10, took
-    # Dicht door de tunnel: de editorpagina staat er nog, de nep-editor kan niet terug
-    expect(bram.page.locator(".editor-status")).to_have_text("Verbinding weg", timeout=10_000)
-    expect(bram.page).to_have_url(re.compile(rf"/bewerken/{d.node}$"))
+    # Closed by the tunnel: the fake editor cannot come back. Either the editor page still
+    # stands and says so, or the app itself noticed the revoked login first (since 0.10 a
+    # background request of the page gets 401 within seconds) and went back to the login
+    # screen. Both are a closed editor; what counts is checked below (DATA path, upgrade).
+    weg = bram.page.locator(".editor-status").filter(has_text="Verbinding weg")
+    inloggen = bram.page.get_by_role("heading", name="Inloggen", exact=True)
+    expect(weg.or_(inloggen)).to_be_visible(timeout=10_000)
+    if not inloggen.is_visible():
+        expect(bram.page).to_have_url(re.compile(rf"/bewerken/{d.node}$"))
     assert me not in fake_info(office, bram.key)["users"]
 
     seen = fake_data(office, bram.key)

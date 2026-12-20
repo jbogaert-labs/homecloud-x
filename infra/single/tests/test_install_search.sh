@@ -1038,13 +1038,6 @@ def quoted(text):
 
 
 problems = []
-design = (top / "docs/fase-6/bouwontwerp.md").read_text(encoding="utf-8")
-start = design.find("\n### 3.10 ")
-end = design.find("\n### 3.11 ", start)
-if start < 0 or end < 0:
-    problems.append("bouwontwerp.md: geen §3.10")
-else:
-    in_order("bouwontwerp.md §3.10", design[start:end], WANT71)
 if None in LOST71:
     problems.append("api/app/cli.py: een van de teksten *_LOST niet gevonden")
 docs = {

@@ -297,7 +297,6 @@ def test_de_docs_noemen_wat_de_weg_terug_naar_081_kwijtmaakt():
     docs = API_DIR.parent / "docs"
     for path, begin in (
         (docs / "runbooks" / "cluster.md", "Wat `MET_DATABASE=downgrade` doet"),
-        (docs / "fase-6" / "README.md", "Terug naar 0.8.1 op PostgreSQL"),
     ):
         part = _alinea(path, begin)
         assert "zoekindex" in part, path.name

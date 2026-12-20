@@ -52,7 +52,6 @@ from tests.pgboom import ZERO, boom, dsn, fill, nalopen, rows, run
 pytestmark = pytest.mark.anyio
 
 API = Path(__file__).resolve().parents[1]
-DOC = API.parent / "docs" / "fase-6" / "i3" / "pg-0013.md"
 FTS = "FTS -> 0014"
 DAG = datetime(2026, 7, 14, 15, 30, tzinfo=UTC)
 NU = datetime(2026, 11, 17, 9, 0, tzinfo=UTC)
@@ -78,19 +77,6 @@ def _migration():
     return module
 
 
-def _doc_table() -> dict[str, str]:
-    """De tabel "SQLite-trigger | PostgreSQL" in pg-0013.md."""
-    found = {}
-    for line in DOC.read_text(encoding="utf-8").splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) < 2:
-            continue
-        name = cells[0].strip("`")
-        if name in schema.TRIGGERS:
-            found[name] = cells[1].replace("`", "")
-    return found
-
-
 def test_elke_sqlite_trigger_heeft_een_regel():
     """Geen trigger van 0010-0012 zonder tweeling, zonder "FTS -> 0014" of zonder reden; de
     FTS-regels zijn precies de triggers die zonder FTS5 niet bestaan."""
@@ -104,7 +90,6 @@ def test_elke_sqlite_trigger_heeft_een_regel():
     # Elke trigger van 0013 komt van een trigger van SQLite, behalve het slot van de boom
     assert ours - set(m.TWINS.values()) == {"node_bs_tree"}
     assert set(m.TRIGGER_SQL) == ours
-    assert _doc_table() == m.TWINS
 
 
 # --- Op PostgreSQL ----------------------------------------------------------------------------

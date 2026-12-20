@@ -17,6 +17,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   opentelemetry-api 1.46.2 (CVE-2026-126360).
 
 ### Fixed
+- The rollback steps in the install README and the search runbook named the backup copy
+  after an old migration (`platform-0066-<tijd>.db`); it is named after the current one.
 - The container log of the app showed no warnings or errors of the app itself since 0.10.0
   (such as "mediaworker niet bereikbaar"): the crash reporter's log handler switched off
   Python's default output.

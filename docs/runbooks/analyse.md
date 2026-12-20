@@ -1,81 +1,77 @@
-# Runbook: de analyse (gezichten en zoeken op beeld)
+# Runbook: the analysis (faces and search by image)
 
-De analyse is het deel van het platform dat met modellen naar foto's kijkt: gezichten vinden
-(fase 6, X2) en zoeken op wat er op een foto staat (X3). Het rekenen gebeurt in een eigen
-container, `platform-analyse-1`: zonder netwerk, alleen-lezen, als een eigen gebruiker (uid
-10003), zonder capabilities. De app geeft hem per foto alleen de preview (als bestand dat al open
-is, nooit een pad), en krijgt kaders en getallen terug. Wat de analyse is en hoe je hem aan- en
-uitzet, staat in `infra/single/README.md` (Gezichten en zoeken op beeld: de container analyse).
-Dit runbook gaat over
-wat het script doet, de stand, de afscherming, uitzetten, de modellen, de sleutels en terug naar
-0.8.0; het deel over zoeken op beeld (X3) staat onder "Zoeken op beeld (X3)".
+The analysis is the part of the platform that looks at photos with models: finding faces and
+searching by what is on a photo. The computing happens in a container of its own,
+`platform-analyse-1`: without network, read-only, as a user of its own (uid 10003), without
+capabilities. Per photo the app gives it only the preview (as a file that is already open, never a
+path), and gets boxes and numbers back. What the analysis is and how to switch it on and off is in
+`infra/single/README.md` (Gezichten en zoeken op beeld: de container analyse). This runbook covers
+what the script does, the status, the isolation, switching off, the models, the keys and going back
+to 0.8.0; the search-by-image part is under "Search by image".
 
-**Sinds 0.8.1 staat de analyse standaard aan.** Zonder `ANALYSE` in `/opt/platform/.env` zet het
-script `ANALYSE=aan` erbij, haalt het de modellen op en start het de container. Voor elke
-gebruiker staan gezichten en zoeken op beeld daarna nog uit, tot hij ze zelf aanzet bij Account →
-Foto's. Liever zonder: `ANALYSE=uit` (hieronder, "Uitzetten en weer aan"); dan doet het script wat
-0.8.0 deed. Wat gezichten doen en bewaren: [gezichten.md](gezichten.md).
+**Since 0.8.1 the analysis is on by default.** Without `ANALYSE` in `/opt/platform/.env` the script
+adds `ANALYSE=aan`, fetches the models and starts the container. For every user faces and search by
+image then stay off until they switch them on under Account → Photos. Rather without:
+`ANALYSE=uit` (below, "Switching off and on again"); then the script does what 0.8.0 did. What faces
+do and store: [gezichten.md](gezichten.md).
 
-Alles hieronder gebeurt in de Console van de container (de LXC), als root. `dc` is de functie uit
-de README (Handige commando's): `docker compose` met precies de bestanden van het
-installatiescript; staat de container analyse er, dan ook `compose.analyse.yaml` en de grenzen.
-Het installatiescript is steeds de nieuwste versie:
+Everything below happens in the container's (the LXC's) Console, as root. `dc` is the function from
+the README (Handy commands): `docker compose` with exactly the files of the install script; if the
+analyse container is there, also `compose.analyse.yaml` and the limits. The install script is always
+the newest version:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
 ```
 
-Hieronder heet dat kortweg "het script"; een instelling zet je ervoor, na `PLATFORM_BRANCH`,
-zoals `curl … | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 ANALYSE=uit bash`. Zolang 0.8.1
-niet op `main` staat, hoort `PLATFORM_BRANCH` er altijd bij, zoals in `infra/single/README.md`.
+Below it is called simply "the script"; a setting goes in front, after `PLATFORM_BRANCH`, like
+`curl … | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 ANALYSE=uit bash`. As long as 0.8.1 is
+not on `main`, `PLATFORM_BRANCH` always belongs there, as in `infra/single/README.md`.
 
-## Wat het script bij elke run met de analyse doet
+## What the script does on every run with the analysis
 
-1. Het leest `ANALYSE` uit de omgeving vóór `/opt/platform/.env`. Alleen `aan` of `uit`; iets
-   anders stopt het script meteen, vóór er iets verandert.
-2. Staat er geen `ANALYSE` in `.env` en vraag je er niet om, dan geldt de standaard: sinds 0.8.1
-   `aan`. (Tot en met 0.8.0 was dat uit, en hield het hier op: geen stap "Analyse", geen regel in
-   de eindtekst.)
-3. Bij `aan` komen in `.env` (rechten 600), als ze er nog niet zijn: `ANALYSE=aan`,
-   `ANALYSE_WORKER_KEY` (64 tekens, één keer gemaakt en nooit vervangen, ook niet na uit en weer
-   aan), `MODELLEN_ROOT=/opt/platform/modellen`, `SLEUTELS_ROOT=/opt/platform/sleutels/gezichten`
-   en `BEELD=aan`. Een bestaande waarde blijft altijd staan. Met `ANALYSE=uit` komt of verandert
-   alleen die regel; hij blijft daarna staan, ook als een volgende run geen `ANALYSE` meegeeft.
-4. **De mappen.** `MODELLEN_ROOT` wordt een map van root (0755), `SLEUTELS_ROOT` een map van de
-   app (uid 10001, 0700). Het script weigert, met uitleg, als een pad niet absoluut is, `.` of
-   `..` bevat, onder `DATA_ROOT` ligt (of `DATA_ROOT` eronder), als de een in de ander ligt, of
-   als een deel van het pad een symlink is, geen map is, niet van root is of door anderen te
-   beschrijven is. Dan draait het platform deze keer zonder analyse; er is niets aangemaakt.
-5. **De modellen**, volgens `api/app/analyse/models.lock` van de versie die klaarstaat:
-   - een model dat er al is met de goede grootte en sha256, wordt overgeslagen;
-   - anders: eerst kijkt het of er ruimte is (wat er nodig is plus 100 MB), dan
-     `curl --retry 3 --max-filesize <bytes>` naar een tijdelijke map van root in `MODELLEN_ROOT`,
-     dan de grootte en de sha256, en pas dan zet het het bestand neer (0644, van root, met een
-     rename: een symlink op die plek volgt het niet, het weigert hem);
-   - lukt het niet, dan is dat **niet fataal**: `Let op: <naam> kon niet geladen worden;
-     gezichten wachten tot de volgende installatie.` De container start toch, en zegt
-     `models_missing`;
-   - een `*.onnx` die niet meer in `models.lock` staat, gaat weg (`Oud model weg: …`);
-   - is er minder dan 105 MB vrij in `DATA_ROOT`, dan zegt het `Let op: weinig ruimte in
-     <DATA_ROOT> voor de gezichten (105 MB aangeraden; ±90 MB per 100.000 gezichten). De analyse
-     gaat door.` Het is een waarschuwing, geen stop;
-   - de licenties (`yunet-MIT.txt`, `sface-Apache-2.0.txt` en, voor zoeken op beeld,
-     `siglip2-Apache-2.0.txt`) komen naast de modellen.
-6. **De start**, na de app en media: `up -d --no-deps analyse`, met `--force-recreate` als er
-   een model veranderde (de worker leest de modellen bij de start). Daarna
-   `app.cli analyse-status --wait 20`. Lukt de start niet, of is de stand niet `ok`, dan alleen
-   `Let op: …`: het platform werkt verder.
-7. **De eindtekst** zegt `Gezichten (de container analyse): aan; elke gebruiker zet het zelf aan
-   (Account → Foto's).`, of waarom niet, en hoe het verder kan (opnieuw proberen, uit, aan).
+1. It reads `ANALYSE` from the environment before `/opt/platform/.env`. Only `aan` or `uit`; anything
+   else stops the script right away, before anything changes.
+2. If there is no `ANALYSE` in `.env` and you do not ask for it, the default applies: since 0.8.1
+   `aan`. (Up to 0.8.0 it was off, and it stopped here: no "Analyse" step, no line in the final text.)
+3. With `aan` these go into `.env` (permissions 600), if they are not there yet: `ANALYSE=aan`,
+   `ANALYSE_WORKER_KEY` (64 characters, made once and never replaced, not even after off and on
+   again), `MODELLEN_ROOT=/opt/platform/modellen`, `SLEUTELS_ROOT=/opt/platform/sleutels/gezichten`
+   and `BEELD=aan`. An existing value always stays. With `ANALYSE=uit` only that line is added or
+   changed; it stays afterwards, even if a next run passes no `ANALYSE`.
+4. **The folders.** `MODELLEN_ROOT` becomes a folder owned by root (0755), `SLEUTELS_ROOT` a folder of
+   the app (uid 10001, 0700). The script refuses, with an explanation, if a path is not absolute,
+   contains `.` or `..`, lies under `DATA_ROOT` (or `DATA_ROOT` under it), if one lies inside the
+   other, or if a part of the path is a symlink, not a folder, not owned by root or writable by
+   others. Then the platform runs without analysis this time; nothing has been created.
+5. **The models**, according to `api/app/analyse/models.lock` of the version being installed:
+   - a model that is already there with the right size and sha256 is skipped;
+   - otherwise: first it checks whether there is room (what is needed plus 100 MB), then
+     `curl --retry 3 --max-filesize <bytes>` into a temporary root folder in `MODELLEN_ROOT`, then
+     the size and the sha256, and only then it puts the file in place (0644, owned by root, with a
+     rename: it does not follow a symlink at that place, it refuses it);
+   - if that fails, it is **not fatal**: `Let op: <naam> kon niet geladen worden; gezichten wachten
+     tot de volgende installatie.` The container starts anyway, and says `models_missing`;
+   - an `*.onnx` no longer in `models.lock` is removed (`Oud model weg: …`);
+   - if less than 105 MB is free in `DATA_ROOT`, it says `Let op: weinig ruimte in <DATA_ROOT> voor
+     de gezichten (105 MB aangeraden; ±90 MB per 100.000 gezichten). De analyse gaat door.` It is a
+     warning, not a stop;
+   - the licences (`yunet-MIT.txt`, `sface-Apache-2.0.txt` and, for search by image,
+     `siglip2-Apache-2.0.txt`) go next to the models.
+6. **The start**, after the app and media: `up -d --no-deps analyse`, with `--force-recreate` if a
+   model changed (the worker reads the models at start). Then `app.cli analyse-status --wait 20`. If
+   the start fails, or the status is not `ok`, only `Let op: …`: the platform keeps working.
+7. **The final text** says `Gezichten (de container analyse): aan; elke gebruiker zet het zelf aan
+   (Account → Foto's).`, or why not, and how to continue (retry, off, on).
 
-## De stand lezen
+## Reading the status
 
 ```bash
 dc exec -T platform python -m app.cli analyse-status
 ```
 
-Als alles goed is, met het model van zoeken op beeld (de grenzen alleen als de kernel ze kan
-zetten):
+When everything is fine, with the search-by-image model (the limits only if the kernel can set
+them):
 
 ```
 Analyse: ok
@@ -90,412 +86,252 @@ Analyse: ok
   opdrachten: cancel, caps, embed_image, embed_text, faces, forget, group, rank
 ```
 
-De eerste regel is de stand: `ok`, `off`, `down (<reden>)` of `models_missing (<modellen>)`.
-Daarna, als de worker antwoordt: per model of het klopt (de versie is het begin van de sha256,
-in de volgorde van `models.lock`), de grenzen die de container zelf ziet, en de opdrachten die
-de worker kent. Dat zijn er acht: `caps` en `cancel`, `faces` en `group` voor gezichten, en
-`embed_image`, `embed_text`, `rank` en `forget` voor zoeken op beeld. De vijf regels onder
-`siglip2-b32-256/` staan er pas als die map er is, dus na de omzetting (met `BEELD=uit` nooit);
-de bronnen van de omzetting nooit. De exitcode is 0 bij `ok` en `off`, anders 1 (met `--wait N`
-altijd 0).
+The first line is the status: `ok`, `off`, `down (<reason>)` or `models_missing (<models>)`. Then,
+if the worker answers: per model whether it matches (the version is the start of the sha256, in the
+order of `models.lock`), the limits the container itself sees, and the commands the worker knows.
+There are eight: `caps` and `cancel`, `faces` and `group` for faces, and `embed_image`, `embed_text`,
+`rank` and `forget` for search by image. The five lines under `siglip2-b32-256/` only appear once
+that folder exists, so after the conversion (with `BEELD=uit` never); the conversion's sources
+never. The exit code is 0 for `ok` and `off`, otherwise 1 (with `--wait N` always 0).
 
-| De eerste regel | Wat het betekent | Wat je doet |
+| The first line | What it means | What you do |
 |---|---|---|
-| `Analyse: off (de analyse staat uit (PLATFORM_ANALYSE_ENABLED))` | de app is gestart zonder `compose.analyse.yaml` | aanzetten met het script en `ANALYSE=aan` |
-| `Analyse: down (de socket van de analyse is er niet (draait de container analyse?))` | de container draait niet, of start nog | `dc ps analyse` en `dc logs --tail 50 analyse`; daarna het script opnieuw |
-| `Analyse: down (PLATFORM_ANALYSE_WORKER_KEY ontbreekt of is korter dan 32 tekens)` | de regel `ANALYSE_WORKER_KEY` in `.env` is weg of te kort | het script opnieuw: het maakt een nieuwe |
-| `Analyse: down (de analyse bewijst zich niet: …)` | de app en de container hebben een andere sleutel, of iets anders luistert op de socket | het script opnieuw (het start beide met dezelfde `.env`) |
-| `Analyse: down (de afscherming van de container analyse klopt niet (de zelftest faalde))` | de zelftest van de worker vond iets open (netwerk, schrijfbaar, capabilities, …); hij neemt dan niets aan | zie "De afscherming nakijken"; niet "oplossen" door de afscherming weg te halen |
-| `Analyse: down (de analyse antwoordt niet binnen 5 s)` of `… weigert de verbinding` | de worker hangt of herstart | `dc logs --tail 50 analyse`; `dc restart analyse` |
-| `Analyse: models_missing (een model ontbreekt of klopt niet: …)` | een model is er niet, of de bytes kloppen niet met `models.lock` | het script opnieuw; het haalt wat ontbreekt |
+| `Analyse: off (de analyse staat uit (PLATFORM_ANALYSE_ENABLED))` | the app started without `compose.analyse.yaml` | switch on with the script and `ANALYSE=aan` |
+| `Analyse: down (de socket van de analyse is er niet (draait de container analyse?))` | the container does not run, or is still starting | `dc ps analyse` and `dc logs --tail 50 analyse`; then the script again |
+| `Analyse: down (PLATFORM_ANALYSE_WORKER_KEY ontbreekt of is korter dan 32 tekens)` | the `ANALYSE_WORKER_KEY` line in `.env` is gone or too short | the script again: it makes a new one |
+| `Analyse: down (de analyse bewijst zich niet: …)` | the app and the container have different keys, or something else listens on the socket | the script again (it starts both with the same `.env`) |
+| `Analyse: down (de afscherming van de container analyse klopt niet (de zelftest faalde))` | the worker's self-test found something open (network, writable, capabilities, …); it then accepts nothing | see "Checking the isolation"; do not "fix" it by removing the isolation |
+| `Analyse: down (de analyse antwoordt niet binnen 5 s)` or `… weigert de verbinding` | the worker hangs or restarts | `dc logs --tail 50 analyse`; `dc restart analyse` |
+| `Analyse: models_missing (een model ontbreekt of klopt niet: …)` | a model is missing, or its bytes do not match `models.lock` | the script again; it fetches what is missing |
 
-`docker inspect --format '{{.State.Health.Status}}' platform-analyse-1` zegt `healthy` zodra de
-worker op zijn socket antwoordt; een worker die door een gefaalde zelftest alles weigert, wordt
-`unhealthy`.
+`docker inspect --format '{{.State.Health.Status}}' platform-analyse-1` says `healthy` as soon as
+the worker answers on its socket; a worker that refuses everything because of a failed self-test
+becomes `unhealthy`.
 
-**Het geheugen op de LXC.** De container mag hooguit 3 GB (`mem_limit: 3g`). Na een paar dagen
-werk op de achtergrond (de eerste ronde van gezichten en beeld) zie je zo hoeveel hij op zijn
-hoogst gebruikte, en of de kernel er een proces van stopte [niet getest in de sandbox: daar
-draait de container zonder die grens]:
+**Memory on the LXC.** The container may use at most 3 GB (`mem_limit: 3g`). After a few days of
+background work (the first round of faces and images) this shows how much it used at its peak, and
+whether the kernel killed a process of it [not tested in the sandbox: the container runs without that
+limit there]:
 
 ```bash
 docker inspect --format '{{.State.OOMKilled}}' platform-analyse-1
 dc exec -T analyse /usr/bin/env -i /bin/cat /sys/fs/cgroup/memory.peak /sys/fs/cgroup/memory.events
 ```
 
-`OOMKilled` hoort `false` te zijn. `memory.peak` is de piek in bytes sinds de start van de
-container; onder 2,5 GB is de poort van het ontwerp gehaald (BZ5). In `memory.events` hoort
-`oom_kill 0` te staan. Zie je iets anders, zeg het dan tegen de ontwikkelaar, met die drie
-getallen.
+`OOMKilled` should be `false`. `memory.peak` is the peak in bytes since the container started; under
+2.5 GB the design's gate is met. `memory.events` should say `oom_kill 0`. If you see anything else,
+tell the developer, with those three numbers.
 
-## De afscherming nakijken
+## Checking the isolation
 
-De worker kijkt bij elke start zelf of hij afgeschermd is (de zelftest): uid 10003, geen
-capabilities, `no-new-privileges`, geen netwerk behalve `lo`, `/` en `/models` niet te
-beschrijven, `/data` leeg, geen map `/keys`, een bestand van de app (`/srv/zelftest-10001`) niet
-te openen, de kopie van python voor de kinderen en de map van de socket. Faalt er iets, dan
-luistert hij wel, maar weigert hij elke opdracht, en staat de reden in het log:
+At every start the worker checks itself whether it is isolated (the self-test): uid 10003, no
+capabilities, `no-new-privileges`, no network except `lo`, `/` and `/models` not writable, `/data`
+empty, no `/keys` folder, a file of the app (`/srv/zelftest-10001`) not openable, the copy of python
+for the children and the socket's folder. If something fails, it does listen, but refuses every
+command, and the reason is in the log:
 
 ```bash
 dc logs analyse | grep -F 'de afscherming faalt'
 ```
 
-De zelftest los draaien, met de uitkomst als JSON (`ok`, `problems`, en per controle wat hij
-zag). Altijd met `env -i`: een `dc exec` zonder krijgt de omgeving van de container, met de
-sleutel erin.
+Running the self-test separately, with the result as JSON (`ok`, `problems`, and per check what it
+saw). Always with `env -i`: a `dc exec` without it gets the container's environment, with the key in
+it.
 
 ```bash
 boot=$(docker inspect --format '{{index .Config.Cmd 3}}' platform-analyse-1)
 dc exec -T analyse /usr/bin/env -i PATH=/opt/venv/bin:/usr/local/bin:/usr/bin:/bin python -I -c "$boot" /srv --selftest --models /models
 ```
 
-Zo los gedraaid kijkt hij niet naar de socket (die is van het proces dat al draait); de rest is
-dezelfde controle. Wat hij weigert, verandert niets aan het platform: de app wacht met gezichten
-tot de stand weer `ok` is.
+Run separately like that it does not look at the socket (that belongs to the process already
+running); the rest is the same check. What it refuses changes nothing in the platform: the app waits
+with faces until the status is `ok` again.
 
-**Nooit** `dc exec analyse` zonder `env -i`, en nooit de afscherming in `compose.analyse.yaml`
-weghalen (`read_only`, `network_mode: none`, `cap_drop`, `user`): de modellen lezen beelden die
-van iedereen kunnen komen.
+**Never** `dc exec analyse` without `env -i`, and never remove the isolation in
+`compose.analyse.yaml` (`read_only`, `network_mode: none`, `cap_drop`, `user`): the models read
+images that can come from anyone.
 
-## Uitzetten en weer aan
+## Switching off and on again
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 ANALYSE=uit bash
 ```
 
-Geen download en geen container meer: de app start zonder `compose.analyse.yaml`, en
-`--remove-orphans` haalt de container weg. De eindtekst zegt waar de modellen staan; ze blijven
-daar tot je de map zelf weggooit:
+No download and no container any more: the app starts without `compose.analyse.yaml`, and
+`--remove-orphans` removes the container. The final text says where the models are; they stay there
+until you throw the folder away yourself:
 
 ```bash
 rm -rf /opt/platform/modellen
 ```
 
-(alleen met de analyse uit; met aan haalt het volgende script ze opnieuw). Weer aan: hetzelfde
-commando met `ANALYSE=aan`. De sleutel in `.env` blijft dezelfde. `ANALYSE=uit` blijft in `.env`
-staan: ook een volgende run zonder `ANALYSE` laat de analyse uit. Het script zegt dan
+(only with the analysis off; with it on the next script fetches them again). On again: the same
+command with `ANALYSE=aan`. The key in `.env` stays the same. `ANALYSE=uit` stays in `.env`: a next
+run without `ANALYSE` also leaves the analysis off. The script then says
 `Analyse: uit (ANALYSE=uit in /opt/platform/.env)`.
 
-**Uit nadat hij aan stond.** De app doet dan weer wat 0.8.0 deed. De routes van gezichten en van
-zoeken op beeld geven `501` (zoals de lege routes van 0.8.0), de schakelaars bij Account → Foto's
-verdwijnen, en in het antwoord voor `/beheer` zijn de delen voor gezichten en beeld leeg (`null`).
-De web zegt op `/beheer` dat gezichten en zoeken op beeld niet draaien ("de analyse staat uit, of
-is niet helemaal geïnstalleerd"), en wijst naar de regel **Gezichten (de container analyse)** in de
-eindtekst van het installatiescript: die zegt waarom (`uit (ANALYSE=uit)`, of `uit, want …`). Een
-gewone gebruiker ziet alleen dat zoeken op beeld uitstaat op deze server en dat de beheerder het
-kan aanzetten, zonder pad of variabele. Dezelfde lege blokken zie je ook met `ANALYSE=aan` als de
-analyse toch niet draait: op PostgreSQL, als het script een map weigerde, of zonder de map met
-sleutels van gezichten. Dan helpt `ANALYSE=aan` niet; de regel in de eindtekst zegt wat wel. Uitzetten wist niets: de gezichten, de vectoren van beeld en de sleutels
-blijven staan, en zijn er weer zodra de analyse weer aan staat. Wil je ze echt kwijt, wis ze dan
-eerst met de analyse aan (per gebruiker "uit" bij Account → Foto's, of op `/beheer`
-"Gezichtsherkenning toestaan" uit en "Beeldindex wissen") en zet de analyse daarna pas uit.
+**Off after it was on.** The app then does what 0.8.0 did again. The face and search-by-image routes
+return `501` (like the empty routes of 0.8.0), the switches under Account → Photos disappear, and in
+the response for `/beheer` the face and image parts are empty (`null`). The web says on `/beheer`
+that faces and search by image are not running ("the analysis is off, or not fully installed"), and
+points to the line **Gezichten (de container analyse)** in the install script's final text: that says
+why (`uit (ANALYSE=uit)`, or `uit, want …`). A normal user only sees that search by image is off on
+this server and that the administrator can switch it on, without path or variable. You see the same
+empty blocks with `ANALYSE=aan` if the analysis does not run after all: on PostgreSQL, if the script
+refused a folder, or without the face keys folder. Then `ANALYSE=aan` does not help; the line in the
+final text says what does. Switching off erases nothing: the faces, the image vectors and the keys
+stay, and are back as soon as the analysis is on again. If you really want them gone, erase them
+first with the analysis on (per user "off" under Account → Photos, or on `/beheer` "Allow face
+recognition" off and "Erase image index") and only then switch the analysis off.
 
-## De sleutels
+## The keys
 
-- **`ANALYSE_WORKER_KEY`** in `.env`: de app en de worker bewijzen met deze sleutel aan elkaar
-  dat ze de echte zijn. Hij gaat alleen via de omgeving naar de app en de container, nooit in een
-  commando, een log of een foutmelding; de worker haalt hij uit zijn omgeving vóór hij iets
-  anders doet, en zijn kinderen krijgen hem nooit. Hij moet anders zijn dan die van de
-  mediaworker en dan het geheim van de app; anders zegt de stand `down` (`key_reused`).
-- **`SLEUTELS_ROOT`** (`/opt/platform/sleutels/gezichten`, 0700, van de app): daar bewaart de app
-  vanaf X2b per eigenaar de sleutel waarmee de vectoren van gezichten versleuteld zijn. Hij staat
-  bewust buiten `/tank`: een snapshot van `/tank/platform` heeft de sleutels dan niet, en "uit"
-  bij gezichten (de sleutel weg) werkt ook voor die snapshot. Een snapshot of back-up van de hele
-  container (de rootdisk) heeft ze wel. Wat er in die map staat, hoe je hem wist en hoe je hem
-  ook uit een snapshot van de container houdt: [gezichten.md](gezichten.md).
+- **`ANALYSE_WORKER_KEY`** in `.env`: the app and the worker prove to each other with this key that
+  they are the real ones. It only goes to the app and the container through the environment, never in
+  a command, a log or an error message; the worker takes it out of its environment before doing
+  anything else, and its children never get it. It must differ from the media worker's key and from
+  the app's secret; otherwise the status says `down` (`key_reused`).
+- **`SLEUTELS_ROOT`** (`/opt/platform/sleutels/gezichten`, 0700, owned by the app): there the app keeps
+  per owner the key that encrypts the face vectors. It is deliberately outside `/tank`: a snapshot of
+  `/tank/platform` then does not have the keys, and "off" for faces (the key gone) works for that
+  snapshot too. A snapshot or backup of the whole container (the root disk) does have them. What is in
+  that folder, how to erase it and how to keep it out of a container snapshot too:
+  [gezichten.md](gezichten.md).
 
-## In het cluster (PostgreSQL, vanaf 0.8.2)
+## In the cluster (PostgreSQL, from 0.8.2)
 
-In het cluster van ClusterForge draait het platform op PostgreSQL, zonder `install.sh`. De
-template zet de analyse aan met de parameter **Gezichten en zoeken op beeld**. In plaats van `dc`
-gebruik je op de node met het VIP `platform-ctl.sh compose` (zie
-[cluster.md](cluster.md)), bijvoorbeeld
+In the ClusterForge cluster the platform runs on PostgreSQL, without `install.sh`. The template
+switches the analysis on with the parameter **Gezichten en zoeken op beeld**. Instead of `dc` use
+`platform-ctl.sh compose` on the node with the VIP (see [cluster.md](cluster.md)), for example
 `platform-ctl.sh compose exec -T platform python -m app.cli analyse-status`.
 
-- **Op PostgreSQL staat de analyse alleen aan met `PLATFORM_ANALYSE_POSTGRES=true`**, en met de
-  triggers van migratie 0013. ClusterForge `main` zet die variabele al sinds `26879dd` (PR #162
-  van ClusterForge), alleen met de analyse aan. De sync van de sleutels met wissen komt pas met
-  PR #163. Daarom staat **Gezichten en zoeken op beeld** uit zolang PR #163 niet op het cluster
-  staat: anders blijft een sleutel na "uit" op de andere nodes staan (de stappen:
-  [cluster.md](cluster.md#van-081-naar-082)). Zet de variabele ook niet zelf aan. Met de analyse
-  aan maar zonder de variabele (een ClusterForge van vóór `26879dd`) zegt `analyse-status`
-  `down (op PostgreSQL staat de analyse uit tot ANALYSE_POSTGRES=true …)` en `/beheer`
-  "ANALYSE_POSTGRES staat uit".
-- **De sleutels staan per node.** De sync `platform-sleutels` zet ze van de node met het VIP op
-  de andere, met wissen, alleen achter `platform-ctl.sh sleutels-klaar`
-  ([cluster.md](cluster.md#de-sleutels-van-gezichten)).
-- **Uit in het cluster**: de parameter **Gezichten en zoeken op beeld** uit en **Toepassen**,
-  dan `platform-ctl.sh restart-if-changed` als los commando op het hele cluster (ClusterForge
-  herstart het platform niet zelf na een andere parameter). Het platform herstart op de node met
-  het VIP, met eerst een dump; `PLATFORM_ANALYSE_POSTGRES` valt weg en de container analyse start
-  niet meer. Daarna doet de app wat hierboven bij "Uit nadat hij aan
-  stond" staat. Er wordt niets gewist: de gezichten, de vectoren van beeld en de sleutels blijven,
-  ook op de andere nodes. Wil je ze kwijt, wis ze dan eerst met de analyse aan, zoals hierboven.
-- **De rij `analyse` draait alleen op de node met het VIP.** De eerste ronde: ±2,2 tot 2,5 uur
-  (gezichten) en ±32 minuten (beeld) per 55.000 foto's op één core (een schatting). Reken op 12
-  tot 16 GB RAM per node. Elke node haalt de modellen zelf.
-- **Na een failover** start de container analyse op de nieuwe node. Mist daar een sleutel, dan
-  wacht de scan van die eigenaar en zegt `/beheer` "sleutel ontbreekt"
-  ([cluster.md](cluster.md#de-sleutels-van-gezichten) zegt wat je dan doet). De handtest:
-  [cluster.md](cluster.md#de-failover-handtest).
+- **On PostgreSQL the analysis is only on with `PLATFORM_ANALYSE_POSTGRES=true`**, and with the
+  triggers of migration 0013. ClusterForge `main` sets that variable since `26879dd` (ClusterForge PR
+  #162), only with the analysis on. The key sync with deletion only comes with PR #163. That is why
+  **Gezichten en zoeken op beeld** stays off as long as PR #163 is not on the cluster: otherwise a key
+  stays on the other nodes after "off" (the steps: [cluster.md](cluster.md#from-081-to-082)). Do not
+  switch the variable on yourself either. With the analysis on but without the variable (a ClusterForge
+  from before `26879dd`) `analyse-status` says `down (op PostgreSQL staat de analyse uit tot
+  ANALYSE_POSTGRES=true …)` and `/beheer` "ANALYSE_POSTGRES staat uit".
+- **The keys are per node.** The `platform-sleutels` sync copies them from the node with the VIP to
+  the others, with deletion, only behind `platform-ctl.sh sleutels-klaar`
+  ([cluster.md](cluster.md#the-face-keys)).
+- **Off in the cluster**: the parameter **Gezichten en zoeken op beeld** off and **Apply**, then
+  `platform-ctl.sh restart-if-changed` as a separate command on the whole cluster (ClusterForge does
+  not restart the platform itself after another parameter). The platform restarts on the node with
+  the VIP, with a dump first; `PLATFORM_ANALYSE_POSTGRES` drops out and the analyse container no
+  longer starts. Then the app does what is described above under "Off after it was on". Nothing is
+  erased: the faces, the image vectors and the keys stay, also on the other nodes. If you want them
+  gone, erase them first with the analysis on, as above.
+- **The `analyse` queue only runs on the node with the VIP.** The first round: ±2.2 to 2.5 hours
+  (faces) and ±32 minutes (image) per 55,000 photos on one core (an estimate). Count on 12 to 16 GB
+  RAM per node. Every node fetches the models itself.
+- **After a failover** the analyse container starts on the new node. If a key is missing there, that
+  owner's scan waits and `/beheer` says "key missing" ([cluster.md](cluster.md#the-face-keys) says
+  what to do then). The manual test: [cluster.md](cluster.md#the-manual-failover-test).
 
-## Terug naar 0.8.0
+## Back to 0.8.0
 
-Zoals in `docs/runbooks/zoeken.md`, "Terug naar 0.8.0 van `59e0250`", ook met de analyse aan.
-Het script van 0.8.0 kent de analyse niet: het start de app zonder `compose.analyse.yaml`, en
-`--remove-orphans` haalt de container weg. `.env` (met `ANALYSE=aan`, `BEELD=aan` en de sleutel),
-de modellen en de sleutels blijven. Weer vooruit: het script van de branch, zonder
-`PLATFORM_SRC_REF`; de modellen kloppen nog, dus het haalt niets opnieuw (ook de 1,55 GB van
-zoeken op beeld niet), en de container start weer. `db-downgrade 0010` haalde de beeldindex en de
-gezichten weg: zoeken op beeld staat daarna voor iedereen uit, en wie gezichten aan had, krijgt een
-nieuwe scan (zie [gezichten.md](gezichten.md), "Terug naar 0.8.0").
+As in `docs/runbooks/zoeken.md`, "Back to 0.8.0 from `59e0250`", also with the analysis on. The 0.8.0
+script does not know the analysis: it starts the app without `compose.analyse.yaml`, and
+`--remove-orphans` removes the container. `.env` (with `ANALYSE=aan`, `BEELD=aan` and the key), the
+models and the keys stay. Forward again: the branch's script, without `PLATFORM_SRC_REF`; the models
+still match, so it fetches nothing again (not the 1.55 GB of search by image either), and the
+container starts again. `db-downgrade 0010` removed the image index and the faces: search by image is
+off for everyone afterwards, and whoever had faces on gets a new scan (see
+[gezichten.md](gezichten.md), "Back to 0.8.0").
 
-## Zoeken op beeld (X3)
+## Search by image
 
-Golf 5 (X3a) bouwde de tokenizer, de omzetter van SigLIP 2 en de CI-job `beeld-model`. Golf 6
-(X3b) bouwde de rest: het model op de LXC, de opdrachten in de container, het zoeken in de app, de
-web, het blok op `/beheer` en `beeld-status`, `beeld-bench` en `beeld-kwaliteit`. Wat er gebouwd
-is en wat nog open staat: [docs/fase-6/x3a.md](../fase-6/x3a.md) en
-[docs/fase-6/x3b.md](../fase-6/x3b.md).
+Search by image is in 0.8.1 and is on with the analysis on; per user it stays off until they switch it
+on themselves. With the analysis off the app does not know it (every image route returns `501`, as in
+0.8.0), and the web shows what 0.8.0 showed.
 
-Zoeken op beeld zit in 0.8.1 (Keuze 85), en staat met de analyse aan; per gebruiker staat het uit
-tot hij het zelf aanzet. Met de analyse uit kent de app het niet (elke route van beeld geeft
-`501`, zoals in 0.8.0), en de web toont wat 0.8.0 toonde.
+### The model on the LXC (`BEELD`)
 
-### Het model op de LXC (`BEELD`, X3b)
+Only with the analysis on (the default since 0.8.1): then `install.sh` sets `BEELD=aan` once in
+`.env`, and after the app has started it fetches the model and converts it. That happens once: if the
+model is already there and correct, a next run fetches nothing. With `ANALYSE=uit` or with
+`BEELD=uit` it does nothing: no download, no conversion, no folder, no line.
 
-Alleen met de analyse aan (sinds 0.8.1 de standaard): dan zet `install.sh` één keer `BEELD=aan`
-in `.env`, en haalt het na de start van de app het model op en zet het om (Keuze 84). Dat gebeurt
-één keer: staat het model er al goed, dan haalt een volgende run niets. Met `ANALYSE=uit` of met
-`BEELD=uit` doet het niets: geen download, geen omzetting, geen map, geen regel.
+1. First the space (`df`): in `MODELLEN_ROOT` the source and twice the result plus 100 MB (±2.44 GB),
+   in `DATA_ROOT` 1 GB for the vectors and the cache. Too little: `Let op: te weinig ruimte in …`.
+2. The five source files (±1.55 GB, `huggingface.co` at a fixed commit) into a root folder of their
+   own `MODELLEN_ROOT/.beeld.XXXXXX/bron`, each with `--max-filesize` and then the size and sha256
+   from `models.lock`.
+3. The `analyse-omzetten` service (`docker compose --profile omzetten run --rm --no-deps -T
+   analyse-omzetten`): uid 10004, without network, without key, without `analyse-run` and without
+   `/models`; the source read-only, the output in an empty folder owned by 10004. A few minutes.
+4. Root copies the five result files (never a symlink or anything other than a regular file) and
+   checks every copy on size and sha256. Only then does the new folder replace
+   `MODELLEN_ROOT/siglip2-b32-256` in one go (0755, the files 0644, owned by root), and the analyse
+   container restarts (`--force-recreate`).
+5. The source and the temporary folder are removed, also if something failed.
 
-1. Eerst de ruimte (`df`): in `MODELLEN_ROOT` de bron en twee keer de uitkomst plus 100 MB
-   (±2,44 GB), in `DATA_ROOT` 1 GB voor de vectoren en de cache. Te weinig: `Let op: te weinig
-   ruimte in …`.
-2. De vijf bronbestanden (±1,55 GB, `huggingface.co` op een vaste commit) naar een eigen map
-   `MODELLEN_ROOT/.beeld.XXXXXX/bron` van root, elk met `--max-filesize` en dan de grootte en
-   sha256 van `models.lock`.
-3. De dienst `analyse-omzetten` (`docker compose --profile omzetten run --rm --no-deps -T
-   analyse-omzetten`): uid 10004, zonder netwerk, zonder sleutel, zonder `analyse-run` en zonder
-   `/models`; de bron alleen-lezen, de uitvoer in een lege map van 10004. Een paar minuten.
-4. Root kopieert de vijf bestanden van de uitkomst (nooit een symlink of iets anders dan een
-   gewoon bestand) en kijkt elke kopie na op grootte en sha256. Pas dan gaat de nieuwe map in één
-   keer op de plek van `MODELLEN_ROOT/siglip2-b32-256` (0755, de bestanden 0644, van root), en
-   start de container analyse opnieuw (`--force-recreate`).
-5. De bron en de tijdelijke map gaan weg, ook als iets mislukte.
+A failure is never fatal: `Zoeken op beeld: het model is niet geladen. De volgende run probeert het
+opnieuw.`, and the rest (faces too) just works; the final text says how to retry. If the model is
+already there and correct, the script says `Zoeken op beeld: het model staat er al (…)` and fetches
+nothing. A symlink or anything other than a folder at the place of `siglip2-b32-256`, or a symlink at
+the place of a file in it, is left alone.
 
-Een mislukking is nooit fataal: `Zoeken op beeld: het model is niet geladen. De volgende run
-probeert het opnieuw.`, en de rest (ook gezichten) werkt gewoon; de eindtekst zegt hoe je het
-opnieuw probeert. Staat het model er al goed, dan zegt het script `Zoeken op beeld: het model
-staat er al (…)` en haalt het niets. Een symlink of iets anders dan een map op de plek van
-`siglip2-b32-256`, of een symlink op de plek van een bestand erin, raakt het niet aan.
+Off: `curl … | BEELD=uit bash`. That goes into `.env` and stays: a next run without `BEELD` fetches
+nothing either. A model already there stays (throw `MODELLEN_ROOT/siglip2-b32-256` away yourself if
+you want the space back). On: `curl … | BEELD=aan bash`. Every user then switches search by image on
+themselves under Account → Photos.
 
-Uit: `curl … | BEELD=uit bash`. Dat komt in `.env` en blijft: ook een volgende run zonder `BEELD`
-haalt niets meer op. Een model dat er al staat, blijft staan (gooi `MODELLEN_ROOT/siglip2-b32-256`
-zelf weg als je de ruimte terug wilt). Aan: `curl … | BEELD=aan bash`. Elke gebruiker zet zoeken op
-beeld daarna zelf aan bij Account → Foto's.
+### The `beeld-model` CI job
 
-### De job `beeld-model`
+The job fetches the real model (`google/siglip2-base-patch32-256`, ±1.55 GB) and the 120 photos of the
+quality set, converts the model twice and runs the quality gates. It only runs:
 
-De job haalt het echte model (`google/siglip2-base-patch32-256`, ±1,55 GB) en de 120 foto's van de
-kwaliteitsset, zet het model twee keer om en draait de poorten van Keuze 83. Hij draait alleen:
+- on a push or PR that changes `app/analyse/worker/omzetten/`, `app/analyse/tokenizer.py`,
+  `app/analyse/onnxw.py` or `app/analyse/models.lock` (`git diff --name-only`), or what the job itself
+  measures: `tools/beeld/`, the tests with marker `beeld_echt` and their lists in
+  `api/tests/analyse/sets/` (`beeld_tokens.tsv`, `beeld_vragen.tsv`, `beeld.tsv` and
+  `beeld_niet.tsv`; the paths are in `ci.yml`, in the step "Moet beeld-model draaien?");
+- or if the PR text has a line `beeld-model: ja`.
 
-- bij een push of PR die `app/analyse/worker/omzetten/`, `app/analyse/tokenizer.py`,
-  `app/analyse/onnxw.py` of `app/analyse/models.lock` verandert (`git diff --name-only`), of wat
-  de job zelf meet: `tools/beeld/`, de tests met marker `beeld_echt` en hun lijsten in
-  `api/tests/analyse/sets/` (`beeld_tokens.tsv`, `beeld_vragen.tsv`, `beeld.tsv` en
-  `beeld_niet.tsv`; de paden staan in `ci.yml`, in de stap "Moet beeld-model draaien?");
-- of als de tekst van de PR een regel `beeld-model: ja` heeft.
+There is no button to start it by hand. The model never comes from a cache: every run fetches the
+source from huggingface.co. The 120 photos do, once `beeld.tsv` exists: a cache keyed on the sha256 of
+`beeld.tsv`, because Wikimedia's robot policy asks for as few downloads as possible. `set` checks
+every photo from the cache (size and sha256) and only fetches what is missing or wrong. Every photo
+comes as a 1280 px wide thumbnail, not as the original; the job asks for JPEG (`Accept: image/jpeg`)
+and checks the first bytes. It follows a redirect of a Commons request only to https on
+commons.wikimedia.org, thumb.wikimedia.org or upload.wikimedia.org. It throttles itself: the Commons
+API at most one request per 8 s without a contact in the User-Agent (one per second with one), thumb
+and upload at most one per second each and on average at most 2.5 MB/s. After a 429 or 503 it never
+retries earlier than Retry-After says; if that is more than 600 s, unreadable, or the wait no longer
+fits in 900 s per step, it stops right away with an error that says so.
 
-Er is geen knop om hem met de hand te starten. Het model komt nooit uit een cache: elke run haalt
-de bron van huggingface.co. De 120 foto's wel, zodra `beeld.tsv` er is: een cache op de sha256
-van `beeld.tsv`, omdat de robotregels van Wikimedia zo weinig mogelijk downloads vragen. `set`
-kijkt elke foto uit de cache na (grootte en sha256) en haalt alleen wat ontbreekt of niet klopt.
-De cache wordt bewaard direct na een goede `set`, ook als de job daarna rood eindigt; nooit een
-halve set, want een sleutel bewaart maar één keer. Elke foto komt als thumbnail van 1280 px
-breed, niet als origineel (op de originelen gaf upload.wikimedia.org een 429 met Retry-After
-600; x3a.md, "CI op 9ebf298"). De thumbnails staan sinds september 2026 op thumb.wikimedia.org
-(volgens bronnen uit de tweede hand;
-de oude URL's op upload.wikimedia.org werken nog; x3a.md, "CI op 45bb926"); `beeld.tsv` heeft de
-URL zoals de API hem gaf. Is het origineel niet breder dan 1280, dan is het origineel zelf de
-thumbnail, en dat staat altijd op upload.wikimedia.org. Van thumb.wikimedia.org en van
-upload.wikimedia.org haalt de job elk gemiddeld hooguit 2,5 MB/s (20 Mbps; de robotregels staan
-25 Mbps toe). Elke foto
-vraagt hij als JPEG (`Accept: image/jpeg`: thumb.wikimedia.org geeft op dezelfde URL ook WebP), en
-hij kijkt de eerste bytes na; is het geen JPEG, dan stopt `set` met `FOUT set: <sleutel>.jpg: WebP
-in plaats van JPEG` of `…: geen JPEG`, en die foto staat niet in `set/`. Een omleiding van een
-vraag aan Commons volgt de job alleen naar https op commons.wikimedia.org, thumb.wikimedia.org of
-upload.wikimedia.org; een andere is een fout (`HTTP 302 naar <host>, niet gevolgd (…)`), en
-daarheen gaat geen vraag. De API van Commons
-(commons.wikimedia.org) krijgt hooguit één vraag per 8 s, en ook een nieuwe poging na een 429
-telt: zonder contact in de User-Agent staat Wikimedia volgens wie de grenzen citeert (september
-2026) 10 vragen per minuut per IP toe (x3a.md, "CI op 3148c2f"). Een voorstel doet ±90 tot 200
-vragen aan de API en duurt daardoor ±12 tot 27 minuten; is de eerste keus van een zoekopdracht op
-(zie stap 4), dan leest hij nog pagina's tot het uiterste van vroeger, 3 vragen per pagina, en
-hooguit 750 vragen samen (x3a.md, "De set strenger"). Met `beeld.tsv` vraagt `set` de API niets.
-Thumb en upload krijgen elk hooguit één vraag per seconde.
-Na een 429 of 503 vraagt de job nooit eerder opnieuw dan Retry-After zegt (seconden, ook met
-decimalen, of een HTTP-datum). Zegt die meer dan 600 s, is hij niet te lezen, of past het wachten
-niet meer in 900 s per stap (ook de eigen 2 tot 32 s na een 5xx tellen), dan stopt hij meteen,
-met een fout die dat zegt. Draait hij niet, dan zegt het blok `=== kort ===` aan het eind van het
-log "beeld-model: draaien nee" met de reden.
+The `=== kort ===` block at the end of the log has one line per check: `BZ1` (reachability per host),
+`BZ2` (time and maxrss of the conversions, and whether they give the same sha256 as `models.lock`),
+`BZ3`, `BZ4`, `BZ6`, `BZ7` (the test results, `goed` or `FOUT`), `BZ4 set` (where the 120 photos came
+from and the traffic with Commons per service: requests, 429s, whether there was a contact), any
+shortage or rejection reasons for candidate photos, `BZ4 … (rapport)` lines (int8 versus fp32 reports
+without a gate), `UITSLAG …` (why the job is red, if there is a proposal) and per pytest step the last
+line. If the job does not run, the block says "beeld-model: draaien nee" with the reason. The full
+report is attached to the run as the `beeld-model` artifact (`kort.txt`, `bz3.json`, `bz4.json`,
+`bz4r.json`, `bz6.json`, `bz7.json`, the pytest output, the proposals and the converter logs). The
+log also has, per chosen photo, the evidence why it was first or second choice (only ids and names
+from the tool's fixed lists, never text from Commons).
 
-Het blok `=== kort ===` staat aan het eind van het log, met per regel:
+### A contact in the User-Agent (`BEELD_CONTACT`, on in CI)
 
-- `BZ1 <host>: bereikbaar (HTTP …)` of `niet bereikbaar (…)`, voor huggingface.co,
-  commons.wikimedia.org, thumb.wikimedia.org, upload.wikimedia.org en images-assets.nasa.gov.
-  Leidt de host om, dan staat erbij waarheen en wat daar het antwoord was (bijvoorbeeld `HTTP 301
-  naar commons.wikimedia.org, daar HTTP 200`), of dat de job hem niet volgde (`HTTP 302 naar
-  <host>, niet gevolgd (…)`);
-- `BZ2 …`: de commit; de tijd en maxrss van de twee omzettingen zoals de dienst (grens 1,5 GB),
-  of die twee dezelfde sha256 geven en of ze kloppen met `models.lock`; en van de derde omzetting
-  met `--fp32` (alleen voor BZ4) de tijd en maxrss zonder grens, en of hij dezelfde vijf bestanden
-  geeft;
-- `BZ4 set: 120 foto's kloppen met beeld.tsv (… uit de cache, … van Commons, … als origineel;
-  … MB in … s; API: … vragen, … keer 429; thumb: … vragen, … keer 429; upload: … vragen, … keer
-  429; contact: ja)`, of het voorstel (`… (… als origineel; … MB in … s; API: …)`): wat er van
-  Commons kwam, hoeveel daarvan als origineel in plaats van als thumbnail, hoe lang dat duurde, en
-  het verkeer met Commons in die stap: per dienst, altijd in de volgorde API (de zoekvragen aan
-  commons.wikimedia.org), thumb (thumb.wikimedia.org: de thumbnails) en upload
-  (upload.wikimedia.org: de originelen, en thumbnails in de oude vorm), de vragen, elke poging en
-  elke gevolgde omleiding naar die dienst meegeteld, hoe vaak het antwoord 429 was (en `… keer
-  5xx` als dat er waren), na hoeveel seconden de eerste 429 kwam (`eerste 429 na … s`), en of de
-  User-Agent een contact had (nooit welk). Een dienst zonder vragen staat er als `upload: 0
-  vragen`, één vraag als `upload: 1 vraag`;
-- `BZ4 set: Commons: maar … bruikbare foto's voor <categorie> (… kandidaten bekeken; afgevallen:
-  …)`, `geen bruikbare foto voor <a>+<b> (…)` of `… voor <onderwerp> (anders; … bekeken;
-  afgevallen: …)`, en bij een tekort aan combinaties `BZ4 reserve <a>+<b>: … bruikbare foto's
-  (eerste pagina per licentie; afgevallen: …)`: een tekort, met waarom de kandidaten afvielen.
-  Hooguit de vier vaakste redenen met hun aantal, de meeste eerst (bij een gelijk aantal op de
-  tekst), en de rest als `… om een andere reden`. De redenen: `geen image/jpeg`, `origineel niet
-  op upload`, `geen bestandspagina`, `te klein`, `te groot`, `mens erop`, `licentie`, `geen
-  thumbnail van 1280 px`, `thumbnail op een andere host (<host>)`, `te langgerekt`, `onleesbare
-  gegevens`, `al gekozen`, `uitgesloten (beeld_niet.tsv)` (de bron staat in
-  `api/tests/analyse/sets/beeld_niet.tsv`; stap 4) en `beeldt een categorie af`. De host staat
-  er alleen als het een gewone hostnaam is van hooguit 64 tekens, anders `een onbekende host`;
-  nooit een URL. Zeggen
-  bijna alle kandidaten `thumbnail op een andere host`, dan geeft de API de thumbnails op een
-  host die de job niet kent: kijk in x3a.md ("CI op 45bb926") en pas `THUMB` in
-  `tools/beeld/beeld_model.py` aan, alleen naar een host van Wikimedia (`*.wikimedia.org`):
-  `THUMB` krijgt ook het contact (`BEELD_CONTACT`) en is een toegestaan doel van omleidingen. Een
-  andere host vraagt eerst toestemming van Jonas;
-- `BZ4 set: … tweede keus (<zoekopdracht> …, …); de eerste keus was op; het bewijs per foto staat
-  in het log`: alleen als een voorstel foto's van de tweede keus nam (stap 4), met per
-  zoekopdracht hoeveel;
-- `BZ4 set: de eerste keus gaf … tekorten, de volgorde van Commons …: dit voorstel volgt de
-  volgorde van Commons, met … tweede keus (…); het bewijs per foto staat in het log, na deze
-  regel`: de eerste keus gaf een tekort (een eerste keus van de ene zoekopdracht kan een volgende
-  een foto afnemen), en opnieuw kiezen in de volgorde van Commons, zoals vóór de eerste keus maar
-  met `beeld_niet.tsv`, gaf er minder. Het voorstel volgt dan die keuze; zonder tweede keus valt
-  `, met … tweede keus (…)` weg. Bij evenveel tekorten blijft de eerste keus (x3a.md, "De
-  review");
-- `BZ4 set: beeld_niet.tsv: … foto's op de lijst, als kandidaat overgeslagen: …`: alleen als die
-  lijst er is; hoeveel foto's erop staan en hoeveel daarvan het voorstel tegenkwam en oversloeg;
-- `FOUT set: beeld_niet.tsv regel …: …`: de lijst klopt niet (de kop, een bron die geen
-  bestandspagina van Commons is, een reden die niet bestaat, een lege of te lange `gezien`, een
-  dubbele bron; ook `FOUT set: beeld_niet.tsv: geen UTF-8`, en `FOUT set: beeld_niet.tsv: <pad>
-  is er niet (--niet)` als een lijst die met `--niet` is opgegeven niet bestaat; zonder `--niet`
-  mag de standaardlijst ontbreken); `set` vraagt dan niets aan Commons.
-  `FOUT set: beeld.tsv: regel … (<sleutel>) staat in beeld_niet.tsv regel …
-  (<reden>); …`: een vaste foto staat op de lijst; `set` haalt dan niets op;
-- `FOUT <stap>: … HTTP 429 (…)` of `HTTP 5xx (…)`: de host gaf ook na zes pogingen nee, of vroeg
-  langer te wachten dan mag; tussen haakjes de laatste Retry-After, waarom de job meteen stopte
-  (als dat zo was) en de reden uit zijn antwoord: de titel, of als die alleen "Wikimedia Error"
-  zegt (de foutpagina van Wikimedia) de eerste alinea, anders de eerste regel tekst; alleen
-  afdrukbare ASCII en hooguit 160 tekens. Herhaalt het antwoord de User-Agent met
-  `BEELD_CONTACT`, dan staat daar `[contact]`. Bij `set` staat erachter hoe ver hij kwam, wat hij
-  ophaalde en het verkeer met Commons, bijvoorbeeld `(bij foto 37 van 120, een thumbnail van
-  1280 px, 12,3 MB opgehaald; API: 111 vragen, 0 keer 429; thumb: 36 vragen, 0 keer 429; upload:
-  1 vraag, 0 keer 429; contact: ja)` of `(…, een origineel, …)`. Zegt de API `… keer 429` bij
-  weinig vragen en een `eerste 429 na` van een paar seconden, dan was het budget van het IP van
-  de runner al op voordat de job begon (ander verkeer op dat IP);
-- `BZ3`, `BZ4`, `BZ6`, `BZ7`: de uitkomsten van de tests, met `goed` of `FOUT`;
-- `BZ4 … (rapport)`: regels zonder poort. Ze veranderen nooit een uitkomst, en mislukt er een, dan
-  zegt hij `… (rapport): mislukt (<soort>)`. Waar int8 het verlies maakt (x3a.md, "CI op
-  3a9b07d", met hoe je ze leest), uit de stap BZ4, in `bz4.json` onder `int8_rapport`:
-  - `BZ4 torens (rapport)`: precisie@5 met de tekst in int8 en de beelden in fp32, en omgekeerd;
-  - `BZ4 fp32 (rapport)`: engels, meer zoals deze, MIN_FOTO, MIN_TEKST en de plekken van de
-    combinaties, nu in fp32;
-  - `BZ4 cos int8 tegen fp32 (rapport)`, `BZ4 één per keer (rapport)` (elke vraag en foto alleen,
-    zoals de dienst) en `BZ4 buren uit dezelfde batch (rapport)` (tegen toeval);
-  - `BZ4 nl per vraag (rapport, int8/fp32/tekst-fp32/beeld-fp32) 1/3: …` (drie regels) en `BZ4 en
-    per vraag (rapport, int8/fp32): …`;
-  - sinds CI op 011bf2d, elk in een eigen try (een fout is `BZ4 <deel> (rapport): mislukt
-    (<soort>)`, de andere delen gaan door): `BZ4 meer zoals deze per categorie (rapport,
-    int8/fp32) 1/n: strand …/… (fout int8: stad …, boot …, anders-brug …; fp32: …) | …`
-    (drie categorieën per regel, dus bij de twaalf categorieën van de set vier regels; per
-    categorie het deel van de top 4 in int8 en fp32, en waar de foute buren het vaakst vandaan
-    komen: een categorie, of bij een afleider de naam zoals `anders-vogel`; een combinatie telt
-    bij allebei), `BZ4 zwakke vragen (rapport) 1/n: bergen
-    (nl; int8 …/5, fp32 …/5): int8 <vijf sleutels>; fp32 <vijf sleutels>` (elke vraag in nl of
-    en met hooguit 1 goede foto in de top 5 in int8 of fp32, de zwakste eerst, met de sleutels
-    van de top 5; hooguit 24 regels en dan `nog …, niet uitgeschreven`; zonder zwakke vraag één
-    regel `geen`) en `BZ4 meer zoals deze top 1 (rapport): int8 … (…/…), fp32 …` (hoe vaak de
-    naaste buur een categorie deelt). In `bz4.json`: `meer_zoals_per_categorie`,
-    `zwakke_vragen` (`aantal` en hooguit 24 `vragen`) en `meer_zoals_top1`;
+Without a contact the tool's User-Agent is generic: `beeld-model-meting/1.0 (CI van een zelf-gehost
+fotoplatform)`, without person, e-mail or repository. Wikimedia counts such a client as unidentified:
+10 API requests per minute, per IP. Then `set` asks the API at most once per 8 s. With contact details
+in the User-Agent, as Wikimedia's User-Agent policy asks, the limit is 200 per minute; then the tool
+asks the API at most once per second.
 
-  en uit de eigen stap `BZ4 rapport int8 per laag en varianten (geen poort)`, in `bz4r.json` (die
-  stap mag falen, heeft hooguit 15 minuten en de uitslag leest hem niet):
-  - `BZ4 cpu (rapport): <model>; vnni ja|nee`;
-  - `BZ4 gewicht int8 <toren> (rapport)`: de fout van de gewichten per Linear, met |q| ≤ 64 en
-    met 127;
-  - `BZ4 invoer <toren> (rapport; …)`: de drie Linears met de grootste fout per tensor, met max/rms,
-    het token en het kanaal van de max, en de fout per tensor in de batch, per tensor alleen, per
-    token en per token na glad;
-  - `BZ4 afwijking per laag <toren> (rapport)`: cos tussen int8 en fp32 na elke laag;
-  - `BZ4 variant <naam> (rapport)`: nl (en hoeveel die zakt tegen fp32), engels, combinaties, meer
-    zoals deze, cos, en de grootte en tijd van de grafen. `fp32`, `zoals nu` (wat de job omzet:
-    sinds `VERSIE` 3 per token) en `per tensor (v2)` (de vorm van `VERSIE` 2), en bovenop per
-    token: `fc2 fp32`, `mlp fp32`, `aandacht fp32`, `kop fp32`, `laag 0-3 fp32`, `laag 8-11 fp32`,
-    `per token + glad` en `embedding fp32` (sinds CI op 011bf2d; `per token`, `per token + kop
-    fp32` en `Q_MAX 127` zijn weg). Elke variant meet één plek: `fc2 fp32`, `mlp fp32` en
-    `aandacht fp32` alleen in de lagen van de encoder, de koppen alleen in `kop fp32`. Na 8
-    minuten `overgeslagen: tijd`; een variant die faalt `mislukt (<soort>)`, en de volgende gaat
-    door;
-- `UITSLAG …`: waarom de job rood is, als er een voorstel ligt;
-- per pytest-stap de laatste regel (`bz3`, `bz4`, `bz4r`, `bz6`).
+`tools/beeld/beeld_model.py` sends that contact along when the environment variable `BEELD_CONTACT` is
+set, and only to Commons (the API, thumb.wikimedia.org and upload.wikimedia.org; never Hugging Face or
+other hosts). Also after a redirect: the User-Agent is set again per hop, and the tool does not follow
+a redirect of a Commons request to another host.
 
-Het hele verslag staat bij de run als artifact `beeld-model` (`kort.txt`, `bz3.json`, `bz4.json`,
-`bz4r.json`, `bz6.json`, `bz7.json`, de uitvoer van pytest (`bz3.txt`, `bz4.txt`, `bz4r.txt`,
-`bz6.txt`), de voorstellen en de logs van de omzetter, en `uit1/meta.json`). Alleen in
-het log, niet in het blok: aan het begin van `set` de regel `BZ4 set: de API van Commons hooguit
-één vraag per 1 s, thumb één per 1 s, upload één per 1 s; contact: ja` (in de CI, met de link naar
-het repository als contact; zonder contact `… per 8 s, …; contact: nee`). Bij een voorstel ook,
-per zoekopdracht, `BZ4 set: <zoekopdracht>: … van … gekozen, … tweede keus (… kandidaten bekeken
-op … pagina's; geen eerste keus: … kunstwerk, … collectie)`: hoeveel bruikbare kandidaten er
-tweede keus waren en waarom (`kunstwerk`, `collectie`, `persoon` of `sjablonen onvolledig`, zoals
-bij een tekort), en per gekozen foto `BZ4 set: bewijs <sleutel>: eerste keus; kunstwerk nee,
-collectie nee, persoon nee, eigen werk ja, prominent ja, P180 3`: eerste of tweede keus, en waar
-elk teken uit blijkt (een eigenschap als `P6243` of `P195`, een waarde als `P31 Q3305213` of
-`P180 Q8441`, of een sjabloon als `Artwork` of `Personality rights`). `eigen werk` is P7482 = eigen
-werk; `prominent` zegt of de categorie van de zoekopdracht op P180 de rang preferred heeft (bij
-een combinatie `1 van 2` als één van de twee); `P180 …` is hoeveel dingen er volgens Commons op
-staan. Gaf de eerste keus een tekort, dan kiest `set` opnieuw in de volgorde van Commons, met
-per zoekopdracht `BZ4 set: volgorde van Commons, <zoekopdracht>: … van … gekozen, … tweede keus
-(…)`, en daarna `BZ4 set: de volgorde van Commons gaf …: het voorstel houdt de eerste keus`, of
-(als die keuze minder tekorten gaf) de regel uit het blok hierboven en het bewijs per foto van
-die keuze. Alleen ids en namen uit de vaste lijsten van de tool, nooit tekst van Commons. Daarmee
-kijk je stap 4 sneller na.
-
-### Een contact in de User-Agent (`BEELD_CONTACT`, in de CI aan)
-
-Zonder contact is de User-Agent van de tool algemeen: `beeld-model-meting/1.0 (CI van een
-zelf-gehost fotoplatform)`, zonder persoon, e-mail of repository. Wikimedia telt zo'n client als
-niet geïdentificeerd: 10 vragen per minuut aan de API, per IP (zo geciteerd in september 2026;
-x3a.md, "CI op 3148c2f"). Dan vraagt `set` de API hooguit één keer per 8 s. Met contactgegevens
-in de User-Agent, zoals de richtlijn van Wikimedia voor de User-Agent vraagt, is de grens 200 per
-minuut; dan vraagt de tool de API hooguit één keer per seconde.
-
-`tools/beeld/beeld_model.py` stuurt dat contact mee als de omgevingsvariabele `BEELD_CONTACT`
-gezet is, en alleen naar Commons (de API, thumb.wikimedia.org en upload.wikimedia.org; Hugging Face
-en andere hosts nooit). Ook na een omleiding: de User-Agent komt per stap opnieuw, en een omleiding
-van een vraag aan Commons naar een andere host volgt de tool niet.
-
-**Zo staat het nu.** Jonas vond op 2026-11-15 goed dat de CI de link naar zijn openbare
-repository als contact naar Wikimedia stuurt, en alleen dat (geen e-mail, geen naam). Daarom
-zet `.github/workflows/ci.yml` in de job `beeld-model` op de twee stappen die Commons vragen,
-`BZ1 bereik per host` en `BZ4 de 120 foto's (beeld.tsv, of een voorstel uit Commons)`, elk in een
-eigen `env:`:
+**Current state.** On 2026-11-15 it was approved that CI sends the link to the public repository as
+contact to Wikimedia, and only that (no e-mail, no name). That is why `.github/workflows/ci.yml` sets it
+in the `beeld-model` job on the two steps that ask Commons, `BZ1 bereik per host` and `BZ4 de 120 foto's
+(beeld.tsv, of een voorstel uit Commons)`, each in its own `env:`:
 
 ```yaml
 - name: BZ1 bereik per host
@@ -505,148 +341,133 @@ eigen `env:`:
   run: python3 -I ../tools/beeld/beeld_model.py bereik --werk "$WERK"
 ```
 
-Niet op de job: dan staat het bovenaan elke stap van de job in het log, en kijkt elke stap van
-`beeld_model.py` het na, zodat een fout erin ook `bron`, `vergelijk` en `uitslag` tegenhoudt.
-`test_alleen_bz1_en_bz4_set_geven_wikimedia_de_link_naar_het_repository` in
-`api/tests/analyse/test_beeld_ci.py` eist precies dit: die waarde, op die twee stappen, nergens
-anders (niet op een job, niet uit een secret, niet in `run` of `with`).
+Not on the job: then it would be at the top of every step of the job in the log, and every step of
+`beeld_model.py` would check it, so an error in it would also block `bron`, `vergelijk` and
+`uitslag`. `test_alleen_bz1_en_bz4_set_geven_wikimedia_de_link_naar_het_repository` in
+`api/tests/analyse/test_beeld_ci.py` requires exactly this: that value, on those two steps, nowhere
+else (not on a job, not from a secret, not in `run` or `with`).
 
-Regels voor de waarde: een https://-URL of een e-mailadres, alleen afdrukbare ASCII, zonder `;`,
-`(` of `)`, hooguit 200 tekens. Iets anders geeft bij de start van de stap een fout (`FOUT set:
-BEELD_CONTACT: …`, zonder de waarde), en dan gaat er niets weg. Iets anders dan de link naar het
-repository (bijvoorbeeld een e-mailadres) vraagt eerst opnieuw toestemming van Jonas, en hoort
-dan in een secret, niet in `ci.yml`: `BEELD_CONTACT: ${{ secrets.BEELD_CONTACT }}`; de test
-hierboven gaat dan bewust mee om.
+Rules for the value: an https:// URL or an e-mail address, printable ASCII only, without `;`, `(` or
+`)`, at most 200 characters. Anything else gives an error at the start of the step (`FOUT set:
+BEELD_CONTACT: …`, without the value), and then nothing is sent. Anything other than the link to the
+repository (for example an e-mail address) needs new approval first, and then belongs in a secret,
+not in `ci.yml`: `BEELD_CONTACT: ${{ secrets.BEELD_CONTACT }}`; the test above then deliberately
+changes along.
 
-De tool schrijft het contact nooit in het log of in het verslag, alleen `contact: ja` of
-`contact: nee`; herhaalt een foutpagina de User-Agent, dan staat daar `[contact]`. GitHub zelf
-toont de waarden onder `env:` wel bovenaan die twee stappen in het log; voor de link naar een
-openbaar repository is dat geen probleem. Uitzetten: de twee regels weer weghalen (en de test
-mee aanpassen); zonder `BEELD_CONTACT`, of met een lege, gaat er geen contact mee en vraagt `set`
-de API weer hooguit één keer per 8 s.
+The tool never writes the contact in the log or the report, only `contact: ja` or `contact: nee`; if
+an error page repeats the User-Agent, it says `[contact]` there. GitHub itself does show the values
+under `env:` at the top of those two steps in the log; for the link to a public repository that is no
+problem. Switching off: remove the two lines again (and adapt the test); without `BEELD_CONTACT`, or
+with an empty one, no contact goes along and `set` asks the API at most once per 8 s again.
 
-### Na de eerste run: de regels vastzetten
+### After the first run: pinning the lines
 
-Zolang `app/analyse/models.lock` geen regels van SigLIP heeft, of
-`api/tests/analyse/sets/beeld.tsv` ontbreekt, stelt de job ze voor en is hij rood met
-"models.lock mist de regels van SigLIP" en "beeld.tsv ontbreekt". Dat is de bedoeling. De job zet
-zelf nooit iets in het repo; een mens doet dat, zo: (Sinds golf 6 staan beide er: de regels van
-`VERSIE` 3 in `c921c66`, `beeld.tsv` uit de run op `502f4c3` in `d1c29e0`. Deze stappen gelden
-weer na een nieuwe omzetter of een nieuwe set.)
+As long as `app/analyse/models.lock` has no SigLIP lines, or `api/tests/analyse/sets/beeld.tsv` is
+missing, the job proposes them and is red with "models.lock mist de regels van SigLIP" and "beeld.tsv
+ontbreekt". That is intended. The job never puts anything in the repo itself; a human does that, like
+this. (Both are there now: the lines of `VERSIE` 3 in `c921c66`, `beeld.tsv` in `d1c29e0`. These steps
+apply again after a new converter or a new set.)
 
-1. Kijk in `=== kort ===` of BZ1 bij huggingface.co en Commons kon. Kon dat niet, dan gaat de rest
-   naar de LXC (X3b: `beeld-kwaliteit`, `beeld-bench`, trust-on-first-use).
-2. Kijk of BZ2 zegt "dezelfde sha256 voor alle 5 bestanden" (twee keer omzetten, en met `--fp32`)
-   en of maxrss van de twee omzettingen zoals de dienst onder de 1,5 GB bleef. Zo niet: niets
-   vastzetten, eerst de omzetter nakijken.
-3. Haal het artifact `beeld-model` op. `voorstel-models.lock` heeft tien regels: vijf bronnen
-   (`siglip2-b32-256/bron/<naam>` met de URL op één vaste commit) en vijf uitkomsten
-   (`siglip2-b32-256/<naam>` met url `-`). Kijk na: de commit in de URL's is dezelfde als in het
-   blok, `model.safetensors` is ±1,51 GB en `tokenizer.json` ±34,4 MB.
-4. Kijk `voorstel-beeld.tsv` door: 120 foto's (12 categorieën × 5, de 6 vaste foto's van de
-   combinaties, 60 andere), elk met sleutel, categorieën, licentie (CC0 of publiek domein),
-   sha256, bytes, de URL van de thumbnail van 1280 px breed zoals de API hem gaf (op
-   thumb.wikimedia.org, of in de oude vorm op upload.wikimedia.org: `…/thumb/…/1280px-…`; van een
-   origineel dat niet breder is: het origineel zelf, op upload.wikimedia.org) en de
-   bestandspagina van het origineel op Commons (`bron`). Open de bestandspagina's; het log zegt per
-   foto of hij eerste of tweede keus was en waar dat uit blijkt (`BZ4 set: bewijs …`, hierboven).
-   Klopt een foto niet:
-   1. zet zijn `bron` met een reden in `api/tests/analyse/sets/beeld_niet.tsv`: `persoon` (er
-      staat een herkenbaar mens op), `kunstwerk` (een schilderij, prent, tekening, beeld of
-      museumvoorwerp, terwijl de categorie het onderwerp is), `niet-zichtbaar` (de categorie, bij
-      `anders-*` het onderwerp, is niet te zien) of `toont-categorie` (een `anders-*` die toch een
-      van de twaalf categorieën laat zien), en in `gezien` de sleutel en de commit, zoals `stad-5
-      op 3a9b07d`;
-   2. commit en push. De job draait weer als `beeld_niet.tsv` verandert (x3a.md, "De set
-      strenger"), en anders met `beeld-model: ja` in de tekst van de PR;
-   3. het volgende voorstel slaat die foto's over en neemt de volgende in dezelfde volgorde, met
-      alle controles van de tool. Kijk het weer door, tot er geen foto meer fout is; dan stap 5.
-      Eén ronde is één run van de job (op 3a9b07d ±5 minuten, waarvan ±3 voor `set`).
+1. Check in `=== kort ===` whether BZ1 could reach huggingface.co and Commons.
+2. Check that BZ2 says "dezelfde sha256 voor alle 5 bestanden" (converting twice, and with `--fp32`)
+   and that the maxrss of the two service-like conversions stayed under 1.5 GB. If not: pin nothing,
+   check the converter first.
+3. Download the `beeld-model` artifact. `voorstel-models.lock` has ten lines: five sources
+   (`siglip2-b32-256/bron/<name>` with the URL at one fixed commit) and five results
+   (`siglip2-b32-256/<name>` with url `-`). Check: the commit in the URLs is the same as in the block,
+   `model.safetensors` is ±1.51 GB and `tokenizer.json` ±34.4 MB.
+4. Go through `voorstel-beeld.tsv`: 120 photos (12 categories × 5, the 6 fixed photos of the
+   combinations, 60 others), each with key, categories, licence (CC0 or public domain), sha256, bytes,
+   the URL of the 1280 px wide thumbnail as the API gave it, and the original's file page on Commons
+   (`bron`). Open the file pages; the log says per photo whether it was first or second choice and why.
+   If a photo is wrong:
+   1. put its `bron` with a reason in `api/tests/analyse/sets/beeld_niet.tsv`: `persoon` (a
+      recognisable person is on it), `kunstwerk` (a painting, print, drawing, statue or museum object,
+      while the category is the subject), `niet-zichtbaar` (the category, for `anders-*` the subject,
+      cannot be seen) or `toont-categorie` (an `anders-*` that does show one of the twelve
+      categories), and in `gezien` the key and the commit, like `stad-5 op 3a9b07d`;
+   2. commit and push. The job runs again when `beeld_niet.tsv` changes, otherwise with
+      `beeld-model: ja` in the PR text;
+   3. the next proposal skips those photos and takes the next ones in the same order, with all the
+      tool's checks. Go through it again, until no photo is wrong; then step 5. One round is one run
+      of the job (about 5 minutes, of which about 3 for `set`).
 
-   Zet een foto alleen om een van die vier redenen op de lijst, die je aan de foto en zijn pagina
-   ziet; nooit om een score van het model of een uitkomst van BZ4 (`bz4.json` heeft geen score per
-   foto, en dat blijft zo). Een ontbrekend of verkeerd gegeven op Commons zelf rechtzetten (depicts
-   toevoegen, als prominent markeren) mag ook; het volgende voorstel leest het. Een vaste foto van
-   een combinatie (`<a>+<b>.jpg`) hoort niet op de lijst zonder overleg: daar zijn maar weinig
-   kandidaten voor, en een tekort maakt `set` rood. Welke combinaties nog nagekeken moeten worden,
-   staat in x3a.md ("De set strenger"). Vallen er foto's weg, dan schuiven de sleutels erna op
-   (`strand-3` kan `strand-2` worden); dat is geen probleem.
+   Only put a photo on the list for one of those four reasons, which you see on the photo and its
+   page; never for a model score or a BZ4 result (`bz4.json` has no score per photo, and that stays
+   so). Fixing a missing or wrong fact on Commons itself (adding depicts, marking as prominent) is
+   allowed too; the next proposal reads it. A fixed photo of a combination (`<a>+<b>.jpg`) does not go
+   on the list without discussion: there are few candidates for those, and a shortage makes `set` red.
+   If photos drop out, the keys after them shift (`strand-3` can become `strand-2`); that is no
+   problem.
 
-   Alleen als het niet anders kan (een combinatie zonder andere kandidaat): vervang de regel met
-   de hand door een andere foto van Commons met dezelfde sleutel-soort, categorie en licentie.
-   Dat gaat buiten de controles van de tool om (de licentie uit de gegevens, de grootte, P180, de
-   eerste keus), dus kijk die zelf na. De URL is die van zijn thumbnail van 1280 breed:
-   `thumburl` uit
-   `https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&titles=File:<naam>`
-   (een liggende foto moet dan ten minste 320 px hoog zijn). sha256 en bytes zijn die van precies
-   dat bestand: haal het één keer op en reken ze uit. Een thumbnail van een andere breedte weigert
-   de controle. Weglaten kan niet: de controle van de set eist die aantallen (`beeld_model.py`,
-   `lees_set`; `test_beeld_sets.py`).
-5. Zet in één commit:
-   - de tien regels onder de regels van de gezichten in `app/analyse/models.lock`, met een
-     opmerking erboven (de commit, Apache-2.0, de licentie in `licenties/`);
-   - `voorstel-beeld.tsv` als `api/tests/analyse/sets/beeld.tsv`;
-   - de nieuwe exacte lijst in `api/tests/analyse/test_models_lock.py`
-     (`test_de_twee_modellen_van_gezichten` kent nu alleen de twee regels van de gezichten).
-6. Push. De job draait dan weer (de lock is veranderd), nu streng: een andere sha256 of grootte
-   is rood. Groen is BZ2 en BZ4 gehaald: dan kan de go/no-go van X3 (Keuze 73) beslist worden.
-   [Gedaan: de regels van `VERSIE` 3 en `beeld.tsv` staan er sinds `dc5dfe5`, en de job was daar
-   helemaal groen, ook de stap "Uitslag" (x3b.md, "CI op dc5dfe5"). Jonas koos op 16 november
-   2026 "Toch uitbrengen": zoeken op beeld zit in 0.8.1 (Keuze 85).]
+   Only if there is no other way (a combination without another candidate): replace the line by hand
+   with another Commons photo of the same key kind, category and licence. That bypasses the tool's
+   checks (the licence from the data, the size, P180, the first choice), so check those yourself. The
+   URL is that of its 1280 wide thumbnail: `thumburl` from
+   `https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&titles=File:<name>`
+   (a landscape photo must then be at least 320 px high). sha256 and bytes are those of exactly that
+   file: fetch it once and compute them. The check refuses a thumbnail of another width. Leaving one
+   out is not possible: the set check requires those counts (`beeld_model.py`, `lees_set`;
+   `test_beeld_sets.py`).
+5. Put in one commit:
+   - the ten lines below the face lines in `app/analyse/models.lock`, with a comment above them (the
+     commit, Apache-2.0, the licence in `licenties/`);
+   - `voorstel-beeld.tsv` as `api/tests/analyse/sets/beeld.tsv`;
+   - the new exact list in `api/tests/analyse/test_models_lock.py`.
+6. Push. The job then runs again (the lock changed), now strict: another sha256 or size is red. Green
+   means BZ2 and BZ4 passed. [Done: the lines of `VERSIE` 3 and `beeld.tsv` are there since `dc5dfe5`,
+   and the job was fully green there. Search by image was released in 0.8.1.]
 
-Neem de regels van `beeld.int8.onnx`, `tekst.int8.onnx` en `meta.json` uit een run op een commit
-met `VERSIE` 3 (na `011bf2d`). Die van de runs ervoor (beeld `96c602da`, tekst `afc9dd55`, meta
-`cc84a88b`, `VERSIE` 2) gelden niet meer: per token geeft andere int8-bytes en een andere
-`meta.json`. De bronnen, `tokenizer.bin` en de licentie zijn niet veranderd.
+Take the lines of `beeld.int8.onnx`, `tekst.int8.onnx` and `meta.json` from a run on a commit with
+`VERSIE` 3 (after `011bf2d`). Those of earlier runs (`VERSIE` 2) no longer apply: per-token
+quantisation gives other int8 bytes and another `meta.json`. The sources, `tokenizer.bin` and the
+licence did not change.
 
-**Klopt een foto van `beeld.tsv` later niet meer** ("FOUT set: kat-2.jpg: sha256 …, verwacht …
-(bij foto … van 120, een thumbnail van 1280 px, …)"), dan heeft Wikimedia die thumbnail
-waarschijnlijk opnieuw gemaakt, met andere bytes. Zolang de cache in CI de eerste goede kopie
-heeft, merkt de job het niet; pas als die cache weg is. Haal de thumbnail (de URL in die regel)
-één keer op, kijk of het dezelfde foto is, en zet de nieuwe sha256 en grootte in die regel van
-`beeld.tsv`, in een eigen commit. Is het een andere foto, vervang de regel met de hand zoals aan
-het eind van stap 4. Zo ook als een vaste foto later toch fout blijkt: zet je zijn `bron` in
-`beeld_niet.tsv`, dan stopt `set` met `FOUT set: beeld.tsv: regel … (<sleutel>) staat in
-beeld_niet.tsv regel … (<reden>); …` tot die regel van `beeld.tsv` vervangen is.
+**If a photo of `beeld.tsv` no longer matches later** ("FOUT set: kat-2.jpg: sha256 …, verwacht …"),
+Wikimedia probably regenerated that thumbnail, with other bytes. As long as the CI cache has the first
+good copy, the job does not notice; only once that cache is gone. Fetch the thumbnail (the URL in that
+line) once, check that it is the same photo, and put the new sha256 and size in that line of
+`beeld.tsv`, in a commit of its own. If it is another photo, replace the line by hand as at the end of
+step 4. The same if a fixed photo turns out wrong later: if you put its `bron` in `beeld_niet.tsv`,
+`set` stops with `FOUT set: beeld.tsv: regel … (<sleutel>) staat in beeld_niet.tsv regel …
+(<reden>); …` until that line of `beeld.tsv` is replaced.
 
-Let op bij stap 5 (voor een volgende `VERSIE`): de regels horen samen met de stap `BEELD` van
-`install.sh` in `models.lock`. Zonder die stap maakt niemand de omzetting, en zegt `/beheer` dat
-er modellen ontbreken (`models_missing`; gezichten werken wel). `beeld_model.py uitslag` zegt het
-ook (x3a.md, Open 1). Voor `VERSIE` 3 is dat zo gebeurd: de regels en X3b kwamen samen op de
-branch (`dc5dfe5`).
+Note for step 5 (for a next `VERSIE`): the lines belong in `models.lock` together with the `BEELD` step
+of `install.sh`. Without that step nobody does the conversion, and `/beheer` says models are missing
+(`models_missing`; faces do work). `beeld_model.py uitslag` says so too.
 
-### De omzetter met de hand draaien (alleen om te testen)
+### Running the converter by hand (only for testing)
 
-In de repo, met de extra analyse (`UV_PROJECT_ENVIRONMENT=.venv-analyse uv sync --frozen --extra
-analyse`), en een map met de vijf bronbestanden:
+In the repo, with the analysis extra (`UV_PROJECT_ENVIRONMENT=.venv-analyse uv sync --frozen --extra
+analyse`), and a folder with the five source files:
 
 ```bash
 cd api
 BOOT="import runpy,sys;sys.path.insert(0,sys.argv.pop(1));runpy.run_module('app.analyse.worker.omzetten.siglip',run_name='__main__',alter_sys=True)"
-UV_PROJECT_ENVIRONMENT=.venv-analyse uv run --no-sync python -I -c "$BOOT" "$PWD" --bron /pad/naar/bron --uit /lege/map
+UV_PROJECT_ENVIRONMENT=.venv-analyse uv run --no-sync python -I -c "$BOOT" "$PWD" --bron /path/to/source --uit /empty/folder
 ```
 
-Dat is dezelfde opdrachtregel als die van de dienst `analyse-omzetten` (`OMZET_BOOT`) en van de
+That is the same command line as that of the `analyse-omzetten` service (`OMZET_BOOT`) and of the
 job.
 
-Op stdout komen de regels voor `models.lock`, op stderr de voortgang, de tijd en maxrss. Code 2
-met één zin is een bron of map die niet klopt (de uitvoermap blijft leeg); code 1 is een fout in
-de omzetter.
+stdout gets the lines for `models.lock`, stderr the progress, the time and maxrss. Code 2 with one
+sentence is a source or folder that is wrong (the output folder stays empty); code 1 is an error in
+the converter.
 
-De int8-grafen hebben sinds `VERSIE` 3 (x3a.md, "CI op 011bf2d") per token: elke Linear van beide
-torens, ook de MAP-kop, is `MatMulInteger` met de invoer in uint8 per rij (max |x| / 127, nulpunt
-128) en het gewicht in int8 per kolom (|q| ≤ 64); de embedding van de tekst blijft int8 per rij.
-`meta.json` zegt `"omzetter": 3` en beschrijft dat onder `int8`. De vorm van `VERSIE` 2 (per
-tensor, `DynamicQuantizeMatMul`) is alleen nog een optie in de code (`per_token=False`), voor het
-rapport; de opdrachtregel kent hem niet.
+Since `VERSIE` 3 the int8 graphs are per token: every Linear of both towers, the MAP head too, is
+`MatMulInteger` with the input in uint8 per row (max |x| / 127, zero point 128) and the weight in int8
+per column (|q| ≤ 64); the text embedding stays int8 per row. `meta.json` says `"omzetter": 3` and
+describes that under `int8`. The `VERSIE` 2 form (per tensor, `DynamicQuantizeMatMul`) is only an
+option in the code (`per_token=False`), for the report; the command line does not know it.
 
-### De stand van zoeken op beeld (`beeld-status`)
+### The search-by-image status (`beeld-status`)
 
 ```bash
 dc exec -T platform python -m app.cli beeld-status
 ```
 
-Zo ziet dat eruit als alles goed is (de getallen en tijden zijn een voorbeeld, geen meting):
+This is what it looks like when everything is fine (the numbers and times are an example, not a
+measurement):
 
 ```
 analyse: ok
@@ -659,107 +480,93 @@ bench (2026-11-20T10:12:03+00:00): p95 61 ms, 1490 foto's per minuut
 kwaliteit (2026-11-20T10:20:41+00:00): ok
 ```
 
-- `analyse`: de stand van de container, zoals `analyse-status` (`ok`, `down (…)`,
-  `models_missing`).
-- `model`: `ok` als de container de opdrachten van beeld kent en het model klopt met
-  `models.lock`; anders `missing` (het script haalt het bij de volgende run; zie "Het model op de
-  LXC").
-- `beheerder`: of zoeken op beeld voor iedereen aan staat (de knop op `/beheer`).
-- `foto's met een vector`: hoeveel foto's van gebruikers met zoeken op beeld aan al bekeken zijn.
-  Mislukt per code daaronder; `no_preview` is een foto zonder preview.
-- `ruimte`: de vectoren in de database, de bestanden per eigenaar in de cache, en de modellen.
-- `bench` en `kwaliteit` alleen als `beeld-bench` of `beeld-kwaliteit` al gedraaid heeft.
+- `analyse`: the container's status, like `analyse-status` (`ok`, `down (…)`, `models_missing`).
+- `model`: `ok` if the container knows the image commands and the model matches `models.lock`;
+  otherwise `missing` (the script fetches it on the next run; see "The model on the LXC").
+- `beheerder`: whether search by image is on for everyone (the button on `/beheer`).
+- `foto's met een vector`: how many photos of users with search by image on have been looked at.
+  Failed per code below it; `no_preview` is a photo without a preview.
+- `ruimte`: the vectors in the database, the per-owner files in the cache, and the models.
+- `bench` and `kwaliteit` only if `beeld-bench` or `beeld-kwaliteit` has run.
 
-Alleen getallen en woorden van de app; nooit een vector, een vraag of een bestandsnaam. Met de
-analyse uit zegt het één regel op stderr (`Zoeken op beeld staat uit: de analyse staat uit
-(ANALYSE).`) en is de code 1.
+Only numbers and words from the app; never a vector, a query or a file name. With the analysis off it
+says one line on stderr (`Zoeken op beeld staat uit: de analyse staat uit (ANALYSE).`) and the code is
+1.
 
-### Het blok op `/beheer`
+### The block on `/beheer`
 
-`/beheer` → "Zoeken en foto's" → "Zoeken op beeld" toont hetzelfde als `beeld-status`, plus het
-afgelopen uur: hoeveel vragen, de p95, en hoe vaak de app terugviel op gewoon zoeken (te traag,
-geen container, geen model). Drie knoppen:
+`/beheer` → "Search and photos" → "Search by image" shows the same as `beeld-status`, plus the last
+hour: how many queries, the p95, and how often the app fell back to normal search (too slow, no
+container, no model). Three buttons:
 
-- **Zet uit voor iedereen** / **Zet aan voor iedereen**: uit geeft iedereen meteen de melding
-  "Zoeken op beeld staat uit voor dit platform."; de vectoren blijven staan, zodat aan weer meteen
-  werkt.
-- **Opnieuw berekenen**: alle vectoren opnieuw, als job op de achtergrond (na een nieuw model doet
-  de app dat zelf).
-- **Beeldindex wissen**, met een bevestiging: alle vectoren, de bestanden per eigenaar en het
-  geheugen van de container gaan weg. Wie zoeken op beeld aan heeft, krijgt daarna de melding
-  dat zijn foto's nog bekeken worden, en de app begint opnieuw. Dat kost ongeveer twee core-uur per
-  100.000 foto's.
+- **Switch off for everyone** / **Switch on for everyone**: off immediately gives everyone the message
+  "Search by image is off for this platform."; the vectors stay, so on works again right away.
+- **Recalculate**: all vectors again, as a background job (after a new model the app does that
+  itself).
+- **Erase image index**, with a confirmation: all vectors, the per-owner files and the container's
+  memory go. Whoever has search by image on then gets the message that their photos are still being
+  looked at, and the app starts over. That costs about two core hours per 100,000 photos.
 
-Elke gebruiker zet zoeken op beeld zelf aan bij Account → Foto's (standaard uit, Vraag 11). Uit
-wist wat alleen voor die gebruiker bewaard is, ook in het geheugen van de container. De vectoren
-gaan niet mee in de reservekopie van het platform; een snapshot die je zelf van `/data` maakt
-(ZFS, restic), heeft ze wel, tot je die weggooit.
+Every user switches search by image on themselves under Account → Photos (off by default). Off erases
+what is stored only for that user, also in the container's memory. The vectors do not go into the
+platform's backup; a snapshot you make of `/data` yourself (ZFS, restic) does have them, until you
+throw it away.
 
-### BZ9: `beeld-bench` op de LXC
+### `beeld-bench` on the LXC
 
-Hoe snel is zoeken op beeld op deze CPU? Na de installatie, met de analyse en `BEELD` aan en het
-model geladen (`beeld-status` zegt `model: ok`):
+How fast is search by image on this CPU? After installation, with the analysis and `BEELD` on and the
+model loaded (`beeld-status` says `model: ok`):
 
 ```bash
 dc exec -T platform python -m app.cli beeld-bench
 ```
 
-Het rekent op de container zelf, met eigen getallen: hoeveel foto's per minuut `embed_image`
-haalt (64 nep-previews in batches van 16), en de p95 van 40 vragen met vaste woorden over een
-bestand van 100.000 willekeurige vectoren in een tijdelijke map (die daarna weg is, ook uit de
-container). Een paar minuten. `--fotos`, `--vragen` en `--embed` veranderen de aantallen.
+It computes on the container itself, with its own numbers: how many photos per minute `embed_image`
+manages (64 fake previews in batches of 16), and the p95 of 40 queries with fixed words over a file of
+100,000 random vectors in a temporary folder (removed afterwards, also from the container). A few
+minutes. `--fotos`, `--vragen` and `--embed` change the counts.
 
 ```
 beeld-bench: p95 <ms> ms over 40 vragen en 100000 foto's; <aantal> foto's per minuut
 ```
 
-De uitkomst staat daarna op `/beheer` (regel `beeld-bench`) en in `beeld-status`; het bestand is
-`/data/cache/beeld-bench.json`. De poort (Keuze 77, 78, Vraag 14): p95 ≤ 250 ms en ≥ 500 foto's
-per minuut. Haalt de CPU de 250 ms niet, dan vangt de klok van 800 ms het op: de gebruiker krijgt
-dan de treffers van gewoon zoeken met de melding dat het te lang duurde, en `/beheer` telt dat
-onder "te traag". Zeg het tegen de ontwikkelaar, met de regel van `beeld-bench`.
+The result then shows on `/beheer` (line `beeld-bench`) and in `beeld-status`; the file is
+`/data/cache/beeld-bench.json`. The gate: p95 ≤ 250 ms and ≥ 500 photos per minute. If the CPU does not
+reach 250 ms, the 800 ms clock catches it: the user then gets the results of normal search with the
+message that it took too long, and `/beheer` counts that under "too slow". Tell the developer, with the
+`beeld-bench` line.
 
-### BZ10: `beeld-kwaliteit --personen` op de LXC
+### `beeld-kwaliteit --personen` on the LXC
 
-Vindt "Meer zoals deze" op een portret dezelfde persoon terug? Alleen met gezichten (X2) en
-personen die je zelf bevestigd hebt:
+Does "More like this" on a portrait find the same person again? Only with faces and people you
+confirmed yourself:
 
 ```bash
-dc exec -T platform python -m app.cli beeld-kwaliteit --personen --eigenaar <e-mailadres>
+dc exec -T platform python -m app.cli beeld-kwaliteit --personen --eigenaar <e-mail address>
 ```
 
-Zonder `--eigenaar` neemt het de eerste gebruiker. Voor elke foto van een bevestigde persoon met
-minstens twee foto's vraagt het "Meer zoals deze", en telt het hoe vaak een andere foto van
-dezelfde persoon in de top 5 staat, tegen wat je bij toeval zou verwachten:
+Without `--eigenaar` it takes the first user. For every photo of a confirmed person with at least two
+photos it asks "More like this", and counts how often another photo of the same person is in the top 5,
+against what you would expect by chance:
 
 ```
 beeld-kwaliteit --personen: <personen> personen, <vragen> vragen; dezelfde persoon in de top 5: <deel>, bij toeval <deel> (boven toeval)
 ```
 
-(of `niet boven toeval`).
+(or `niet boven toeval`).
 
-Alleen getallen: geen naam, geen foto en geen vector, en niets verlaat de LXC. De uitkomst staat
-daarna op `/beheer` (regel `beeld-kwaliteit`: "in orde" als het boven toeval is) en in
-`/data/cache/beeld-kwaliteit.json`. Zeg de regel (alleen de getallen) tegen de ontwikkelaar; hij
-komt in `docs/fase-6/x3b.md`. Boven toeval geldt de regel van Keuze 82: dan geeft "Meer zoals
-deze" niets meer op een foto met een gevonden gezicht, en gelden voor beeld dezelfde regels als
-voor gezichten. Die regel is nog niet gebouwd; het is een beslissing na deze meting (x3b.md,
-Open). Tot dan blijft zoeken op beeld per gebruiker standaard uit (Vraag 11).
+Only numbers: no name, no photo and no vector, and nothing leaves the LXC. The result then shows on
+`/beheer` (line `beeld-kwaliteit`: "fine" if it is above chance) and in
+`/data/cache/beeld-kwaliteit.json`. Tell the developer the line (only the numbers). Above chance the
+following rule applies: "More like this" then returns nothing on a photo with a found face, and the
+same rules apply to images as to faces. That rule is not built yet; it is a decision after this
+measurement. Until then search by image stays off by default per user.
 
-Zonder `--personen` zegt het commando dat de kwaliteitspoort met de vaste set (Keuze 83, BZ4) in
-de CI-job `beeld-model` draait, met code 2. Geen bevestigde persoon met twee foto's: één regel op
-stderr, code 1.
+Without `--personen` the command says that the quality gate with the fixed set runs in the
+`beeld-model` CI job, with code 2. No confirmed person with two photos: one line on stderr, code 1.
 
-## Wat er nog niet is
+## Not there yet
 
-- ~~het vinden van gezichten in de app, de voorstellen, `/beheer` en `app.cli analyse-bench` en
-  `analyse-kwaliteit`~~ [golf 6: gebouwd door X2b, zie [gezichten.md](gezichten.md); in 0.8.1
-  standaard aan, per gebruiker uit];
-- ~~zoeken op beeld voor gebruikers~~ [gebouwd door X3a en X3b (hierboven); in 0.8.1 standaard
-  aan, per gebruiker uit (Keuze 85). De strenge run van `beeld-model` met `beeld.tsv` (BZ4) was
-  groen op `dc5dfe5`];
-- metingen die alleen op de LXC van Jonas kunnen: BZ9 en BZ10 (`beeld-bench` en `beeld-kwaliteit
-  --personen`, hierboven), `analyse-bench` en `analyse-kwaliteit` ([gezichten.md](gezichten.md)),
-  en het geheugen van de container onder de echte grens (hierboven, "Het geheugen op de LXC").
-  Wat er verder open is: [docs/fase-6/x3b.md](../fase-6/x3b.md), Open, en
-  [docs/fase-6/integratie-2.md](../fase-6/integratie-2.md).
+- measurements that can only be done on a real LXC: `beeld-bench` and `beeld-kwaliteit --personen`
+  (above), `analyse-bench` and `analyse-kwaliteit` ([gezichten.md](gezichten.md)), and the container's
+  memory under the real limit (above, "Memory on the LXC").

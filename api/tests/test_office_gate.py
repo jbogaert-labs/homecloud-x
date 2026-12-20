@@ -367,6 +367,31 @@ async def test_forget_user_leegt_de_cache(world):
     gate.forget_user("geen-uuid")  # geen fout
 
 
+async def test_een_forget_tijdens_de_controle_wordt_niet_overschreven(world, monkeypatch):
+    """A logout that commits while a check is still reading the database: that check may say
+    yes this once, but must not store its yes after forget_login() cleared the cache. A stale
+    yes let a reconnecting editor of the revoked login back in for another 15 s."""
+    s = await shared(world)
+    bram = gate.GateUser(s.bram.id, uuid.UUID(claims_of(world, s.b)["fam"]))
+    real = gate.allowed
+
+    async def forget_meanwhile(settings, user, key):
+        answer = await real(settings, user, key)
+        gate.forget_login(bram.family)  # the logout commits in between
+        return answer
+
+    monkeypatch.setattr(gate, "allowed", forget_meanwhile)
+    assert await gate.check(cookies(s.b), s.key) is not None
+    assert await gate.check(cookies(s.b)) is not None
+    assert await gate.still(bram, s.key) is True
+    assert not [e for e in gate._by_cookie.values() if e.user.user_id == s.bram.id]
+    assert not [e for e in gate._by_user.values() if e.user.user_id == s.bram.id]
+    # Without a forget in between the yes is stored as before
+    monkeypatch.setattr(gate, "allowed", real)
+    assert await gate.check(cookies(s.b), s.key) is not None
+    assert [e for e in gate._by_cookie.values() if e.user.user_id == s.bram.id]
+
+
 async def test_still_voor_een_open_tunnel(world, clock):
     s = await shared(world)
     bram = gate.GateUser(s.bram.id, uuid.UUID(claims_of(world, s.b)["fam"]))

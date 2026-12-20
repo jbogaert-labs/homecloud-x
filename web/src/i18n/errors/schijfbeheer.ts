@@ -54,4 +54,33 @@ export default {
   schijfbeheer_task_failed: { en: "Proxmox reports an error: {detail}" },
   schijfbeheer_confirm: { en: "The confirmation does not match: type exactly what is asked" },
   schijfbeheer_password: { en: "Your password is not correct" },
+  // Phase C: ClusterForge (app/schijfbeheer/cf.py, zfs.py, snapshots.py)
+  schijfbeheer_cf_not_configured: {
+    en: "Fill in the ClusterForge address and API token first (Admin → Plugins → Disk management)",
+  },
+  schijfbeheer_cf_url: { en: "Give the ClusterForge address, e.g. http://192.168.1.20:8080" },
+  schijfbeheer_cf_token: { en: "The ClusterForge API token starts with cfa_ (purpose: ZFS actions)" },
+  schijfbeheer_cf_fingerprint: {
+    en: "ClusterForge shows a different certificate than the configured fingerprint",
+  },
+  schijfbeheer_cf_tls: {
+    en: "The ClusterForge certificate cannot be verified: fill in the fingerprint, or use http on the LAN",
+  },
+  schijfbeheer_cf_unreachable: { en: "ClusterForge cannot be reached" },
+  schijfbeheer_cf_auth: { en: "ClusterForge refuses the API token" },
+  schijfbeheer_cf_scope: { en: "The ClusterForge API token lacks the scope zfs (purpose: ZFS actions)" },
+  schijfbeheer_cf_no_host: { en: "ClusterForge has no agent on this Proxmox node" },
+  schijfbeheer_cf_off: {
+    en: "ClusterForge has no ZFS actions: turn on its ZFS plugin (and update ClusterForge)",
+  },
+  schijfbeheer_cf_host: { en: "ClusterForge cannot run anything on the host now: {detail}" },
+  schijfbeheer_cf_refused: { en: "ClusterForge refuses: {detail}" },
+  schijfbeheer_cf_failed: { en: "The command failed on the host: {detail}" },
+  schijfbeheer_cf_status: { en: "ClusterForge returned error {status_code}" },
+  schijfbeheer_cf_bad_response: { en: "ClusterForge gave an unexpected answer" },
+  schijfbeheer_dataset: { en: "Choose a dataset, e.g. tank/media" },
+  schijfbeheer_every: { en: "Choose every hour, every day or every week" },
+  schijfbeheer_keep: { en: "Keep between 1 and 1000 snapshots" },
+  schijfbeheer_schedules_full: { en: "At most 50 schedules" },
+  schijfbeheer_schedule_exists: { en: "This dataset already has a schedule with that frequency" },
 } satisfies Record<string, { en: string }>;

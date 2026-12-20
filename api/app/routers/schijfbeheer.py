@@ -21,6 +21,16 @@ POST /api/v1/schijfbeheer/plan/pool   {node, name, devices[], raidlevel, ashift,
      A plan changes nothing: the command, warnings, what to type, and a signed plan (10 min).
 POST /api/v1/schijfbeheer/apply      {plan, confirm[], password}: runs a plan, after checking it
                                      again on a fresh overview; logged in the security log
+
+Phase C (ZFS through ClusterForge; app/schijfbeheer/cf.py, zfs.py, snapshots.py):
+
+GET  /api/v1/schijfbeheer/zfs/hosts                the Proxmox hosts ClusterForge has an agent on
+GET  /api/v1/schijfbeheer/zfs/nodes/{node}         pools with devices, datasets, snapshots, ARC
+POST /api/v1/schijfbeheer/zfs/nodes/{node}/plan    {action, params}: dry run in ClusterForge;
+                                                   /apply runs it (same confirmation + password)
+GET  /api/v1/schijfbeheer/snapshot-schedules       periodic snapshots
+POST /api/v1/schijfbeheer/snapshot-schedules       {node, dataset, every, keep, recursive, password}
+DELETE /api/v1/schijfbeheer/snapshot-schedules/{id}
 """
 
 from __future__ import annotations
@@ -33,7 +43,7 @@ from pydantic import BaseModel, Field
 from app import errors, plugins, securitylog, vertaal
 from app.config import Settings, get_settings
 from app.db import Session
-from app.schijfbeheer import changes, monitor, proxmox
+from app.schijfbeheer import cf, changes, monitor, proxmox, snapshots, zfs
 from app.security import AdminUser, check_password, client_ip, login_limiter
 
 Settings_ = Annotated[Settings, Depends(get_settings)]
@@ -75,6 +85,7 @@ async def status(_: AdminUser, session: Session) -> dict[str, Any]:
         # Phase B: changes only with the plugin option "allow_writes" on
         "writes": _writes(options),
         "monitor": _monitor(await monitor.read_state(session)),
+        "cf": {"configured": cf.target(options).ready, "url": cf.target(options).url},
     }
 
 
@@ -256,7 +267,10 @@ async def apply(
         raise errors.fail(401, "schijfbeheer_password", "Je wachtwoord klopt niet")
     admin_id, email = admin.id, admin.email
     try:
-        result = await changes.apply(t, plan)
+        if plan.get("kind") == "zfs":
+            result = await zfs.apply(cf.target(await _options(session)), plan)
+        else:
+            result = await changes.apply(t, plan)
     except proxmox.PveError as e:
         await securitylog.record(
             session,
@@ -271,3 +285,114 @@ async def apply(
         session, "disk_change", user_id=admin_id, email=email, ip=ip, detail=plan["command"]
     )
     return result
+
+
+# --- phase C: ZFS through ClusterForge -------------------------------------------------------
+
+
+def _cf_target(options: dict[str, Any]) -> cf.CfTarget:
+    return cf.target(options)
+
+
+@router.get("/zfs/hosts")
+async def zfs_hosts(_: AdminUser, session: Session) -> dict[str, Any]:
+    try:
+        return {"hosts": await cf.hosts(_cf_target(await _options(session)))}
+    except proxmox.PveError as e:
+        raise _fail(e) from None
+
+
+@router.get("/zfs/nodes/{node}")
+async def zfs_state(_: AdminUser, session: Session, node: str) -> dict[str, Any]:
+    try:
+        return await cf.state(_cf_target(await _options(session)), node)
+    except proxmox.PveError as e:
+        raise _fail(e) from None
+
+
+class ZfsPlanIn(BaseModel):
+    action: str = Field(max_length=40)
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.post("/zfs/nodes/{node}/plan")
+async def zfs_plan(
+    node: str, body: ZfsPlanIn, _: AdminUser, session: Session, settings: Settings_
+) -> dict[str, Any]:
+    await _writable(session)
+    try:
+        return await zfs.plan(
+            _cf_target(await _options(session)), settings, node, body.action, body.params
+        )
+    except proxmox.PveError as e:
+        raise _fail(e) from None
+
+
+class ScheduleIn(BaseModel):
+    node: str = Field(max_length=64)
+    dataset: str = Field(max_length=300)
+    every: str = Field(max_length=10)
+    keep: int
+    recursive: bool = False
+    password: str = Field(max_length=1000)
+
+
+@router.get("/snapshot-schedules")
+async def schedules(_: AdminUser, session: Session) -> dict[str, Any]:
+    return {"schedules": await snapshots.read(session)}
+
+
+@router.post("/snapshot-schedules", status_code=201)
+async def add_schedule(
+    body: ScheduleIn, request: Request, admin: AdminUser, session: Session
+) -> dict[str, Any]:
+    await _writable(session)
+    if not _cf_target(await _options(session)).ready:
+        raise _fail(
+            cf.PveError(
+                "schijfbeheer_cf_not_configured",
+                "Vul eerst het adres en het API-token van ClusterForge in "
+                "(Beheer → Plugins → Schijfbeheer)",
+                409,
+            )
+        )
+    key = f"schijfbeheer:{admin.id}"
+    login_limiter.refuse(key)
+    if not await check_password(admin.password_hash, body.password):
+        login_limiter.add(key)
+        raise errors.fail(401, "schijfbeheer_password", "Je wachtwoord klopt niet")
+    admin_id, email, ip = admin.id, admin.email, client_ip(request)
+    try:
+        s = await snapshots.add(
+            session, body.node, body.dataset, body.every, body.keep, body.recursive
+        )
+    except proxmox.PveError as e:
+        raise _fail(e) from None
+    await securitylog.record(
+        session,
+        "disk_change",
+        user_id=admin_id,
+        email=email,
+        ip=ip,
+        detail=f"snapshot schedule {s['node']}:{s['dataset']} {s['every']} keep {s['keep']}",
+    )
+    return s
+
+
+@router.delete("/snapshot-schedules/{schedule_id}", status_code=204)
+async def remove_schedule(
+    schedule_id: str, request: Request, admin: AdminUser, session: Session
+) -> None:
+    admin_id, email, ip = admin.id, admin.email, client_ip(request)
+    try:
+        s = await snapshots.remove(session, schedule_id)
+    except proxmox.PveError as e:
+        raise _fail(e) from None
+    await securitylog.record(
+        session,
+        "disk_change",
+        user_id=admin_id,
+        email=email,
+        ip=ip,
+        detail=f"snapshot schedule removed {s['node']}:{s['dataset']} {s['every']}",
+    )

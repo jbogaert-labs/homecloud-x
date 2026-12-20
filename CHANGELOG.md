@@ -26,6 +26,19 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   command and its warnings first, is checked again against the host right before it runs, and
   needs a typed confirmation (the CT number, or the serial number of every disk for a new pool)
   and the admin's password. Every change is written to the security log.
+- **Disk management: ZFS through ClusterForge.** With a ClusterForge address and an API token
+  that has the scope `zfs`, every node gets *Show ZFS*. From there you can:
+  - start or stop a scrub;
+  - expand a pool with a new vdev;
+  - attach, replace or expand a disk;
+  - add a log, cache or special device, or remove a log or cache device;
+  - turn autoexpand and autotrim on or off;
+  - create datasets and set their properties;
+  - make and remove snapshots, and set the ARC limit.
+
+  Every change has the same dry run, typed confirmation and password as the Proxmox changes.
+  New **automatic snapshots** per dataset (every hour, day or week, keep N) only ever remove
+  their own snapshots.
 
 ## [0.10.0] - 2026-12-19
 

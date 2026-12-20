@@ -98,6 +98,19 @@ export const WARNINGS = [
   "pool_single",
   "pool_sizes",
   "pool_bad_disk",
+  // Phase C (ClusterForge, docs/zfs-actions.md there)
+  "add_permanent",
+  "no_redundancy",
+  "layout_differs",
+  "resilver",
+  "replace_healthy",
+  "log_single",
+  "special_permanent",
+  "snapshot_gone",
+  "sync_disabled",
+  "recordsize_new_files",
+  "mountpoint_moves",
+  "arc_large",
 ] as const;
 
 export function warningText(code: string): string {
@@ -105,3 +118,27 @@ export function warningText(code: string): string {
     ? t(`schijfbeheer.change.warnings.${code}` as MessageKey)
     : code;
 }
+
+/** Phase C: layouts of a vdev that joins a pool ("single" = one disk, no redundancy). */
+export const LAYOUTS = ["mirror", "raidz", "raidz2", "raidz3", "single"] as const;
+export type ZfsLayout = (typeof LAYOUTS)[number];
+const LAYOUT_MIN: Record<ZfsLayout, number> = { mirror: 2, raidz: 3, raidz2: 4, raidz3: 5, single: 1 };
+
+export function layoutFits(layout: ZfsLayout, count: number): boolean {
+  return layout === "single" ? count === 1 : count >= LAYOUT_MIN[layout];
+}
+
+/** The path ZFS gets for a disk: by-id when Proxmox knows it (stable across reboots). */
+export function diskPath(d: { devpath: string; by_id: string }): string {
+  return d.by_id && d.by_id.startsWith("/dev/disk/by-id/") ? d.by_id : d.devpath;
+}
+
+/** Dataset properties the page offers, with their values (null = free text, as ClusterForge
+ * checks it: none or a size like 500G). */
+export const PROPS: Record<string, readonly string[] | null> = {
+  compression: ["lz4", "zstd", "zstd-3", "zstd-9", "gzip", "off"],
+  recordsize: ["16K", "64K", "128K", "256K", "512K", "1M"],
+  atime: ["on", "off"],
+  sync: ["standard", "always", "disabled"],
+  quota: null,
+};

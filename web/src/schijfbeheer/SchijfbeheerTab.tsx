@@ -10,6 +10,7 @@ import { errorText, fmt, type MessageKey, t } from "../i18n";
 import { Button } from "../ui/Button";
 import { toast } from "../ui/toast";
 import { type ChangeRequest, ChangeDialog } from "./Changes";
+import { ZfsSection } from "./Zfs";
 import {
   diskTone,
   flatten,
@@ -86,6 +87,8 @@ export interface Status {
   writes: boolean;
   /** An older server does not send it */
   monitor?: Monitor;
+  /** Phase C: ClusterForge for the ZFS actions */
+  cf?: { configured: boolean; url: string };
 }
 
 export interface Disk {
@@ -536,7 +539,7 @@ function Containers({
   );
 }
 
-function NodeSection({ n, ask }: { n: NodeView; ask: Ask }): JSX.Element {
+function NodeSection({ n, ask, zfs }: { n: NodeView; ask: Ask; zfs: boolean }): JSX.Element {
   const id = `schijf-node-${n.node}`;
   const free = n.disks.filter((d) => d.free).length;
   return (
@@ -574,6 +577,7 @@ function NodeSection({ n, ask }: { n: NodeView; ask: Ask }): JSX.Element {
           <h3>{t("schijfbeheer.parts.containers")}</h3>
           <PartProblem part="containers" error={n.errors.containers} />
           <Containers node={n.node} containers={n.containers} storages={n.storages} ask={ask} />
+          {zfs && <ZfsSection node={n.node} disks={n.disks} writes={ask !== null} />}
         </>
       )}
     </section>
@@ -735,7 +739,9 @@ export default function SchijfbeheerTab(): JSX.Element {
       {status?.configured && status.monitor && (
         <MonitorView m={status.monitor} busy={busy} onCheck={() => void checkNow()} />
       )}
-      {data?.nodes.map((n) => <NodeSection key={n.node} n={n} ask={status?.writes ? setChange : null} />)}
+      {data?.nodes.map((n) => (
+        <NodeSection key={n.node} n={n} ask={status?.writes ? setChange : null} zfs={!!status?.cf?.configured} />
+      ))}
       {change && <ChangeDialog req={change} onClose={() => setChange(null)} onDone={() => void load(true)} />}
     </div>
   );

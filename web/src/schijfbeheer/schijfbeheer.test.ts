@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { loadAreas, resetI18nForTests } from "../i18n";
 import {
+  diskPath,
   diskTone,
   flatten,
+  layoutFits,
   lifeTone,
   mountStorages,
   poolTone,
@@ -100,5 +102,22 @@ describe("schijfbeheer", () => {
     resetI18nForTests("en");
     await loadAreas(["schijfbeheer"]);
     expect(warningText("grow_only")).toContain("cannot be undone");
+  });
+
+  it("fase C: opbouw van een nieuwe vdev en het pad van een schijf", () => {
+    expect(layoutFits("single", 1)).toBe(true);
+    expect(layoutFits("single", 2)).toBe(false);
+    expect(layoutFits("mirror", 2)).toBe(true);
+    expect(layoutFits("raidz2", 3)).toBe(false);
+    expect(diskPath({ devpath: "/dev/sdb", by_id: "/dev/disk/by-id/ata-X" })).toBe("/dev/disk/by-id/ata-X");
+    expect(diskPath({ devpath: "/dev/sdb", by_id: "" })).toBe("/dev/sdb");
+  });
+
+  it("fase C: elke waarschuwing van ClusterForge heeft een tekst", async () => {
+    resetI18nForTests("nl");
+    await loadAreas(["schijfbeheer"]);
+    for (const w of ["add_permanent", "resilver", "special_permanent", "sync_disabled", "arc_large"]) {
+      expect(warningText(w)).not.toBe(w);
+    }
   });
 });

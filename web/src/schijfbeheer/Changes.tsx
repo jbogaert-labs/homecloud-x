@@ -227,7 +227,7 @@ function PoolForm({ req, onPlan }: { req: Extract<ChangeRequest, { kind: "pool" 
   );
 }
 
-function Review({
+export function Review({
   plan,
   confirm,
   setConfirm,
@@ -274,7 +274,9 @@ function Review({
           label={
             plan.kind === "pool"
               ? t("schijfbeheer.change.typeSerial", { disk: label })
-              : t("schijfbeheer.change.typeCt", { ct: label })
+              : plan.kind === "zfs"
+                ? t("schijfbeheer.change.typeName", { name: label })
+                : t("schijfbeheer.change.typeCt", { ct: label })
           }
         >
           {(c) => (

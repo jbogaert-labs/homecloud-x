@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Crash, crashText, issueUrl, type SystemInfo } from "./CrashreporterTab";
+import { type Crash, crashText, forPublic, issueUrl, type SystemInfo } from "./CrashreporterTab";
 import { describe as describeCrash } from "./listen";
 
 const system: SystemInfo = {
@@ -56,5 +56,14 @@ describe("crashreporter", () => {
     expect(describeCrash(new DOMException("weg", "AbortError"), "s", "/")).toBeNull();
     expect(describeCrash("Script error.", "s", "/")).toBeNull();
     expect(describeCrash(undefined, "s", "/")).toBeNull();
+  });
+
+  it("the bug report without addresses of the home network", () => {
+    const text = "GET https://media.home.lan:8443/fotos from 192.168.10.146 via 10.1.2.3 and 172.20.0.5; node media2; 8.8.8.8";
+    expect(forPublic(text, "media.home.lan:8443", "media2")).toBe(
+      "GET https://media.example.com/fotos from 192.168.0.x via 192.168.0.x and 192.168.0.x; node node; 8.8.8.8",
+    );
+    const url = new URL(issueUrl(system, { ...crash, message: "Kan 192.168.10.5 niet bereiken", detail: "" }));
+    expect(url.searchParams.get("title")).toBe("[crash] Kan 192.168.0.x niet bereiken");
   });
 });

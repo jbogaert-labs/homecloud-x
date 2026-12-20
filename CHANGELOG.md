@@ -9,6 +9,13 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Security
+- *Crash reporter → Report on GitHub*: the prefilled public bug report no longer contains the
+  address of your server, private IP addresses or the node name (they become
+  `media.example.com`, `192.168.0.x` and `node`).
+- Dependency updates for known vulnerabilities: dnspython 2.9.2 (CVE-2026-128089) and
+  opentelemetry-api 1.46.2 (CVE-2026-126360).
+
 ### Fixed
 - A plugin setting changed under *Admin → Plugins* could briefly fall back to the old value
   (up to 5 seconds) when a background task read the settings at the same moment.
@@ -16,6 +23,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   opens now goes without `Cross-Origin-Opener-Policy`, so the page you scrape can hand it over.
 - A new version that came out right after the first visit was taken without the *New version
   available* notice.
+- The first load of the web app was over its budget (118.4 KB): the TV remote-control keys now
+  load only on a TV.
+- The cluster update script now creates the data folders of the *Podcasts* and *Music
+  recognition* plugins (Permission denied on the first update).
 - `install.sh`: checks with `grep -q` at the end of a pipe could fail at random under
   `pipefail`; they now read from a here-string or process substitution.
 

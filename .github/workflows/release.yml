@@ -1,6 +1,5 @@
-# Release van de PUBLIEKE repo jbogaert-labs/media. Dit bestand staat in de dev-repo onder
-# .github/public-workflows/ en wordt bij het publiceren (publiceer.yml → publish-to-public.yml)
-# .github/workflows/release.yml in de publieke repo. In de dev-repo zelf draait het niet.
+# Release van jbogaert-labs/media (sinds 20/12 de bron van alle ontwikkeling; de oude dev-repo
+# is archief en publiceert niets meer hierheen).
 #
 # Draait alleen als Jonas in de webinterface van jbogaert-labs/media een release publiceert
 # (Releases → Draft a new release → tag vX.Y.Z → Publish). Deze workflow maakt nooit zelf een

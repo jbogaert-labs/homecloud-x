@@ -1,0 +1,19 @@
+# Lekscan (tools/lekscan.sh): de standaardregels van gitleaks, met uitzondering van testdata en
+# voorbeelden met nepsleutels (vaste waarden zoals "0123456789abcdef…", opgenomen documentsleutels
+# van de nep-OnlyOffice en lege velden in .env.example). Echte sleutels staan nooit in het repo:
+# die komen uit de geheimen van het repo of uit /opt/platform/.env op de server.
+title = "media"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "testdata en voorbeelden"
+paths = [
+  '''(^|/)api/tests/''',
+  '''(^|/)api/tests_analyse/''',
+  '''(^|/)e2e/conftest\.py$''',
+  '''(^|/)docs/fase-4/''',
+  '''(^|/)docs/api\.md$''',
+  '''(^|/)infra/[^/]+/\.env\.example$''',
+]

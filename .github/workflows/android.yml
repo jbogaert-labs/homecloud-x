@@ -1,0 +1,92 @@
+name: Android-app
+
+# Fase 11, stap 10: de Android-app (apps/android) bouwen. Het resultaat is een APK die je onder
+# Actions → deze run → Artifacts downloadt, en die een beheerder op het platform zet
+# (<data>/apps/platform-android.apk; de downloadpagina /apps biedt hem dan aan).
+on:
+  push:
+    # Een tag clients-v* bouwt altijd (paden tellen niet voor tags) en publiceert (14/12)
+    tags: ["clients-v*"]
+    branches: ["**"]
+    paths:
+      - "apps/android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+
+# Een nieuwere push op dezelfde branch stopt de oude run (Actions zit vaak vol; Jonas, 30-11)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Alleen deze builds komen in de release "clients" (en zo op /apps en in de update-check):
+# main en tags clients-v*. Elke andere branch of PR alleen als artifact
+# onder Actions (14/12: /apps toonde Android 0.7.2 van een werkbranch).
+env:
+  PUBLISH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/clients-v')) }}
+
+jobs:
+  build:
+    name: APK bouwen
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Debug-APK
+        # Maven Central geeft soms 429 (te veel verzoeken): dan na een minuut nog eens
+        run: ./gradlew --no-daemon assembleDebug || (sleep 60 && ./gradlew --no-daemon assembleDebug)
+      - name: Tests op de JVM (app/src/test)
+        run: ./gradlew --no-daemon testDebugUnitTest || (sleep 60 && ./gradlew --no-daemon testDebugUnitTest)
+      - name: Release-APK (alleen met de sleutel in de geheimen van het repo)
+        if: ${{ env.KEYSTORE_B64 != '' }}
+        env:
+          PLATFORM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PLATFORM_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          PLATFORM_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          PLATFORM_KEYSTORE="$RUNNER_TEMP/release.jks" ./gradlew --no-daemon assembleRelease
+      - name: Namen voor de downloadpagina
+        run: |
+          mkdir -p out
+          # Voor het platform: de ondertekende release als die er is, anders de debug-APK
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            cp app/build/outputs/apk/release/app-release.apk out/platform-android.apk
+          else
+            cp app/build/outputs/apk/debug/app-debug.apk out/platform-android.apk
+          fi
+      - name: In de release "clients" zetten (het platform haalt ze daar op)
+        # Alleen main en tags clients-v* (zie PUBLISH bovenaan), en alleen een ondertekende release:
+        # een debug-APK in "clients" zou geïnstalleerde apps een update met een andere handtekening
+        # aanbieden (die Android weigert)
+        if: env.PUBLISH == 'true' && env.KEYSTORE_B64 != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Het label is de versie met de versionCode (0.8.0+69): het platform toont het op /apps,
+          # de app weigert een update met een lagere code, en het script zet nooit een oudere
+          # versie over een nieuwere
+          name=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts | head -1)
+          code=$(sed -n 's/^ *versionCode = \([0-9]*\)/\1/p' app/build.gradle.kts | head -1)
+          # Kanalen (14/12): een tag clients-v* gaat naar stabiel (clients-stabiel) en test
+          # (clients), main alleen naar test
+          for tag in $([[ "$GITHUB_REF" == refs/tags/clients-v* ]] && echo clients-stabiel) clients; do
+            python3 -I "$GITHUB_WORKSPACE/tools/release/clients_publish.py" --tag "$tag" \
+              --version "${name}+${code}" out/platform-android.apk
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: platform-android
+          path: apps/android/out/*.apk
+          retention-days: 30

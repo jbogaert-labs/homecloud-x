@@ -35,6 +35,20 @@ def test_kanalen_lezen():
     ]
 
 
+def test_kanaal_eigen_stilte():
+    """Webcheck 20/12: a quiet app (only sends when something is wrong) gets its own silent
+    threshold, @0 = never warn; without @ the plugin option applies."""
+    k = ml.parse_kanalen("media=Media@72, vaultx=Vault-X @ 0, homepage@0, clusterforge")
+    assert [(x.topic, x.name, x.stil_uren) for x in k] == [
+        ("media", "Media", 72),
+        ("vaultx", "Vault-X", 0),
+        ("homepage", "homepage", 0),
+        ("clusterforge", "clusterforge", None),
+    ]
+    cfg = ml.Config("http://x", "", k, False, stil_uren=24)
+    assert [cfg.silent_after(x) for x in k] == [72, 0, 0, 24]
+
+
 def test_probleem_id():
     m = ml.incoming({"id": "a", "event": "message", "time": T0, "title": "Media down",
                      "sequence_id": "media-down", "priority": 5})  # fmt: skip
@@ -246,6 +260,27 @@ async def test_een_kapot_bericht_houdt_het_kanaal_niet_tegen(
     notes = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
     stil = [n for n in notes if n["kind"] == "meldingen_stil"]
     assert len(stil) == 1 and stil[0]["params"]["kanaal"] == "ClusterForge"
+
+
+async def test_stil_kanaal_met_at_nul_waarschuwt_niet(client, admin, settings, rt, ntfy):
+    """Webcheck 20/12: "nothing received from Vault-X for 24 hours" every day for apps that only
+    publish problems. With @0 behind the channel there is no warning and the tile is not silent;
+    the other channel still warns."""
+    headers, _ = admin
+    await setup(settings, stil_uren=1, kanalen="media=Media, clusterforge=ClusterForge@0")
+    await client.post(f"{API}/vernieuwen", headers=headers)
+    async with maker(settings)() as s:
+        status = await ml.poll_status(s)
+        old = (datetime.now(UTC) - timedelta(hours=30)).isoformat()
+        for topic in ("media", "clusterforge"):
+            status[topic].update(since=old, received_at=None)
+        await ml._save_status(s, status)
+    await client.post(f"{API}/vernieuwen", headers=headers)
+    by = {k["topic"]: k for k in (await client.get(API, headers=headers)).json()["kanalen"]}
+    assert by["media"]["silent"] and not by["clusterforge"]["silent"]
+    notes = (await client.get("/api/v1/notifications", headers=headers)).json()["items"]
+    stil = [n["params"]["kanaal"] for n in notes if n["kind"] == "meldingen_stil"]
+    assert stil == ["Media"]
 
 
 async def test_een_hangende_ronde_wordt_afgebroken(settings, monkeypatch):

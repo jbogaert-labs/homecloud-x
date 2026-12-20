@@ -1920,8 +1920,13 @@ PLUGINS: tuple[Plugin, ...] = (
                 label_en="Channels (topic=Name, ...)",
                 default="",
                 help="Een topic per applicatie, bv. media=Media, clusterforge=ClusterForge, "
-                "vaultx=VaultX. Leeg: NTFY_KANALEN, anders media en clusterforge.",
-                help_en="One topic per application, e.g. media=Media, clusterforge=ClusterForge.",
+                "vaultx=VaultX. Leeg: NTFY_KANALEN, anders media en clusterforge. Een app die "
+                "alleen iets stuurt als er iets mis is: @0 achter het kanaal (vaultx=VaultX@0) "
+                "waarschuwt nooit dat het stil is, @72 pas na 72 uur.",
+                help_en="One topic per application, e.g. media=Media, clusterforge=ClusterForge. "
+                "Empty: NTFY_KANALEN, else media and clusterforge. For an app that only sends "
+                "when something is wrong: @0 after the channel (vaultx=VaultX@0) never warns "
+                "that it is silent, @72 only after 72 hours.",
             ),
             Option(
                 key="iedereen",
@@ -1939,9 +1944,9 @@ PLUGINS: tuple[Plugin, ...] = (
                 kind="number",
                 default=24,
                 help="Komt er zo lang niets binnen op een kanaal (of lukt ophalen niet), dan een "
-                "melding in het belletje. 0 = nooit.",
+                "melding in het belletje. 0 = nooit. Per kanaal anders: @uren in Kanalen.",
                 help_en="No message on a channel for this long (or fetching fails): a "
-                "notification in the bell. 0 = never.",
+                "notification in the bell. 0 = never. Per channel: @hours in Channels.",
             ),
         ),
         permissions=("netwerk", "achtergrond"),

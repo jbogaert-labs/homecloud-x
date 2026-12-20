@@ -364,6 +364,10 @@ async def serve(settings: Settings) -> None:
                 await listeners.close()
                 raws.clear()
             run.options = opts
+            # The clients without login at the same moment as run.options (identify for LPD and
+            # raw reads those): not only after the printers were read, a wait later
+            assert ipp_front is not None
+            ipp_front.clients = config.parse_clients(str(opts.get("clients") or ""))
             try:
                 async with maker() as session:
                     run.config = await config.load(session)
@@ -372,7 +376,6 @@ async def serve(settings: Settings) -> None:
             RUNNING = run
             assert ipp_front is not None and lpd_server is not None and reconciler is not None
             ipp_front.config = run.config
-            ipp_front.clients = config.parse_clients(str(opts.get("clients") or ""))
             lpd_server.config = run.config
 
             async def start_ipp(port: int, f: front.Front = ipp_front):

@@ -14,7 +14,7 @@ from fastapi.routing import iter_route_contexts
 
 from app.config import MediaConfig
 from app.main import app
-from app.media import integrity
+from app.media import discover, integrity, listenbrainz, listens, music_search, musicplus
 from app.media import types as t
 from app.media.loadtest import LoadtestPlay, LoadtestPlayIn
 from app.media.playlog import PlayLogLine, PlayReport
@@ -412,9 +412,49 @@ ENDPOINTS = [
         LoadtestPlay,
         None,
     ),
-]
+    # 0.10.0: history, watchlist, discovery, listens and ListenBrainz, ratings, radio and smart
+    # lists, music search (app/routers/media_discover.py, media_listens.py, media_musicplus.py,
+    # media_music.py). Their own tests are in test_media_discover.py and the like.
+    ("GET", "/api/v1/media/history", None, "user", None, t.CardPage, None),
+    ("GET", "/api/v1/media/history/stats", None, "user", None, discover.HistoryStats, None),
+    ("GET", "/api/v1/media/home/more", None, "user", None, discover.HomeMore, None),
+    ("GET", "/api/v1/media/items/{node_id}/about", None, "user", None, discover.About, None),
+    ("GET", "/api/v1/media/shows/{show_id}/about", None, "user", None, discover.About, None),
+    ("GET", "/api/v1/media/libraries/{library_id}/genres", None, "user", None,
+     list[discover.GenreCount], None),
+    ("GET", "/api/v1/media/surprise", None, "user", None, t.Card | None, None),
+    ("GET", "/api/v1/media/watchlist", None, "user", None, list[t.Card], None),
+    ("PUT", "/api/v1/media/watchlist/{kind}/{target}", None, "user", None,
+     discover.WatchlistState, None),
+    ("DELETE", "/api/v1/media/watchlist/{kind}/{target}", None, "user", None,
+     discover.WatchlistState, None),
+    ("POST", "/api/v1/media/listens", {"node_id": ID, "played_ms": 60000}, "user",
+     listens.ListenIn, listens.ListenOut, None),
+    ("DELETE", "/api/v1/media/listens", None, "user", None, None, 204),
+    ("GET", "/api/v1/media/listens/stats", None, "user", None, listens.ListenStats, None),
+    ("GET", "/api/v1/media/smart/{kind}", None, "user", None, listens.SmartList, None),
+    ("GET", "/api/v1/media/listenbrainz", None, "user", None, listenbrainz.LinkState, None),
+    ("PUT", "/api/v1/media/listenbrainz", {"token": "t" * 36}, "user", listenbrainz.LinkIn,
+     listenbrainz.LinkState, None),
+    ("DELETE", "/api/v1/media/listenbrainz", None, "user", None, None, 204),
+    ("GET", "/api/v1/media/music/search", None, "user", None, music_search.MusicSearch, None),
+    ("GET", "/api/v1/media/radio", None, "user", None, musicplus.Radio, None),
+    ("POST", "/api/v1/media/ratings/lookup", {"kind": "track", "targets": [ID]}, "user",
+     musicplus.RatingLookup, dict[str, int], None),
+    ("PUT", "/api/v1/media/ratings/{kind}/{target}", {"stars": 4}, "user", musicplus.RatingIn,
+     dict[str, int], None),
+]  # fmt: skip
 
-VALUES = {"sha": SHA, "size": "w342", "key": "abba"}
+NEW_010 = tuple(
+    "/api/v1/media/" + p
+    for p in ("history", "home/more", "items/{node_id}/about", "shows/{show_id}/about",
+              "libraries/{library_id}/genres", "surprise", "watchlist", "listens", "smart/",
+              "listenbrainz", "music/search", "radio", "ratings/")
+)  # fmt: skip
+
+VALUES = {"sha": SHA, "size": "w342", "key": "abba", "target": ID}
+# {kind} differs per route
+KINDS = {"/watchlist/": "item", "/ratings/": "track", "/smart/": "most_played"}
 
 
 def url_of(path: str) -> str:
@@ -423,6 +463,9 @@ def url_of(path: str) -> str:
                  "user_id"):  # fmt: skip
         url = url.replace("{" + name + "}", ID)
     url = url.replace("{session_id}", ID)
+    for part, kind in KINDS.items():
+        if part in url:
+            url = url.replace("{kind}", kind)
     for name, value in VALUES.items():
         url = url.replace("{" + name + "}", value)
     assert "{" not in url, path
@@ -557,6 +600,8 @@ BUILT = {
     ("POST", "/api/v1/admin/media/loadtest"),
     ("POST", "/api/v1/admin/media/loadtest/play"),
     ("GET", "/api/v1/admin/media/afspeellog"),
+    # 0.10.0 (history, watchlist, listens, ratings, radio, music search): built from the start
+    *((m, p) for m, p, *_ in ENDPOINTS if p.startswith(NEW_010)),
 }
 
 

@@ -529,6 +529,7 @@ async def test_de_groep_personen_bij_zoeken(client, huis, motor, settings):
             {"id": p["Annemiek"]["id"], "name": "Annemiek", "n": 1},
         ],
         "places": [],
+        "photos": [],
     }
     # Gevouwen: hoofdletters en accenten tellen niet
     page = await zoek(client, eva, motor, q="ÄNNEM")
@@ -560,6 +561,7 @@ async def test_een_haak_voor_de_groepen_die_faalt(client, huis, motor, monkeypat
     assert page["groups"] == {
         "people": [{"id": anna, "name": "Geheimanna", "n": 1}],
         "places": [],
+        "photos": [],
     }
     regels = [r.getMessage() for r in caplog.records]
     assert [r for r in regels if "search_groups_hook_failed" in r] == [

@@ -63,8 +63,7 @@ translation engine is there (OPUS-MT models in the platform; see part 3 of
 
 ## State 30/11 late
 
-Everything above is in the stack of PRs of the Tools thread (see `docs/backlog-tools.md`, rounds
-1 to 6; the merge order is at the bottom of that file). After that merge:
+Everything above was built by the Tools work (rounds 1 to 6). Since then:
 
 | Container | Can go? | What is still missing |
 |-----------|----------|----------------------|

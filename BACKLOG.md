@@ -53,7 +53,7 @@ Werklijst van de thread "Backlog zelfstandig afwerken" (gestart 30-11-2026). Elk
 eigen PR met groene CI en een testlijst van hoogstens 5 stappen. De PR's staan op elkaar, in de
 volgorde van deze lijst. Werk dat al in een andere open PR zit (Tools-tab, Torrents, Android-
 afspelen, client-apps, zoek-perf/belasting/OpenAPI, ClusterForge-template) staat hier niet. De
-Tools-thread houdt een eigen lijst bij in `docs/backlog-tools.md` (op zijn stapel).
+Tools-thread hield een eigen lijst bij (die staat in het archief; wat nog open is: zie `docs/tools.md`).
 
 Status: `open`, `bezig`, `PR #n` (klaar, wacht op test/merge), `gemerged`.
 

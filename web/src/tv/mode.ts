@@ -1,6 +1,6 @@
-// De tv-stand aan of uit (fase 11, stap 9; zie tv.ts). Dit kleine deel zit in de eerste lading:
-// het beslist bij de start of dit toestel de tv-stand heeft. De toetsen van de afstandsbediening
-// (tv.ts en spatial.ts) laden pas dan, als eigen chunk: wie geen tv is, haalt ze nooit op.
+// TV mode on or off (phase 11, step 9; see tv.ts). This small part is in the first load: at start
+// it decides whether this device is in TV mode. The remote-control keys (tv.ts and spatial.ts)
+// load only then, as their own chunk: a device that is not a TV never fetches them.
 
 import "./tv.css";
 
@@ -19,7 +19,7 @@ function store(on: boolean, app = "webos"): void {
     if (on) localStorage.setItem(KEY, app);
     else localStorage.removeItem(KEY);
   } catch {
-    /* geen opslag: alleen voor deze keer */
+    /* no storage: only for this time */
   }
 }
 
@@ -29,7 +29,7 @@ export function isTv(): boolean {
   return active;
 }
 
-/** Bij de start van de app: de tv-stand aan als dit toestel hem onthoudt of de tv-app hem vraagt. */
+/** At app start: TV mode on if this device remembers it or the TV app asks for it. */
 export function initTv(): void {
   if (typeof window === "undefined") return;
   const params = new URLSearchParams(location.search);

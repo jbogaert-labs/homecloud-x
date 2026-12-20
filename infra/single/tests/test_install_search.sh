@@ -652,7 +652,7 @@ ALS_ROOT
   MIGRATE=""      # de head die de nieuwe app bij de start zet
   OFFICE_CT=""    # een container van DS die draait (0.7.1 met office aan, nu OFFICE=uit)
   GEOLOAD_RC=0
-  # shellcheck disable=SC2032 # nep-docker voor de eenheidstests; timeout gebruikt de echte
+  # shellcheck disable=SC2032 # fake docker for the unit tests; timeout uses the real one
   docker() {
     local args=("$@") a shown=()
     for a in "${args[@]}"; do
@@ -1663,7 +1663,7 @@ print(f"{head[0][0] if len(head) == 1 else head} {ok} {users}")' "$BACKUP_DIR/$1
     for f in compose.log runs.log curl.log modellen.log; do echo "== $name" >>"$WORK/shim/log/$f"; done
     echo
     echo "== $name: $(basename "$script") $*"
-    # shellcheck disable=SC2033 # timeout start de echte docker, niet de nep-functie van de eenheidstests
+    # shellcheck disable=SC2033 # timeout runs the real docker, not the fake function of the unit tests
     timeout 1800 docker run -i --rm --name "$RUNNER_NAME" --network host \
       -v /var/run/docker.sock:/var/run/docker.sock \
       -v "$(command -v docker)":/usr/bin/docker:ro \

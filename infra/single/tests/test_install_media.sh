@@ -559,7 +559,7 @@ PY
   UP_MEDIA_RC=0    # wat `compose up media` teruggeeft
   EXEC_RC=0        # wat `compose exec` teruggeeft
   EXEC_OUT=""      # wat `compose exec … media-status --sessions` print
-  # shellcheck disable=SC2032 # nep-docker voor de eenheidstests; timeout gebruikt de echte
+  # shellcheck disable=SC2032 # fake docker for the unit tests; timeout uses the real one
   docker() {
     printf 'docker %s\n' "$*" >>"$LOG"
     local last=${!#}
@@ -1218,7 +1218,7 @@ print(c.execute("select version_num from alembic_version").fetchone()[0])' </dev
     for kv in "$@"; do envs+=(-e "$kv"); done
     echo
     echo "== $name: install.sh $*"
-    # shellcheck disable=SC2033 # timeout start de echte docker, niet de nep-functie van de eenheidstests
+    # shellcheck disable=SC2033 # timeout runs the real docker, not the fake function of the unit tests
     timeout 1800 docker run -i --rm --name "$RUNNER_NAME" --network host \
       -v /var/run/docker.sock:/var/run/docker.sock \
       -v "$(command -v docker)":/usr/bin/docker:ro \
@@ -1579,7 +1579,7 @@ stap_belastingtest() {
     [ "$SECONDS" -lt "$end" ] || break
     sleep 2
   done
-  # shellcheck disable=SC2033 # timeout start de echte docker, niet de nep-functie van de eenheidstests
+  # shellcheck disable=SC2033 # timeout runs the real docker, not the fake function of the unit tests
   timeout 900 docker exec "$(cid platform)" python -m app.cli media-loadtest --sessies 1 --duur 30 \
     --json /tmp/belastingtest.json </dev/null >"$WORK/logs/2-belastingtest.log" 2>&1 || rc=$?
   docker exec "$(cid platform)" cat /tmp/belastingtest.json </dev/null >"$WORK/logs/2-belastingtest.json" 2>/dev/null || true

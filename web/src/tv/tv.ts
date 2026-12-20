@@ -241,7 +241,7 @@ function onKey(e: KeyboardEvent): void {
   }
 }
 
-/** De afstandsbediening opvangen (mode.ts laadt dit chunk pas in de tv-stand). */
+/** Handle the remote control (mode.ts loads this chunk only in TV mode). */
 export function startTv(): void {
   window.addEventListener("keydown", onKey, true);
 }

@@ -53,8 +53,8 @@ if TYPE_CHECKING:  # alleen voor de typen: de app pas bij draaien (zie boven)
 
 
 def _t(nl: str, en: str) -> str:
-    """De tekst in de taal van de commandoregel. De app pas hier: bovenin alleen de
-    standaardbibliotheek (tools/zoekbench neemt de generator over)."""
+    """The text in the language of the command line. The app is imported only here: at the top
+    only the standard library (tools/zoekbench takes over the generator)."""
     from app.clitaal import t
 
     return t(nl, en)

@@ -13,7 +13,7 @@
 // - Een build met VITE_SW=off schrijft elke worker uit en gooit de caches weg (de noodknop).
 
 const SW_URL = "/sw.js";
-/** Meetpunt: de eerste controle na het openen is gedaan (e2e wacht erop voor een nieuwe build). */
+/** Performance mark: the first check after opening is done (e2e waits for it before a new build). */
 export const CHECKED_MARK = "pwa:checked";
 const READY_PREFIX = "app:ready:";
 /** Zonder eigen meetpunt van de pagina (alleen "route" van de schil): zo lang na load. */
@@ -176,9 +176,9 @@ export function registerServiceWorker(): void {
       .catch(() => undefined);
     return;
   }
-  // Alleen een pagina die al door een worker bediend werd, kan een versie vinden die uitkwam
-  // terwijl ze dicht was. Bij de allereerste installatie is er geen; anders werd een versie die
-  // vlak daarna uitkwam (de eerste controle liep nog) stil genomen, zonder melding (e2e 20/12).
+  // Only a page that a worker already served can find a version that came out while it was
+  // closed. On the very first install there is none; otherwise a version that came out right
+  // after (while the first check still ran) was taken silently, without the notice (e2e 20/12).
   const served = navigator.serviceWorker.controller !== null;
   void (async () => {
     await afterLoad();

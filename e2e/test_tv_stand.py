@@ -1,5 +1,5 @@
-"""De tv-stand (fase 11, stap 9): /tv?app=webos zet hem aan op dit toestel, de pijltjes verplaatsen
-de focus (tv.ts, een eigen chunk sinds 20/12) en /tv?uit=1 zet hem weer uit."""
+"""TV mode (phase 11, step 9): /tv?app=webos turns it on for this device, the arrow keys move the
+focus (tv.ts, its own chunk since 20/12) and /tv?uit=1 turns it off again."""
 
 from __future__ import annotations
 
@@ -18,11 +18,11 @@ def test_tv_stand_aan_pijltjes_en_weer_uit(server, user_factory, browsers) -> No
     page.goto("/tv?app=webos")
     expect(page).to_have_url(f"{server.url}/media")
     assert page.evaluate(TV_CLASS)
-    # Het chunk met de toetsen laadt na de start: de pijl naar beneden geeft een element focus
+    # The chunk with the keys loads after start: arrow down gives an element focus
     page.wait_for_function(CHUNK)
     page.keyboard.press("ArrowDown")
     page.wait_for_function(ACTIVE)
-    # Onthouden op dit toestel
+    # Remembered on this device
     page.goto("/")
     assert page.evaluate(TV_CLASS)
     page.goto("/tv?uit=1")

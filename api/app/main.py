@@ -203,9 +203,9 @@ SECURITY_HEADERS = [
 # Webcheck 14/12: een venster dat deze pagina opent, krijgt er geen greep op (window.opener).
 # allow-popups: een venster dat de app zelf opent (inloggen bij Home Assistant) houdt zijn opener.
 COOP = (b"cross-origin-opener-policy", b"same-origin-allow-popups")
-# Behalve op de pagina die de bladwijzer van Snel scrapen opent (plugin webscraper): die praat
-# met postMessage met de pagina die hem opende (een andere site). Met COOP verbrak de browser die
-# band en kwam er nooit een pagina binnen (regressie van 13/12). Hij leest alleen wat hij krijgt.
+# Except on the page that the Quick scrape bookmarklet opens (plugin webscraper): it talks with
+# postMessage to the page that opened it (another site). With COOP the browser cut that link and
+# no page ever arrived (regression of 13/12). The page only reads what it is sent.
 NO_COOP = frozenset({"/webscraper/snel"})
 
 

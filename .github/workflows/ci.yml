@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 
-# De oude dev-repo (archief sinds 20/12): de installatietests halen er hun beginversies uit
+# The old dev repo (archive since 20/12): the install tests take their starting versions from it
 env:
   ARCHIEF: https://github.com/Jonasz1996/alles-in-1-file-office-media-platform
 
@@ -24,9 +24,9 @@ concurrency:
 # last_frame_ms meer en weigert mjpeg een frame voorbij het einde (open punt in docs/fase-5/README.md).
 # Het image zelf gebruikt ffmpeg 7.1 van Debian 13 en hangt hier niet van af.
 jobs:
-  # Lekscan: geen geheimen en geen interne IP's/hostnamen in dit publieke repo (tools/lekscan.sh,
-  # uitzonderingen in .lekscan-allow en .gitleaks.toml). LEKSCAN_EXTRA is een repo-variabele met
-  # eigen woorden die zelf niet in het repo mogen staan.
+  # Leak scan: no secrets and no internal IPs/hostnames in this public repo (tools/lekscan.sh,
+  # exceptions in .lekscan-allow and .gitleaks.toml). LEKSCAN_EXTRA is a repo variable with words
+  # of your own that may not be in the repo themselves.
   lekscan:
     name: Lekscan
     runs-on: ubuntu-latest
@@ -1160,9 +1160,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0  # Z7: de installatietest begint bij 0.7.1 (80d5bb8)
-      - name: Oude versies uit het archief (de test begint bij een versie van voor 20/12)
-        # Tot 20/12 lag de ontwikkeling in een eigen repo (nu archief, publiek leesbaar). De
-        # installatietests beginnen bij versies uit die geschiedenis; die haalt deze stap erbij.
+      - name: Old versions from the archive (the test starts at a version from before 20/12)
+        # Until 20/12 development lived in a separate repo (now an archive, publicly readable).
+        # The install tests start at versions from that history; this step fetches them.
         run: git fetch -q --no-tags "$ARCHIEF" +main:refs/heads/archief
       - uses: actions/setup-python@v5
         with:
@@ -1385,9 +1385,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0  # de test begint bij fase 3 (3ccee0a)
-      - name: Oude versies uit het archief (de test begint bij een versie van voor 20/12)
-        # Tot 20/12 lag de ontwikkeling in een eigen repo (nu archief, publiek leesbaar). De
-        # installatietests beginnen bij versies uit die geschiedenis; die haalt deze stap erbij.
+      - name: Old versions from the archive (the test starts at a version from before 20/12)
+        # Until 20/12 development lived in a separate repo (now an archive, publicly readable).
+        # The install tests start at versions from that history; this step fetches them.
         run: git fetch -q --no-tags "$ARCHIEF" +main:refs/heads/archief
       - uses: astral-sh/setup-uv@v6
         with:
@@ -1704,9 +1704,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0  # M10: de installatietest begint bij 0.6.0 (263abd7)
-      - name: Oude versies uit het archief (de test begint bij een versie van voor 20/12)
-        # Tot 20/12 lag de ontwikkeling in een eigen repo (nu archief, publiek leesbaar). De
-        # installatietests beginnen bij versies uit die geschiedenis; die haalt deze stap erbij.
+      - name: Old versions from the archive (the test starts at a version from before 20/12)
+        # Until 20/12 development lived in a separate repo (now an archive, publicly readable).
+        # The install tests start at versions from that history; this step fetches them.
         run: git fetch -q --no-tags "$ARCHIEF" +main:refs/heads/archief
       - uses: docker/setup-buildx-action@v3
       - name: Platform-image bouwen (de cache van images)

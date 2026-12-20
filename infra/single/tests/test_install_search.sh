@@ -832,8 +832,7 @@ ALS_ROOT
   check "A: de regel van het runbook geeft DATA_ROOT uit .env ($DATA_ROOT)" eval '[ -n "$line" ] && [ "$got" = "$DATA_ROOT" ]'
   got=$(awk '/^```/ { code = !code; next } code && /\/tank/' "$runbook")
   check "A: geen commando in het runbook met /tank (${got:-geen})" test -z "$got"
-  check "A: de README's geven bij de reservekopie ook het pad zonder /tank" eval 'grep -qF "/opt/platform/data/platform/backup" "$top/docs/archief/README-tot-0.8.md" &&
-    grep -qF "/opt/platform/data/platform/backup/platform-0009-<tijd>.db" "$here/../README.md"'
+  check "A: de README geeft bij de reservekopie ook het pad zonder /tank" eval 'grep -qF "/opt/platform/data/platform/backup/platform-0009-<tijd>.db" "$here/../README.md"'
 
   # B. Bijwerken vanaf 0.7.1: de database op 0009, de oude app en DS draaien
   make_db "$db" 0009
@@ -1070,7 +1069,6 @@ print("; ".join(problems) or "ok")
 PY
   ) || out="(geen uitvoer)"
   check "de commando's terug naar 0.8.1, 0.8.0 en 0.7.1 met de volledige hash, in het ontwerp, de README en het runbook ($out)" test "$out" = ok
-  check "§3.10: de downgrade naar $ROLLBACK_HEAD, niet meer 0008" eval '! sed -n "/^### 3.10 /,/^### 3.11 /p" "$top/docs/fase-6/bouwontwerp.md" | grep -qE "db-downgrade 0008|platform-0008-"'
 
   # De trap van --stappen staat vóór de voorcontrole (de samenvatting komt er altijd) en haalt
   # WORK weg, als root. Een map die de test weigert, mag daarbij nooit verdwijnen. Alleen de

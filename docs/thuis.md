@@ -1,91 +1,91 @@
-# Thuis (plugins `thuis` en `thuis-*`)
+# Home (plugins `thuis` and `thuis-*`)
 
-Een nieuwe tab **Thuis** in het bovenmenu (7-12), voor alles rond het huishouden. Elk onderdeel is
-een eigen plugin (Beheer → Plugins), standaard aan; uit = geen routes, geen taken, geen menu-item.
-Alle onderdelen hebben de basisplugin `thuis` nodig.
+A new tab **Home** in the top menu (7-12), for everything around the household. Each part is its
+own plugin (Admin → Plugins), on by default; off = no routes, no tasks, no menu item. All parts
+need the base plugin `thuis`.
 
-| Plugin | Pagina | Vervangt | Wat |
+| Plugin | Page | Replaces | What |
 | --- | --- | --- | --- |
-| `thuis` | `/thuis` | – | Overzicht, herinneringen, agenda "Thuis", taak `app.thuis.herinneringen:loop` |
-| `thuis-voertuigen` | `/thuis/voertuigen` | LubeLogger | Tanken, onderhoud, herstellingen, keuring, verzekering, verbruik l/100 km, kosten per jaar |
-| `thuis-planten` | `/thuis/planten` | Plant-it | Dagboek (12 soorten + meting), status, verzorging, plantengids, winterrust, foto's, tabbladen Dagboek en Overzicht, CSV-export |
-| `thuis-inventaris` | `/thuis/inventaris` | Homebox | Dingen met locatie, serienummer, bonnetje en garantie |
-| `thuis-onderhoud` | `/thuis/onderhoud` | – | Terugkerende klussen (om de N dagen/weken/maanden/jaar) |
-| `thuis-kosten` | `/thuis/kosten` | – | Abonnementen en vaste kosten, per maand/jaar, contracteinde met opzegtermijn |
-| `thuis-recepten` | `/thuis/recepten` | Mealie, Nextcloud Cookbook | Recepten (ook van een website via JSON-LD of microdata), categorieën en labels, gereedschap, voedingswaarde, schalen, kookwekker, afdrukken, boodschappenlijst, weekmenu, export als Cookbook-zip |
-| `thuis-documenten` | `/thuis/documenten` | – | Documentenkluis: identiteitskaart, rijbewijs, polissen… met vervaldatum |
-| `thuis-verbruik` | `/thuis/verbruik` | – | P1-meter en andere sensoren uit Home Assistant, per uur/dag/week/maand/jaar |
+| `thuis` | `/thuis` | – | Overview, reminders, calendar "Thuis", task `app.thuis.herinneringen:loop` |
+| `thuis-voertuigen` | `/thuis/voertuigen` | LubeLogger | Fuel, maintenance, repairs, inspection, insurance, consumption l/100 km, costs per year |
+| `thuis-planten` | `/thuis/planten` | Plant-it | Diary (12 kinds + measurement), status, care, plant guide, winter rest, photos, tabs Diary and Overview, CSV export |
+| `thuis-inventaris` | `/thuis/inventaris` | Homebox | Things with location, serial number, receipt and warranty |
+| `thuis-onderhoud` | `/thuis/onderhoud` | – | Recurring chores (every N days/weeks/months/years) |
+| `thuis-kosten` | `/thuis/kosten` | – | Subscriptions and fixed costs, per month/year, contract end with notice period |
+| `thuis-recepten` | `/thuis/recepten` | Mealie, Nextcloud Cookbook | Recipes (also from a website via JSON-LD or microdata), categories and labels, tools, nutrition, scaling, kitchen timer, printing, shopping list, weekly menu, export as Cookbook zip |
+| `thuis-documenten` | `/thuis/documenten` | – | Document vault: identity card, driving licence, policies… with expiry date |
+| `thuis-verbruik` | `/thuis/verbruik` | – | P1 meter and other sensors from Home Assistant, per hour/day/week/month/year |
 
-## Opslag
+## Storage
 
-Eén migratie (0049) voor alle onderdelen: `home_item` (een ding: soort + JSON-gegevens),
-`home_log` (de log per ding: tanken, water, gedaan, meterstand…), `home_reminder`
-(herinneringen) en `net_result` (Netwerk testen). De velden per soort staan in
-`api/app/thuis/kinds.py`; de routes worden per onderdeel gemaakt door `app/thuis/crud.py`.
+One migration (0049) for all parts: `home_item` (a thing: kind + JSON data), `home_log` (the log
+per thing: fuel, water, done, meter reading…), `home_reminder` (reminders) and `net_result`
+(Network test). The fields per kind are in `api/app/thuis/kinds.py`; the routes are created per
+part by `app/thuis/crud.py`.
 
-Foto's en bestanden van een ding staan gewoon in **Bestanden → Thuis → <onderdeel> → <naam>**
-(gemaakt bij de eerste upload), dus ze tellen mee in quota, back-ups, delen en zoeken.
+Photos and files of a thing are simply in **Files → Thuis → <part> → <name>** (created on the
+first upload), so they count towards quota, backups, sharing and search.
 
-## Herinneringen
+## Reminders
 
-- Vaste herinneringen volgen het ding zelf (keuring, verzekering, onderhoud om de N maanden,
-  water geven en bemesten vanaf de laatste keer, garantie, betalingen, contracteinde, vervaldatum
-  van een document). Ze passen zich aan als de gegevens of de log veranderen.
-- Eigen herinneringen kunnen erbij, eenmalig of terugkerend.
-- Op voorhand (lead days), op de dag zelf en als het te laat is komt er één melding (belletje),
-  en via de kernhaak `notification_added` ook ntfy/mail als de gebruiker dat aan heeft.
-- Met de optie **agenda** (standaard aan) en de plugin `agenda` staat elke herinnering ook als
-  dagafspraak in de agenda "Thuis" (CalDAV, dus ook op de telefoon).
+- Fixed reminders follow the thing itself (inspection, insurance, maintenance every N months,
+  watering and fertilising from the last time, warranty, payments, contract end, expiry date of a
+  document). They adapt when the data or the log change.
+- Own reminders can be added, one-off or recurring.
+- In advance (lead days), on the day itself and when it is overdue there is one notification
+  (bell), and via the core hook `notification_added` also ntfy/mail when the user has that on.
+- With the option **agenda** (on by default) and the plugin `agenda` every reminder is also an
+  all-day appointment in the calendar "Thuis" (CalDAV, so on the phone too).
 
-## Overnemen
+## Importing
 
-- **LubeLogger**: rechtstreeks via de API (adres + gebruiker/wachtwoord of API-sleutel; alleen
-  beheerder): voertuigen, tankbeurten, onderhoud, herstellingen, upgrades, taksen, km-standen en
-  herinneringen. Of een CSV-export per voertuig. Opnieuw overnemen maakt geen dubbels.
-- **Plant-it** (server 0.x): rechtstreeks via de API (adres + API-sleutel; alleen beheerder):
-  planten met status en einddatum (dood/geschonken → archief), botanische info en verzorging,
-  het hele dagboek (alle 12 soorten), herinneringen (water/bemesten/sproeien/verpotten → het
-  vaste ritme van de plant, de rest eigen herinneringen), foto's met datum en beschrijving, en de
-  avatar als hoofdfoto. Zonder herinnering wordt de waterfrequentie geschat uit de laatste beurten;
-  daarna vult de plantengids aan wat nog leeg is. Of een CSV (ook onze eigen export).
-  Plant-it 1.0 is een losse Android-app zonder server en zonder export: niet over te nemen.
-- **Homebox**: een CSV-export (kolommen `HB.*`) of eigen kolommen.
-- **Recepten**: een adres van een receptensite (schema.org/Recipe in JSON-LD, anders
-  microdata).
-- **Nextcloud Cookbook** (`app/thuis/cookbook.py`): Cookbook bewaart elk recept als map
-  `Recipes/<naam>/` met `recipe.json` (schema.org) en `full.jpg`. Wie zijn Nextcloud-bestanden al
-  naar Bestanden haalde, kiest die map (of één receptmap): elk recipe.json wordt een recept,
-  full.jpg de foto (gekopieerd naar Thuis/Recepten/<naam>/foto.jpg). Draait Cookbook nog, dan kan
-  het ook via zijn API (`/index.php/apps/cookbook/api/v1/recipes`, gebruiker + app-wachtwoord;
-  alleen beheerder). Beide onthouden het Cookbook-id (`source` = `cookbook:<id>`): opnieuw
-  overnemen zet niets dubbel, ook niet tussen beide manieren.
-- **Terug exporteren**: `GET /api/v1/thuis/recepten/export` geeft een zip in de vorm van Cookbook
-  (`<naam>/recipe.json` + `full.jpg`), die Cookbook, Mealie en Tandoor kunnen inlezen; één recept:
+- **LubeLogger**: directly via the API (address + user/password or API key; admin only):
+  vehicles, fuel-ups, maintenance, repairs, upgrades, taxes, odometer readings and reminders. Or a
+  CSV export per vehicle. Importing again creates no duplicates.
+- **Plant-it** (server 0.x): directly via the API (address + API key; admin only): plants with
+  status and end date (dead/gifted → archive), botanical info and care, the whole diary (all 12
+  kinds), reminders (water/fertilise/mist/repot → the plant's fixed rhythm, the rest own
+  reminders), photos with date and description, and the avatar as main photo. Without reminder the
+  watering frequency is estimated from the last waterings; then the plant guide fills in what is
+  still empty. Or a CSV (also our own export). Plant-it 1.0 is a standalone Android app without
+  server and without export: cannot be imported.
+- **Homebox**: a CSV export (columns `HB.*`) or own columns.
+- **Recipes**: an address of a recipe site (schema.org/Recipe in JSON-LD, otherwise microdata).
+- **Nextcloud Cookbook** (`app/thuis/cookbook.py`): Cookbook stores each recipe as folder
+  `Recipes/<name>/` with `recipe.json` (schema.org) and `full.jpg`. Whoever already brought their
+  Nextcloud files to Files chooses that folder (or one recipe folder): each recipe.json becomes a
+  recipe, full.jpg the photo (copied to Thuis/Recepten/<name>/foto.jpg). If Cookbook still runs,
+  it also works via its API (`/index.php/apps/cookbook/api/v1/recipes`, user + app password; admin
+  only). Both remember the Cookbook id (`source` = `cookbook:<id>`): importing again duplicates
+  nothing, not even between both ways.
+- **Exporting back**: `GET /api/v1/thuis/recepten/export` gives a zip in Cookbook's shape
+  (`<name>/recipe.json` + `full.jpg`), which Cookbook, Mealie and Tandoor can read; one recipe:
   `GET /api/v1/thuis/recepten/{id}/recipe.json`.
 
-## Planten (Plant-it-vervanger)
+## Plants (Plant-it replacement)
 
-Vergelijking met Plant-it en wat erbij kwam: zie de PR "Planten: alles van Plant-it en meer".
+Comparison with Plant-it and what was added: see the PR "Plants: everything of Plant-it and more".
 
-- **Status** (gekocht, geplant, levend, geschonken, dood) + einddatum. Dood of geschonken = geen
-  herinneringen meer.
-- **Verzorging**: licht, luchtvochtigheid, temperatuur min/max, pH min/max, giftig voor katten en
-  honden, familie, geslacht, synoniemen.
-- **Plantengids** (`app/thuis/plantgids.py`, `GET /api/v1/thuis/planten/gids?q=`): ~65 gewone
-  kamer-, balkon- en tuinplanten met richtwaarden en een tip (NL/EN), ingebouwd: geen internet en
-  geen API-sleutel (Plant-it gebruikt Trefle/FloraCodex). Vult alleen lege velden in.
-- **Ritmes**: water, bemesten en sproeien om de zoveel dagen, verpotten om de zoveel maanden,
-  vanaf de laatste keer. **Winterrust** (nov–feb): water en sproeien om de dubbele tijd, bemesten
-  schuift naar 1 maart.
-- **Dagboek** van alle planten (`GET .../dagboek?plant=&soort=&van=&tot=`), **Overzicht**
-  (`GET .../overzicht`: planten per status en locatie, gebeurtenissen per soort), **groei** (log
-  "meting" met de hoogte in cm), **CSV-export** (`GET .../export.csv`, opnieuw in te lezen).
-- Bulk: water geven of bemesten voor meerdere planten tegelijk (`POST .../water {ids, kind}`).
-- Weer (plugin `weer`): vorst, hitte en regen voor buitenplanten (locatie met "buiten", "tuin"…).
+- **Status** (bought, planted, alive, gifted, dead) + end date. Dead or gifted = no more
+  reminders.
+- **Care**: light, humidity, temperature min/max, pH min/max, toxic to cats and dogs, family,
+  genus, synonyms.
+- **Plant guide** (`app/thuis/plantgids.py`, `GET /api/v1/thuis/planten/gids?q=`): ~65 common
+  indoor, balcony and garden plants with guideline values and a tip (NL/EN), built in: no internet
+  and no API key (Plant-it uses Trefle/FloraCodex). Only fills empty fields.
+- **Rhythms**: water, fertilise and mist every so many days, repot every so many months, from the
+  last time. **Winter rest** (Nov–Feb): water and mist at double the interval, fertilising moves
+  to 1 March.
+- **Diary** of all plants (`GET .../dagboek?plant=&soort=&van=&tot=`), **Overview**
+  (`GET .../overzicht`: plants per status and location, events per kind), **growth** (log
+  "meting" with the height in cm), **CSV export** (`GET .../export.csv`, can be read back).
+- Bulk: water or fertilise several plants at once (`POST .../water {ids, kind}`).
+- Weather (plugin `weer`): frost, heat and rain for outdoor plants (location with "buiten",
+  "tuin"…).
 
-## Verbruik (Home Assistant)
+## Usage (Home Assistant)
 
-Plugin-opties `ha_url` (bv. `http://192.168.x.x:8123`) en `ha_token` (long-lived access token,
-geheim). Per meter kies je een sensor; de taak leest elke 15 minuten de stand. "Geschiedenis uit
-Home Assistant" haalt de recorder-historie op (tot de bewaartermijn van HA). Tellers
-(kWh, m³) tonen het verschil per periode, vermogen (W) het gemiddelde en het hoogste.
+Plugin options `ha_url` (e.g. `http://192.168.x.x:8123`) and `ha_token` (long-lived access token,
+secret). Per meter you choose a sensor; the task reads the value every 15 minutes. "History from
+Home Assistant" fetches the recorder history (up to HA's retention period). Counters (kWh, m³)
+show the difference per period, power (W) the average and the maximum.

@@ -1,111 +1,108 @@
-# De apps van het platform: handleiding
+# The platform apps: guide
 
-Voor wie het platform gebruikt (gezin, vrienden). Voor de beheerder staat de technische uitleg in
-`docs/runbooks/client-apps.md`. Het adres van het platform krijg je van de beheerder (thuis en
-onderweg hetzelfde, bijvoorbeeld `https://media.voorbeeld.be`).
+For whoever uses the platform (family, friends). The technical explanation for the admin is in
+`docs/runbooks/client-apps.md`. You get the platform's address from the admin (the same at home
+and on the road, for example `https://media.example.com`).
 
-## Android (telefoon en tablet)
+## Android (phone and tablet)
 
-**Installeren.** Open het platform in de browser van je telefoon, log in en ga naar **Account →
-Apps** (of `/apps`). Tik op *Android*. Android vraagt één keer of de browser apps mag installeren:
-zeg ja. Updates meldt de app zelf bij het opstarten.
+**Installing.** Open the platform in your phone's browser, log in and go to **Account → Apps** (or
+`/apps`). Tap *Android*. Android asks once whether the browser may install apps: say yes. The app
+reports updates itself at start.
 
-**Inloggen.** Vul het adres van het platform in, dan je e-mail en wachtwoord (en de code van 2FA
-als je die hebt). Heeft het platform "Inloggen met Authentik", tik dan op die knop: je logt in in
-de browser en komt vanzelf terug in de app.
+**Logging in.** Fill in the platform's address, then your e-mail and password (and the 2FA code if
+you have one). If the platform has "Log in with Authentik", tap that button: you log in in the
+browser and come back to the app by itself.
 
-**Films en series.** Op de start: verder kijken, volgende aflevering, net toegevoegd. Het
-vergrootglas zoekt in alles; in een bibliotheek zoek en sorteer je bovenaan. In de speler:
-- de knop rechtsboven kiest taal, ondertitels (grootte, achtergrond, te vroeg of te laat) en
-  kwaliteit;
-- dubbeltik links of rechts spoelt 10 seconden;
-- aan het einde van een aflevering begint de volgende na 10 seconden (tik om te annuleren);
-- druk op "home" en de film speelt door in een klein venster.
+**Movies and series.** On the start: continue watching, next episode, recently added. The
+magnifier searches everything; in a library you search and sort at the top. In the player:
+- the button at the top right chooses language, subtitles (size, background, too early or too
+  late) and quality;
+- double-tap left or right skips 10 seconds;
+- at the end of an episode the next one starts after 10 seconds (tap to cancel);
+- press "home" and the movie keeps playing in a small window.
 
-**Offline kijken en luisteren.** Lang drukken op een poster → *Downloaden voor offline*; bij een
-serie kan een heel seizoen. Op een album: *Offline*. Alles staat op de pagina **Offline**, ook
-zonder verbinding. Standaard downloadt de app alleen via wifi (schakelaar bovenaan die pagina).
+**Watching and listening offline.** Long-press a poster → *Download for offline*; for a series a
+whole season is possible. On an album: *Offline*. Everything is on the **Offline** page, also
+without connection. By default the app only downloads over Wi-Fi (switch at the top of that page).
 
-**Muziek.** Tab *Muziek*: albums, zoeken op album of artiest, afspelen, of *Hierna afspelen* /
-*Achteraan toevoegen*. Tik op de balk onderaan voor de wachtrij, herhalen, willekeurig en de
-slaaptimer. In de auto werkt het met Android Auto.
+**Music.** Tab *Music*: albums, search by album or artist, play, or *Play next* / *Add to end*.
+Tap the bar at the bottom for the queue, repeat, shuffle and the sleep timer. In the car it works
+with Android Auto.
 
-**Bestanden.** Tab *Bestanden*: mappen openen, zoeken (vergrootglas; in een map alleen daarin),
-sorteren op naam, datum of grootte, foto's bekijken (vegen, knijpen om te zoomen), pdf en tekst
-lezen, andere bestanden openen met een app op je telefoon (bv. Word), een nieuwe map maken, uploaden
-(knop onderaan). Bovenaan zie je hoe ver een upload is; met het kruisje stop je hem. Lang drukken op
-een bestand: *Link delen* (een link om te bekijken, voor wie geen account heeft; zonder einde of
-voor 1 of 7 dagen, en daar trek je een link ook weer in), *Opslaan op telefoon*, verplaatsen,
-kopiëren naar een andere map, *Versies* (een oudere inhoud terugzetten), *Bewerken in de browser*
-(Word, Excel, PowerPoint), hernoemen of naar de prullenbak (terugzetten via *Prullenbak* bovenaan
-Bestanden). Iets delen vanuit een andere app → *Naar het platform*: het komt in de map "Gedeeld
-vanaf Android".
+**Files.** Tab *Files*: open folders, search (magnifier; in a folder only there), sort by name,
+date or size, view photos (swipe, pinch to zoom), read pdf and text, open other files with an app
+on your phone (e.g. Word), create a new folder, upload (button at the bottom). At the top you see
+how far an upload is; the cross stops it. Long-press a file: *Share link* (a link to view, for
+someone without account; without end or for 1 or 7 days, and that is also where you revoke a
+link), *Save to phone*, move, copy to another folder, *Versions* (restore older content), *Edit in
+the browser* (Word, Excel, PowerPoint), rename or move to the trash (restore via *Trash* at the
+top of Files). Sharing something from another app → *To the platform*: it lands in the folder
+"Gedeeld vanaf Android".
 
-**Gedeeld met mij.** Bovenaan *Bestanden* staat *Gedeeld met mij*: de mappen en bestanden die
-iemand met je deelde. Je ziet van wie, en of je er ook iets in mag zetten.
+**Shared with me.** At the top of *Files* is *Shared with me*: the folders and files someone
+shared with you. You see from whom, and whether you may put something in it too.
 
-**Synchroniseren.** In *Synchroniseren* zet je camera-upload aan (nieuwe foto's gaan vanzelf naar
-"Camera-uploads") of houd je een map van je telefoon gelijk met een map op het platform.
+**Sync.** In *Sync* you turn on camera upload (new photos go to "Camera uploads" by themselves) or
+keep a folder of your phone in sync with a folder on the platform.
 
-**Snel openen.** Lang drukken op het icoon van de app: meteen naar muziek, offline of live tv. Op
-het beginscherm kun je de widget *Verder kijken* zetten (lang drukken op een lege plek → Widgets →
-Platform): tik op een film en hij speelt verder.
+**Quick open.** Long-press the app icon: straight to music, offline or live TV. On the home screen
+you can place the widget *Continue watching* (long-press an empty spot → Widgets → Platform): tap
+a movie and it continues playing.
 
-**Vergrendelen.** In *Synchroniseren* → *Beveiliging* → *App vergrendelen*. Bij het openen, en als
-de app langer dan een minuut weg was, vraagt ze je vingerafdruk, gezicht of de pincode van je
-telefoon. Bij "recente apps" zie je dan geen inhoud. Dat kan alleen als je telefoon zelf een
-schermvergrendeling heeft.
+**Locking.** In *Sync* → *Security* → *Lock app*. On opening, and when the app was away for more
+than a minute, it asks for your fingerprint, face or your phone's PIN. In "recent apps" you then
+see no content. That only works when your phone itself has a screen lock.
 
-## Android TV en Google TV
+## Android TV and Google TV
 
-Dezelfde app. Installeren met de app *Downloader* op de tv (adres van de APK uit `/apps`). Kies met
-de pijltjes, OK opent; in de speler toont OK de knoppen.
+The same app. Install with the app *Downloader* on the TV (address of the APK from `/apps`).
+Choose with the arrows, OK opens; in the player OK shows the buttons.
 
-## LG-tv (webOS)
+## LG TV (webOS)
 
-De beheerder installeert de tv-app (dat vraagt een ontwikkelaarsaccount van LG). Daarna: app
-*Platform* openen; de eerste keer het adres invullen. Zegt de app dat er een nieuwe versie is, vraag
-de beheerder om ze te installeren; je kunt gewoon verder kijken.
+The admin installs the TV app (that requires an LG developer account). Then: open the app
+*Platform*; the first time fill in the address. If the app says there is a new version, ask the
+admin to install it; you can just keep watching.
 
 ## Computer (Windows, Linux, macOS)
 
-**Installeren.** Op `/apps` het bestand voor je computer downloaden en openen. Het icoon staat
-daarna in het systeemvak (rechtsonder bij Windows).
+**Installing.** On `/apps` download the file for your computer and open it. The icon is then in
+the system tray (bottom right on Windows).
 
-**Een map synchroniseren.** Venster openen (klik op het icoon) → inloggen → map kiezen. Wat je in
-die map zet, staat ook op het platform, en omgekeerd. Was een bestand aan beide kanten veranderd,
-dan blijven beide versies: je krijgt een melding, en die van je computer staat op het platform als
-kopie met "conflict" in de naam. In het venster staat de lijst met conflicten, met een knop om de
-map te openen.
+**Syncing a folder.** Open the window (click the icon) → log in → choose a folder. What you put in
+that folder is also on the platform, and the other way round. If a file changed on both sides,
+both versions stay: you get a notification, and the one from your computer is on the platform as
+a copy with "conflict" in the name. The window has the list of conflicts, with a button to open
+the folder.
 
-**Systeemvak.** *Nu synchroniseren*, *Synchronisatie pauzeren* (bijvoorbeeld op een trage
-verbinding) en *Starten bij aanmelden*. Met de muis op het icoon zie je wanneer het laatst
-gesynchroniseerd werd.
+**System tray.** *Sync now*, *Pause sync* (for example on a slow connection) and *Start at
+login*. Hovering over the icon shows when it last synced.
 
-**Meer mappen.** Met *Nog een map* synchroniseer je een tweede (of derde) map, elk met een eigen
-map op het platform. *Niet meer* stopt alleen het synchroniseren: de bestanden blijven staan, op je
-computer en op het platform.
+**More folders.** With *Another folder* you sync a second (or third) folder, each with its own
+folder on the platform. *No longer* only stops syncing: the files stay, on your computer and on
+the platform.
 
-**Iets overslaan.** Zet in de map een tekstbestand `.platformignore` met één patroon per regel,
-bijvoorbeeld `*.tmp`, `node_modules/` (een map) of `Werk/oud/*`. Wat erop past, blijft staan waar
-het staat en gaat niet mee. Tijdelijke bestanden van Office (`~$…`) slaat de app altijd over.
+**Skipping something.** Put a text file `.platformignore` in the folder with one pattern per line,
+for example `*.tmp`, `node_modules/` (a folder) or `Werk/oud/*`. Whatever matches stays where it
+is and does not go along. Office temporary files (`~$…`) are always skipped.
 
-**Hoe ver is het?** Tijdens een ronde zie je in het venster welk bestand bezig is en hoeveel procent.
-Lukt synchroniseren niet (bv. geen internet), dan krijg je één melding; de app probeert het bij de
-volgende ronde zelf opnieuw.
+**How far is it?** During a round the window shows which file is busy and what percentage. If
+syncing fails (e.g. no internet), you get one notification; the app retries by itself at the next
+round.
 
-**Trage verbinding.** Vul bij *Hooguit zoveel KB/s* een grens in (bijvoorbeeld 500), dan houdt de
-synchronisatie de rest van je verbinding vrij. 0 is geen grens.
+**Slow connection.** Fill in a limit at *At most this many KB/s* (for example 500), then the sync
+leaves the rest of your connection free. 0 is no limit.
 
-## iPhone en iPad
+## iPhone and iPad
 
-Geen aparte app: open het platform in Safari, tik op *Delen* → *Zet op beginscherm*. Het werkt dan
-als een app.
+No separate app: open the platform in Safari, tap *Share* → *Add to Home Screen*. It then works
+like an app.
 
-## Hulp
+## Help
 
-- **Inloggen lukt niet:** klopt het adres (met `https://`)? Werkt het in de browser?
-- **Een film speelt niet:** kies in de speler een lagere kwaliteit; de foutmelding zegt wat er mis
-  is en wat je kunt doen.
-- **Iets anders:** stuur de beheerder wat je deed en wat de app zei. Op de computer: venster →
-  *Logboek openen* en het bestand van vandaag meesturen.
+- **Logging in fails:** is the address right (with `https://`)? Does it work in the browser?
+- **A movie does not play:** choose a lower quality in the player; the error message says what is
+  wrong and what you can do.
+- **Something else:** send the admin what you did and what the app said. On the computer: window
+  → *Open log* and send along today's file.

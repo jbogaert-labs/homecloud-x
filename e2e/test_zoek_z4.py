@@ -180,7 +180,11 @@ def test_ctrl_k_typen_pijl_en_enter_opent_het_bestand(z4: Z4App, z4_browsers: Br
     page.keyboard.press("Control+f")
     expect(veld(page)).to_be_focused()
 
-    with page.expect_response(is_suggestie) as antwoord:
+    # The answer for the whole word: on a slow runner a suggestion for the first letters can
+    # come back first (typing pauses longer than the debounce)
+    with page.expect_response(
+        lambda r: is_suggestie(r) and "q=kwartaal&" in r.url + "&"
+    ) as antwoord:
         page.keyboard.type("kwartaal")
     namen = antwoord.value.json()["names"]
     assert [n["name"] for n in namen] == [PDF]

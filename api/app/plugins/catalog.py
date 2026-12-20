@@ -3949,13 +3949,16 @@ PLUGINS: tuple[Plugin, ...] = (
         description="Beheer → Schijfbeheer: de schijven, ZFS-pools, opslag en mount points van "
         "je Proxmox-servers op één plek, met de SMART-gezondheid en slijtage van elke schijf. "
         "Elk uur een controle met een melding bij een defecte of versleten schijf, een pool "
-        "die niet in orde of te vol is, een oude scrub of een node die offline is. Leest via de "
-        "Proxmox-API met een token dat alleen mag kijken; wijzigt niets.",
+        "die niet in orde of te vol is, een oude scrub of een node die offline is. Met "
+        '"Wijzigingen toestaan" aan: een schijf van een container toevoegen of vergroten en een '
+        "ZFS-pool maken uit lege schijven, telkens met een droogloop, eerst het commando, een "
+        "getypte bevestiging en je wachtwoord.",
         description_en="Admin → Disk management: the disks, ZFS pools, storages and mount points "
         "of your Proxmox servers in one place, with the SMART health and wear of every disk. "
         "Hourly check with a notification for a failing or worn disk, a pool that is not "
-        "healthy or too full, an old scrub or an offline node. Reads through the Proxmox API "
-        "with a token that can only look; changes nothing.",
+        'healthy or too full, an old scrub or an offline node. With "Allow changes" on: add or '
+        "grow a disk of a container and create a ZFS pool from empty disks, each with a dry run, "
+        "the command shown first, a typed confirmation and your password.",
         routers=("app.routers.schijfbeheer:router",),
         tasks=("app.schijfbeheer.monitor:loop",),
         off_by_default=True,
@@ -3997,6 +4000,19 @@ PLUGINS: tuple[Plugin, ...] = (
                 help_en="SHA-256, as Proxmox shows it under node → System → Certificates "
                 "(pve-ssl.pem). Empty: only with a valid certificate. The token never goes to "
                 "a server with a different certificate.",
+            ),
+            Option(
+                key="allow_writes",
+                label="Wijzigingen toestaan",
+                label_en="Allow changes",
+                kind="bool",
+                default=False,
+                help="Uit: Schijfbeheer kijkt alleen. Aan: schijven aan een CT toevoegen of "
+                "vergroten en ZFS-pools maken (de token heeft dan ook de schrijfrol nodig, zie de "
+                "handleiding). Elke wijziging vraagt een bevestiging en je wachtwoord.",
+                help_en="Off: Disk management only looks. On: add or grow disks of a CT and "
+                "create ZFS pools (the token then also needs the write role, see the guide). "
+                "Every change asks for a confirmation and your password.",
             ),
         ),
         permissions=("netwerk", "beheer"),

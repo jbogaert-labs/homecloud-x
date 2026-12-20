@@ -11,18 +11,32 @@ GET  /api/v1/schijfbeheer/nodes/{node}/pools/{pool}   state, vdev tree with erro
                                      scan line and last scrub of one ZFS pool
 GET  /api/v1/schijfbeheer/nodes/{node}/smart?disk=/dev/sdX   SMART attributes or text
 POST /api/v1/schijfbeheer/check      the hourly check now: open problems (and notifications)
+
+Phase B (only with the plugin option "allow_writes" on; app/schijfbeheer/changes.py):
+
+POST /api/v1/schijfbeheer/plan/mount  {node, vmid, storage, size_gib, path, backup}: dry run
+POST /api/v1/schijfbeheer/plan/grow   {node, vmid, key, add_gib}: dry run
+POST /api/v1/schijfbeheer/plan/pool   {node, name, devices[], raidlevel, ashift, compression,
+                                     add_storage}: dry run
+     A plan changes nothing: the command, warnings, what to type, and a signed plan (10 min).
+POST /api/v1/schijfbeheer/apply      {plan, confirm[], password}: runs a plan, after checking it
+                                     again on a fresh overview; logged in the security log
 """
 
 from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, Field
 
-from app import errors, plugins, vertaal
+from app import errors, plugins, securitylog, vertaal
+from app.config import Settings, get_settings
 from app.db import Session
-from app.schijfbeheer import monitor, proxmox
-from app.security import AdminUser
+from app.schijfbeheer import changes, monitor, proxmox
+from app.security import AdminUser, check_password, client_ip, login_limiter
+
+Settings_ = Annotated[Settings, Depends(get_settings)]
 
 PLUGIN = "schijfbeheer"
 
@@ -35,22 +49,31 @@ def _fail(e: proxmox.PveError) -> Exception:
     return errors.fail(e.status, e.code, e.message, **e.params)
 
 
-async def _target(session) -> proxmox.Target:
+async def _options(session) -> dict[str, Any]:
     state = await plugins.read(session, fresh=True)
-    return proxmox.target(plugins.options_of(state, PLUGIN))
+    return plugins.options_of(state, PLUGIN)
+
+
+async def _target(session) -> proxmox.Target:
+    return proxmox.target(await _options(session))
+
+
+def _writes(options: dict[str, Any]) -> bool:
+    return options.get("allow_writes") in (True, 1, "1", "true", "on")
 
 
 @router.get("/status")
 async def status(_: AdminUser, session: Session) -> dict[str, Any]:
-    t = await _target(session)
+    options = await _options(session)
+    t = proxmox.target(options)
     return {
         "configured": t.ready,
         "url": t.url,
         "token_id": t.token_id,
         "has_secret": bool(t.secret),
         "fingerprint": t.fingerprint,
-        # Phase A: this plugin never changes anything
-        "writes": False,
+        # Phase B: changes only with the plugin option "allow_writes" on
+        "writes": _writes(options),
         "monitor": _monitor(await monitor.read_state(session)),
     }
 
@@ -109,3 +132,142 @@ async def check_now(_: AdminUser, session: Session) -> dict[str, Any]:
     except proxmox.PveError as e:
         raise _fail(e) from None
     return _monitor(await monitor.check(session, t))
+
+
+# --- phase B: changes ------------------------------------------------------------------------
+
+
+class MountIn(BaseModel):
+    node: str = Field(max_length=64)
+    vmid: int = Field(ge=100, le=999_999_999)
+    storage: str = Field(max_length=100)
+    size_gib: int
+    path: str = Field(max_length=200)
+    backup: bool = False
+
+
+class GrowIn(BaseModel):
+    node: str = Field(max_length=64)
+    vmid: int = Field(ge=100, le=999_999_999)
+    key: str = Field(max_length=10)
+    add_gib: int
+
+
+class PoolIn(BaseModel):
+    node: str = Field(max_length=64)
+    name: str = Field(max_length=63)
+    devices: list[str] = Field(max_length=64)
+    raidlevel: str = Field(max_length=10)
+    ashift: int = 12
+    compression: str = Field(default="lz4", max_length=10)
+    add_storage: bool = True
+
+
+class ApplyIn(BaseModel):
+    plan: str = Field(max_length=8000)
+    confirm: list[str] = Field(max_length=64)
+    password: str = Field(max_length=1000)
+
+
+async def _writable(session) -> proxmox.Target:
+    options = await _options(session)
+    if not _writes(options):
+        raise errors.fail(
+            403,
+            "schijfbeheer_writes_off",
+            'Wijzigingen staan uit: zet "Wijzigingen toestaan" aan bij de plugin Schijfbeheer',
+        )
+    return proxmox.target(options)
+
+
+async def _plan(session, settings: Settings, make) -> dict[str, Any]:
+    t = await _writable(session)
+    try:
+        overview = await proxmox.overview(t, fresh=True)
+        return make(overview).public(settings)
+    except proxmox.PveError as e:
+        raise _fail(e) from None
+
+
+@router.post("/plan/mount")
+async def plan_mount(
+    body: MountIn, _: AdminUser, session: Session, settings: Settings_
+) -> dict[str, Any]:
+    return await _plan(
+        session,
+        settings,
+        lambda o: changes.plan_mount(
+            o, body.node, body.vmid, body.storage, body.size_gib, body.path, body.backup
+        ),
+    )
+
+
+@router.post("/plan/grow")
+async def plan_grow(
+    body: GrowIn, _: AdminUser, session: Session, settings: Settings_
+) -> dict[str, Any]:
+    return await _plan(
+        session,
+        settings,
+        lambda o: changes.plan_grow(o, body.node, body.vmid, body.key, body.add_gib),
+    )
+
+
+@router.post("/plan/pool")
+async def plan_pool(
+    body: PoolIn, _: AdminUser, session: Session, settings: Settings_
+) -> dict[str, Any]:
+    return await _plan(
+        session,
+        settings,
+        lambda o: changes.plan_pool(
+            o,
+            body.node,
+            body.name,
+            body.devices,
+            body.raidlevel,
+            body.ashift,
+            body.compression,
+            body.add_storage,
+        ),
+    )
+
+
+@router.post("/apply")
+async def apply(
+    body: ApplyIn, request: Request, admin: AdminUser, session: Session, settings: Settings_
+) -> dict[str, Any]:
+    t = await _writable(session)
+    try:
+        plan = changes.unsign(settings, body.plan)
+    except proxmox.PveError as e:
+        raise _fail(e) from None
+    if not changes.confirmed(plan["confirm"], body.confirm):
+        raise errors.fail(
+            422,
+            "schijfbeheer_confirm",
+            "De bevestiging klopt niet: typ precies wat er gevraagd wordt",
+        )
+    ip = client_ip(request)
+    key = f"schijfbeheer:{admin.id}"
+    login_limiter.refuse(key)
+    if not await check_password(admin.password_hash, body.password):
+        login_limiter.add(key)
+        raise errors.fail(401, "schijfbeheer_password", "Je wachtwoord klopt niet")
+    admin_id, email = admin.id, admin.email
+    try:
+        result = await changes.apply(t, plan)
+    except proxmox.PveError as e:
+        await securitylog.record(
+            session,
+            "disk_change",
+            user_id=admin_id,
+            email=email,
+            ip=ip,
+            detail=f"FAILED {plan['command']} ({e.code})",
+        )
+        raise _fail(e) from None
+    await securitylog.record(
+        session, "disk_change", user_id=admin_id, email=email, ip=ip, detail=plan["command"]
+    )
+    return result

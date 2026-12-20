@@ -224,7 +224,7 @@ def _unreachable(e: BaseException) -> PveError:
 
 
 class Session:
-    """One connection to Proxmox for a series of GETs."""
+    """One connection to Proxmox for a series of requests."""
 
     def __init__(self, t: Target) -> None:
         self.t = t
@@ -250,9 +250,15 @@ class Session:
             await self._client.aclose()
 
     async def get(self, path: str, **params: Any) -> Any:
+        return await self.call("GET", path, params)
+
+    async def call(self, method: str, path: str, params: dict[str, Any] | None = None) -> Any:
+        """One request. GET sends params in the query, PUT/POST as a form (as Proxmox wants)."""
         assert self._client is not None
+        query = params if method == "GET" else None
+        form = params if method != "GET" else None
         try:
-            r = await self._client.get(path, params=params or None)
+            r = await self._client.request(method, path, params=query or None, data=form or None)
         except httpx.ConnectError as e:
             if "CERTIFICATE_VERIFY_FAILED" in str(e) or isinstance(e.__cause__, ssl.SSLError):
                 raise PveError(
@@ -306,6 +312,36 @@ def _message(r: httpx.Response) -> str:
     if isinstance(body, dict):
         return str(body.get("message") or r.reason_phrase or "")[:500]
     return ""
+
+
+TASK_WAIT_S = 120.0
+
+
+async def wait_task(
+    s: Session, node: str, upid: str, wait_s: float = TASK_WAIT_S
+) -> dict[str, Any]:
+    """Wait for a Proxmox task (UPID) to end: {"done": True} or PveError with its exit status.
+    Still running after `wait_s`: {"done": False, "upid": …} (the task goes on on the host)."""
+    if not isinstance(upid, str) or not upid.startswith("UPID:"):
+        return {"done": True}
+    loop = asyncio.get_running_loop()
+    until = loop.time() + wait_s
+    delay = 0.5
+    while True:
+        st = await s.get(f"/nodes/{node}/tasks/{upid}/status")
+        if isinstance(st, dict) and st.get("status") == "stopped":
+            exit_status = _str(st.get("exitstatus"), 300)
+            if exit_status != "OK":
+                raise PveError(
+                    "schijfbeheer_task_failed",
+                    f"Proxmox meldt een fout: {exit_status or 'onbekend'}",
+                    detail=exit_status,
+                )
+            return {"done": True}
+        if loop.time() >= until:
+            return {"done": False, "upid": upid}
+        await asyncio.sleep(delay)
+        delay = min(delay * 2, 5.0)
 
 
 # --- shaping what Proxmox returns ----------------------------------------------------------

@@ -265,6 +265,7 @@ const en: Translation<typeof nl> = {
       sso_login: "Signed in via SSO",
       sso_linked: "SSO linked",
       sso_unlinked: "SSO unlinked",
+      disk_change: "Disk change (Proxmox)",
     },
   },
   sso: {

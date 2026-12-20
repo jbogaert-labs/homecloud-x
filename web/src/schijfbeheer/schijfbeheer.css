@@ -12,3 +12,5 @@
 .schijf-problems { list-style: none; padding: 0; display: grid; gap: 0.25rem; }
 .schijf-vdevs td.down, .schijf-smart tr.down td { color: var(--bad); }
 .schijf-check { margin-top: 1rem; }
+.schijf-warnings { color: var(--bad); padding-left: 1.25rem; }
+.schijf-write-role { margin: 0.5rem 0; }

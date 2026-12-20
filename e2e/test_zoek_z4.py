@@ -130,6 +130,22 @@ def wacht_op_tekst(server: Server, account: Account, ids: list[str]) -> None:
         time.sleep(0.2)
 
 
+def warm_suggesties(server: Server, account: Account) -> None:
+    """Until a suggestion for the whole word returns the PDF. The names in a suggestion have a
+    time budget of a few ms (suggest.SUGGEST_MS), so the very first query on a cold server on a
+    slow runner can come back without names; the tests check the answer, not the warm-up."""
+    eind = time.monotonic() + WACHT_S
+    while True:
+        namen = server.call(
+            account, "GET", f"{API}/search/suggest", params={"q": "kwartaal"}, expect=200
+        ).json()["names"]
+        if [n["name"] for n in namen] == [PDF]:
+            return
+        if time.monotonic() > eind:
+            raise AssertionError(f"geen suggestie voor {PDF} binnen {WACHT_S:.0f} s: {namen}")
+        time.sleep(0.2)
+
+
 @pytest.fixture(scope="module")
 def z4(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Z4App]:
     """Een eigen server met de index aan (de standaard), een beheerder met in zijn hoofdmap een
@@ -145,6 +161,7 @@ def z4(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Z4App]:
             for n in range(1, NOTITIES + 1)
         ]
         wacht_op_tekst(server, admin, [pdf, *notities])
+        warm_suggesties(server, admin)
         yield Z4App(server, admin, pdf, notities)
     finally:
         server.stop()

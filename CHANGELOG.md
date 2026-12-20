@@ -9,6 +9,16 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Fixed
+- A plugin setting changed under *Admin → Plugins* could briefly fall back to the old value
+  (up to 5 seconds) when a background task read the settings at the same moment.
+- *Webscraper → Quick scrape* with the bookmarklet received nothing since 0.9.0: the page it
+  opens now goes without `Cross-Origin-Opener-Policy`, so the page you scrape can hand it over.
+- A new version that came out right after the first visit was taken without the *New version
+  available* notice.
+- `install.sh`: checks with `grep -q` at the end of a pipe could fail at random under
+  `pipefail`; they now read from a here-string or process substitution.
+
 ## [0.10.0] - 2026-12-19
 
 ### Added

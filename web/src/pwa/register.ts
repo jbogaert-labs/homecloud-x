@@ -13,6 +13,8 @@
 // - Een build met VITE_SW=off schrijft elke worker uit en gooit de caches weg (de noodknop).
 
 const SW_URL = "/sw.js";
+/** Meetpunt: de eerste controle na het openen is gedaan (e2e wacht erop voor een nieuwe build). */
+export const CHECKED_MARK = "pwa:checked";
 const READY_PREFIX = "app:ready:";
 /** Zonder eigen meetpunt van de pagina (alleen "route" van de schil): zo lang na load. */
 const READY_FALLBACK_MS = 5000;
@@ -174,6 +176,10 @@ export function registerServiceWorker(): void {
       .catch(() => undefined);
     return;
   }
+  // Alleen een pagina die al door een worker bediend werd, kan een versie vinden die uitkwam
+  // terwijl ze dicht was. Bij de allereerste installatie is er geen; anders werd een versie die
+  // vlak daarna uitkwam (de eerste controle liep nog) stil genomen, zonder melding (e2e 20/12).
+  const served = navigator.serviceWorker.controller !== null;
   void (async () => {
     await afterLoad();
     await afterPageReady();
@@ -181,7 +187,8 @@ export function registerServiceWorker(): void {
     const reg = await navigator.serviceWorker.register(SW_URL, { scope: "/" });
     // De eerste controle vóór het volgen: wat die vindt, kwam terwijl de pagina dicht was
     await reg.update().catch(() => undefined);
-    fresh = reg.installing ?? reg.waiting;
+    fresh = served ? (reg.installing ?? reg.waiting) : null;
     watch(reg);
+    performance.mark(CHECKED_MARK);
   })().catch(() => undefined); // geen worker: de app werkt gewoon, alleen niet offline
 }

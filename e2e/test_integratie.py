@@ -1354,7 +1354,7 @@ def test_12_pwa_offline_en_een_nieuwe_versie(verhaal: Verhaal) -> None:
     """De service worker bedient de app op localhost; offline herladen (Anna in een eigen
     context) geeft de schil met de balk, en weer online komt de app zelf terug; een nieuwe
     build geeft "Nieuwe versie beschikbaar" en Shift+N laadt hem."""
-    from test_pwa import rebuild
+    from test_pwa import rebuild, wait_checked
 
     v = verhaal
     v.nodig("eerste start")
@@ -1393,6 +1393,7 @@ def test_12_pwa_offline_en_een_nieuwe_versie(verhaal: Verhaal) -> None:
     page.reload()
     expect(page.get_by_role("navigation", name="Hoofdmenu")).to_be_visible()
     page.wait_for_function(CONTROLLED_JS, timeout=30_000)
+    wait_checked(page)
 
     # Een nieuwe build uitrollen terwijl de app open is (de eigen kopie van web/dist)
     rebuild(v.dist, "verhaal")

@@ -106,8 +106,9 @@ INSTELLINGEN = "GET /api/v#/me/photo-settings"
 # gelijk. ANTWOORD zegt wat die routes in deze wandeling antwoorden.
 APPS = "GET /api/v#/account/app-passwords"
 ERBIJ: dict[str, list[str]] = {
-    "eva /account": [BEELD, APPS],
-    "jonas /account": [BEELD, APPS],
+    # /account vraagt GET /photos/beeld niet meer met de analyse uit (e4fdd9f5, online-test 13/12)
+    "eva /account": [APPS],
+    "jonas /account": [APPS],
     f"eva {VIEWER}": [INSTELLINGEN, BEELD],
     "eva /fotos/personen": [INSTELLINGEN],
     "eva /fotos/personen/{persoon}": [INSTELLINGEN],
@@ -288,6 +289,8 @@ APPS_LINK = ['    - link "Apps":', "      - /url: /apps"]
 # Plugins (docs/plugins.md): het laatste tabblad van Beheer, altijd (web/src/Beheer.tsx)
 BEHEER_TABS = '  - navigation "Onderdelen van beheer":'
 PLUGINS_TAB = ['    - link "Plugins":', "      - /url: /beheer/plugins"]
+# Over & updates (13/12, #393): het tabblad vlak voor Plugins
+OVER_TAB = ['    - link "Over & updates":', "      - /url: /beheer/over-updates"]
 
 
 def met_plugins(boom: list[str]) -> list[str]:
@@ -296,7 +299,7 @@ def met_plugins(boom: list[str]) -> list[str]:
     j = boom.index(BEHEER_TABS) + 1
     while j < len(boom) and boom[j].startswith("    "):
         j += 1
-    return boom[:j] + PLUGINS_TAB + boom[j:]
+    return boom[:j] + OVER_TAB + PLUGINS_TAB + boom[j:]
 
 
 MENU_082 = {f"{wie} {pad}" for wie in ("eva", "jonas") for pad in (*PAGINAS, VIEWER)}

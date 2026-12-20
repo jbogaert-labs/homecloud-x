@@ -296,11 +296,11 @@ def test_de_docs_noemen_wat_de_weg_terug_naar_081_kwijtmaakt():
     ze allebei, niet alleen de zoekindex."""
     docs = API_DIR.parent / "docs"
     for path, begin in (
-        (docs / "runbooks" / "cluster.md", "Wat `MET_DATABASE=downgrade` doet"),
+        (docs / "runbooks" / "cluster.md", "What `MET_DATABASE=downgrade` does"),
     ):
         part = _alinea(path, begin)
-        assert "zoekindex" in part, path.name
-        assert "plaatsen van foto's" in part, path.name
+        assert "search index" in part, path.name
+        assert "photo places" in part, path.name
 
 
 @pytest.mark.parametrize("postgres", [True, False], ids=["postgresql", "sqlite"])

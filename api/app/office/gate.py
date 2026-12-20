@@ -50,6 +50,11 @@ CACHE_LIMIT = 10_000
 # De klok van de cache (de tests zetten hem vooruit)
 clock = time.monotonic
 
+# Counts every forget. A check that read the database before a forget (a logout committing
+# while it ran) must not store its yes afterwards: that stale yes would let a reconnecting
+# editor of the revoked login back in for another office_gate_cache_seconds.
+_forgets = 0
+
 
 @dataclass(frozen=True)
 class GateUser:
@@ -138,8 +143,12 @@ async def check(headers: Headers, key: str | None = None) -> GateUser | None:
         hit = _by_cookie.get(slot)
         if hit is not None and hit.until > now:
             return hit.user
+        before = _forgets
         if await allowed(settings, user, key):
-            _remember(_by_cookie, slot, now + min(settings.office_gate_cache_seconds, left), user)
+            if before == _forgets:
+                _remember(
+                    _by_cookie, slot, now + min(settings.office_gate_cache_seconds, left), user
+                )
             return user
     return None
 
@@ -154,14 +163,18 @@ async def still(user: GateUser, key: str) -> bool:
     hit = _by_user.get(slot)
     if hit is not None and hit.until > now:
         return True
+    before = _forgets
     if await allowed(settings, user, key):
-        _remember(_by_user, slot, now + settings.office_gate_cache_seconds, user)
+        if before == _forgets:
+            _remember(_by_user, slot, now + settings.office_gate_cache_seconds, user)
         return True
     return False
 
 
 def forget_user(user_id: uuid.UUID | str) -> None:
     """Alles van deze gebruiker uit de cache (ook als id-tekst, zoals de ronde hem heeft)."""
+    global _forgets
+    _forgets += 1
     try:
         wanted = uuid.UUID(str(user_id))
     except ValueError:
@@ -173,6 +186,8 @@ def forget_user(user_id: uuid.UUID | str) -> None:
 
 def forget_login(family: uuid.UUID) -> None:
     """Alles van deze login (family) uit de cache: uitgelogd of ingetrokken."""
+    global _forgets
+    _forgets += 1
     for cache in (_by_cookie, _by_user):
         for slot in [s for s, entry in cache.items() if entry.user.family == family]:
             cache.pop(slot, None)
@@ -180,6 +195,8 @@ def forget_login(family: uuid.UUID) -> None:
 
 def forget() -> None:
     """De hele cache leeg (tests)."""
+    global _forgets
+    _forgets += 1
     _by_cookie.clear()
     _by_user.clear()
 

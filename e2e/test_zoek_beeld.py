@@ -332,8 +332,16 @@ def is_zoeken(r: Any) -> bool:
     return r.request.method == "GET" and "/api/v1/search?" in r.url and "mode=image" in r.url
 
 
+def is_stand_url(url: str) -> bool:
+    return url.split("?", 1)[0].endswith(f"{API}/photos/beeld")
+
+
 def is_stand(r: Any) -> bool:
-    return r.request.method == "GET" and r.url.split("?", 1)[0].endswith(f"{API}/photos/beeld")
+    return r.request.method == "GET" and is_stand_url(r.url)
+
+
+def is_instellingen_get(r: Any) -> bool:
+    return r.request.method == "GET" and r.url.split("?", 1)[0].endswith(f"{API}/me/photo-settings")
 
 
 def is_instellingen(r: Any) -> bool:
@@ -696,12 +704,16 @@ def test_met_de_analyse_uit_blijft_de_web_zoals_in_0_8_0(
     expect(page.locator(".search-notices")).to_have_count(0)
     assert gevraagd == []
 
-    with page.expect_response(is_stand) as stand:
+    # Account vraagt de stand niet meer als de analyse uit staat (beeld_available false in de
+    # instellingen; online-test 13/12: de 501 stond in de console), e4fdd9f5
+    standen: list[str] = []
+    page.on("request", lambda r: standen.append(r.url) if is_stand_url(r.url) else None)
+    with page.expect_response(is_instellingen_get):
         page.goto("/account")
-    assert stand.value.status == 501
     blok = page.get_by_role("region", name="Foto's", exact=True)
     expect(blok.get_by_label("Zoeken op beeld", exact=True)).to_have_count(1)
     expect(blok.get_by_text(HINT, exact=True)).to_have_count(0)
+    assert standen == []
 
     page.goto(f"/?bestand={id_}")
     viewer = page.get_by_role("dialog", name="IMG_0201.jpg", exact=True)

@@ -157,6 +157,9 @@ def test_echte_documentatie_en_uitleg():
     assert best.bron == "Handleiding" and "delen" in best.titel.lower()
     best = k.search("passkey vingerafdruk", corpus, [])[0][1]
     assert "passkey" in (best.titel + best.tekst).lower()
+    # The manual is also in English: an English question finds the English page
+    best = k.search("share folder public link", corpus, [])[0][1]
+    assert best.bron == "Handleiding" and "shar" in best.titel.lower()
 
 
 def _docker_match(path: str, pattern: str) -> bool:
@@ -178,7 +181,7 @@ def test_de_docs_gaan_mee_in_het_image():
     assert re.search(r"^COPY docs \./docs$", docker, re.M)
     rules = (root / ".dockerignore").read_text().split()
     allowed = [r[1:] for r in rules[rules.index("docs") + 1 :] if r.startswith("!docs/")]
-    wanted = [f"docs/{m}" for m in k.MANUAL]
+    wanted = [f"docs/{m}" for m in k.MANUAL] + [f"docs/{k._nl(m)}" for m in k.MANUAL]
     wanted += ["docs/handleiding/tools.md", "docs/beheer.md", "docs/runbooks/cluster.md"]
     for path in wanted:
         assert (root / path).is_file(), path

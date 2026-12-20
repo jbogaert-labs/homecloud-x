@@ -1,128 +1,123 @@
-# Overdracht (plugin `overdracht`): de Gokapi-vervanger
+# Transfer (plugin `overdracht`): the Gokapi replacement
 
-Vraag van Jonas (7-12): "volgende dat moet worden omgezet is gokapi / een soort WeTransfer: geen
-limiet op filesize, kiezen hoeveel download + log ervan". Zelf gebouwd als plugin (functie,
-ingebouwd, standaard **aan**). Migratie 0048 (tabellen `transfer` en `transfer_log`), taak
+Request from Jonas (7-12): "next to convert is gokapi / a kind of WeTransfer: no limit on file
+size, choose how many downloads + a log of it". Built ourselves as a plugin (feature, built in,
+**on** by default). Migration 0048 (tables `transfer` and `transfer_log`), task
 `app.overdracht:loop`, router `app/routers/overdracht.py`, web `web/src/overdracht/`.
 
-## Wat het doet
+## What it does
 
-- **Versturen** (Bestanden → Overdracht → *Bestanden versturen*): bestanden of een hele map
-  uploaden en een link `/o/<token>` delen. Per link: hoeveel keer downloaden (leeg = onbeperkt),
-  vervaldatum (1 dag tot 90 dagen of nooit), wachtwoord, bestanden naar de prullenbak na afloop,
-  en een melding bij elke download.
-- **Geen grens op de bestandsgrootte**: hervatbaar uploaden (tus, zoals in Bestanden), maar
-  zonder `MAX_UPLOAD_BYTES`. Alleen je quotum en de schijf tellen.
-- **Log**: elke opening, download (telt / hervat), zip, upload en fout wachtwoord, met tijd,
-  IP-adres en user-agent. Wissen kan per overdracht.
-- **Downloadpagina**: per bestand of alles als zip (telt als één download). Een hervatte
-  download (Range verder dan 0) en HEAD tellen niet. Het maximum is atomair: twee tegelijk geven
-  nooit één te veel.
-- **Directe link** per bestand (de hotlink van Gokapi): alleen zonder wachtwoord, telt als
-  download.
-- **Ontvangstlink** (*Ontvangstlink maken*, de File Request van Gokapi): iemand zonder account
-  stuurt bestanden naar jou, met een maximum aantal bestanden en GB, vervaldatum, wachtwoord en
-  bericht. De bestanden komen in Bestanden → Overdrachten → Ontvangen.
-- **Bewerken**: titel, bericht, grenzen, vervaldatum, wachtwoord; de teller op 0 zetten zet een
-  afgelopen overdracht weer open. Bestanden toevoegen kan in de overdracht of gewoon in de map in
-  Bestanden.
-- Een beheerder ziet met *Van iedereen tonen* de overdrachten van alle gebruikers.
+- **Send** (Files → Transfer → *Send files*): upload files or a whole folder and share a link
+  `/o/<token>`. Per link: how many downloads (empty = unlimited), expiry date (1 day to 90 days or
+  never), password, files to the trash afterwards, and a notification on every download.
+- **No limit on file size**: resumable upload (tus, as in Files), but without
+  `MAX_UPLOAD_BYTES`. Only your quota and the disk count.
+- **Log**: every open, download (counts / resumed), zip, upload and wrong password, with time, IP
+  address and user agent. Can be cleared per transfer.
+- **Download page**: per file or everything as zip (counts as one download). A resumed download
+  (Range beyond 0) and HEAD do not count. The maximum is atomic: two at once never give one too
+  many.
+- **Direct link** per file (Gokapi's hotlink): only without password, counts as a download.
+- **Receive link** (*Create receive link*, Gokapi's File Request): someone without an account
+  sends files to you, with a maximum number of files and GB, expiry date, password and message.
+  The files arrive in Files → Overdrachten → Ontvangen.
+- **Edit**: title, message, limits, expiry date, password; resetting the counter to 0 reopens an
+  ended transfer. Adding files is possible in the transfer or simply in the folder in Files.
+- An admin sees the transfers of all users with *Show everyone's*.
 
-## Aanvullingen 13-12 (Gokapi en transfer.sh)
+## Additions 13-12 (Gokapi and transfer.sh)
 
-Vraag van Jonas (13-12): "heeft media ook alles wat transfer.sh / Gokapi heeft, en bedenk extra
-features". Verschillenlijst: `/mnt/project-files/overdracht/verschillen-gokapi-transfersh.md`.
-Migratie 0066 (kolommen in `transfer` en `transfer_log`, tabel `transfer_link`).
+Request from Jonas (13-12): "does media also have everything transfer.sh / Gokapi have, and think
+of extra features". Migration 0066 (columns in `transfer` and `transfer_log`, table
+`transfer_link`).
 
-- **QR-code** van elke link (eigen encoder in de browser, `web/src/overdracht/qrcode.ts`,
-  getest tegen python-qrcode): ook de link van een versleutelde overdracht gaat zo nooit naar de
-  server.
-- **Eind-tot-eind-versleuteling** (`web/src/overdracht/e2e.ts`): AES-256-GCM in de browser, in
-  stukken van 1 MiB (iv = 8 willekeurige bytes per bestand + volgnummer; het laatste stuk is
-  gemerkt, zodat afknippen opvalt). De sleutel staat alleen in het `#k=`-deel van de link en in
-  de browser van de eigenaar (localStorage). Bestanden heten op de server `<willekeur>.e2e`; de
-  echte namen staan versleuteld in `e2e_meta`. Geen zip, geen directe link, geen virusscan of
-  preview (de server ziet alleen versleutelde bytes). Ontsleutelen gebeurt tijdens het
-  downloaden: in Chromium rechtstreeks naar een bestand (showSaveFilePicker), elders in het
-  geheugen.
-- **Uploaden met curl** (zoals transfer.sh): `curl -u <e-mail>:<app-wachtwoord> -T foto.jpg
-  https://<server>/api/v1/overdracht/curl/`, koppen `Max-Downloads`, `Max-Days`, `X-Password`,
-  `X-Title`. Antwoord: de link; `X-Url-Delete` haalt hem weer weg (`curl -X DELETE`), met een
-  sleutel afgeleid van het servergeheim.
-- **Plakken** (Ctrl+V) in het formulier: afbeeldingen, bestanden of tekst (als tekstbestand).
-- **Log**: filteren op soort, wissen ouder dan 2/7/14/30 dagen; kolom via (web, directe link,
-  curl, SFTP, SMB, FTP, NFS) en welke link per ontvanger.
-- **Laatste keuzes onthouden** per browser (aantal downloads, vervaldatum, prullenbak, melding,
-  versleutelen).
+- **QR code** of every link (own encoder in the browser, `web/src/overdracht/qrcode.ts`, tested
+  against python-qrcode): this way the link of an encrypted transfer never goes to the server
+  either.
+- **End-to-end encryption** (`web/src/overdracht/e2e.ts`): AES-256-GCM in the browser, in chunks
+  of 1 MiB (iv = 8 random bytes per file + sequence number; the last chunk is marked, so
+  truncation is noticed). The key is only in the `#k=` part of the link and in the owner's browser
+  (localStorage). Files are named `<random>.e2e` on the server; the real names are encrypted in
+  `e2e_meta`. No zip, no direct link, no virus scan or preview (the server only sees encrypted
+  bytes). Decryption happens while downloading: in Chromium straight to a file
+  (showSaveFilePicker), elsewhere in memory.
+- **Upload with curl** (like transfer.sh): `curl -u <e-mail>:<app password> -T photo.jpg
+  https://<server>/api/v1/overdracht/curl/`, headers `Max-Downloads`, `Max-Days`, `X-Password`,
+  `X-Title`. Answer: the link; `X-Url-Delete` removes it again (`curl -X DELETE`), with a key
+  derived from the server secret.
+- **Paste** (Ctrl+V) in the form: images, files or text (as a text file).
+- **Log**: filter by kind, clear older than 2/7/14/30 days; column via (web, direct link, curl,
+  SFTP, SMB, FTP, NFS) and which link per recipient.
+- **Remember the last choices** per browser (number of downloads, expiry date, trash,
+  notification, encrypt).
 
-Extra's (niet in Gokapi):
+Extras (not in Gokapi):
 
-- **Link per ontvanger** (`transfer_link`): elk een naam en een eigen maximum; het maximum van de
-  overdracht telt ook. Beide tellers gaan in dezelfde transactie omhoog.
-- **Alleen vanaf deze IP-adressen of netwerken** (`allowed_ips`, CIDR, één per regel).
-- **Beschikbaar vanaf** (`available_from`): tot dan geeft de link "nog niet beschikbaar" (stand
-  "Wacht").
-- **Bandbreedtegrens** per download (`rate_kbps`), ook voor de zip; Range blijft werken.
-- **Meldingen**: een dag vóór het verlopen (alleen voor links die langer dan twee dagen lopen) en
-  als een overdracht afloopt, naast de bestaande melding bij elke download of upload.
+- **Link per recipient** (`transfer_link`): each with a name and its own maximum; the transfer's
+  maximum counts too. Both counters go up in the same transaction.
+- **Only from these IP addresses or networks** (`allowed_ips`, CIDR, one per line).
+- **Available from** (`available_from`): until then the link says "not available yet" (state
+  "Waiting").
+- **Bandwidth limit** per download (`rate_kbps`), also for the zip; Range keeps working.
+- **Notifications**: a day before expiry (only for links running longer than two days) and when a
+  transfer ends, next to the existing notification on every download or upload.
 
-### Via de NAS-protocollen (SFTP, SMB, FTP, NFS)
+### Via the NAS protocols (SFTP, SMB, FTP, NFS)
 
-*Ook via SFTP, SMB, FTP en NFS* in een overdracht maakt een eigen login `o-xxxxxx` met een
-wachtwoord van 20 tekens (één keer getoond; argon2 in `nas_secret`, NT-hash voor SMB in
-`nas_nt`). Die login ziet alleen de map van de overdracht, als wortel en alleen lezen
-(`app/overdracht_nas.py`: `TransferVfs` voor SFTP/FTP, `TransferIdVfs` voor SMB/NFS).
+*Also via SFTP, SMB, FTP and NFS* in a transfer creates an own login `o-xxxxxx` with a password
+of 20 characters (shown once; argon2 in `nas_secret`, NT hash for SMB in `nas_nt`). That login
+only sees the transfer's folder, as root and read only (`app/overdracht_nas.py`: `TransferVfs`
+for SFTP/FTP, `TransferIdVfs` for SMB/NFS).
 
-- Elke keer dat de inhoud van een bestand geopend wordt, telt dat als download (zelfde atomaire
-  UPDATE als op het web, log met via SFTP/SMB/FTP/NFS en melding). Opnieuw lezen van hetzelfde
-  bestand vanaf hetzelfde IP binnen 10 minuten telt niet opnieuw (clients lezen in stukken).
-- Vervaldatum, *beschikbaar vanaf*, IP-adressen en het maximum gelden ook. Na het laatste
-  toegelaten bestand mag een lopende sessie dat bestand nog afmaken, nieuwe niet.
-- SMB: `\\<host>\overdracht` (elke share-naam geeft dezelfde map) met de login. NFS kent geen
-  wachtwoord: `mount <host>:/o-xxxxxx` werkt alleen als de overdracht IP-adressen heeft, en
-  alleen vanaf die adressen.
-- Niet voor ontvangstlinks en niet voor versleutelde overdrachten (422). *Nieuw wachtwoord*
-  maakt een nieuwe login; *Uitzetten* wist ze.
-- Alleen in het LAN: de NAS-poorten staan niet open naar buiten (docs/nas-protocollen.md).
+- Every time the content of a file is opened counts as a download (the same atomic UPDATE as on
+  the web, log with via SFTP/SMB/FTP/NFS and notification). Reading the same file again from the
+  same IP within 10 minutes does not count again (clients read in chunks).
+- Expiry date, *available from*, IP addresses and the maximum apply too. After the last allowed
+  file a running session may still finish that file, not new ones.
+- SMB: `\\<host>\overdracht` (any share name gives the same folder) with the login. NFS has no
+  password: `mount <host>:/o-xxxxxx` only works when the transfer has IP addresses, and only from
+  those addresses.
+- Not for receive links and not for encrypted transfers (422). *New password* creates a new
+  login; *Turn off* erases it.
+- LAN only: the NAS ports are not open to the outside (docs/nas-protocollen.md).
 
-## Hoe het gebouwd is
+## How it is built
 
-De bestanden zijn gewone bestanden in Bestanden (`Overdrachten/<titel> (datum)`), zodat
-ontdubbeling, quotum, virusscan, previews en de prullenbak vanzelf meekomen. Een ontvangstlink
-uploadt via een gewone uploadlink (tabel `share`, label "Overdracht: …") die alleen de plugin
-kent: het token daarvan gaat nooit naar buiten, de pagina gebruikt het token van de overdracht.
-De sleutel van de publieke pagina is dezelfde soort als die van `/s/<token>` (12 uur, vervalt
-met het wachtwoord), maar hoort bij de overdracht.
+The files are ordinary files in Files (`Overdrachten/<title> (date)`), so deduplication, quota,
+virus scan, previews and the trash come along by themselves. A receive link uploads via an
+ordinary upload link (table `share`, label "Overdracht: …") that only the plugin knows: its token
+never goes outside, the page uses the transfer's token. The key of the public page is the same
+kind as that of `/s/<token>` (12 hours, expires with the password), but belongs to the transfer.
 
-Elke minuut zet de taak verlopen of opgebruikte overdrachten dicht; met *bestanden naar de
-prullenbak* gaat de map naar de prullenbak (tot die geleegd wordt). Het log blijft tot je de
-overdracht verwijdert. Logregels van de toegang maskeren `/o/<token>` en de directe link.
+Every minute the task closes expired or used-up transfers; with *files to the trash* the folder
+goes to the trash (until it is emptied). The log stays until you delete the transfer. Access log
+lines mask `/o/<token>` and the direct link.
 
-## Gokapi tegenover Overdracht
+## Gokapi versus Transfer
 
-| Gokapi | Hier |
+| Gokapi | Here |
 |---|---|
-| Aantal downloads, dagen, onbeperkt | ja (vervaldatum vrij te kiezen) |
-| Wachtwoord | ja (argon2, met slot tegen raden) |
-| Hotlink | directe link per bestand |
-| Delen: kopiëren, mail, QR, deelmenu | kopiëren, mailen, QR, deelmenu van de gsm |
-| Map of meerdere bestanden, slepen | ja (submappen blijven) |
-| Ontdubbeling | ja (blobs) |
-| Bewerken, vervangen, verwijderen | ja; vervangen = in de map in Bestanden |
-| Downloaden zonder te tellen | de eigenaar opent de map in Bestanden |
-| File Requests (titel, max bestanden/grootte, vervaldatum, notitie) | ontvangstlinks |
-| Log (download, upload, ...) | per overdracht, met IP en user-agent |
-| Gebruikers, rollen, API-sleutels, OIDC | die van het platform (app-wachtwoorden, SSO) |
-| QR-code | ja (in de browser) |
-| Eind-tot-eind-versleuteling | ja (13-12) |
-| Plakken uit het klembord | ja (13-12) |
-| Log opruimen ouder dan x dagen | ja (13-12) |
-| Downloadlimiet via SFTP/SMB/FTP/NFS | ja (13-12, eigen login per overdracht) |
-| S3 | bewust niet: de bestanden zijn gewone bestanden van het platform (SeaweedFS met kopieën, quotum, virusscan); SeaweedFS spreekt zelf S3 |
+| Number of downloads, days, unlimited | yes (expiry date freely chosen) |
+| Password | yes (argon2, with lockout against guessing) |
+| Hotlink | direct link per file |
+| Sharing: copy, mail, QR, share menu | copy, mail, QR, the phone's share menu |
+| Folder or several files, drag | yes (subfolders stay) |
+| Deduplication | yes (blobs) |
+| Edit, replace, delete | yes; replace = in the folder in Files |
+| Download without counting | the owner opens the folder in Files |
+| File Requests (title, max files/size, expiry date, note) | receive links |
+| Log (download, upload, ...) | per transfer, with IP and user agent |
+| Users, roles, API keys, OIDC | the platform's (app passwords, SSO) |
+| QR code | yes (in the browser) |
+| End-to-end encryption | yes (13-12) |
+| Paste from the clipboard | yes (13-12) |
+| Clean up log older than x days | yes (13-12) |
+| Download limit via SFTP/SMB/FTP/NFS | yes (13-12, own login per transfer) |
+| S3 | deliberately not: the files are ordinary platform files (SeaweedFS with copies, quota, virus scan); SeaweedFS speaks S3 itself |
 
-transfer.sh: uploaden met curl, Max-Downloads, Max-Days en de verwijder-URL zitten erin (13-12).
+transfer.sh: upload with curl, Max-Downloads, Max-Days and the delete URL are in (13-12).
 
-## Uit
+## Off
 
-Plugin uit = geen routes (`/api/v1/overdracht…` 404), geen taak, geen tab; links geven 404. De
-bestanden blijven in Bestanden en de tabellen blijven staan; aanzetten brengt alles terug.
+Plugin off = no routes (`/api/v1/overdracht…` 404), no task, no tab; links give 404. The files
+stay in Files and the tables stay; turning it on brings everything back.

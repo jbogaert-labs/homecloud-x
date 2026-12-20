@@ -18,4 +18,5 @@ docs
 !docs/handleiding/*.md
 !docs/runbooks/*.md
 !docs/media/afspelen.md
+!docs/media/afspelen.nl.md
 infra

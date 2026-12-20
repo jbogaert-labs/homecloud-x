@@ -334,22 +334,105 @@ async def test_nas_map(client, admin, settings, tmp_path, monkeypatch):
     assert blob.is_symlink() and blob.resolve() == target.resolve()
 
 
+def tree(base):
+    """Every path below base with its kind, size, mtime and content: to prove nothing changed."""
+    out = {}
+    for dirpath, dirs, files in os.walk(base):
+        for name in dirs + files:
+            path = os.path.join(dirpath, name)
+            st = os.lstat(path)
+            data = open(path, "rb").read() if name in files else None  # noqa: SIM115
+            out[os.path.relpath(path, base)] = (st.st_mode, st.st_size, st.st_mtime_ns, data)
+    return out
+
+
+async def test_nas_map_alleen_lezen(client, admin, settings, tmp_path, monkeypatch):
+    """Disk management D9 (0072): a read-only NAS map only brings files in and never writes to
+    the folder, which can then be a read-only bind mount (the former TrueNAS pool)."""
+    from app.models import NasMap
+
+    monkeypatch.setattr(nassync, "MIN_AGE_S", 0)
+    eva, films, film, uid, lib_id, nas = await setup_map(client, admin, settings, tmp_path)
+    blobs = BlobStore(settings.blob_dir)
+    base = nas / "media" / "films"
+    async with maker(settings)() as session:
+        (await session.get(NasMap, lib_id)).read_only = True
+        await session.commit()
+
+    # No folder: held, and nothing is made
+    with pytest.raises(nassync.Held):
+        await map_sync(settings, nas, lib_id)
+    assert not base.exists()
+
+    (base / "Sub").mkdir(parents=True)
+    (base / "a.mkv").write_bytes(b"nas-a")
+    (base / "Sub" / "b.mkv").write_bytes(b"nas-b")
+    (base / "film.mkv").write_bytes(b"other")  # also in the library, with other content
+    before = tree(base)
+    stats = await map_sync(settings, nas, lib_id)
+    assert stats["naar_platform"] == 2 and stats["alleen_lezen_anders"] == 1, stats
+    assert tree(base) == before
+    async with maker(settings)() as session:
+        a = await session.scalar(select(Node).where(Node.name == "a.mkv"))
+        mine = await session.get(Node, uuid.UUID(film["id"]))
+    assert blobs.path(a.blob_id).is_symlink()
+    assert (await client.get(f"/api/v1/files/{a.id}/content", headers=eva)).content == b"nas-a"
+    # The platform keeps its own film.mkv, as a normal blob
+    assert not blobs.path(mine.blob_id).is_symlink()
+    assert (await client.get(f"/api/v1/files/{film['id']}/content", headers=eva)).content == (
+        b"film-a"
+    )
+
+    # Thrown away in the platform: stays on the NAS, and does not come back
+    assert (await client.delete(f"/api/v1/files/{a.id}", headers=eva)).status_code == 204
+    # New in the platform: stays in the platform only
+    await put(client, eva, films, "eigen.mkv", b"eigen")
+    for _ in range(2):
+        await map_sync(settings, nas, lib_id)
+        assert tree(base) == before
+        async with maker(settings)() as session:
+            live = await session.scalars(
+                select(Node.name).where(Node.name == "a.mkv", Node.deleted_at.is_(None))
+            )
+            assert list(live) == []
+
+    # Gone on the NAS: to the trash of the platform
+    (base / "Sub" / "b.mkv").unlink()
+    before = tree(base)
+    stats = await map_sync(settings, nas, lib_id)
+    assert stats["prullenbak"] == 1, stats
+    assert tree(base) == before
+    async with maker(settings)() as session:
+        b = await session.scalar(select(Node).where(Node.name == "b.mkv"))
+    assert b.deleted_at is not None
+
+
 async def test_nas_map_beheer(client, admin, settings, tmp_path, monkeypatch):
     headers, _ = admin
     monkeypatch.setattr(settings, "nas_dir", tmp_path)
     eva, films, film, uid, lib_id, nas = await setup_map(client, admin, settings, tmp_path)
     r = (await client.get("/api/v1/admin/nas", headers=headers)).json()
     [m] = r["maps"]
-    assert (m["name"], m["folder"], m["enabled"]) == ("Films", "media/films", True)
+    assert (m["name"], m["folder"], m["enabled"], m["read_only"]) == (
+        "Films",
+        "media/films",
+        True,
+        False,
+    )
     url = f"/api/v1/admin/nas/maps/{lib_id}"
     # In de map van een gebruiker, of erboven: nee
     r = await client.put(url, json={"enabled": True, "folder": "eva/films"}, headers=headers)
     assert r.status_code == 409 and r.json()["detail"]["code"] == "nas_folder_taken"
     r = await client.put(url, json={"enabled": True, "folder": "../x"}, headers=headers)
     assert r.status_code == 422
-    # Een andere map zolang er nog niets gesynct is: mag
-    r = await client.put(url, json={"enabled": True, "folder": "films"}, headers=headers)
+    # Een andere map zolang er nog niets gesynct is: mag (ook alleen lezen, 0072)
+    r = await client.put(
+        url, json={"enabled": True, "folder": "films", "read_only": True}, headers=headers
+    )
     assert r.status_code == 200 and r.json()["maps"][0]["folder"] == "films"
+    assert r.json()["maps"][0]["read_only"] is True
+    r = await client.put(url, json={"enabled": True, "folder": "films"}, headers=headers)
+    assert r.json()["maps"][0]["read_only"] is False
     # Een gebruiker in de map van een bibliotheek: nee
     r = await client.put(
         f"/api/v1/admin/nas/users/{uid}", json={"enabled": True, "folder": "films"}, headers=headers
@@ -362,3 +445,21 @@ async def test_nas_map_beheer(client, admin, settings, tmp_path, monkeypatch):
     r = await client.put(url, json={"enabled": False, "folder": "films"}, headers=headers)
     assert r.status_code == 200 and r.json()["maps"][0]["files"] == 1
     assert (await client.post(f"{url}/confirm", headers=headers)).status_code == 204
+
+
+async def test_migratie_0072_gelijk_aan_het_model(settings):
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+
+    from app.db import get_engine
+    from app.models import Base
+
+    def diff(connection):
+        context = MigrationContext.configure(
+            connection, opts={"compare_type": True, "compare_server_default": False}
+        )
+        return compare_metadata(context, Base.metadata)
+
+    async with get_engine(settings).connect() as conn:
+        changes = await conn.run_sync(diff)
+    assert [c for c in changes if "nas_map" in repr(c)] == []

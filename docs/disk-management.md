@@ -29,7 +29,7 @@ a fixed list of ZFS actions (no free shell), each with a dry run.
 | B3 | Add or grow a mount point on a container | yes, Proxmox API |
 | B4 | Create a ZFS pool from empty disks | yes, Proxmox API |
 | C5–C8 | Scrubs and snapshots, extending pools and replacing disks, log/cache/ARC, datasets | yes, ClusterForge agent |
-| D9 | Plain or blob storage per library (blob default: an extra SeaweedFS volume on every node) | yes |
+| D9 | Plain or blob storage per library: a read-only NAS map reads a ZFS dataset in place (blob stays the default) | migration 0072 |
 | D10 | Moving data off an existing TrueNAS pool: import the pool, bind a dataset read-only into the container, use the import | yes, ClusterForge agent |
 
 Every write is off until an admin turns it on, shows a dry run with the exact command first, and
@@ -165,6 +165,32 @@ check warns when the last scrub is older than 35 days, and *Start scrub* runs on
 **No RAM write cache**, on purpose: it loses data on a power cut. Reads are cached by the ARC
 (memory) and optionally by an L2ARC (cache device); synchronous writes can use a SLOG (log
 device). The app itself uses tmpfs for transcodes.
+
+## Phase D9: plain storage per library (read in place)
+
+A library is in the blob storage by default (SeaweedFS in the cluster, with 1 to 3 copies per
+library). It can instead **read a folder in place**: its files stay plain files in a ZFS dataset,
+and the platform only indexes them. This is the NAS map of the NAS sync (`app/nassync.py`,
+Admin → Storage) with the new option **Read-only** (`nas_map.read_only`, migration 0072):
+
+- New, changed and removed files in the folder come into the library (the blob is a symlink to
+  the file, so the content is stored once).
+- Nothing is ever written, renamed or removed in the folder, so it can be a read-only bind
+  mount. What you add in the platform stays in the blob storage; what you throw away in the
+  platform stays in the folder and does not come back until it changes there; when both sides
+  changed a file, the platform keeps its version.
+- A folder that is not there holds the round ("is the dataset bound into the container?").
+
+Steps:
+
+1. Set `NAS_DIR` in `/opt/platform/.env` (for example `/mnt/nas`); the app sees it as `/nas`.
+2. In *Show ZFS*, **Bind into a container** the dataset, read-only, at `<NAS_DIR>/<folder>` (for
+   example `/mnt/nas/films`). Restart the platform once so the app container sees the new mount.
+3. In Admin → Storage → NAS maps, turn the library on with folder `<folder>` and **Read-only**.
+
+Protection comes from ZFS (the RAID layout of the pool, scrubs and snapshots), not from SeaweedFS
+copies. In the cluster the dataset lives on one node: the platform on the other nodes cannot read
+those files unless the folder is also mounted there.
 
 ## Phase D10: moving off TrueNAS
 

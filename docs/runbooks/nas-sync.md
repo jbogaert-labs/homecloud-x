@@ -48,6 +48,14 @@ de bibliotheek in de gewone opslag. Migratie 0040.
 - De app (en elke node met de app) moet de share zien op `/nas`, anders kan ze die bestanden niet
   openen. De mediaworker krijgt de bestanden van de app en heeft zelf geen mount nodig.
 
+**Alleen lezen** (migratie 0072, schijfbeheer D9, zie `docs/disk-management.md`): het vinkje
+*Alleen lezen* leest de map ter plaatse en schrijft er nooit iets in, zodat ze een alleen-lezen
+bind mount kan zijn (bv. een dataset van de vroegere TrueNAS-pool). Wat in de map nieuw,
+gewijzigd of weg is, komt in de bibliotheek; wat je in het platform toevoegt, blijft in de gewone
+opslag; wat je in het platform weggooit, blijft in de map staan en komt niet terug zolang het daar
+niet verandert; bij een conflict houdt het platform zijn versie. Er komt geen `.verwijderd/`, en
+een map die er niet is, houdt de ronde tegen in plaats van ze aan te maken.
+
 ## Veiligheidsstop
 
 De sync doet niets en meldt op /beheer "Staat stil" als:

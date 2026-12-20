@@ -1,5 +1,7 @@
 // Pure helpers for Admin → Disk management (plugin schijfbeheer), without React (tested in
-// schijfbeheer.test.ts): health → badge class, the container mount points, the setup commands.
+// schijfbeheer.test.ts): health → badge class, problem texts, the vdev tree, the setup commands.
+
+import { type MessageKey, t } from "../i18n";
 
 export type Tone = "ok" | "degraded" | "down";
 
@@ -41,3 +43,24 @@ export const SETUP_COMMANDS = [
   "pveum acl modify / -user media@pve -role MediaDiskAudit",
   "pveum user token add media@pve schijfbeheer --privsep 0",
 ].join("\n");
+
+const PROBLEMS = ["disk_failed", "disk_worn", "pool_state", "pool_full", "scrub_old", "node_offline"];
+
+/** The sentence for an open problem of the hourly check, as in the notification. */
+export function problemText(p: { problem: string; node: string; item: string; value: string }): string {
+  const vars = { node: p.node, item: p.item, value: p.value };
+  return PROBLEMS.includes(p.problem) ? t(`notify.diskHealth.${p.problem}` as MessageKey, vars) : p.problem;
+}
+
+interface Tree {
+  name: string;
+  children: Tree[];
+}
+
+/** A vdev tree as rows with their depth (the pool itself, then mirror-0, then its disks). */
+export function flatten<T extends Tree>(nodes: T[], depth = 0, prefix = ""): { v: T; depth: number; path: string }[] {
+  return nodes.flatMap((v, i) => {
+    const path = `${prefix}${i}:${v.name}/`;
+    return [{ v, depth, path }, ...flatten(v.children as T[], depth + 1, path)];
+  });
+}

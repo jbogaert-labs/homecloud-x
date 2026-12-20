@@ -11,6 +11,8 @@ this reads:
 - GET /nodes/{node}/disks/zfs           ZFS pools: size, allocated, free, fragmentation, health
 - GET /nodes/{node}/storage             Proxmox storages (where a new mount point can live)
 - GET /nodes/{node}/lxc (+ /{id}/config) the containers and their root disk and mount points
+- GET /nodes/{node}/disks/zfs/{pool}    one pool: state, vdev tree with error counters, last scrub
+- GET /nodes/{node}/disks/smart?disk=   SMART attributes (ATA) or the smartctl text (NVMe)
 
 Certificates. Proxmox uses its own CA by default, so a normal check fails. With a fingerprint
 (SHA-256 of the node certificate, as shown under Node → System → Certificates) this client first
@@ -32,6 +34,7 @@ import re
 import ssl
 import time
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -48,6 +51,9 @@ TOKEN_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}@[A-Za-z0-9._-]{1,64}![A-Za-z][A-Za
 NODE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]{0,62}$")
 _URL = re.compile(r"^https://[A-Za-z0-9.\-\[\]:]{1,253}$")
 _FORBIDDEN = re.compile(r"Permission check failed \(([^,()]{1,200}), ([^()]{1,100})\)")
+POOL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,254}$")
+DEVICE = re.compile(r"^/dev/[A-Za-z0-9][A-Za-z0-9/_.:-]{0,200}$")
+_SCRUB_ON = re.compile(r"\bon (\w{3} \w{3} +\d{1,2} \d\d:\d\d:\d\d \d{4})")
 _SIZE = re.compile(r"^(\d+(?:\.\d+)?)([KMGT]?)$")
 _UNITS = {"": 1, "K": 1024, "M": 1024**2, "G": 1024**3, "T": 1024**4}
 
@@ -417,6 +423,95 @@ def container(vmid: int, summary: dict[str, Any], config: dict[str, Any]) -> dic
         "unprivileged": bool(_int(config.get("unprivileged"))),
         "mounts": mounts,
     }
+
+
+def last_scrub(scan: str) -> datetime | None:
+    """When the last scrub ended, from the `scan` line of zpool status ("scrub repaired 0B in
+    05:12:33 with 0 errors on Sun Dec 14 05:36:34 2026"). The host's local time, read as UTC: a
+    few hours off does not matter for "days ago"."""
+    if "scrub" not in scan:
+        return None
+    m = _SCRUB_ON.search(scan)
+    if not m:
+        return None
+    try:
+        return datetime.strptime(re.sub(r" +", " ", m.group(1)), "%a %b %d %H:%M:%S %Y").replace(
+            tzinfo=UTC
+        )
+    except ValueError:
+        return None
+
+
+def vdev(v: dict[str, Any], depth: int = 0) -> dict[str, Any]:
+    children = v.get("children") if depth < 6 else None
+    return {
+        "name": _str(v.get("name"), 200),
+        "state": _str(v.get("state"), 20),
+        "read": _int(v.get("read")) or 0,
+        "write": _int(v.get("write")) or 0,
+        "cksum": _int(v.get("cksum")) or 0,
+        "msg": _str(v.get("msg"), 300),
+        "children": [vdev(c, depth + 1) for c in children if isinstance(c, dict)]
+        if isinstance(children, list)
+        else [],
+    }
+
+
+def pool_detail(d: dict[str, Any]) -> dict[str, Any]:
+    scan = _str(d.get("scan"), 500)
+    scrubbed = last_scrub(scan)
+    return {
+        "name": _str(d.get("name"), 120),
+        "state": _str(d.get("state"), 20) or "UNKNOWN",
+        "status": _str(d.get("status"), 1000),
+        "action": _str(d.get("action"), 1000),
+        "scan": scan,
+        "scrubbing": "in progress" in scan,
+        "last_scrub": scrubbed.isoformat() if scrubbed else None,
+        "errors": _str(d.get("errors"), 500),
+        "children": [vdev(c) for c in d.get("children") or [] if isinstance(c, dict)],
+    }
+
+
+def smart(d: dict[str, Any]) -> dict[str, Any]:
+    attrs = []
+    for a in d.get("attributes") or []:
+        if not isinstance(a, dict):
+            continue
+        attrs.append(
+            {
+                "id": _int(a.get("id")),
+                "name": _str(a.get("name"), 80),
+                "value": _str(a.get("value"), 20),
+                "worst": _str(a.get("worst"), 20),
+                "threshold": _str(a.get("threshold"), 20),
+                "raw": _str(a.get("raw"), 80),
+                "fail": _str(a.get("fail"), 20),
+            }
+        )
+    return {
+        "health": _str(d.get("health"), 40) or "UNKNOWN",
+        "type": _str(d.get("type"), 20),
+        "attributes": attrs[:100],
+        "text": _str(d.get("text"), 20_000),
+    }
+
+
+def _valid(node: str, pattern: re.Pattern[str], value: str) -> None:
+    if not NODE.fullmatch(node) or not pattern.fullmatch(value) or ".." in value:
+        raise PveError("schijfbeheer_not_found", "Onbekende node, pool of schijf", 404)
+
+
+async def read_pool(t: Target, node: str, name: str) -> dict[str, Any]:
+    _valid(node, POOL, name)
+    async with Session(check(t)) as s:
+        return pool_detail(await s.get(f"/nodes/{node}/disks/zfs/{name}"))
+
+
+async def read_smart(t: Target, node: str, disk_path: str) -> dict[str, Any]:
+    _valid(node, DEVICE, disk_path)
+    async with Session(check(t)) as s:
+        return smart(await s.get(f"/nodes/{node}/disks/smart", disk=disk_path))
 
 
 # --- the overview ---------------------------------------------------------------------------

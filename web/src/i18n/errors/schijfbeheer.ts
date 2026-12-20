@@ -21,4 +21,5 @@ export default {
   schijfbeheer_forbidden_any: { en: "The token may not do this: give it the role from the guide" },
   schijfbeheer_status: { en: "Proxmox returned error {status_code}" },
   schijfbeheer_bad_response: { en: "Proxmox gave an unexpected answer" },
+  schijfbeheer_not_found: { en: "Unknown node, pool or disk" },
 } satisfies Record<string, { en: string }>;

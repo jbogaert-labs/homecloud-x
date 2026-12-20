@@ -121,7 +121,7 @@ const SearchTab = lazyWithAreas(() => import("./admin/SearchTab"), SEARCH_TAB_AR
 const PluginsTab = lazy(() => import("./admin/PluginsTab"));
 const CrashreporterTab = lazyWithAreas(() => import("./crashreporter/CrashreporterTab"), ["crashreporter"]);
 const UpdatesTab = lazyWithAreas(() => import("./updates/UpdatesTab"), ["updates"]);
-const SchijfbeheerTab = lazyWithAreas(() => import("./schijfbeheer/SchijfbeheerTab"), ["schijfbeheer"]);
+const SchijfbeheerTab = lazyWithAreas(() => import("./schijfbeheer/SchijfbeheerTab"), ["schijfbeheer", "notify"]);
 const AdminInsights = lazyWithAreas<RouteProps>(
   () => import("./insights/InsightsPage").then((m) => ({ default: m.AdminInsights })),
   ["insights"],

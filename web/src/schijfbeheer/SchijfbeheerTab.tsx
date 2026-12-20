@@ -3,15 +3,67 @@
 // storages and the mount points of every container. Own chunk: with the plugin off the browser
 // loads none of this.
 
-import { type JSX, useCallback, useEffect, useState } from "react";
+import { Fragment, type JSX, useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { errorText, fmt, type MessageKey, t } from "../i18n";
 import { Button } from "../ui/Button";
 import { toast } from "../ui/toast";
-import { diskTone, lifeTone, poolTone, SETUP_COMMANDS, type Tone, usedShare } from "./format";
+import { diskTone, flatten, lifeTone, poolTone, problemText, SETUP_COMMANDS, type Tone, usedShare } from "./format";
 import "./schijfbeheer.css";
 
 const API = "/api/v1/schijfbeheer";
+
+export interface Problem {
+  key: string;
+  problem: string;
+  node: string;
+  item: string;
+  value: string;
+}
+
+export interface Monitor {
+  checked_at: string | null;
+  error: string | null;
+  error_code: string | null;
+  problems: Problem[];
+}
+
+export interface Vdev {
+  name: string;
+  state: string;
+  read: number;
+  write: number;
+  cksum: number;
+  msg: string;
+  children: Vdev[];
+}
+
+export interface PoolDetail {
+  name: string;
+  state: string;
+  status: string;
+  action: string;
+  scan: string;
+  scrubbing: boolean;
+  last_scrub: string | null;
+  errors: string;
+  children: Vdev[];
+}
+
+export interface Smart {
+  health: string;
+  type: string;
+  attributes: {
+    id: number | null;
+    name: string;
+    value: string;
+    worst: string;
+    threshold: string;
+    raw: string;
+    fail: string;
+  }[];
+  text: string;
+}
 
 export interface Status {
   configured: boolean;
@@ -20,6 +72,8 @@ export interface Status {
   has_secret: boolean;
   fingerprint: string;
   writes: boolean;
+  /** An older server does not send it */
+  monitor?: Monitor;
 }
 
 export interface Disk {
@@ -122,7 +176,49 @@ function PartProblem({ part, error }: { part: Part; error?: PartError }): JSX.El
   );
 }
 
-function Disks({ disks }: { disks: Disk[] }): JSX.Element {
+function SmartView({ node, disk }: { node: string; disk: string }): JSX.Element {
+  const [data, setData] = useState<Smart | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => {
+    api
+      .request<Smart>("GET", `${API}/nodes/${encodeURIComponent(node)}/smart?disk=${encodeURIComponent(disk)}`)
+      .then(setData, setError);
+  }, [node, disk]);
+  if (error !== null) return <p role="alert">{errorText(error)}</p>;
+  if (!data) return <p>{t("common.loading")}</p>;
+  if (!data.attributes.length) return <pre className="schijf-commands">{data.text || data.health}</pre>;
+  return (
+    <table className="schijf-smart" data-schijf="smart">
+      <thead>
+        <tr>
+          <th>{t("schijfbeheer.smartAttr.id")}</th>
+          <th>{t("schijfbeheer.smartAttr.name")}</th>
+          <th>{t("schijfbeheer.smartAttr.value")}</th>
+          <th>{t("schijfbeheer.smartAttr.worst")}</th>
+          <th>{t("schijfbeheer.smartAttr.threshold")}</th>
+          <th>{t("schijfbeheer.smartAttr.raw")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {data.attributes.map((a) => (
+          <tr key={`${a.id}-${a.name}`} className={a.fail && a.fail !== "-" ? "down" : undefined}>
+            <td>{a.id ?? ""}</td>
+            <td>{a.name}</td>
+            <td>{a.value}</td>
+            <td>{a.worst}</td>
+            <td>{a.threshold}</td>
+            <td>
+              <code>{a.raw}</code>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Disks({ node, disks }: { node: string; disks: Disk[] }): JSX.Element {
+  const [open, setOpen] = useState<string | null>(null);
   if (!disks.length) return <p className="muted">{t("schijfbeheer.none")}</p>;
   return (
     <div className="table-wrap">
@@ -137,6 +233,7 @@ function Disks({ disks }: { disks: Disk[] }): JSX.Element {
             <th>{t("schijfbeheer.disks.health")}</th>
             <th>{t("schijfbeheer.disks.life")}</th>
             <th>{t("schijfbeheer.disks.used")}</th>
+            <th />
           </tr>
         </thead>
         <tbody>
@@ -144,22 +241,39 @@ function Disks({ disks }: { disks: Disk[] }): JSX.Element {
             const life = lifeTone(d.life_left);
             const type = ["hdd", "ssd", "nvme", "usb"].includes(d.type) ? d.type : "unknown";
             return (
-              <tr key={d.devpath} data-disk={d.devpath}>
-                <td>
-                  <code>{d.devpath}</code>
-                </td>
-                <td>{d.model || "–"}</td>
-                <td>
-                  <code>{d.serial || "–"}</code>
-                </td>
-                <td>{bytes(d.size)}</td>
-                <td>{t(`schijfbeheer.types.${type}` as MessageKey)}</td>
-                <td>
-                  <Badge tone={diskTone(d.health)}>{d.health}</Badge>
-                </td>
-                <td>{life === null ? "–" : <Badge tone={life}>{fmt.percent((d.life_left ?? 0) / 100)}</Badge>}</td>
-                <td>{d.free ? <span className="badge ok">{t("schijfbeheer.disks.free")}</span> : d.used}</td>
-              </tr>
+              <Fragment key={d.devpath}>
+                <tr data-disk={d.devpath}>
+                  <td>
+                    <code>{d.devpath}</code>
+                  </td>
+                  <td>{d.model || "–"}</td>
+                  <td>
+                    <code>{d.serial || "–"}</code>
+                  </td>
+                  <td>{bytes(d.size)}</td>
+                  <td>{t(`schijfbeheer.types.${type}` as MessageKey)}</td>
+                  <td>
+                    <Badge tone={diskTone(d.health)}>{d.health}</Badge>
+                  </td>
+                  <td>{life === null ? "–" : <Badge tone={life}>{fmt.percent((d.life_left ?? 0) / 100)}</Badge>}</td>
+                  <td>{d.free ? <span className="badge ok">{t("schijfbeheer.disks.free")}</span> : d.used}</td>
+                  <td className="actions">
+                    <Button
+                      aria-expanded={open === d.devpath}
+                      onClick={() => setOpen(open === d.devpath ? null : d.devpath)}
+                    >
+                      {open === d.devpath ? t("schijfbeheer.hide") : t("schijfbeheer.smart")}
+                    </Button>
+                  </td>
+                </tr>
+                {open === d.devpath && (
+                  <tr>
+                    <td colSpan={9}>
+                      <SmartView node={node} disk={d.devpath} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             );
           })}
         </tbody>
@@ -168,7 +282,74 @@ function Disks({ disks }: { disks: Disk[] }): JSX.Element {
   );
 }
 
-function Pools({ pools }: { pools: Pool[] }): JSX.Element {
+function PoolView({ node, name }: { node: string; name: string }): JSX.Element {
+  const [data, setData] = useState<PoolDetail | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => {
+    api
+      .request<PoolDetail>("GET", `${API}/nodes/${encodeURIComponent(node)}/pools/${encodeURIComponent(name)}`)
+      .then(setData, setError);
+  }, [node, name]);
+  if (error !== null) return <p role="alert">{errorText(error)}</p>;
+  if (!data) return <p>{t("common.loading")}</p>;
+  return (
+    <div className="schijf-pool" data-schijf="pool-detail">
+      <dl className="schijf-facts">
+        <dt>{t("schijfbeheer.pool.lastScrub")}</dt>
+        <dd>
+          {data.last_scrub ? fmt.date(data.last_scrub) : "–"}
+          {data.scrubbing && <span className="badge degraded"> {t("schijfbeheer.pool.scrubbing")}</span>}
+        </dd>
+        <dt>{t("schijfbeheer.pool.scan")}</dt>
+        <dd>{data.scan || "–"}</dd>
+        <dt>{t("schijfbeheer.pool.errors")}</dt>
+        <dd>{data.errors || "–"}</dd>
+        {data.status && (
+          <>
+            <dt>{t("schijfbeheer.pool.status")}</dt>
+            <dd>{data.status}</dd>
+          </>
+        )}
+        {data.action && (
+          <>
+            <dt>{t("schijfbeheer.pool.action")}</dt>
+            <dd>{data.action}</dd>
+          </>
+        )}
+      </dl>
+      <table className="schijf-vdevs">
+        <thead>
+          <tr>
+            <th>{t("schijfbeheer.pool.device")}</th>
+            <th>{t("schijfbeheer.pool.state")}</th>
+            <th>{t("schijfbeheer.pool.read")}</th>
+            <th>{t("schijfbeheer.pool.write")}</th>
+            <th>{t("schijfbeheer.pool.cksum")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {flatten(data.children).map(({ v, depth, path }) => (
+            <tr key={path}>
+              <td style={{ paddingLeft: `${0.5 + depth * 1.25}rem` }}>
+                <code>{v.name}</code>
+                {v.msg && <span className="muted"> · {v.msg}</span>}
+              </td>
+              <td>
+                <Badge tone={poolTone(v.state)}>{v.state || "–"}</Badge>
+              </td>
+              <td className={v.read ? "down" : undefined}>{v.read}</td>
+              <td className={v.write ? "down" : undefined}>{v.write}</td>
+              <td className={v.cksum ? "down" : undefined}>{v.cksum}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Pools({ node, pools }: { node: string; pools: Pool[] }): JSX.Element {
+  const [open, setOpen] = useState<string | null>(null);
   if (!pools.length) return <p className="muted">{t("schijfbeheer.none")}</p>;
   return (
     <div className="table-wrap">
@@ -181,27 +362,42 @@ function Pools({ pools }: { pools: Pool[] }): JSX.Element {
             <th>{t("schijfbeheer.pools.free")}</th>
             <th>{t("schijfbeheer.pools.frag")}</th>
             <th>{t("schijfbeheer.pools.health")}</th>
+            <th />
           </tr>
         </thead>
         <tbody>
           {pools.map((p) => {
             const share = usedShare(p.alloc, p.size);
             return (
-              <tr key={p.name} data-pool={p.name}>
-                <td>
-                  <strong>{p.name}</strong>
-                </td>
-                <td>{bytes(p.size)}</td>
-                <td>
-                  {bytes(p.alloc)}
-                  {share !== null && <span className="muted"> ({fmt.percent(share)})</span>}
-                </td>
-                <td>{bytes(p.free)}</td>
-                <td>{p.frag === null ? "–" : fmt.percent(p.frag / 100)}</td>
-                <td>
-                  <Badge tone={poolTone(p.health)}>{p.health}</Badge>
-                </td>
-              </tr>
+              <Fragment key={p.name}>
+                <tr data-pool={p.name}>
+                  <td>
+                    <strong>{p.name}</strong>
+                  </td>
+                  <td>{bytes(p.size)}</td>
+                  <td>
+                    {bytes(p.alloc)}
+                    {share !== null && <span className="muted"> ({fmt.percent(share)})</span>}
+                  </td>
+                  <td>{bytes(p.free)}</td>
+                  <td>{p.frag === null ? "–" : fmt.percent(p.frag / 100)}</td>
+                  <td>
+                    <Badge tone={poolTone(p.health)}>{p.health}</Badge>
+                  </td>
+                  <td className="actions">
+                    <Button aria-expanded={open === p.name} onClick={() => setOpen(open === p.name ? null : p.name)}>
+                      {open === p.name ? t("schijfbeheer.hide") : t("schijfbeheer.details")}
+                    </Button>
+                  </td>
+                </tr>
+                {open === p.name && (
+                  <tr>
+                    <td colSpan={7}>
+                      <PoolView node={node} name={p.name} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             );
           })}
         </tbody>
@@ -315,10 +511,10 @@ function NodeSection({ n }: { n: NodeView }): JSX.Element {
             </span>
           </h3>
           <PartProblem part="disks" error={n.errors.disks} />
-          <Disks disks={n.disks} />
+          <Disks node={n.node} disks={n.disks} />
           <h3>{t("schijfbeheer.parts.pools")}</h3>
           <PartProblem part="pools" error={n.errors.pools} />
-          <Pools pools={n.pools} />
+          <Pools node={n.node} pools={n.pools} />
           <h3>{t("schijfbeheer.parts.storages")}</h3>
           <PartProblem part="storages" error={n.errors.storages} />
           <Storages storages={n.storages} />
@@ -326,6 +522,42 @@ function NodeSection({ n }: { n: NodeView }): JSX.Element {
           <PartProblem part="containers" error={n.errors.containers} />
           <Containers containers={n.containers} />
         </>
+      )}
+    </section>
+  );
+}
+
+function MonitorView({ m, busy, onCheck }: { m: Monitor; busy: boolean; onCheck: () => void }): JSX.Element {
+  return (
+    <section aria-labelledby="schijf-check" className="schijf-check" data-schijf="monitor">
+      <h2 id="schijf-check">{t("schijfbeheer.check.title")}</h2>
+      <p className="muted">{t("schijfbeheer.check.intro")}</p>
+      <p className="schijf-actions">
+        <Button onClick={onCheck} disabled={busy}>
+          {t("schijfbeheer.check.now")}
+        </Button>
+        <span className="muted">
+          {m.checked_at
+            ? t("schijfbeheer.check.last", { when: fmt.relative(m.checked_at) })
+            : t("schijfbeheer.check.never")}
+        </span>
+      </p>
+      {m.error && (
+        <p role="alert" className="schijf-problem">
+          {t("schijfbeheer.check.failed", { error: errorText({ code: m.error_code, message: m.error }) })}
+        </p>
+      )}
+      {m.checked_at && !m.problems.length && <p className="badge ok">{t("schijfbeheer.check.ok")}</p>}
+      {m.problems.length > 0 && (
+        <ul className="schijf-problems">
+          {m.problems.map((p) => (
+            <li key={p.key} data-problem={p.key}>
+              <Badge tone={["disk_failed", "pool_state"].includes(p.problem) ? "down" : "degraded"}>
+                {problemText(p)}
+              </Badge>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );
@@ -392,6 +624,18 @@ export default function SchijfbeheerTab(): JSX.Element {
     }
   };
 
+  const checkNow = async () => {
+    setBusy(true);
+    try {
+      const m = await api.request<Monitor>("POST", `${API}/check`);
+      setStatus((s) => (s ? { ...s, monitor: m } : s));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const seen = seenOf(error);
   return (
     <div className="schijfbeheer" data-admin="schijfbeheer">
@@ -422,6 +666,9 @@ export default function SchijfbeheerTab(): JSX.Element {
         </div>
       )}
       {!status && !error && <p>{t("common.loading")}</p>}
+      {status?.configured && status.monitor && (
+        <MonitorView m={status.monitor} busy={busy} onCheck={() => void checkNow()} />
+      )}
       {data?.nodes.map((n) => <NodeSection key={n.node} n={n} />)}
     </div>
   );

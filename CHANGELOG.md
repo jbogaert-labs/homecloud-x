@@ -16,6 +16,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   SSD life left, the ZFS pools, the Proxmox storages and the root disk and mount points of every
   container. Read only: nothing changes on the host. The token is only ever sent to a server whose
   certificate matches the configured SHA-256 fingerprint. See `docs/disk-management.md`.
+- **Disk management: health check and details.** SMART attributes per disk and, per ZFS pool,
+  the vdev tree with read/write/checksum errors, the scan line and the last scrub. An hourly
+  check notifies the admins (bell, ntfy, mail) of a failing or worn disk, a degraded or 80 % full
+  pool, a scrub older than 35 days or an offline node, and again when it is solved.
 
 ## [0.10.0] - 2026-12-19
 

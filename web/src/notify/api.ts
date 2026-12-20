@@ -102,6 +102,16 @@ export function noticeText(n: Notice): string {
       if (p.recorder) return str(p.state) === "resolved" ? t("notify.recorderBack") : t("notify.recorderOffline", { since }) + reason;
       return str(p.state) === "resolved" ? t("notify.cameraBack", { camera: str(p.camera) }) : t("notify.cameraOffline", { camera: str(p.camera), since }) + reason;
     }
+    case "disk_health": {
+      // Disk management (plugin schijfbeheer, app/schijfbeheer/monitor.py)
+      const problem = str(p.problem);
+      const vars = { node: str(p.node), item: str(p.item), value: str(p.value) };
+      if (str(p.state) === "resolved") {
+        return problem === "node_offline" ? t("notify.diskHealth.nodeBack", vars) : t("notify.diskHealth.resolved", vars);
+      }
+      const known = ["disk_failed", "disk_worn", "pool_state", "pool_full", "scrub_old", "node_offline"];
+      return known.includes(problem) ? t(`notify.diskHealth.${problem}` as MessageKey, vars) : t("notify.unknown");
+    }
     case "media_damaged": {
       // Bugfixronde 1 van 8/12: bestanden missen stukken in de opslag (api/app/media/integrity.py)
       if (str(p.state) === "resolved") return t("notify.damagedResolved");
@@ -204,7 +214,7 @@ function deviceText(p: Record<string, unknown>): string {
   return browser || os || device;
 }
 
-const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "camera_offline", "media_damaged", "meldingen_stil", "upscaler_gpu", "website", "scrape", "book", "insight", "disk", "quota", "new_device", "test"]);
+const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "camera_offline", "disk_health", "media_damaged", "meldingen_stil", "upscaler_gpu", "website", "scrape", "book", "insight", "disk", "quota", "new_device", "test"]);
 export function groupOf(kind: string): NoticeGroup {
   return SYSTEM.has(kind) ? "system" : "people";
 }

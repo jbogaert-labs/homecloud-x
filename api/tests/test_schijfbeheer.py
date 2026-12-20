@@ -72,6 +72,56 @@ class Fake:
         self.forbid: set[str] = set()
         self.status: int | None = None
         self.down = False
+        self.pool = {
+            "name": "tank",
+            "state": "ONLINE",
+            "status": "",
+            "action": "",
+            "scan": "scrub repaired 0B in 05:12:33 with 0 errors on Sun Dec 13 05:36:34 2026",
+            "errors": "No known data errors",
+            "children": [
+                {
+                    "name": "tank",
+                    "state": "ONLINE",
+                    "read": 0,
+                    "write": 0,
+                    "cksum": 0,
+                    "children": [
+                        {
+                            "name": "mirror-0",
+                            "state": "ONLINE",
+                            "read": 0,
+                            "write": 0,
+                            "cksum": 0,
+                            "children": [
+                                {"name": "ata-WDC_WD80EFZZ_WD-AAA111", "state": "ONLINE"},
+                                {
+                                    "name": "ata-WDC_WD80EFZZ_WD-BBB222",
+                                    "state": "ONLINE",
+                                    "cksum": 2,
+                                },
+                            ],
+                        }
+                    ],
+                }
+            ],
+        }
+        self.smart = {
+            "health": "PASSED",
+            "type": "ata",
+            "attributes": [
+                {
+                    "id": "  5",
+                    "name": "Reallocated_Sector_Ct",
+                    "value": "200",
+                    "worst": "200",
+                    "threshold": "140",
+                    "raw": "0",
+                    "fail": "-",
+                }
+            ],
+        }
+        self.smart_disk: str | None = None
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/api2/json")
@@ -93,6 +143,8 @@ class Fake:
                         "message": f"Permission check failed ({prefix}, Sys.Audit)",
                     },
                 )
+        if path.endswith("/disks/smart"):
+            self.smart_disk = request.url.params.get("disk")
         data = self.data(path)
         if data is None:
             return httpx.Response(404, json={"data": None})
@@ -144,6 +196,8 @@ class Fake:
                 "mp0": "tank:subvol-120-disk-1,mp=/data,backup=0,size=2T",
                 "net0": "name=eth0,bridge=vmbr0",
             },
+            f"{n}/disks/zfs/tank": self.pool,
+            f"{n}/disks/smart": self.smart,
             f"{n}/lxc/101/config": {
                 "hostname": "dns",
                 "rootfs": "local-zfs:subvol-101-disk-0,size=8G",
@@ -195,7 +249,8 @@ def code(r) -> str:
 def test_in_de_catalogus():
     p = catalog.by_id()["schijfbeheer"]
     assert p.builtin and p.off_by_default and not p.default_on
-    assert p.menu == "systeem" and p.migrations == () and p.tasks == ()
+    assert p.menu == "systeem" and p.migrations == ()
+    assert p.tasks == ("app.schijfbeheer.monitor:loop",)
     assert {o.key for o in p.options} == {"url", "token_id", "token_secret", "fingerprint"}
     assert next(o for o in p.options if o.key == "token_secret").kind == "secret"
 
@@ -218,6 +273,7 @@ async def test_alleen_voor_beheerders_en_eerst_instellen(client, admin, settings
         "has_secret": False,
         "fingerprint": "",
         "writes": False,
+        "monitor": {"checked_at": None, "error": None, "error_code": None, "problems": []},
     }
     r = await client.get(f"{API}/overview", headers=headers)
     assert r.status_code == 409 and code(r) == "schijfbeheer_not_configured"
@@ -462,3 +518,189 @@ async def test_zonder_vingerafdruk_een_geldig_certificaat_nodig(tls_server):
     assert e.value.code == "schijfbeheer_tls"
     assert e.value.params == {"seen": pve.show_fingerprint(fp)}
     assert seen == []
+
+
+# --- phase A2: pool status, SMART, the hourly check -----------------------------------------
+
+
+async def test_pool_en_smart(client, admin, rt, fake):
+    headers, _ = admin
+    await enable(client, headers)
+    await configure(client, headers)
+    r = await client.get(f"{API}/nodes/pve1/pools/tank", headers=headers)
+    assert r.status_code == 200, r.text
+    pool = r.json()
+    assert pool["state"] == "ONLINE" and pool["scrubbing"] is False
+    assert pool["last_scrub"] == "2026-12-13T05:36:34+00:00"
+    mirror = pool["children"][0]["children"][0]
+    assert mirror["name"] == "mirror-0" and [c["cksum"] for c in mirror["children"]] == [0, 2]
+
+    r = await client.get(f"{API}/nodes/pve1/smart", params={"disk": "/dev/sdb"}, headers=headers)
+    assert r.status_code == 200, r.text
+    assert fake.smart_disk == "/dev/sdb"
+    body = r.json()
+    assert body["health"] == "PASSED" and body["attributes"][0]["id"] == 5
+    assert body["attributes"][0]["name"] == "Reallocated_Sector_Ct"
+
+    for bad in ("/etc/passwd", "/dev/../etc", "sdb"):
+        r = await client.get(f"{API}/nodes/pve1/smart", params={"disk": bad}, headers=headers)
+        assert r.status_code == 404 and code(r) == "schijfbeheer_not_found"
+    r = await client.get(f"{API}/nodes/bad%20name/pools/tank", headers=headers)
+    assert r.status_code == 404
+
+
+def test_laatste_scrub():
+    scan = "scrub repaired 0B in 00:00:01 with 0 errors on Sun Dec  6 00:24:02 2026"
+    assert pve.last_scrub(scan) == dt.datetime(2026, 12, 6, 0, 24, 2, tzinfo=dt.UTC)
+    assert (
+        pve.last_scrub("resilvered 1G in 00:10:00 with 0 errors on Sun Dec 6 00:24:02 2026") is None
+    )
+    assert pve.last_scrub("none requested") is None
+    assert pve.pool_detail({"scan": "scrub in progress since Sun Dec 20 01:00:00 2026"})[
+        "scrubbing"
+    ]
+
+
+def test_problemen():
+    from app.schijfbeheer import monitor
+
+    now = dt.datetime(2026, 12, 20, tzinfo=dt.UTC)
+    overview = {
+        "nodes": [
+            {
+                "node": "pve1",
+                "online": True,
+                "disks": [
+                    pve.disk(DISKS[0]),
+                    pve.disk({**DISKS[1], "wearout": 7}),
+                    pve.disk(DISKS[2]),
+                    pve.disk({"devpath": "/dev/sdc", "health": "UNKNOWN"}),
+                ],
+                "pools": [
+                    {"name": "tank", "size": 100, "alloc": 85, "health": "DEGRADED"},
+                    {"name": "fast", "size": 100, "alloc": 10, "health": "ONLINE"},
+                ],
+            },
+            {"node": "pve2", "online": False, "disks": [], "pools": []},
+        ]
+    }
+    details = {
+        ("pve1", "tank"): {"last_scrub": "2026-12-13T05:36:34+00:00", "scrubbing": False},
+        ("pve1", "fast"): {"last_scrub": "2026-10-01T00:00:00+00:00", "scrubbing": False},
+    }
+    found = monitor.problems(overview, details, now)
+    assert found == {
+        "disk:pve1:S64ANS0T000001:worn": {
+            "problem": "disk_worn",
+            "node": "pve1",
+            "item": "/dev/nvme0n1 (S64ANS0T000001)",
+            "value": "7",
+        },
+        "disk:pve1:ZDH0000:health": {
+            "problem": "disk_failed",
+            "node": "pve1",
+            "item": "/dev/sda (ZDH0000)",
+            "value": "FAILED",
+        },
+        "pool:pve1:tank:state": {
+            "problem": "pool_state",
+            "node": "pve1",
+            "item": "tank",
+            "value": "DEGRADED",
+        },
+        "pool:pve1:tank:full": {
+            "problem": "pool_full",
+            "node": "pve1",
+            "item": "tank",
+            "value": "85",
+        },
+        "pool:pve1:fast:scrub": {
+            "problem": "scrub_old",
+            "node": "pve1",
+            "item": "fast",
+            "value": "80",
+        },
+        "node:pve2": {"problem": "node_offline", "node": "pve2", "item": "pve2", "value": ""},
+    }
+    # A running scrub is not an old scrub
+    details[("pve1", "fast")]["scrubbing"] = True
+    assert "pool:pve1:fast:scrub" not in monitor.problems(overview, details, now)
+    assert monitor.due({}, now) is True
+    assert monitor.due({"checked_at": now.isoformat()}, now) is False
+
+
+async def test_controle_meldt_nieuw_en_opgelost(client, admin, settings, rt, fake):
+    from sqlalchemy import select
+
+    from app.models import Notification
+    from app.notify_text import text
+
+    headers, _ = admin
+    await enable(client, headers)
+    await configure(client, headers)
+    r = await client.post(f"{API}/check", headers=headers)
+    assert r.status_code == 200, r.text
+    first = r.json()
+    assert first["error"] is None
+    assert {p["key"] for p in first["problems"]} == {"disk:pve1:ZDH0000:health", "node:pve2"}
+
+    async def notes() -> list[Notification]:
+        async with maker(settings)() as s:
+            rows = await s.scalars(
+                select(Notification)
+                .where(Notification.kind == "disk_health")
+                .order_by(Notification.id)
+            )
+            return list(rows)
+
+    rows = await notes()
+    assert sorted(n.params["problem"] for n in rows) == ["disk_failed", "node_offline"]
+    assert all(n.params["state"] == "open" and n.link == "/beheer/schijfbeheer" for n in rows)
+
+    # The same round again: nothing new
+    await client.post(f"{API}/check", headers=headers)
+    assert len(await notes()) == 2
+
+    # The disk is replaced: solved, and the pool degrades
+    DISKS[2]["health"] = "PASSED"
+    fake.pool["state"] = "DEGRADED"
+    try:
+        r = await client.post(f"{API}/check", headers=headers)
+    finally:
+        DISKS[2]["health"] = "FAILED"
+    rows = await notes()
+    resolved = [n for n in rows if n.params["state"] == "resolved"]
+    assert [n.params["problem"] for n in resolved] == ["disk_failed"]
+    assert text("disk_health", resolved[0].params) == (
+        "disk_health.resolved",
+        "/dev/sda (ZDH0000) op pve1 is weer in orde",
+    )
+    status = (await client.get(f"{API}/status", headers=headers)).json()["monitor"]
+    assert {p["key"] for p in status["problems"]} == {"node:pve2"}
+
+    # Proxmox unreachable: the problems stay, the error is kept
+    fake.down = True
+    r = await client.post(f"{API}/check", headers=headers)
+    assert r.json()["error_code"] == "schijfbeheer_unreachable"
+    assert {p["key"] for p in r.json()["problems"]} == {"node:pve2"}
+
+
+def test_teksten_en_ntfy():
+    from app import ntfy_media
+    from app.notify_text import text
+
+    p = {"state": "open", "problem": "pool_full", "node": "pve1", "item": "tank", "value": "85"}
+    assert text("disk_health", p) == (
+        "disk_health.pool_full",
+        "ZFS-pool tank op pve1 is voor 85% vol",
+    )
+    assert text("disk_health", p, "en")[1] == "ZFS pool tank on pve1 is 85% full"
+    off = {"state": "resolved", "problem": "node_offline", "node": "pve2", "item": "pve2"}
+    assert text("disk_health", off, "en")[1] == "Proxmox node pve2 is online again"
+    assert text("disk_health", {"problem": "nonsense"})[0] == "unknown"
+    m = ntfy_media.message_of(
+        "disk_health", {**p, "problem": "disk_failed", "value": "FAILED"}, None
+    )
+    assert m is not None and m.priority == 5 and m.link == "/beheer/schijfbeheer"
+    assert m.key == "schijf:pve1:disk_failed:tank"
+    assert ntfy_media.resolves("disk_health", off)

@@ -3938,7 +3938,8 @@ PLUGINS: tuple[Plugin, ...] = (
     # Disk management (goal: replace TrueNAS with this platform over time;
     # docs/disk-management.md): Admin → Disk management. Phase A only reads, through the
     # Proxmox API with an audit-only API token: disks with SMART health, ZFS pools, storages and
-    # the mount points of the containers. Off by default; no tables, off = no routes, no JS.
+    # the mount points of the containers, plus an hourly check with notifications (kind
+    # disk_health). Off by default; no tables, off = no routes, no task, no JS.
     Plugin(
         id="schijfbeheer",
         category="functie",
@@ -3947,11 +3948,16 @@ PLUGINS: tuple[Plugin, ...] = (
         name_en="Disk management",
         description="Beheer → Schijfbeheer: de schijven, ZFS-pools, opslag en mount points van "
         "je Proxmox-servers op één plek, met de SMART-gezondheid en slijtage van elke schijf. "
-        "Leest via de Proxmox-API met een token dat alleen mag kijken; wijzigt niets.",
+        "Elk uur een controle met een melding bij een defecte of versleten schijf, een pool "
+        "die niet in orde of te vol is, een oude scrub of een node die offline is. Leest via de "
+        "Proxmox-API met een token dat alleen mag kijken; wijzigt niets.",
         description_en="Admin → Disk management: the disks, ZFS pools, storages and mount points "
         "of your Proxmox servers in one place, with the SMART health and wear of every disk. "
-        "Reads through the Proxmox API with a token that can only look; changes nothing.",
+        "Hourly check with a notification for a failing or worn disk, a pool that is not "
+        "healthy or too full, an old scrub or an offline node. Reads through the Proxmox API "
+        "with a token that can only look; changes nothing.",
         routers=("app.routers.schijfbeheer:router",),
+        tasks=("app.schijfbeheer.monitor:loop",),
         off_by_default=True,
         options=(
             Option(

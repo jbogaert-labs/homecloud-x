@@ -59,13 +59,33 @@ Then, in Admin → Plugins → Disk management, turn the plugin on and fill in:
   certificate must be valid for the system CAs (for example from ACME). When the check fails, the
   page shows the fingerprint the server presented, to compare with Proxmox.
 
+## Hourly check (phase A2)
+
+Every hour one node of the platform reads the overview and the status of every ZFS pool and
+looks for problems. A new problem notifies every admin once (kind `disk_health`, in the bell, by
+ntfy and mail when those plugins are on); a solved problem notifies again. The open problems are
+kept in the setting `schijfbeheer_monitor`, so a restart does not repeat them. When Proxmox cannot
+be read, the problems stay as they were and the page shows the error.
+
+| Problem | When | ntfy priority |
+| --- | --- | --- |
+| `disk_failed` | SMART health is not PASSED/OK (UNKNOWN is ignored) | 5 |
+| `pool_state` | a pool is not ONLINE | 5 |
+| `disk_worn` | an SSD has less than 10 % of its life left | 4 |
+| `pool_full` | a pool is 80 % full or more | 4 |
+| `node_offline` | a Proxmox node is offline | 4 |
+| `scrub_old` | the last scrub ended more than 35 days ago (not while one runs) | 3 |
+
 ## API (phase A)
 
 | Method | Path | Returns |
 | --- | --- | --- |
-| GET | `/api/v1/schijfbeheer/status` | settings without the secret, `configured`, `writes: false` |
+| GET | `/api/v1/schijfbeheer/status` | settings without the secret, `configured`, `writes: false`, `monitor` (last check, error, open problems) |
 | POST | `/api/v1/schijfbeheer/test` | Proxmox version and the nodes |
 | GET | `/api/v1/schijfbeheer/overview` | per node: disks, ZFS pools, storages, containers with mount points (`?fresh=true` skips the 15 s cache) |
+| GET | `/api/v1/schijfbeheer/nodes/{node}/pools/{pool}` | state, status/action text, scan line, last scrub, vdev tree with read/write/checksum errors |
+| GET | `/api/v1/schijfbeheer/nodes/{node}/smart?disk=/dev/sdX` | SMART attributes (ATA) or the smartctl text (NVMe) |
+| POST | `/api/v1/schijfbeheer/check` | runs the hourly check now and returns `monitor` |
 
 Admins only. A part the token may not read (for example the disks of one node) returns an error
 for that part only (`errors.disks`, with the missing privilege); the rest still shows. Disk

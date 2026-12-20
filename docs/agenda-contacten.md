@@ -1,159 +1,154 @@
-# Agenda en contacten (CalDAV en CardDAV)
+# Calendar and contacts (CalDAV and CardDAV)
 
-Het platform bewaart zelf agenda's en adresboeken, zodat telefoon, Thunderbird en
-de agenda van macOS of iOS ermee kunnen synchroniseren. Het is een eigen server
-(`api/app/routers/caldav.py`), geen Radicale of Nextcloud. De adressen zijn
-dezelfde als bij Nextcloud, dus apps die Nextcloud kennen vinden alles vanzelf.
+The platform stores calendars and address books itself, so the phone, Thunderbird and the macOS
+or iOS calendar can sync with it. It is an own server (`api/app/routers/caldav.py`), not Radicale
+or Nextcloud. The addresses are the same as with Nextcloud, so apps that know Nextcloud find
+everything by themselves.
 
-## Verbinden
+## Connecting
 
-Je hebt een **app-wachtwoord** nodig (Account → App-wachtwoorden). Je gewone
-wachtwoord werkt hier niet, zodat tweestapsverificatie niet omzeild kan worden.
+You need an **app password** (Account → App passwords). Your normal password does not work here,
+so two-step verification cannot be bypassed.
 
-| App | Wat invullen |
+| App | What to fill in |
 |-----|--------------|
-| DAVx⁵ (Android) | "Aanmelden met URL en gebruikersnaam": `https://media.example.com`, je e-mailadres, het app-wachtwoord |
-| iOS / macOS | Instellingen → Agenda → Account → Andere → CalDAV-account; server `media.example.com`. Contacten idem met CardDAV |
-| Thunderbird | Nieuwe agenda → Op het netwerk: `https://media.example.com/remote.php/dav/` |
+| DAVx⁵ (Android) | "Login with URL and user name": `https://media.example.com`, your e-mail address, the app password |
+| iOS / macOS | Settings → Calendar → Account → Other → CalDAV account; server `media.example.com`. Contacts likewise with CardDAV |
+| Thunderbird | New calendar → On the network: `https://media.example.com/remote.php/dav/` |
 
-Rechtstreekse adressen, als een app daarom vraagt:
+Direct addresses, when an app asks for them:
 
-- Agenda's: `https://<server>/remote.php/dav/calendars/<e-mail>/`
-- Adresboeken: `https://<server>/remote.php/dav/addressbooks/users/<e-mail>/`
-- `/.well-known/caldav` en `/.well-known/carddav` sturen door naar `/remote.php/dav/`.
+- Calendars: `https://<server>/remote.php/dav/calendars/<e-mail>/`
+- Address books: `https://<server>/remote.php/dav/addressbooks/users/<e-mail>/`
+- `/.well-known/caldav` and `/.well-known/carddav` redirect to `/remote.php/dav/`.
 
-De eerste keer staan er een agenda "Persoonlijk" en een adresboek "Contacten"
-klaar. Apps kunnen er meer maken (MKCALENDAR/MKCOL), hernoemen en een kleur geven.
+The first time a calendar "Persoonlijk" and an address book "Contacten" are ready. Apps can create
+more (MKCALENDAR/MKCOL), rename them and give them a colour.
 
-## Wat de server doet
+## What the server does
 
-- Bewaart elke afspraak, taak of kaart als de tekst die de app stuurde (iCalendar
-  of vCard), tot 1 MB per item.
-- Synchroniseert met `sync-collection` (alleen wat veranderde sinds de vorige keer),
-  plus `calendar-multiget`, `addressbook-multiget` en een eenvoudige `calendar-query`
-  (per soort onderdeel, zonder tijdfilter).
-- Bewaakt ETags (If-Match, If-None-Match), zodat twee toestellen elkaars wijziging
-  niet zomaar overschrijven, en weigert twee items met hetzelfde UID in één agenda.
-- Haalt begin, einde en titel uit elk item voor een latere agendaweergave in de
-  web-app. Een herhalende afspraak (RRULE) rekent de web-app uit voor de maand die je bekijkt
-  (`app/recur.py`): elke dag, week (op gekozen dagen), maand (bv. de tweede dinsdag of de
-  laatste vrijdag) of jaar, met een einddatum of een aantal keer, overgeslagen keren (EXDATE) en
-  een keer die je in je app verzette. De tijd blijft die van de eerste keer, ook na de overgang
-  naar zomer- of wintertijd.
+- Stores every appointment, task or card as the text the app sent (iCalendar or vCard), up to 1 MB
+  per item.
+- Syncs with `sync-collection` (only what changed since last time), plus `calendar-multiget`,
+  `addressbook-multiget` and a simple `calendar-query` (per kind of component, without time
+  filter).
+- Guards ETags (If-Match, If-None-Match), so two devices do not simply overwrite each other's
+  change, and refuses two items with the same UID in one calendar.
+- Extracts start, end and title from every item for the calendar view in the web app. The web app
+  computes a recurring appointment (RRULE) for the month you look at (`app/recur.py`): every day,
+  week (on chosen days), month (e.g. the second Tuesday or the last Friday) or year, with an end
+  date or a count, skipped occurrences (EXDATE) and an occurrence you moved in your app. The time
+  stays that of the first occurrence, also after the switch to summer or winter time.
 
-In de web-app staat alles op **/agenda** (accountmenu → Agenda en contacten): je
-afspraken per maand, je contacten met zoeken, en een tabblad Verbinden met de adressen
-om te kopiëren. Alleen lezen: toevoegen en wijzigen doe je in de app.
+In the web app everything is on **/agenda** (account menu → Calendar and contacts): your
+appointments per month, your contacts with search, and a tab Connect with the addresses to copy.
 
-Niet (nog): agenda's delen met anderen, uitnodigingen per e-mail (scheduling),
-vrij/bezet-opvragen, en afspraken maken in de web-app.
+## Storage and backup
 
-## Opslag en back-up
+Two tables in the database (`dav_collection`, `dav_object`, migration 0028). They go into the
+normal backup. Rolling back to a version before 0028 throws them away (`app.cli db downgrade`
+warns about it).
 
-Twee tabellen in de database (`dav_collection`, `dav_object`, migratie 0028). Ze
-gaan mee in de gewone back-up. Terugzetten naar een versie vóór 0028 gooit ze weg
-(`app.cli db downgrade` waarschuwt daarvoor).
+## Creating appointments in the web app
 
-## Afspraken maken in de web-app
+On **/agenda** you can also create an appointment yourself (button **New appointment**), and
+change or delete an appointment by clicking its title. The platform writes ordinary iCalendar into
+the same calendar, so your phone (DAVx⁵) and Thunderbird see it at the next sync. Reminders and
+other fields an app set stay; only title, times, location and description change.
 
-Op **/agenda** kun je ook zelf een afspraak maken (knop **Nieuwe afspraak**), en een afspraak
-wijzigen of verwijderen door op de titel te klikken. Het platform schrijft gewone iCalendar in
-dezelfde agenda, dus je telefoon (DAVx⁵) en Thunderbird zien het bij de volgende
-synchronisatie. Herinneringen en andere velden die een app zette, blijven staan; alleen titel,
-tijden, plaats en beschrijving veranderen.
+A **recurring** appointment shows on every day it falls on, but you change it in your calendar
+app; a **task** too. If someone changed the appointment on another device meanwhile, the web app
+asks you to reload instead of overwriting that change.
 
-Een **herhalende** afspraak staat op elke dag waarop hij valt, maar wijzigen doe je in je
-agenda-app; een **taak** ook. Wijzigde iemand de afspraak intussen op een ander toestel, dan vraagt de web-app je
-om opnieuw te laden in plaats van die wijziging te overschrijven.
+## Creating contacts in the web app
 
-## Contacten maken in de web-app
+On the tab **Contacts** you create a contact with **New contact**, and click a name to change or
+delete it. The platform writes a vCard 3.0 into the same address book. Only name, e-mail
+addresses, phone numbers and organisation change; a photo, address or birthday your phone set
+stays.
 
-Op het tabblad **Contacten** maak je een contact met **Nieuw contact**, en klik je op een naam om
-hem te wijzigen of te verwijderen. Het platform schrijft een vCard 3.0 in hetzelfde adresboek.
-Alleen naam, e-mailadressen, telefoonnummers en organisatie veranderen; een foto, adres of
-verjaardag die je telefoon zette, blijft staan.
+## Import and export
 
-## Importeren en exporteren
+On /agenda → **Connect** every calendar and address book has **Export** (the whole calendar as
+`.ics`, the contacts as `.vcf`) and **Import** (an `.ics` or `.vcf` from Google, Outlook or
+Nextcloud). The server splits the file per UID into separate items, as CalDAV and CardDAV store
+them, with the time zones they use. An item without UID gets one from its content, so importing
+the same file again duplicates nothing; an item with a UID that already exists is overwritten.
+What does not fit (a task in a calendar without tasks) is skipped and counted. API:
+`GET/POST /api/v1/agenda/collections/{id}/export|import` (at most 5000 items, 10 MB).
 
-Op /agenda → **Verbinden** staat bij elke agenda en elk adresboek **Exporteren** (de hele agenda
-als `.ics`, de contacten als `.vcf`) en **Importeren** (een `.ics` of `.vcf` van Google, Outlook
-of Nextcloud). De server splitst het bestand per UID in losse items, zoals CalDAV en CardDAV ze
-bewaren, met de tijdzones die ze gebruiken. Een item zonder UID krijgt er een uit zijn inhoud, dus
-hetzelfde bestand nog eens importeren maakt niets dubbel; een item met een UID dat er al is, wordt
-overschreven. Wat niet past (een taak in een agenda zonder taken) wordt overgeslagen en geteld.
-API: `GET/POST /api/v1/agenda/collections/{id}/export|import` (hooguit 5000 items, 10 MB).
+## Tasks
 
-## Taken
+On /agenda → **Tasks** are the tasks (VTODO) from your calendars: the same as in Tasks.org (via
+DAVx⁵) or Thunderbird. Add with a title and optionally a date, tick off, restore and throw away.
+Ticking off sets `STATUS:COMPLETED`, `COMPLETED` and `PERCENT-COMPLETE:100` and raises
+`SEQUENCE`; reminders, priority and the rest stay as the app wrote them. Open tasks first, by
+date; an open task with a date in the past is red ("overdue"). API:
+`GET/POST /api/v1/agenda/tasks`, `PUT /api/v1/agenda/tasks/{id}/done`,
+`DELETE /api/v1/agenda/tasks/{id}` (with If-Match, 409 agenda_changed when the phone was faster).
 
-Op /agenda → **Taken** staan de taken (VTODO) uit je agenda's: dezelfde als in Tasks.org (via
-DAVx⁵) of Thunderbird. Toevoegen met een titel en eventueel een datum, afvinken, terugzetten en
-weggooien. Afvinken zet `STATUS:COMPLETED`, `COMPLETED` en `PERCENT-COMPLETE:100` en verhoogt
-`SEQUENCE`; herinneringen, prioriteit en de rest blijven zoals de app ze schreef. Open taken eerst,
-op datum; een open taak met een datum in het verleden staat in het rood ("te laat").
-API: `GET/POST /api/v1/agenda/tasks`, `PUT /api/v1/agenda/tasks/{id}/done`, `DELETE
-/api/v1/agenda/tasks/{id}` (met If-Match, 409 agenda_changed als de telefoon sneller was).
+## Subscribing to a calendar
 
-## Abonneren op een agenda
+Under **Calendar → Connect → Subscribe to a calendar** you paste an iCal address (`webcal://…` or
+`https://….ics`), for example public holidays, the school calendar or that of the sports club.
+The platform fetches the calendar right away and then every hour (`app/subscriptions.py`); you see
+it in the web app and in your calendar app (DAVx⁵, Thunderbird) as an ordinary calendar, but read
+only: CalDAV refuses writes with 403 and the web app shows no buttons to change.
 
-Onder **Agenda → Verbinden → Abonneren op een agenda** plak je een iCal-adres (`webcal://…` of
-`https://….ics`), bijvoorbeeld de feestdagen, de schoolkalender of die van de sportclub. Het
-platform haalt de agenda meteen op en daarna elk uur (`app/subscriptions.py`); je ziet hem in de
-web-app en in je agenda-app (DAVx⁵, Thunderbird) als een gewone agenda, maar alleen om te lezen:
-CalDAV weigert schrijven met 403 en de web-app toont geen knoppen om te wijzigen.
+- What disappears from the source disappears here too; an unchanged appointment stays the same.
+- If fetching fails, the previous content stays and you see the reason under Connect.
+- **Refresh now** fetches it again right away; **Unsubscribe** removes the calendar and its
+  appointments.
+- Safety: only `http(s)`, at most 10 MB and 20 seconds, and never an address on the server itself
+  (loopback) or link-local. An address in the own network (e.g. `192.168.x.x`) may only be chosen
+  by the admin, so a user cannot probe services in the LAN via the server.
 
-- Wat uit de bron verdwijnt, verdwijnt ook hier; een ongewijzigde afspraak blijft dezelfde.
-- Lukt het ophalen niet, dan blijft de vorige inhoud staan en zie je de reden onder Verbinden.
-- **Nu verversen** haalt hem meteen opnieuw op; **Opzeggen** haalt de agenda en zijn afspraken weg.
-- Veiligheid: alleen `http(s)`, hooguit 10 MB en 20 seconden, en nooit een adres op de server
-  zelf (loopback) of link-local. Een adres in het eigen netwerk (bv. `192.168.x.x`) mag alleen de
-  beheerder kiezen, zodat een gebruiker via de server geen diensten in het LAN kan aftasten.
+API: `POST /api/v1/agenda/subscriptions {url, name?}`,
+`POST /api/v1/agenda/collections/{id}/refresh` and `DELETE /api/v1/agenda/collections/{id}` (only
+for a subscription).
 
-API: `POST /api/v1/agenda/subscriptions {url, name?}`, `POST /api/v1/agenda/collections/{id}/refresh`
-en `DELETE /api/v1/agenda/collections/{id}` (alleen voor een abonnement).
+Per user there can be at most 20 subscriptions. The admin sees them all under **Admin → Security
+→ Calendar subscriptions**, with the errors at the top, and can remove one.
 
-Per gebruiker kunnen er hooguit 20 abonnementen zijn. De beheerder ziet ze allemaal onder
-**Beheer → Beveiliging → Agenda-abonnementen**, met de fouten bovenaan, en kan er een weghalen.
+## Reminders
 
-## Herinneringen
+**Search**: the field **Search the calendar** above the month finds appointments and tasks by
+title or location, in all months and all calendars you see (also shared ones and subscriptions).
+What is still to come is first; a recurring appointment is in it once.
 
-**Zoeken**: het veld **Zoeken in de agenda** boven de maand vindt afspraken en taken op titel of
-plaats, in alle maanden en alle agenda's die je ziet (ook gedeelde en abonnementen). Wat nog
-komt staat eerst; een herhalende afspraak staat er één keer in.
+**Birthdays**: when a contact has a birthday (BDAY), the calendar shows it on the day itself, with
+the age when the birth year is known ("Eva turns 36"); 29 February is on the 28th in an ordinary
+year. The checkbox **Birthdays** next to the month turns them on or off (in this browser); Today
+follows that choice.
 
-**Verjaardagen**: staat er een verjaardag (BDAY) bij een contact, dan toont de agenda die op
-de dag zelf, met de leeftijd als het geboortejaar bekend is ("Eva wordt 36"); 29 februari staat
-in een gewoon jaar op de 28e. Het vinkje **Verjaardagen** naast de maand zet ze aan of uit (in
-deze browser); Vandaag volgt die keuze.
+Before an appointment starts, a notification comes in the bell (and in the app, if it is open):
+by default a quarter of an hour before, or at the time of the reminder (VALARM) you set in your
+calendar app, at most a day ahead. The owner gets it and everyone the calendar is shared with. No
+reminder without VALARM for an all-day appointment or one from a subscription. A recurring
+appointment gets one for every occurrence. Every appointment gets one, also in a cluster with
+more nodes; if it moves, a new one comes for the new start (`app/reminders.py`, migration 0036).
 
-Voor een afspraak begint, komt er een melding in het belletje (en in de app, als die open
-staat): standaard een kwartier ervoor, of op de tijd van de herinnering (VALARM) die je in je
-agenda-app instelde, hooguit een dag vooruit. De eigenaar krijgt hem en iedereen met wie de
-agenda gedeeld is. Geen herinnering zonder VALARM voor een afspraak van de hele dag of uit een
-abonnement. Een herhalende afspraak krijgt er een voor elke keer. Elke afspraak krijgt er één, ook in
-een cluster met meer nodes; verschuift hij, dan komt er een nieuwe voor het nieuwe begin
-(`app/reminders.py`, migratie 0036).
+## Sharing calendars and address books
 
-## Agenda's en adresboeken delen
+Under **Calendar → Connect → Share calendars and address books** you share an own calendar or
+address book with someone or with a group, to **read** or **edit** (table `dav_share`, migration
+0035). The other gets a notification and sees the calendar:
 
-Onder **Agenda → Verbinden → Agenda's en adresboeken delen** deel je een eigen agenda of
-adresboek met iemand of met een groep, om te **lezen** of te **bewerken** (tabel `dav_share`, migratie 0035). De ander krijgt een
-melding en ziet de agenda:
+- in the web app, in the month and at Tasks (with "from <name>" under Connect → Shared with you);
+- in their calendar app as `…/calendars/<own login>/gedeeld-<id>/`, named "<calendar>
+  (<owner>)". DAVx⁵ and Thunderbird find it by themselves at the next sync.
 
-- in de web-app, in de maand en bij Taken (met "van <naam>" onder Verbinden → Met jou gedeeld);
-- in zijn agenda-app als `…/calendars/<eigen login>/gedeeld-<id>/`, met als naam
-  "<agenda> (<eigenaar>)". DAVx⁵ en Thunderbird vinden hem vanzelf bij de volgende synchronisatie.
+With read permission CalDAV refuses writes (403) and the web app shows no buttons; with edit
+permission the other may create, change and delete appointments and tasks. Renaming or removing
+the calendar stays with the owner. A subscription is always shared read only.
 
-Met leesrecht weigert CalDAV schrijven (403) en toont de web-app geen knoppen; met bewerkrecht
-mag de ander afspraken en taken maken, wijzigen en verwijderen. De agenda hernoemen of
-weghalen blijft voor de eigenaar. Een abonnement deel je altijd om te lezen.
+An address book works the same way: the other sees the contacts in the web app and in their
+contacts app as `…/addressbooks/users/<own login>/gedeeld-<id>/`; with edit permission they may
+add and change contacts.
 
-Een adresboek gaat net zo: de ander ziet de contacten in de web-app en in zijn contacten-app als
-`…/addressbooks/users/<eigen login>/gedeeld-<id>/`; met bewerkrecht mag hij contacten toevoegen
-en wijzigen.
-
-Wie iets gedeeld kreeg, haalt het zelf weg met **Verlaten** onder Met jou gedeeld. Kwam de
-deling via een groep, dan beslist de eigenaar (de API geeft dan `via_group`).
+Whoever got something shared removes it themselves with **Leave** under Shared with you. If the
+share came via a group, the owner decides (the API then gives `via_group`).
 
 API: `GET`/`POST /api/v1/agenda/collections/{id}/shares` (`{user_id | group_id, permission}`;
-nog eens posten wijzigt het recht), `DELETE /api/v1/agenda/shares/{id}` en, om te verlaten,
+posting again changes the permission), `DELETE /api/v1/agenda/shares/{id}` and, to leave,
 `DELETE /api/v1/agenda/collections/{id}/share`.

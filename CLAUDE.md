@@ -5,8 +5,16 @@
 - Language (Jonas 20/12): everything public on GitHub is in **English**: `CHANGELOG.md`,
   `apps/CHANGELOG.md`, release notes, PR titles and descriptions, commit messages, issues and
   comments, and new docs and code comments. The app itself stays fully bilingual: every
-  user-facing string in both `nl` and `en` (`npm run check:i18n -- --strict` in CI). Some older
-  internal notes in `docs/` are still in Dutch.
+  user-facing string in both `nl` and `en` (`npm run check:i18n -- --strict` in CI).
+- Professional on GitHub (Jonas 20/12): everything that lands on GitHub (commits, PRs, releases,
+  README, CHANGELOG, docs) must read as a polished open-source project to an outside reviewer.
+  - English, explaining clearly what something does and why.
+  - Conventional titles for commits and PRs, e.g. `fix(docker): ...`, `feat(media): ...`,
+    `docs: ...`, `test: ...`, `ci: ...`, `chore: ...`.
+  - PR descriptions follow `.github/pull_request_template.md`: summary, changes, how it was
+    tested.
+  - Release notes and `CHANGELOG.md` grouped as Added / Changed / Fixed / Security.
+  - No internal IPs or hostnames, and no references to chats, sessions or internal threads.
 - No AI attribution (Jonas 20/12): commits, PR descriptions and release notes carry no
   `Co-Authored-By` line, no `Claude-Session` link and no "Generated with Claude Code" line. Old
   commits and PRs stay as they are (never rewrite history for this).

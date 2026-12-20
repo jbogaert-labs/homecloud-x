@@ -1,276 +1,267 @@
-# Runbook: client-apps (Android, desktop, webOS)
+# Runbook: client apps (Android, desktop, webOS)
 
-Voor gebruikers (gezin, vrienden) is er een korte handleiding: `docs/handleiding-apps.md`.
+For users (family, friends) there is a short manual: `docs/handleiding-apps.md`.
 
-Voor de beheerder. Hoe de apps op het platform komen, hoe updates werken en wat je doet als
-iets niet lukt.
+For the administrator. How the apps get onto the platform, how updates work and what to do when
+something fails.
 
-## Hoe een app op /apps komt
+## How an app gets onto /apps
 
-1. Een push naar `apps/android/**` of `apps/desktop/**` start de workflow **Android-app** of
-   **Desktop-app** op GitHub. Elke branch en PR bouwt, maar alleen als **artifact** onder
-   Actions (downloaden om te testen).
-2. Alleen een build van `main`, de integratiebranch (`claude/stappenplan-uitwerken-lu4uv3`) of een
-   tag `clients-v*` komt in de release `clients` van het repo (14/12; daarvoor won de nieuwste
-   build van elke branch, en stond Android 0.7.2 van een werkbranch op /apps). Het label van de
-   asset is de versie: `version` in `apps/desktop/src-tauri/tauri.conf.json`, voor Android
-   `versionName+versionCode` uit `apps/android/app/build.gradle.kts` (bv. `0.8.1+70`).
-   `tools/release/clients_publish.py` zet nooit een oudere versie over een nieuwere (Android:
-   lagere versionCode); dan staat er een waarschuwing in de log van de run.
-3. Het platform haalt de release bij de start en elke 6 uur op (`app/client_fetch.py`, alleen in
-   productie) naar `<DATA_ROOT>/apps/`. De versies staan daar in `versions.json`. Ook hier: een
-   oudere versie dan wat er al staat, wordt overgeslagen (waarschuwing in de log).
-4. `/apps` toont ze met hun versie; `GET /api/v1/apps/versions` (zonder login) geeft
-   `{"android": "0.8.1+70", "windows": "0.4.0", …}` voor de update-check. De Android-app ziet
-   alleen een hogere versionCode als update, en gooit een gedownloade APK weg als die geen
-   hogere code heeft dan de geïnstalleerde app.
+1. A push to `apps/android/**` or `apps/desktop/**` starts the **Android app** or **Desktop app**
+   workflow on GitHub. Every branch and PR builds, but only as an **artifact** under Actions
+   (download to test).
+2. Only a build of `main` or a tag `clients-v*` goes into the repo's `clients` release (14/12;
+   before that the newest build of any branch won, and Android 0.7.2 from a work branch ended up on
+   /apps). The asset's label is the version: `version` in
+   `apps/desktop/src-tauri/tauri.conf.json`, for Android `versionName+versionCode` from
+   `apps/android/app/build.gradle.kts` (e.g. `0.8.1+70`). `tools/release/clients_publish.py` never
+   puts an older version over a newer one (Android: lower versionCode); then there is a warning in the
+   run's log.
+3. The platform fetches the release at start and every 6 hours (`app/client_fetch.py`, only in
+   production) into `<DATA_ROOT>/apps/`. The versions are there in `versions.json`. Here too: a
+   version older than what is already there is skipped (warning in the log).
+4. `/apps` shows them with their version; `GET /api/v1/apps/versions` (without login) gives
+   `{"android": "0.8.1+70", "windows": "0.4.0", …}` for the update check. The Android app only sees
+   a higher versionCode as an update, and throws away a downloaded APK if it does not have a higher
+   code than the installed app.
 
-## Handtekening van de desktop-updates (minisign, 14/12)
+## Signing the desktop updates (minisign, 14/12)
 
-Eenmalig, op je eigen computer (niet in het repo):
+Once, on your own computer (not in the repo):
 
-1. `npx @tauri-apps/cli signer generate -w ~/.tauri/platform-updates.key` en kies een wachtwoord.
-   Bewaar de sleutel en het wachtwoord in je wachtwoordbeheer: zonder kun je geen updates meer
-   ondertekenen die de apps aannemen.
+1. `npx @tauri-apps/cli signer generate -w ~/.tauri/platform-updates.key` and choose a password.
+   Keep the key and the password in your password manager: without them you can no longer sign
+   updates the apps accept.
 2. GitHub → repo → Settings → Secrets and variables → Actions:
-   - **Secrets**: `TAURI_SIGNING_PRIVATE_KEY` = de inhoud van `platform-updates.key`,
-     `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` = het wachtwoord.
-   - **Variables**: `PLATFORM_UPDATE_PUBKEY` = de inhoud van `platform-updates.key.pub`.
-3. Een nieuwe build (push of tag) bouwt de sleutel in de app en zet `<bestand>.sig` in de release.
+   - **Secrets**: `TAURI_SIGNING_PRIVATE_KEY` = the content of `platform-updates.key`,
+     `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` = the password.
+   - **Variables**: `PLATFORM_UPDATE_PUBKEY` = the content of `platform-updates.key.pub`.
+3. A new build (push or tag) builds the key into the app and puts `<file>.sig` in the release.
 
-Vanaf dan weigert een desktop-app met sleutel elke update zonder geldige handtekening (melding
-"de update is niet geïnstalleerd", regel in het logboek). Apps zonder sleutel (van voor de eerste
-build met sleutel) kijken alleen de sha256 na; ze krijgen de sleutel bij hun volgende update.
-Sleutel kwijt: nieuwe sleutel maken, en iedereen installeert de app één keer met de hand van /apps.
+From then on a desktop app with a key refuses every update without a valid signature (message "the
+update was not installed", line in the log). Apps without a key (from before the first build with a
+key) only check the sha256; they get the key with their next update. Key lost: make a new key, and
+everyone installs the app once by hand from /apps.
 
-## Kanalen: stabiel en test (14/12)
+## Channels: stable and test (14/12)
 
-- **test** = de release `clients`: elke build van `main` en de integratiebranch. Op het platform in
-  `<DATA_ROOT>/apps/`.
-- **stabiel** = de release `clients-stabiel`: alleen tags `clients-v*` (die gaan ook naar test).
-  Op het platform in `<DATA_ROOT>/apps/stabiel/`.
-- Elk toestel kiest: Android op het tabblad Synchroniseren → *Updates* → *Testversies ontvangen*,
-  desktop in Instellingen → Over deze app. Standaard: stabiel.
-- `versions`, `sha256` en `file` op `/api/v1/apps` nemen `?kanaal=stabiel|test` (zonder: test, zoals
-  apps van voor 14/12). Heeft stabiel een app niet, dan geeft het platform die van test.
-- /apps toont *Stabiele versie downloaden* naast *Testversie downloaden* zodra er een stabiele is.
+- **test** = the `clients` release: every build of `main`. On the platform in `<DATA_ROOT>/apps/`.
+- **stable** = the `clients-stabiel` release: only tags `clients-v*` (those go to test too). On the
+  platform in `<DATA_ROOT>/apps/stabiel/`.
+- Each device chooses: Android on the Sync tab → *Updates* → *Receive test versions*, desktop in
+  Settings → About this app. Default: stable.
+- `versions`, `sha256` and `file` on `/api/v1/apps` take `?kanaal=stabiel|test` (without: test, like
+  apps from before 14/12). If stable does not have an app, the platform gives the test one.
+- /apps shows *Download stable version* next to *Download test version* as soon as there is a stable
+  one.
 
-Een stabiele versie uitbrengen: `git tag clients-v0.8.2 <commit> && git push origin clients-v0.8.2`.
-De tag bouwt altijd (ook zonder wijziging in apps/) en publiceert naar beide releases.
+Releasing a stable version: `git tag clients-v0.8.2 <commit> && git push origin clients-v0.8.2`. The
+tag always builds (also without changes in apps/) and publishes to both releases.
 
-Meteen ophalen in plaats van wachten op de ronde van 6 uur: **/apps → Nieuwste apps ophalen** (beheerder),
-of `POST /api/v1/apps/refresh`.
+Fetch right away instead of waiting for the 6-hour round: **/apps → Fetch newest apps**
+(administrator), or `POST /api/v1/apps/refresh`.
 
-## Updates in de apps
+## Updates in the apps
 
-| App | Wanneer | Wat er gebeurt |
+| App | When | What happens |
 |---|---|---|
-| Android | bij de start | één keer per versie de vraag; downloaden met DownloadManager naar Downloads, de melding opent het installeren |
-| Windows | 1 min na de start, elke 6 u, systeemvak "Op updates controleren" | installatieprogramma downloaden en starten; de app sluit en komt bijgewerkt terug |
-| Linux, macOS | idem | het .deb of .dmg downloaden en openen met het systeem |
-| webOS | geen | het .ipk opnieuw installeren met `ares-install` (de tv-app opent alleen de tv-stand van het platform; de web-app zelf is altijd de nieuwste) |
+| Android | at start | the question once per version; download with DownloadManager to Downloads, the notification opens the installer |
+| Windows | 1 min after start, every 6 h, tray "Check for updates" | download and start the installer; the app closes and comes back updated |
+| Linux, macOS | same | download the .deb or .dmg and open it with the system |
+| webOS | none | reinstall the .ipk with `ares-install` (the TV app only opens the platform's TV mode; the web app itself is always the newest) |
 
-Is de desktop-app niet ingelogd voor het synchroniseren, dan opent ze `/apps` in haar venster.
+If the desktop app is not logged in for syncing, it opens `/apps` in its window.
 
-Controle van de download (Android 0.2.5, desktop 0.2.1): de apps vragen eerst
-`GET /api/v1/apps/sha256` (zonder login) en vergelijken de sha256 van de download daarmee. Klopt
-ze niet, dan gooien ze de download weg en melden ze dat; opnieuw proberen helpt meestal (halve
-download). Blijft het mislukken: kijk of het bestand in `<DATA_ROOT>/apps` niet half is (een
-nieuwe ophaalronde met **Nu ophalen** op `/apps` vervangt het). De controle beschermt tegen een
-beschadigde download, niet tegen een vals platform: daarvoor zorgt https.
+Download check (Android 0.2.5, desktop 0.2.1): the apps first ask `GET /api/v1/apps/sha256` (without
+login) and compare the download's sha256 with it. If it does not match, they throw away the download
+and say so; retrying usually helps (half download). If it keeps failing: check that the file in
+`<DATA_ROOT>/apps` is not half (a new fetch round with **Fetch now** on `/apps` replaces it). The check
+protects against a damaged download, not against a fake platform: https takes care of that.
 
-## Problemen
+## Problems
 
-**De Android-app installeert niet over de vorige ("App niet geïnstalleerd").** De APK is met een
-andere sleutel ondertekend. Vanaf 0.2 gebruikt de debug-APK de vaste `apps/android/debug.keystore`;
-de overstap van 0.1 naar 0.2 vraagt één keer de oude app te verwijderen (login en
-synchronisatie-instellingen opnieuw invullen). Voor een echte release-sleutel: zet
-`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` en `ANDROID_KEY_PASSWORD`
-als geheimen in het repo; let op dat ook dat weer een andere sleutel is dan de debug-sleutel.
+**The Android app does not install over the previous one ("App not installed").** The APK is signed
+with another key. From 0.2 the debug APK uses the fixed `apps/android/debug.keystore`; the switch from
+0.1 to 0.2 requires removing the old app once (fill in login and sync settings again). For a real
+release key: set `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
+`ANDROID_KEY_PASSWORD` as secrets in the repo; note that this is again a different key from the debug
+key.
 
-**Er staat geen versie bij een app op /apps.** De asset in de release heeft geen label (gebouwd
-voor 0.2). Na de volgende build van die app komt de versie vanzelf.
+**An app has no version on /apps.** The asset in the release has no label (built before 0.2). After
+the next build of that app the version appears by itself.
 
-**De update-check zegt niets.** Kijk of `GET /api/v1/apps/versions` de app noemt. Leeg: het
-platform heeft het bestand niet (zie hierboven, ophalen) of haalt in een test-/dev-omgeving
-niets op (`environment` is niet `production`).
+**The update check says nothing.** Check whether `GET /api/v1/apps/versions` mentions the app. Empty:
+the platform does not have the file (see above, fetching) or fetches nothing in a test/dev environment
+(`environment` is not `production`).
 
-**Chromecast vindt het toestel niet of speelt niet.** De telefoon en de Chromecast moeten in
-hetzelfde netwerk zitten. De Chromecast haalt de stroom zelf bij het platform: het adres dat de
-app gebruikt (bv. `http://192.168.1.146` of `https://media.example.com`) moet voor de Chromecast
-bereikbaar zijn. Achter Nginx Proxy Manager: de koppen `Access-Control-Allow-Origin` van
-`/api/v1/stream/` niet weghalen, en OPTIONS-verzoeken doorlaten. Toestellen zonder Google
-Play-services hebben geen cast-knop.
+**Chromecast does not find the device or does not play.** The phone and the Chromecast must be on the
+same network. The Chromecast fetches the stream from the platform itself: the address the app uses
+(e.g. `http://192.168.1.146` or `https://media.example.com`) must be reachable for the Chromecast.
+Behind Nginx Proxy Manager: do not remove the `Access-Control-Allow-Origin` headers of
+`/api/v1/stream/`, and let OPTIONS requests through. Devices without Google Play services have no cast
+button.
 
-**Geen ondertitel op de Chromecast.** De Chromecast haalt de `.vtt` zelf op
-(`/api/v1/stream/<sid>/subs/<id>.vtt`), dus ook daar is CORS nodig. Een ondertitel die de server
-nog maakt (bezig) gaat niet mee; kies hem opnieuw als hij klaar is (de app start dan een nieuwe
-sessie op de cast).
+**No subtitles on the Chromecast.** The Chromecast fetches the `.vtt` itself
+(`/api/v1/stream/<sid>/subs/<id>.vtt`), so CORS is needed there too. A subtitle the server is still
+making (busy) does not go along; pick it again when it is ready (the app then starts a new session on
+the cast).
 
-**Muziek stopt na een tijd pauze.** Een stream-sessie verloopt; de app probeert één keer met een
-nieuwe sessie. Lukt dat niet, druk dan opnieuw op afspelen in het album.
+**Music stops after a pause.** A stream session expires; the app tries once with a new session. If
+that fails, press play again in the album.
 
-**Offline voortgang komt niet op het platform.** Alleen voor films die met 0.2.1 of later gedownload
-zijn (een `.json` naast de film). Oudere downloads één keer opnieuw downloaden.
+**Offline progress does not reach the platform.** Only for films downloaded with 0.2.1 or later (a
+`.json` next to the film). Download older downloads once more.
 
-**Android TV: de app staat niet in de launcher.** Vanaf 0.2.10 heeft de app een banner en de
-tv-categorie. Installeer de APK met een app als "Downloader" of `adb install platform-android.apk`
-(Ontwikkelaarsopties → USB- of netwerkfoutopsporing aan). Staat ze er toch niet: Instellingen →
-Apps → Platform openen. De pijltjes van de afstandsbediening kiezen een poster (rand eromheen); in
-de speler tonen OK of de pijltjes de knoppen. Lang drukken op OK (offline downloaden) werkt niet op
-elke afstandsbediening.
+**Android TV: the app is not in the launcher.** From 0.2.10 the app has a banner and the TV category.
+Install the APK with an app like "Downloader" or `adb install platform-android.apk` (Developer options
+→ USB or network debugging on). Still not there: Settings → Apps → open Platform. The remote's arrows
+pick a poster (border around it); in the player OK or the arrows show the buttons. Long-pressing OK
+(offline download) does not work on every remote.
 
-**Ondertitels te klein of slecht leesbaar.** In de speler: knop rechtsboven (audio en
-ondertitels) → Stijl van de ondertitels: grootte en "Op een donker vlak" (0.2.9). De keuze geldt
-voor dit toestel, ook voor offline films. Ingebrande ondertitels (beeld-ondertitels zoals PGS)
-volgen de stijl niet: die maakt de server in het beeld.
+**Subtitles too small or hard to read.** In the player: button top right (audio and subtitles) →
+Subtitle style: size and "On a dark background" (0.2.9). The choice applies to this device, also for
+offline films. Burned-in subtitles (image subtitles like PGS) do not follow the style: the server
+draws them into the picture.
 
-**Posters laden traag of verouderd.** Vanaf 0.2.11 bewaart de app posters tot 250 MB in haar
-cache, los van het ondertekende adres. Een poster die op het platform veranderd is, heeft een
-nieuw adres en komt vanzelf. Cache wissen: Instellingen → Apps → Platform → Opslag → Cache wissen
-(de login blijft).
+**Posters load slowly or are outdated.** From 0.2.11 the app keeps posters up to 250 MB in its cache,
+separate from the signed address. A poster that changed on the platform has a new address and comes by
+itself. Clearing the cache: Settings → Apps → Platform → Storage → Clear cache (the login stays).
 
-**Na een nieuwe telefoon (back-up teruggezet) moet je opnieuw inloggen.** Zo hoort het vanaf
-0.2.12: de login gaat niet mee in de Google-back-up, want de sleutel ervan blijft op het oude
-toestel. Oudere versies konden dan bij de start crashen; gegevens wissen of opnieuw installeren
-loste dat op.
+**After a new phone (backup restored) you have to log in again.** That is intended from 0.2.12: the
+login does not go along in the Google backup, because its key stays on the old device. Older versions
+could crash at start then; clearing data or reinstalling solved that.
 
-**De volgende aflevering start vanzelf.** Na een aflevering telt de app 10 s af (0.2.15);
-"Annuleren" gaat terug naar de serie. Een aflevering zonder bestand wordt overgeslagen.
+**The next episode starts by itself.** After an episode the app counts down 10 s (0.2.15); "Cancel"
+goes back to the series. An episode without a file is skipped.
 
-**Desktop start niet bij het aanmelden.** Vinkje "Starten bij aanmelden" in het systeemvak (0.2.2).
-Windows: `reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Platform`; Linux:
-`~/.config/autostart/platform.desktop` (sommige lichte bureaubladen lezen die map niet); macOS:
-`~/Library/LaunchAgents/org.platform.desktop.plist`. Is de app verplaatst na het aanzetten, zet
-het vinkje dan uit en weer aan (het pad naar de app staat erin).
+**Desktop does not start at sign-in.** Tick "Start at sign-in" in the tray (0.2.2). Windows:
+`reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Platform`; Linux:
+`~/.config/autostart/platform.desktop` (some light desktops do not read that folder); macOS:
+`~/Library/LaunchAgents/org.platform.desktop.plist`. If the app was moved after switching it on, untick
+and tick again (the path to the app is in it).
 
-## Bestanden in de apps (Android 0.2.44–0.2.53, desktop 0.2.9–0.2.13)
+## Files in the apps (Android 0.2.44–0.2.53, desktop 0.2.9–0.2.13)
 
-De apps gebruiken dezelfde API als de website; er is niets apart aan te zetten.
+The apps use the same API as the website; there is nothing separate to switch on.
 
-**Een upload op Android stopt of je ziet geen melding.** Vanaf 0.2.48 loopt een upload in een
-eigen dienst (`UploadService`, foreground van het type dataSync) met een melding "Uploaden naar
-het platform". Zonder toestemming voor meldingen (Android 13+, de app vraagt het één keer bij de
-eerste upload) loopt hij gewoon, maar zonder melding: Instellingen → Apps → Platform → Meldingen.
-Android 15 beperkt dataSync tot 6 uur per dag; heel grote uploads (tientallen GB) liever via de
-website of de desktop-app. Een gestopte upload (kruisje) is geen fout en laat niets half achter.
+**An upload on Android stops or you see no notification.** From 0.2.48 an upload runs in a service of
+its own (`UploadService`, foreground of type dataSync) with a notification "Uploading to the platform".
+Without notification permission (Android 13+, the app asks once at the first upload) it just runs, but
+without a notification: Settings → Apps → Platform → Notifications. Android 15 limits dataSync to 6
+hours per day; very large uploads (tens of GB) preferably via the website or the desktop app. A stopped
+upload (cross) is not an error and leaves nothing half behind.
 
-**Een deellink uit de app.** *Link delen* kan alleen de eigenaar. De app maakt een link om te
-bekijken met label "Android"; zonder einde geeft ze een bestaande link zonder einde en zonder
-wachtwoord opnieuw (geen stapel links). Intrekken kan in de app (*Intrekken*) of op de website
-onder Delen. Een link met wachtwoord of een uploadlink maak je op de website.
+**A share link from the app.** Only the owner can *Share link*. The app makes a view link labelled
+"Android"; without an expiry it returns an existing link without expiry and without password (no pile
+of links). Revoking works in the app (*Revoke*) or on the website under Sharing. A link with a password
+or an upload link you make on the website.
 
-**Zoeken in Bestanden vindt de tekst in een pdf niet.** De app gebruikt `/api/v1/search`, net als
-de website: op naam meteen, in de tekst pas als de index het bestand gelezen heeft (beheer →
-Zoeken toont hoe ver de backfill is).
+**Searching in Files does not find the text in a pdf.** The app uses `/api/v1/search`, like the
+website: by name right away, in the text only once the index has read the file (admin → Search shows
+how far the backfill is).
 
-**Prullenbak in de app.** Alleen bekijken en terugzetten. Definitief verwijderen (of de
-prullenbak legen) blijft op de website, omdat dat niet terug te draaien is.
+**Bin in the app.** Only view and restore. Permanently deleting (or emptying the bin) stays on the
+website, because it cannot be undone.
 
-**Desktop: logboek.** Vanaf 0.2.12 een bestand per dag, de laatste 7, in de map met de
-instellingen: Windows `%APPDATA%\org.platform.desktop\logs`, Linux
-`~/.config/org.platform.desktop/logs`, macOS `~/Library/Application Support/org.platform.desktop/logs`
-(venster → *Logboek openen*). Er staan de start, rondes waarin iets veranderde, conflicten en fouten
-in, zonder tokens of wachtwoorden. De lijst met conflicten in het venster verdwijnt bij een herstart
-van de app; het logboek houdt ze bij.
+**Desktop: log.** From 0.2.12 one file per day, the last 7, in the settings folder: Windows
+`%APPDATA%\org.platform.desktop\logs`, Linux `~/.config/org.platform.desktop/logs`, macOS
+`~/Library/Application Support/org.platform.desktop/logs` (window → *Open log*). It has the start,
+rounds in which something changed, conflicts and errors, without tokens or passwords. The list of
+conflicts in the window disappears on an app restart; the log keeps them.
 
-**Verplaatsen, kopiëren en versies in de app (0.2.54, 0.2.57).** Verplaatsen kan alleen de
-eigenaar en alleen binnen de eigen bestanden (zoals op de website); kopiëren mag ook naar een map
-die met schrijfrecht gedeeld is en kost dan het quotum van de eigenaar van die map. Een versie
-terugzetten bewaart de huidige inhoud zelf als versie.
+**Moving, copying and versions in the app (0.2.54, 0.2.57).** Only the owner can move, and only within
+their own files (as on the website); copying is also allowed to a folder shared with write permission
+and then costs the quota of that folder's owner. Restoring a version keeps the current content as a
+version itself.
 
-**Openen met een andere app (0.2.55).** De app haalt het bestand naar haar cache (map `openen/`,
-alleen het laatste bestand, tot 500 MB; groter gaat naar Downloads) en geeft het via een
-FileProvider alleen-lezen door. Wat de andere app ermee doet (bv. bewaren) gaat niet terug naar het
-platform: daarvoor *Bewerken in de browser* of opnieuw uploaden.
+**Open with another app (0.2.55).** The app fetches the file into its cache (folder `openen/`, only the
+last file, up to 500 MB; larger goes to Downloads) and passes it read-only through a FileProvider. What
+the other app does with it (e.g. saving) does not go back to the platform: use *Edit in the browser* or
+upload again.
 
-**Bewerken in de browser (0.2.58).** De knop staat er alleen als `GET /api/v1/office/status`
-zegt dat office aanstaat en het formaat (docx, xlsx, pptx) bewerkt kan worden. De browser van de
-telefoon opent `/bewerken/<id>`; is die browser nog niet ingelogd, dan eerst inloggen (de login van
-de app gaat niet mee naar de browser).
+**Edit in the browser (0.2.58).** The button is only there if `GET /api/v1/office/status` says office
+is on and the format (docx, xlsx, pptx) can be edited. The phone's browser opens `/bewerken/<id>`; if
+that browser is not logged in yet, log in first (the app's login does not carry over to the browser).
 
-**Miniaturen in Bestanden (0.2.56).** Uit `/api/v1/previews`, zoals de website. Een foto zonder
-preview (nog bezig, of het formaat kan niet) toont een icoon; de previews maakt de server op de
-achtergrond (beheer → Achtergrondtaken).
+**Thumbnails in Files (0.2.56).** From `/api/v1/previews`, like the website. A photo without a preview
+(still busy, or the format cannot) shows an icon; the server makes the previews in the background
+(admin → Background tasks).
 
-**Desktop: iets synchroniseert niet.** Kijk of het past op een regel in `.platformignore` bovenaan
-de map (0.2.10) of op de vaste lijst (bestanden die met een punt of `~$` beginnen, `desktop.ini`,
-`Thumbs.db`). Wat overgeslagen wordt, blijft aan beide kanten staan. Haal je een regel weg, dan gaat
-alles wat erop paste bij de volgende ronde mee (let op bij bv. `node_modules/`).
+**Desktop: something does not sync.** Check whether it matches a rule in `.platformignore` at the top
+of the folder (0.2.10) or the fixed list (files starting with a dot or `~$`, `desktop.ini`,
+`Thumbs.db`). What is skipped stays on both sides. If you remove a rule, everything that matched it
+goes along in the next round (careful with e.g. `node_modules/`).
 
-## Inloggen via Authentik in de apps
+## Logging in via Authentik in the apps
 
-Android 0.2.26 en desktop 0.2.4 (ontwerp: `docs/fase-11/sso-apps.md`). De knop "Inloggen met …"
-verschijnt alleen als `GET /api/v1/auth/oidc` `enabled: true` geeft (instellen in `/beheer`, zelfde
-instellingen als voor de website). De app opent de browser, je logt in bij Authentik, het platform
-stuurt de browser terug naar de app met een eenmalige code (60 s), en de app wisselt die in voor
-haar eigen tokens. Alles daarna (verversen, uitloggen, toestellen) is zoals bij een gewone login.
+Android 0.2.26 and desktop 0.2.4. The "Log in with …" button only appears when `GET /api/v1/auth/oidc`
+gives `enabled: true` (set up in `/beheer`, the same settings as for the website). The app opens the
+browser, you log in at Authentik, the platform sends the browser back to the app with a one-time code
+(60 s), and the app exchanges it for its own tokens. Everything after that (refreshing, logging out,
+devices) is as with a normal login.
 
-**Er is geen knop.** SSO staat uit, of de app praat met een platform zonder de serverkant (branch
-`…-sso-server`). Kijk `GET /api/v1/auth/oidc` na in de browser van het toestel.
+**There is no button.** SSO is off, or the app talks to a platform without the server side. Check
+`GET /api/v1/auth/oidc` in the device's browser.
 
-**Na het inloggen blijft de browser hangen of zegt "kan pagina niet openen" (Android).** De
-terugkeer is `platform://auth?…`. Oorzaken:
-- De app is ouder dan 0.2.26 (geen intent-filter): update de app.
-- Een andere app claimt `platform://` ook: Android vraagt dan welke app; kies Platform.
-- Sommige browsers (bv. in een werkprofiel) openen geen eigen schema's: zet Chrome of Firefox als
-  standaardbrowser en probeer opnieuw.
+**After logging in the browser hangs or says "cannot open page" (Android).** The return is
+`platform://auth?…`. Causes:
+- The app is older than 0.2.26 (no intent filter): update the app.
+- Another app also claims `platform://`: Android then asks which app; choose Platform.
+- Some browsers (e.g. in a work profile) do not open custom schemes: make Chrome or Firefox the default
+  browser and try again.
 
-**Na het inloggen zegt de browser "kan geen verbinding maken met 127.0.0.1" (desktop).** De app
-wacht maximaal 5 minuten op de terugkeer; daarna is de poort dicht. Klik opnieuw op de knop. Een
-firewall of een proxy in de browser die ook `127.0.0.1` via de proxy stuurt, blokkeert de
-terugkeer: zet `127.0.0.1` in de uitzonderingen van de proxy.
+**After logging in the browser says "cannot connect to 127.0.0.1" (desktop).** The app waits at most 5
+minutes for the return; after that the port is closed. Click the button again. A firewall or a proxy
+in the browser that also sends `127.0.0.1` through the proxy blocks the return: add `127.0.0.1` to the
+proxy's exceptions.
 
-**De app zegt "Inloggen via de browser lukte niet".** De app kreeg een `error=` terug, of de code
-werkte niet. De reden staat in de terugkeer-URL (`error=sso_…`) en in het log van het platform:
-- `sso_expired`: de login duurde langer dan 10 minuten, of de cookie van de start ging verloren
-  (een andere browser dan die van de start, of een privévenster). Opnieuw proberen.
-- `sso_app`: de app-code is ouder dan 60 s, al gebruikt, of de verifier klopt niet. Opnieuw
-  proberen. De code is ondertekend met het geheim van het platform, dus elke node van het cluster
-  neemt hem aan (branch `…-sso-cluster`); faalt het alleen in het cluster, kijk dan of alle nodes
-  hetzelfde `jwt.secret` hebben.
-- `sso_unknown`, `sso_email`, `sso_group`, `sso_disabled`: zoals bij de website (geen account bij
-  dit e-mailadres, geen geverifieerd e-mailadres, niet in de groep, geblokkeerd).
-- `sso_failed`: Authentik of het token klopt niet. Kijk in `/beheer` of de discovery lukt en of de
-  redirect-URI in Authentik gelijk is aan die in `/beheer` (`…/api/v1/auth/oidc/callback`).
+**The app says "Logging in via the browser failed".** The app got an `error=` back, or the code did not
+work. The reason is in the return URL (`error=sso_…`) and in the platform's log:
+- `sso_expired`: the login took longer than 10 minutes, or the start cookie was lost (a different
+  browser than the one that started, or a private window). Try again.
+- `sso_app`: the app code is older than 60 s, already used, or the verifier does not match. Try again.
+  The code is signed with the platform's secret, so every cluster node accepts it; if it fails only in
+  the cluster, check that all nodes have the same `jwt.secret`.
+- `sso_unknown`, `sso_email`, `sso_group`, `sso_disabled`: as for the website (no account with this
+  e-mail address, no verified e-mail address, not in the group, blocked).
+- `sso_failed`: Authentik or the token is wrong. Check in `/beheer` whether discovery works and whether
+  the redirect URI in Authentik equals the one in `/beheer` (`…/api/v1/auth/oidc/callback`).
 
-**Authentik gaat terug naar het verkeerde adres.** Het platform bouwt de redirect-URI uit het
-adres van het verzoek, of uit `redirect_base` in de instellingen. Achter Nginx Proxy Manager:
-zet `redirect_base` op `https://media.example.com`, zodat Authentik niet naar een intern adres
-stuurt. Het terugkeer-adres naar de app hoeft niet in Authentik: dat doet het platform zelf.
+**Authentik goes back to the wrong address.** The platform builds the redirect URI from the request's
+address, or from `redirect_base` in the settings. Behind Nginx Proxy Manager: set `redirect_base` to
+`https://media.example.com`, so Authentik does not send to an internal address. The return address to
+the app does not need to be in Authentik: the platform does that itself.
 
-**Inloggen met wachtwoord blijft werken.** Ligt Authentik plat, gebruik dan e-mail en wachtwoord
-van het platform (tenzij de beheerder "alleen SSO" aanzet; dat bestaat nog niet).
+**Logging in with a password keeps working.** If Authentik is down, use the platform's e-mail and
+password (unless the administrator switches on "SSO only"; that does not exist yet).
 
-## In het cluster (ClusterForge)
+## In the cluster (ClusterForge)
 
-- **Welk adres in de apps.** Thuis het VIP van het platform-cluster of de naam die daarnaar wijst;
-  onderweg `https://media.example.com` (Nginx Proxy Manager). Nooit het adres van één node: na
-  een failover antwoordt die node niet meer. De apps onthouden één adres; wie thuis en onderweg
-  kijkt, gebruikt het best overal het https-adres (de Chromecast moet het ook kunnen bereiken).
-- **`/apps` en `versions.json`.** De apps staan in `<DATA>/apps` (in het cluster
-  `/srv/platform-data/apps`, op de gedeelde mount). Alleen de node die het platform draait haalt
-  ze op (elke 6 uur, of **Nu ophalen** op `/apps`), dus na een failover ziet de andere node
-  dezelfde bestanden, versies en sha256. Ziet een node na een failover geen apps: kijk of de
-  gedeelde mount op die node hangt (`ls /srv/platform-data/apps`).
-  Een download gaat eerst naar `.<naam>.part` en vervangt dan het bestand; `manifest.json` en
-  `versions.json` worden na elk bestand (atomair) bewaard. Valt de node weg midden in een ronde,
-  dan haalt de volgende ronde (op de nieuwe node) alleen wat nog ontbrak. Een achtergebleven
-  `.*.part` mag weg; de volgende ronde overschrijft het toch.
-- **De tv-app (webOS).** Het `.ipk` maakt elke node zelf uit `apps/webos` in het image (geen
-  gedeelde map nodig); `/api/v1/apps/versions` geeft de versie, zodat de tv-app het zegt als er
-  een nieuwere is.
-- **Laatste ronde.** Als beheerder toont `/apps` wanneer het platform de apps laatst ophaalde en of
-  dat mislukte (`GET /api/v1/apps/status`, uit `status.json` in de gedeelde map).
-- **Failover tijdens het kijken of luisteren.** De stream-sessies leven in het geheugen van de
-  app. Na een failover geeft een oude sessie 410 (of de verbinding valt even weg):
-  - muziek (Android) probeert één keer met een nieuwe sessie en speelt verder;
-  - een film (Android 0.2.13 en later) start zelf een nieuwe sessie op dezelfde plek, tot 3 keer
-    ("Opnieuw verbinden…"); lukt het niet, dan een foutmelding met de knop **Opnieuw**. Oudere
-    versies stoppen met een foutmelding; opnieuw openen gaat verder op de bewaarde plek (de
-    voortgang staat in de database, tot op ~10 s);
-  - de Chromecast stopt; opnieuw casten vanuit de app.
-- **Bijwerken.** De apps zelf horen niet bij de uitrol van het cluster: ze komen uit de release
-  `clients` op GitHub. Een nieuwe versie van het platform vraagt geen nieuwe app, behalve als de
-  PR het zegt (bv. een nieuwe route zoals `/api/v1/apps/sha256`; oudere apps werken dan gewoon
-  verder zonder die functie).
+- **Which address in the apps.** At home the platform cluster's VIP or the name pointing to it; on the
+  road `https://media.example.com` (Nginx Proxy Manager). Never the address of one node: after a
+  failover that node no longer answers. The apps remember one address; whoever watches at home and on
+  the road is best off using the https address everywhere (the Chromecast must be able to reach it too).
+- **`/apps` and `versions.json`.** The apps are in `<DATA>/apps` (in the cluster
+  `/srv/platform-data/apps`, on the shared mount). Only the node running the platform fetches them
+  (every 6 hours, or **Fetch now** on `/apps`), so after a failover the other node sees the same files,
+  versions and sha256. If a node sees no apps after a failover: check that the shared mount is mounted
+  on that node (`ls /srv/platform-data/apps`). A download first goes to `.<name>.part` and then
+  replaces the file; `manifest.json` and `versions.json` are saved (atomically) after every file. If the
+  node dies in the middle of a round, the next round (on the new node) only fetches what was still
+  missing. A leftover `.*.part` may be removed; the next round overwrites it anyway.
+- **The TV app (webOS).** Every node makes the `.ipk` itself from `apps/webos` in the image (no shared
+  folder needed); `/api/v1/apps/versions` gives the version, so the TV app says when there is a newer
+  one.
+- **Last round.** As an administrator `/apps` shows when the platform last fetched the apps and whether
+  that failed (`GET /api/v1/apps/status`, from `status.json` in the shared folder).
+- **Failover while watching or listening.** The stream sessions live in the app's memory. After a
+  failover an old session gives 410 (or the connection drops briefly):
+  - music (Android) tries once with a new session and plays on;
+  - a film (Android 0.2.13 and later) starts a new session at the same position itself, up to 3 times
+    ("Reconnecting…"); if that fails, an error with the **Retry** button. Older versions stop with an
+    error; reopening continues at the saved position (the progress is in the database, to within
+    ~10 s);
+  - the Chromecast stops; cast again from the app.
+- **Updating.** The apps themselves are not part of the cluster rollout: they come from the `clients`
+  release on GitHub. A new platform version does not need a new app, unless the PR says so (e.g. a new
+  route like `/api/v1/apps/sha256`; older apps then simply keep working without that feature).

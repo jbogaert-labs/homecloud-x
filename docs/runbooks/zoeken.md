@@ -1,114 +1,111 @@
-# Runbook: zoeken en foto's
+# Runbook: search and photos
 
-Versie 0.8.0 (de kern van fase 6) zoekt in de inhoud van documenten, ook van scans met OCR, zet
-plaatsnamen en landen bij foto's, vindt duplicaten en kent personen. Zoeken op naam zit in de
-database zelf (triggers) en werkt meteen. De rest komt op de achtergrond: de inhoud van
-documenten, de tekst van scans, de plek, camera en hash van foto's. Wat 0.8.0 is en hoe je
-bijwerkt, staat in `infra/single/README.md` ("Bijwerken naar 0.8.0 (zoeken en foto's)").
-Versie 0.8.1 brengt daar gezichten en zoeken op beeld bij ("Bijwerken naar 0.8.1 (gezichten en
-zoeken op beeld)" in dezelfde README); die hebben hun eigen runbooks: [analyse.md](analyse.md)
-en [gezichten.md](gezichten.md).
-Dit runbook gaat over wat het script doet, de reservekopie, de plaatsnamen, de stand lezen, de
-wekelijkse controle, de index herbouwen, zoeken meten, zoeken naast media en office meten,
-terug naar 0.8.1 van `ae163ac`, terug naar 0.8.0 van `59e0250` en terug naar 0.7.1.
+Version 0.8.0 searches the content of documents, also of scans with OCR, adds place names and
+countries to photos, finds duplicates and knows people. Searching by name lives in the database
+itself (triggers) and works right away. The rest happens in the background: the content of
+documents, the text of scans, the place, camera and hash of photos. What 0.8.0 is and how to
+update is in `infra/single/README.md` ("Bijwerken naar 0.8.0 (zoeken en foto's)").
+Version 0.8.1 adds faces and image search ("Bijwerken naar 0.8.1 (gezichten en zoeken op beeld)"
+in the same README); those have their own runbooks: [analyse.md](analyse.md) and
+[gezichten.md](gezichten.md).
+This runbook covers what the script does, the safety copy, place names, reading the status, the
+weekly check, rebuilding the index, measuring search, measuring search next to media and office,
+back to 0.8.1 from `ae163ac`, back to 0.8.0 from `59e0250` and back to 0.7.1.
 
-Alles hieronder gebeurt in de Console van de container (de LXC), als root. `dc` is de functie uit
-de README (Handige commando's): `docker compose` met precies de bestanden van het
-installatiescript. De data staat in `DATA_ROOT` uit `/opt/platform/.env`: `/tank/platform`, of
-zonder mount point `/tank` `/opt/platform/data/platform`. In de app heet die map `/data`. De
-commando's hieronder gebruiken `$DATA_ROOT`; zet die eerst in de Console (review golf 4, contract
-F3):
+Everything below happens in the Console of the container (the LXC), as root. `dc` is the function
+from the README (Handige commando's): `docker compose` with exactly the files of the install
+script. The data lives in `DATA_ROOT` from `/opt/platform/.env`: `/tank/platform`, or without a
+mount point `/tank`, `/opt/platform/data/platform`. In the app that folder is called `/data`. The
+commands below use `$DATA_ROOT`; set it in the Console first:
 
 ```bash
 DATA_ROOT=$(sed -n 's/^DATA_ROOT=//p' /opt/platform/.env) && echo "$DATA_ROOT"
 ```
 
-Het installatiescript staat, zolang 0.8.0 en 0.8.1 niet op `main` staan, op de branch:
+The install script, as long as 0.8.0 and 0.8.1 are not on `main`, is on the branch:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
 ```
 
-Hieronder heet dat kortweg "het script"; een instelling zet je vóór `bash`, zoals
+Below this is simply "the script"; you put a setting before `bash`, like
 `… | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 PLAATSEN=uit bash`.
 
-## Wat het script bij elke run voor zoeken doet
+## What the script does for search on every run
 
-1. Het leest `PLAATSEN` uit de omgeving vóór `/opt/platform/.env`. Alleen `aan` of `uit`; iets
-   anders stopt het script meteen, vóór er iets verandert. Staat er in `.env` iets anders dan
-   `aan` of `uit`, dan stopt het ook, met de vraag het goed te zetten.
-2. Ontbreekt `PLAATSEN` in `.env`, dan komt `PLAATSEN=aan` erbij. Een bestaande waarde blijft,
-   tenzij je er zelf een meegeeft.
-3. **Plaatsnamen.** Bij `aan` haalt het de twee bronnen op naar `$DATA_ROOT/geo`, als ze er nog niet
-   (goed) staan. Elk bestand komt eerst in `<naam>.part`, en pas op zijn plek als het
-   precies zoveel bytes heeft en de sha256 klopt (rechten 640, van uid 10001). Lukt het niet, dan
-   zegt het script `Plaatsnamen: niet geladen` en gaat het door: dit stopt het script nooit.
-4. Office laat open documenten opslaan, zoals altijd.
-5. **De reservekopie** van de database, terwijl de oude app nog draait (hieronder). Lukt die niet,
-   dan stopt het script hier, vóór er iets verandert aan de app.
-6. Het vervangt de app en wacht tot `/health` antwoordt. Bij de eerste start van 0.8.0 draait
-   migratie 0010 (seconden). Wie van 0.7.1 naar deze branch bijwerkt, ziet de app bij die start
-   één keer meer geheugen gebruiken: het vullen van 0010 houdt zijn tijdelijke rijen in het
-   geheugen, nooit in een bestand naast de database (±120 MB bij 100.000 bestanden, ±770 MB bij
-   300.000). Bij de start bouwt de app `geo/places.sqlite` uit de bronnen
-   (±1 minuut). Werd de app in deze run niet opnieuw gestart (hetzelfde image, dezelfde
-   instellingen) maar zijn de bronnen nieuw, dan bouwt het script hem in de draaiende app
+1. It reads `PLAATSEN` from the environment before `/opt/platform/.env`. Only `aan` or `uit`;
+   anything else stops the script right away, before anything changes. If `.env` holds anything
+   other than `aan` or `uit`, it stops too, asking you to set it right.
+2. If `PLAATSEN` is missing from `.env`, `PLAATSEN=aan` is added. An existing value stays, unless
+   you pass one yourself.
+3. **Place names.** With `aan` it fetches the two sources into `$DATA_ROOT/geo`, if they are not
+   there (correctly) yet. Each file first goes to `<name>.part`, and only moves into place when it
+   has exactly the right number of bytes and the sha256 matches (mode 640, owned by uid 10001). If
+   it fails, the script says `Plaatsnamen: niet geladen` and carries on: this never stops the
+   script.
+4. Office has open documents saved, as always.
+5. **The safety copy** of the database, while the old app is still running (below). If it fails,
+   the script stops here, before anything changes to the app.
+6. It replaces the app and waits until `/health` answers. On the first start of 0.8.0 migration
+   0010 runs (seconds). Updating from 0.7.1 to this branch, the app uses more memory once at that
+   start: filling 0010 keeps its temporary rows in memory, never in a file next to the database
+   (±120 MB at 100,000 files, ±770 MB at 300,000). At start the app builds `geo/places.sqlite`
+   from the sources (±1 minute). If the app was not restarted in this run (same image, same
+   settings) but the sources are new, the script builds it in the running app
    (`app.cli geo-load`).
-7. Dan media en office, zoals altijd.
-8. De eindtekst zegt `Zoeken op naam werkt meteen. De inhoud wordt nu op de achtergrond gelezen;
-   volg het op /beheer → Zoeken en foto's.`, de stand van de plaatsnamen (met het commando voor
-   aan, uit of opnieuw proberen) en waar de reservekopie van deze run staat.
+7. Then media and office, as always.
+8. The final text says `Zoeken op naam werkt meteen. De inhoud wordt nu op de achtergrond gelezen;
+   volg het op /beheer → Zoeken en foto's.`, the state of the place names (with the command for
+   on, off or trying again) and where this run's safety copy is.
 
-## De reservekopie
+## The safety copy
 
-Vóór elke update maakt het script een kopie van de database:
-`$DATA_ROOT/backup/platform-<schemaversie>-<tijd>.db`, bijvoorbeeld
-`platform-0009-20261109T201502.123Z.db` (de tijd in UTC). De schemaversie is de alembic-head van
-de database op dat moment: `0009` voor 0.7.1, `0010` voor 0.8.0 tot en met `59e0250`, en `0012`
-voor de branch daarna en voor 0.8.1 (met de tabellen voor gezichten en zoeken op beeld; zie
-"Terug naar 0.8.0 van `59e0250`").
+Before every update the script makes a copy of the database:
+`$DATA_ROOT/backup/platform-<schema version>-<time>.db`, for example
+`platform-0009-20261109T201502.123Z.db` (the time in UTC). The schema version is the alembic head
+of the database at that moment: `0009` for 0.7.1, `0010` for 0.8.0 up to `59e0250`, and `0012`
+for the branch after that and for 0.8.1 (with the tables for faces and image search; see "Back to
+0.8.0 from `59e0250`").
 
-- **Hoe.** Met `sqlite3.Connection.backup`, terwijl de app draait: de kopie klopt, ook als er
-  net iemand iets opslaat. Het script draait daarvoor `api/app/backup.py` van de nieuwe code, met
-  het image dat er nu is en alleen de standaardbibliotheek van Python. Zo werkt het ook met het
-  image van 0.7.1, waar `app.cli db-backup` nog niet in zit.
-- **Zonder gezichten en zonder beeld.** De kopie gaat eerst naar een `.part`. Daarin gaan de rijen
-  van `face_person`, `face`, `face_scan`, `face_owner` en `blob_embed` weg (voor zover die tabellen
-  er zijn), met `secure_delete`, zodat ook de vrije pagina's leeg zijn. Pas dan krijgt hij zijn
-  echte naam. Na het terugzetten rekent de app ze opnieuw. Verder staat de hele database erin,
-  met accounts, delingen en de geheimen van 2FA: daarom rechten 600 (de map 700), van de gebruiker
-  van de app, en nooit in een log. Bewaar een kopie die je ergens anders neerzet, net zo afgeschermd
-  als de `.env`.
-- **Welke blijven.** Per schemaversie de nieuwste. Een tweede run op de branch vervangt dus de
-  vorige kopie van `0014`, maar de laatste kopie van `0009` (van vóór de migratie) en die van
-  `0010`, `0012` en `0013` blijven altijd staan. Bestanden in de map die niet zo heten, raakt het
-  script niet aan. Ruimte: per kopie de grootte van `platform.db`, en er staan er hooguit vijf
-  (`0009`, `0010`, `0012`, `0013` en `0014`; `0013` alleen als je de branch draaide toen hij daar
-  stond). Die kopie van `0009` is van de dag van de update: wat daarna veranderde, staat er niet
-  in. Wie 0.8.0 vers installeerde, heeft er geen. "Terug naar 0.8.0" en "Terug naar 0.7.1"
-  (hieronder) maken daarom eerst een verse kopie van `0014` (review golf 4, uitrol F5; review A0,
-  uitrol U2).
-- **Mislukt.** Dan is er geen kopie (ook geen `.part`), staat de melding boven de regel "De
-  reservekopie van de database lukte niet", en stopt het script. De app draait zoals hij draaide.
-  Bijvoorbeeld een volle schijf (`df -h "$DATA_ROOT"`), of iets anders op de plek van de map
-  `backup`. Los het op en draai het script opnieuw.
-- **Eerste installatie** (nog geen database): geen kopie.
+- **How.** With `sqlite3.Connection.backup`, while the app runs: the copy is consistent, even if
+  someone is saving at that moment. The script runs `api/app/backup.py` of the new code for that,
+  with the image that is there now and only the Python standard library. That way it also works
+  with the 0.7.1 image, which does not have `app.cli db-backup` yet.
+- **Without faces and without images.** The copy first goes to a `.part`. In it the rows of
+  `face_person`, `face`, `face_scan`, `face_owner` and `blob_embed` are removed (where those tables
+  exist), with `secure_delete`, so the free pages are empty too. Only then does it get its real
+  name. After restoring, the app computes them again. Otherwise the whole database is in it, with
+  accounts, shares and the 2FA secrets: hence mode 600 (the folder 700), owned by the app user,
+  and never in a log. Protect a copy you put somewhere else as well as the `.env`.
+- **Which ones stay.** Per schema version the newest. A second run on the branch therefore
+  replaces the previous copy of `0014`, but the last copy of `0009` (from before the migration)
+  and those of `0010`, `0012` and `0013` always stay. Files in the folder with other names are left
+  alone. Space: per copy the size of `platform.db`, and there are at most five (`0009`, `0010`,
+  `0012`, `0013` and `0014`; `0013` only if you ran the branch while it was there). That `0009`
+  copy is from the day of the update: whatever changed after that is not in it. A fresh 0.8.0
+  install has none. "Back to 0.8.0" and "Back to 0.7.1" (below) therefore first make a fresh copy
+  of the current head.
+- **Failed.** Then there is no copy (no `.part` either), the message is above the line "De
+  reservekopie van de database lukte niet", and the script stops. The app keeps running as it did.
+  For example a full disk (`df -h "$DATA_ROOT"`), or something else in the place of the `backup`
+  folder. Fix it and run the script again.
+- **First install** (no database yet): no copy.
 
-Een kopie voor de hand, met de app van 0.8.0 of 0.8.1 (dezelfde tekst, dezelfde regels):
+A copy by hand, with the app of 0.8.0 or later (same text, same rules):
 
 ```bash
 dc exec -T platform python -m app.cli db-backup
 ls -l "$DATA_ROOT/backup"
 ```
 
-Dit is een vangnet voor de update, geen back-up: de kopie staat op dezelfde schijf. De back-up
-blijft de ZFS-snapshot van `/tank/platform` (README, "Back-up"; zonder `/tank` is er geen).
+This is a safety net for the update, not a backup: the copy is on the same disk. The backup stays
+the ZFS snapshot of `/tank/platform` (README, "Back-up"; without `/tank` there is none).
 
-**Een kopie terugzetten.** Alleen als de database zelf kapot is, of `db-downgrade` (hieronder)
-niet lukt. Alles wat na de kopie veranderde, staat er niet in: nieuwe mappen, uploads, delingen
-en wijzigingen sinds die run zijn dan uit de database weg (de bestanden van nieuwe uploads blijven
-als losse blobs op schijf). De database van nu bewaar je ernaast; ook de `-wal` en `-shm` gaan
-mee, anders leest SQLite ze bij de kopie in:
+**Restoring a copy.** Only if the database itself is broken, or `db-downgrade` (below) fails.
+Whatever changed after the copy is not in it: new folders, uploads, shares and changes since that
+run are then gone from the database (the files of new uploads stay on disk as loose blobs). Keep
+the current database next to it; the `-wal` and `-shm` go along too, otherwise SQLite reads them
+into the copy:
 
 ```bash
 dc stop platform media
@@ -119,279 +116,276 @@ for f in platform.db platform.db-wal platform.db-shm; do [ ! -e "$f" ] || mv "$f
 install -m 600 -o 10001 -g 10001 backup/platform-0009-<tijd>.db platform.db
 ```
 
-Kies bij `install` de kopie die je wilt (de tijd staat in de naam). Daarna het script van de versie
-die bij de kopie hoort. Bij een kopie van `0009` is dat het script van 0.7.1: de eerste drie regels
-en de laatste van "Terug naar 0.7.1" (hieronder); `dc stop`, de kopie en de downgrade sla je over,
-want de app staat al stil en de kopie staat al op 0009. Bij een kopie van `0010`, `0012`, `0013`
-of `0014` is het het gewone script; dat zet de kopie bij de start weer op `0014` (0013 en 0014
-doen op SQLite niets).
-Gezichten en beeld rekent de app daarna opnieuw; de index van zoeken staat gewoon in de kopie.
+With `install`, pick the copy you want (the time is in the name). Then run the script of the
+version that belongs to the copy. For a copy of `0009` that is the 0.7.1 script: the first three
+lines and the last of "Back to 0.7.1" (below); skip `dc stop`, the copy and the downgrade, because
+the app is already stopped and the copy is already at 0009. For any later copy it is the normal
+script; it migrates the copy forward again at start.
+The app then computes faces and images again; the search index is simply in the copy.
 
-## Plaatsnamen
+## Place names
 
-Het land komt uit de grenzen van Natural Earth 10m (publiek domein), de plaats uit GeoNames
-cities1000 (CC BY 4.0; de vermelding staat onder de kaart op `/fotos/kaart`, uit
-`/geo/attribution`, en in de README onder Bronnen; ~~een pagina `/over` komt later~~ sinds 0.8.1
-ook op `/over`, via Account → Bronnen en licenties): de
-dichtstbijzijnde plaats binnen 30 km, in hetzelfde land. Alles gebeurt in de container, zonder
-iets online op te zoeken. De bronnen (±16 MB) staan in `$DATA_ROOT/geo`, met de tabel die de app
-ervan maakt (`places.sqlite`).
+The country comes from the Natural Earth 10m borders (public domain), the place from GeoNames
+cities1000 (CC BY 4.0; the attribution is under the map on `/fotos/kaart`, from
+`/geo/attribution`, in the README under Bronnen, and since 0.8.1 on `/over`, via Account → Bronnen
+en licenties): the nearest place within 30 km, in the same country. Everything happens in the
+container, without looking anything up online. The sources (±16 MB) are in `$DATA_ROOT/geo`,
+together with the table the app builds from them (`places.sqlite`).
 
-- **Aan of uit.** `PLAATSEN=aan` (standaard) of `PLAATSEN=uit` in `/opt/platform/.env`. Veranderen
-  doe je met het script: `… | PLATFORM_BRANCH=… PLAATSEN=uit bash`, en weer aan met `PLAATSEN=aan`.
-  Bij `uit` haalt het script niets op en laadt de app geen plaatsnamen; de rest van zoeken en
-  foto's werkt gewoon, en de kaart heeft dan alleen de plekken uit GPS.
-- **Niet geladen.** Lukte het ophalen niet (geen internet, GitHub of PyPI niet bereikbaar, een
-  sha256 die niet klopt), dan werkt het platform zonder plaatsnamen. Draai het script later
-  opnieuw: het haalt alleen op wat er nog niet goed staat. Wat er misging, staat in de uitvoer
-  van het script (`Kon <bestand> niet ophalen, of de sha256 klopt niet (<adres>).`).
-- **Met de hand laden**, bijvoorbeeld als de eindtekst zei `Let op: plaatsnamen laden lukte niet`:
+- **On or off.** `PLAATSEN=aan` (default) or `PLAATSEN=uit` in `/opt/platform/.env`. Change it with
+  the script: `… | PLATFORM_BRANCH=… PLAATSEN=uit bash`, and back on with `PLAATSEN=aan`. With
+  `uit` the script fetches nothing and the app loads no place names; the rest of search and photos
+  works normally, and the map then only has the places from GPS.
+- **Not loaded.** If fetching failed (no internet, GitHub or PyPI unreachable, a sha256 that does
+  not match), the platform works without place names. Run the script again later: it only fetches
+  what is not right yet. What went wrong is in the script output (`Kon <bestand> niet ophalen, of
+  de sha256 klopt niet (<adres>).`).
+- **Loading by hand**, for example if the final text said `Let op: plaatsnamen laden lukte niet`:
 
   ```bash
   dc exec -T platform python -m app.cli geo-load
   dc exec -T platform python -m app.cli geo-load --force
   ```
 
-  Zonder `--force` doet het niets als `places.sqlite` er al goed staat; met `--force` bouwt het
-  hem opnieuw. Exitcode 1 als een bron ontbreekt of niet klopt.
-- **De plekken opnieuw.** Na elke nieuwe bouw van `places.sqlite` (door de app bij de start, of
-  met `geo-load`) krijgen foto's met een GPS-plek maar nog zonder plaats en land die vanzelf: op
-  de achtergrond, één keer per bouw. Zet je `PLAATSEN` van `uit` weer op `aan`, dan doet de
-  eerstvolgende start dat ook. Dat vraagt wel dat de start met `uit` zijn notitie van de vorige
-  bouw kon wissen. Staat in het log van die start `Plaatsnamen: Setting geo.places niet gewist`,
-  dan krijgen de foto's die met `uit` gelezen zijn pas een plaats na **Plek, camera en datum
-  opnieuw lezen**. Op zee blijft de plaats leeg. Een foto die al een plaats had,
-  houdt die tot hij opnieuw gelezen wordt. Alles opnieuw: `/beheer` → Zoeken en foto's → **Plek,
-  camera en datum opnieuw lezen** (hieronder).
+  Without `--force` it does nothing if `places.sqlite` is already correct; with `--force` it
+  rebuilds it. Exit code 1 if a source is missing or wrong.
+- **The places again.** After every new build of `places.sqlite` (by the app at start, or with
+  `geo-load`), photos with a GPS location but no place and country yet get them automatically: in
+  the background, once per build. If you switch `PLAATSEN` from `uit` back to `aan`, the next
+  start does that too. That does require the start with `uit` to have cleared its note of the
+  previous build. If the log of that start says `Plaatsnamen: Setting geo.places niet gewist`, the
+  photos read with `uit` only get a place after **Plek, camera en datum opnieuw lezen**. At sea the
+  place stays empty. A photo that already had a place keeps it until it is read again. Everything
+  again: `/beheer` → Zoeken en foto's → **Plek, camera en datum opnieuw lezen** (below).
 
-## De stand lezen
+## Reading the status
 
-Op `/beheer` → **Zoeken en foto's** (Alt+9; alleen voor een beheerder) staat, van boven naar
-beneden, en elke 5 seconden ververst:
+On `/beheer` → **Zoeken en foto's** (Alt+9; admins only) you see, top to bottom, refreshed every
+5 seconds:
 
-- **Zoekmachine**: `FTS5 (snel)` (de index van SQLite) of `LIKE (langzamer)` (de terugval, zonder
-  rangorde: tijdens een herbouw, of als deze SQLite geen FTS5 kent). Daaronder **Tekst uit
-  documenten lezen**: `in de zandbak van de mediaworker` of `buiten de zandbak (zonder
-  mediaworker)`;
-- **Achtergrondwerk**: `loopt` of `gepauzeerd`, met de knop **Achtergrondwerk pauzeren** (of
-  **Achtergrondwerk hervatten**);
-- **Index**: **Namen** `klaar` (of `worden opnieuw opgebouwd`), **Tekst uit bestanden** `n van m
-  bestanden` met een balk, **Mislukt** `n inhouden` en **Controle (wekelijks)** (zie "De
-  wekelijkse controle" hieronder); de knop **Index herbouwen**;
-- **Herbouwen**, alleen als er een loopt: wat (`De index`, `Plek, camera en datum`,
-  `Duplicaten`), hoe ver, sinds wanneer, met een balk;
-- **Mislukte inhouden**: `Niets mislukt.`, of de knoppen **Mislukte opnieuw** en **Lijst van
-  mislukte tonen**. De lijst noemt per inhoud de sha256, de stap, een code en wanneer; nooit een
-  naam, want één inhoud kan bij meer bestanden horen;
-- **Foto's: plek en duplicaten**: de knoppen **Duplicaten opnieuw berekenen** en **Plek, camera
+- **Zoekmachine**: `FTS5 (snel)` (the SQLite index) or `LIKE (langzamer)` (the fallback, without
+  ranking: during a rebuild, or if this SQLite has no FTS5). Below it **Tekst uit documenten
+  lezen**: `in de zandbak van de mediaworker` or `buiten de zandbak (zonder mediaworker)`;
+- **Achtergrondwerk** (background work): `loopt` or `gepauzeerd`, with the button
+  **Achtergrondwerk pauzeren** (or **Achtergrondwerk hervatten**);
+- **Index**: **Namen** `klaar` (or `worden opnieuw opgebouwd`), **Tekst uit bestanden** `n van m
+  bestanden` with a bar, **Mislukt** `n inhouden` and **Controle (wekelijks)** (see "The weekly
+  check" below); the button **Index herbouwen**;
+- **Herbouwen**, only while one runs: what (`De index`, `Plek, camera en datum`, `Duplicaten`),
+  how far, since when, with a bar;
+- **Mislukte inhouden** (failed content): `Niets mislukt.`, or the buttons **Mislukte opnieuw**
+  and **Lijst van mislukte tonen**. The list gives per content the sha256, the step, a code and
+  when; never a name, because one content can belong to several files;
+- **Foto's: plek en duplicaten**: the buttons **Duplicaten opnieuw berekenen** and **Plek, camera
   en datum opnieuw lezen**;
-- **Het afgelopen uur**: hoe vaak een zoekvraag tegen zijn tijdsgrens aanliep (ronde B en C), en
-  hoe vaak zoeken te druk was;
-- **OCR** (geïnstalleerd, aan, pagina's in de rij), **Plaatsnamen** (geladen, de bron, de datum)
-  en **Zoekbench** (de laatste meting, hieronder).
+- **Het afgelopen uur** (the last hour): how often a search query hit its time limit (rounds B and
+  C), and how often search was too busy;
+- **OCR** (installed, on, pages in the queue), **Plaatsnamen** (loaded, the source, the date) and
+  **Zoekbench** (the latest measurement, below).
 
-Hoe lang de achtergrond duurt (geschat voor één core; de meting hieronder zegt wat jouw CPU
-haalt):
+How long the background takes (estimated for one core; the measurement below tells what your CPU
+does):
 
-| Wat | Voor 100.000 bestanden (20.000 documenten, 55.000 foto's) |
+| What | For 100,000 files (20,000 documents, 55,000 photos) |
 |---|---|
-| tekst uit documenten | ±10–15 minuten |
-| de index bijwerken | ±30 seconden |
-| GPS, camera en hash van foto's | ±2,5–5 minuten |
-| land en plaats | ±1 minuut |
+| text from documents | ±10–15 minutes |
+| updating the index | ±30 seconds |
+| GPS, camera and hash of photos | ±2.5–5 minutes |
+| country and place | ±1 minute |
 
-OCR staat niet in de tabel: dat hangt aan hoeveel gescande pagina's je hebt. Gescande PDF's leest
-OCR vanzelf, na de tekst (hooguit 200 pagina's per document); foto's alleen op verzoek of met
-"Tekst in foto's herkennen". Een volle liggende scan (90° gedraaid) haalt ±6,0–6,6 pagina's per
-minuut op één core: een stapel van alleen zulke scans kost ±160 minuten per 1.000 pagina's, volle
-rechte scans ±60 (`docs/fase-6/x1.md`, "Metingen" en "Open na de review"). Te lang: zet OCR uit
-op dezelfde tab (**OCR uitzetten**); de rij blijft dan staan tot je hem weer aanzet.
+OCR is not in the table: it depends on how many scanned pages you have. OCR reads scanned PDFs
+automatically, after the text (at most 200 pages per document); photos only on request or with
+"Tekst in foto's herkennen". A full landscape scan (rotated 90°) does ±6.0–6.6 pages per minute on
+one core: a stack of only such scans costs ±160 minutes per 1,000 pages, full upright scans ±60.
+Too long: switch OCR off on the same tab (**OCR uitzetten**); the queue then stays until you switch
+it back on.
 
-Het achtergrondwerk wijkt voor media en office: lopen er 2 of meer omzettingen van video, of start
-OnlyOffice, dan wacht het even. Zoeken op naam wacht nooit.
+The background work gives way to media and office: if 2 or more video conversions run, or
+OnlyOffice starts, it waits a while. Searching by name never waits.
 
-Het lezen van foto-gegevens (photometa: de datum, de plek, de hash voor duplicaten) wacht niet. Het
-draait op `nice` 19, maar `nice` weegt alleen binnen één container. De omzettingen van video draaien
-in de mediaworker, een andere container, dus daar wijkt photometa niet voor. Lees je veel foto's
-opnieuw terwijl iemand een film kijkt, dan kan die film na verspringen kort haperen
-([metingen](../fase-6/metingen.md), M7).
+Reading photo data (photometa: the date, the place, the hash for duplicates) does not wait. It
+runs at `nice` 19, but `nice` only weighs within one container. Video conversions run in the media
+worker, another container, so photometa does not give way to them. If you re-read many photos
+while someone watches a film, that film may stutter briefly after seeking.
 
-Uploads en opslaan gaan vóór het achtergrondwerk. De app schrijft één ding tegelijk in de
-database (SQLite heeft één schrijfslot) en zet de schrijvers in een rij: verzoeken eerst, het
-achtergrondwerk daarna (`app/dbgate.py`). Een upload wacht zo hooguit op de schrijfactie van de
-achtergrond die al bezig is. Dat blijft binnen 1 s op een schijf waar een `fsync` (het vastleggen
-op de schijf) tot ±0,2 s extra kost; bij ±0,3 s, of als een ander proces gigabytes naar dezelfde
-schijf schrijft, niet meer (`docs/fase-6/z2.md`, Open 12). Komen er veel uploads op een trage
-schijf, dan loopt het achtergrondwerk trager, want verzoeken gaan voor. `synchronous=NORMAL` in
-SQLite zou die `fsync` weghalen, maar dan kan een opgeslagen wijziging na een stroomstoring weg
-zijn; die keuze is niet gemaakt (`docs/fase-6/bouwontwerp.md`, Keuze 12).
+Uploads and saves go before the background work. The app writes one thing at a time to the
+database (SQLite has one write lock) and queues the writers: requests first, background work after
+(`app/dbgate.py`). An upload therefore waits at most for the background write already in progress.
+That stays within 1 s on a disk where an `fsync` (committing to disk) costs up to ±0.2 s extra; at
+±0.3 s, or if another process writes gigabytes to the same disk, no longer. With many uploads on a
+slow disk the background work slows down, because requests go first. `synchronous=NORMAL` in
+SQLite would remove that `fsync`, but then a saved change can be lost after a power failure; that
+choice has not been made.
 
-Vanaf de console:
+From the console:
 
 ```bash
 dc exec -T platform python -m app.cli search-check
 dc exec -T platform python -m app.cli search-check --volledig
 ```
 
-`search-check` vergelijkt 1.000 willekeurige bestanden in de index met de bron; met `--n` kies je
-een ander aantal, en een `--n` boven het aantal bestanden vergelijkt ze allemaal. Het noemt de
-eerste 50 verschillen (met het nummer van de node, geen naam) en telt de rest; exitcode 1 bij een
-verschil. `--volledig` doet daarnaast de integrity-check van FTS5, die de hele index leest; het
-aantal vergeleken bestanden blijft dat van `--n`. Loopt er een herbouw, dan zegt het dat en wacht
-je tot hij klaar is.
+`search-check` compares 1,000 random files in the index with the source; `--n` picks another
+number, and an `--n` above the number of files compares them all. It names the first 50
+differences (with the node number, no name) and counts the rest; exit code 1 on a difference.
+`--volledig` also runs the FTS5 integrity check, which reads the whole index; the number of
+compared files stays that of `--n`. If a rebuild is running, it says so and you wait until it is
+done.
 
-## De wekelijkse controle
+## The weekly check
 
-De app kijkt zelf of de index nog klopt met de bron. Eens per week vergelijkt hij 200 willekeurige
-bestanden in de index met wat de database heeft, zoals `search-check` hierboven, maar met minder
-bestanden. Hij leest alleen, in één momentopname, en houdt het schrijven van de app niet op: wie
-iets uploadt of opslaat, merkt er niets van.
+The app checks by itself whether the index still matches the source. Once a week it compares 200
+random files in the index with what the database has, like `search-check` above, but with fewer
+files. It only reads, in one snapshot, and does not hold up the app's writes: whoever uploads or
+saves something notices nothing.
 
-- **Wanneer.** Elk uur kijkt de app of het tijd is. Is er nog geen uitkomst, dan meteen: de eerste
-  keer dus kort na de eerste start van 0.8.0. Daarna een week na de vorige uitkomst. Die tijd staat
-  in de database, dus een herstart begint de week niet opnieuw.
-- **Geen uitkomst: het volgende uur opnieuw.** Staat het achtergrondwerk op pauze (**Achtergrondwerk
-  pauzeren**), loopt er een herbouw van de index, of zijn er nog geen bestanden, dan slaat hij zijn
-  beurt over en probeert hij het een uur later. De vorige uitkomst blijft dan staan.
-- **Alleen met FTS5.** Zoekt de app met LIKE omdat er geen index is (deze SQLite kent geen FTS5,
-  `PLATFORM_SEARCH_INDEX=uit`, of PostgreSQL), dan valt er niets te vergelijken en loopt hij niet.
-- **Waar je het ziet.** Op `/beheer` → Zoeken en foto's, bij Index, de regel **Controle
-  (wekelijks)**: `nog niet gedaan`, `<tijd>: 200 bestanden vergeleken, geen verschil`, of in
-  oranje, als waarschuwing, `<tijd>: 3 verschillen met de bron (200 vergeleken)`. Elk bestand met
-  een verschil telt één keer. Met LIKE staat er `loopt alleen met FTS5`. In het log van de app
-  staat alleen hoeveel bestanden hij vergeleek en hoeveel verschillen hij vond, nooit een naam of
-  tekst.
+- **When.** Every hour the app checks whether it is time. With no result yet, right away: so the
+  first time shortly after the first start of 0.8.0. After that, a week after the previous result.
+  That time is in the database, so a restart does not restart the week.
+- **No result: try again next hour.** If the background work is paused (**Achtergrondwerk
+  pauzeren**), an index rebuild is running, or there are no files yet, it skips its turn and tries
+  an hour later. The previous result then stays.
+- **Only with FTS5.** If the app searches with LIKE because there is no index (this SQLite has no
+  FTS5, `PLATFORM_SEARCH_INDEX=uit`, or PostgreSQL), there is nothing to compare and it does not
+  run.
+- **Where you see it.** On `/beheer` → Zoeken en foto's, under Index, the line **Controle
+  (wekelijks)**: `nog niet gedaan`, `<tijd>: 200 bestanden vergeleken, geen verschil`, or in
+  orange, as a warning, `<tijd>: 3 verschillen met de bron (200 vergeleken)`. Each file with a
+  difference counts once. With LIKE it says `loopt alleen met FTS5`. The app log only says how many
+  files it compared and how many differences it found, never a name or text.
 
-**Bij een verschil.** Onder de oranje regel zegt `/beheer` wat je doet:
+**On a difference.** Below the orange line `/beheer` says what to do:
 
-1. Herbouw de index: de knop **Index herbouwen** (zie "De index herbouwen" hieronder). Wil je eerst
-   weten welke bestanden het zijn, draai dan `search-check --n <meer dan het aantal bestanden>`
-   (hierboven). De wekelijkse controle bewaart alleen aantallen, en `search-check` trekt een eigen
-   steekproef; met zo'n `--n` vergelijkt hij alle bestanden (dat leest alles en duurt bij veel
-   bestanden even). Hij noemt de eerste 50 verschillen.
-2. Wacht tot de herbouw klaar is. Na een verschil kijkt de app niet pas na een week, maar elk uur
-   opnieuw. Binnen een uur na de herbouw staat er dus `geen verschil`, of komt het verschil terug.
-3. Komt het verschil na de herbouw terug, dan zijn de triggers van zoeken zelf stuk. Zet ze terug
-   met `search-triggers` (onder "De index herbouwen"); dat herbouwt de index daarna ook.
-4. Komt het daarna nog terug, dan klopt er iets in de app zelf niet. Bewaar de uitvoer van
-   `search-check` (alleen de nummers van de bestanden, geen namen) voor wie het uitzoekt.
+1. Rebuild the index: the button **Index herbouwen** (see "Rebuilding the index" below). If you
+   first want to know which files they are, run `search-check --n <more than the number of
+   files>` (above). The weekly check only keeps counts, and `search-check` draws its own sample;
+   with such an `--n` it compares all files (that reads everything and takes a while with many
+   files). It names the first 50 differences.
+2. Wait until the rebuild is done. After a difference the app does not wait a week, but checks
+   again every hour. Within an hour after the rebuild it says `geen verschil`, or the difference
+   comes back.
+3. If the difference comes back after the rebuild, the search triggers themselves are broken.
+   Restore them with `search-triggers` (under "Rebuilding the index"); that also rebuilds the index
+   afterwards.
+4. If it still comes back after that, something in the app itself is wrong. Keep the output of
+   `search-check` (only the file numbers, no names) for whoever investigates.
 
-Herstellen doet de controle zelf nooit: dat blijft met de hand.
+The check never repairs anything itself: that stays manual.
 
-## De index herbouwen
+## Rebuilding the index
 
-Nodig na een verschil in de wekelijkse controle of van `search-check`, of als zoeken iets niet vindt
-dat er wel is. Herbouwen gaat in stukken terwijl de app draait. Tot de nieuwe index klaar is, zoekt
-iedereen met LIKE: dat werkt, alleen langzamer en zonder rangorde. Op `/beheer` → Zoeken en foto's:
+Needed after a difference in the weekly check or from `search-check`, or if search does not find
+something that is there. Rebuilding happens in chunks while the app runs. Until the new index is
+ready, everyone searches with LIKE: that works, only slower and without ranking. On `/beheer` →
+Zoeken en foto's:
 
-- **Index herbouwen** (bij Index): de namen en de tekst opnieuw in de index, uit wat de database
-  al heeft. Documenten worden niet opnieuw gelezen. Eerst vraagt het `De index herbouwen?`;
-  **Herbouwen** begint, **Annuleren** (of Esc) niet. Zolang hij loopt, is de knop weg en staat
-  onder Index de voortgang. Bij 100.000 bestanden duurt het een paar minuten;
-- **Plek, camera en datum opnieuw lezen** (bij Foto's): van alle foto's en video's opnieuw (na
-  nieuwe bronnen);
-- **Duplicaten opnieuw berekenen**: alle foto's een nieuwe pHash; tot een foto zijn nieuwe heeft,
-  blijft de oude.
+- **Index herbouwen** (under Index): names and text back into the index, from what the database
+  already has. Documents are not read again. It first asks `De index herbouwen?`; **Herbouwen**
+  starts, **Annuleren** (or Esc) does not. While it runs the button is gone and the progress is
+  under Index. At 100,000 files it takes a few minutes;
+- **Plek, camera en datum opnieuw lezen** (under Foto's): for all photos and videos again (after
+  new sources);
+- **Duplicaten opnieuw berekenen**: a new pHash for all photos; until a photo has its new one, the
+  old one stays.
 
-Ook die twee vragen eerst (**Starten** of **Annuleren**). Er loopt hooguit één herbouw van de index
-tegelijk, en één van de foto's.
+Those two also ask first (**Starten** or **Annuleren**). At most one index rebuild runs at a time,
+and one for photos.
 
-Of vanaf de console, dezelfde herbouw van de index:
+Or from the console, the same index rebuild:
 
 ```bash
 dc exec -T platform python -m app.cli search-rebuild
 ```
 
-Het zegt per stuk hoe ver het is (`tot num … van …`), en aan het eind hoe lang het langste stuk
-duurde. Zijn de triggers van zoeken zelf stuk (een verschil van de wekelijkse controle of van
-`search-check` dat na een herbouw terugkomt), dan zet `search-triggers` ze terug en herbouwt het
-daarna:
+It reports per chunk how far it is (`tot num … van …`), and at the end how long the longest chunk
+took. If the search triggers themselves are broken (a difference from the weekly check or from
+`search-check` that comes back after a rebuild), `search-triggers` restores them and rebuilds
+afterwards:
 
 ```bash
 dc exec -T platform python -m app.cli search-triggers
 ```
 
-**Mislukte opnieuw** zet alles wat mislukte weer in de rij (een document of foto die niet te
-lezen was). Wat weer mislukt, komt weer in de lijst; vaak is het bestand zelf
-kapot of versleuteld. **Achtergrondwerk pauzeren** zet het lezen stil (de index en OCR, en ook een
-herbouw van de index, tussen twee stukken); zoeken blijft werken. Vergeet niet op
-**Achtergrondwerk hervatten** te drukken: de pauze blijft staan, ook na een herstart. Hervatten
-zet de index en OCR meteen weer aan het lezen.
+**Mislukte opnieuw** puts everything that failed back in the queue (a document or photo that could
+not be read). Whatever fails again goes back on the list; often the file itself is broken or
+encrypted. **Achtergrondwerk pauzeren** stops the reading (the index and OCR, and also an index
+rebuild, between two chunks); search keeps working. Don't forget to press **Achtergrondwerk
+hervatten**: the pause stays, even after a restart. Resuming sets the index and OCR reading again
+right away.
 
-## Zoeken meten
+## Measuring search
 
-De meting maakt een boom van 100.000 bestanden in een tijdelijke map onder `/data/cache`
-(`$DATA_ROOT/cache`), meet zoeken voor "eigenaar" (één persoon) en "alles" (30 personen), en
-ruimt die map weer op, ook bij een fout of Ctrl-C. Er verandert niets aan de app of je bestanden.
-Het duurt een paar minuten en heeft even ±1,1 GB vrij nodig (plus 512 MB reserve; met minder
-begint hij niet). Doe het op een rustig moment: het vraagt veel van de CPU.
+The measurement builds a tree of 100,000 files in a temporary folder under `/data/cache`
+(`$DATA_ROOT/cache`), measures search for "eigenaar" (one person) and "alles" (30 people), and
+cleans that folder up again, also on an error or Ctrl-C. Nothing changes to the app or your files.
+It takes a few minutes and briefly needs ±1.1 GB free (plus 512 MB reserve; with less it does not
+start). Do it at a quiet moment: it is CPU heavy.
 
 ```bash
 dc exec -T platform python -m app.cli bench --los
 ```
 
-De uitvoer is een tabel per bereik: p50, p95 en max in ms, en hoe vaak een snellere ronde nodig
-was. De poort van het ontwerp is een p95 onder 200 ms. Het korte deel komt in
-`/data/cache/zoekbench.json` (alleen tijden, aantallen en de versies van SQLite en Python), en
-`/beheer` → Zoeken en foto's → **Zoekbench** toont de p95 van "eigenaar" en "alles", met de tijd
-van de meting. Exitcode 1: de bench is er niet, er is te weinig ruimte, of hij faalde (de vorige
-uitkomst blijft dan staan). Exitcode 3: deze SQLite kent geen FTS5; dan zoekt de app met LIKE.
+The output is a table per scope: p50, p95 and max in ms, and how often a faster round was needed.
+The design target is a p95 under 200 ms. The short part goes to `/data/cache/zoekbench.json` (only
+times, counts and the SQLite and Python versions), and `/beheer` → Zoeken en foto's →
+**Zoekbench** shows the p95 of "eigenaar" and "alles", with the time of the measurement. Exit code
+1: the bench is missing, there is too little space, or it failed (the previous result then stays).
+Exit code 3: this SQLite has no FTS5; the app then searches with LIKE.
 
-## Zoeken naast media en office meten
+## Measuring search next to media and office
 
-`e2e/perf/zoek_samen.py` (bouwontwerp §4.5) meet of zoeken, de app en het achtergrondwerk goed
-samengaan met de belastingtest van media en, als je wilt, bewerkers in OnlyOffice. Het draait niet
-in de container van de app, maar in een checkout van de repository met `uv` en `ffmpeg` (de
-sandbox, of een eigen machine), met eigen servers in een tijdelijke map. Je bestanden doen niet
-mee.
+`e2e/perf/zoek_samen.py` measures whether search, the app and the background work get along with
+the media load test and, if you want, editors in OnlyOffice. It does not run in the app container,
+but in a checkout of the repository with `uv` and `ffmpeg` (the sandbox, or your own machine), with
+its own servers in a temporary folder. Your files are not involved.
 
-Drie stappen, elk zolang de belastingtest loopt (`app.cli media-loadtest`):
+Three steps, each while the load test runs (`app.cli media-loadtest`):
 
-1. **pauze**: een rij met documenten om te lezen, maar het achtergrondwerk op pauze. De nulmeting.
-2. **achtergrond**: de pauze eraf zodra media loopt, en photometa leest alle foto's opnieuw (de
-   herbouw hash). De index wijkt dan (Defer, standaard bij 2 omzettingen); de poort is dat hij
-   binnen 90 s na de belastingtest weer leest.
-3. **zonder_defer**: nieuwe documenten, en Defer uit (`PLATFORM_INDEX_DEFER_TRANSCODES=1000`). Een
-   rapport: wat er gebeurt als alleen `nice` en de idle IO-klasse beschermen.
+1. **pauze**: a queue of documents to read, but the background work paused. The baseline.
+2. **achtergrond**: the pause is lifted as soon as media runs, and photometa re-reads all photos
+   (the hash rebuild). The index then gives way (Defer, default at 2 conversions); the target is
+   that it reads again within 90 s after the load test.
+3. **zonder_defer**: new documents, and Defer off (`PLATFORM_INDEX_DEFER_TRANSCODES=1000`). A
+   report: what happens if only `nice` and the idle IO class protect.
 
-De last van §4.5: per stap 5.000 documenten, en één keer 5.000 foto's (640 × 480 met EXIF, 85%
-met een plek, elk met zijn voorbeeld; in de map "Foto's") en 500 gescande PDF's voor OCR (in de map
-"Scans"). De foto's staan er als al gelezen, zodat photometa pas bij de herbouw van stap 2 en 3 aan
-het werk gaat.
+The full load: per step 5,000 documents, and once 5,000 photos (640 × 480 with EXIF, 85% with a
+location, each with its preview; in the folder "Foto's") and 500 scanned PDFs for OCR (in the
+folder "Scans"). The photos are marked as already read, so photometa only starts working at the
+rebuild of steps 2 and 3.
 
-Tijdens elke stap: 2 zoekvragen per seconde, `GET /files/root?limit=200` (de eerste pagina, zoals
-de web-app een map opent) en `/health` elke seconde, `MemAvailable` van de machine, hoe ver text,
-ocr en photometa zijn, en of de app en de worker nog dezelfde processen zijn. De poorten (stap 2):
-elke start van media ≤ 5 s en 0 keer haperen, zoeken p95 ≤ 200 ms, `/files/root?limit=200` p95 ≤
-200 ms, `/health` p95 ≤ 50 ms (elk zonder één mislukt verzoek), `MemAvailable` ≥ 1,5 GiB, geen
-container `OOMKilled` (DS, met een geheugengrens), de app en de worker leven nog, de index leest
-weer binnen 90 s, en met OnlyOffice het opslaan ≤ 1,2 × de nulmeting en 0 verloren woorden (alleen
-als de bewerkers in beide stappen naast de belastingtest volledig liepen). Elke poort zegt
-`gehaald`, `niet gehaald` of `niet te meten`. Aan het eind staat een blok `=== kort ===`.
+During each step: 2 search queries per second, `GET /files/root?limit=200` (the first page, as the
+web app opens a folder) and `/health` every second, the machine's `MemAvailable`, how far text,
+ocr and photometa are, and whether the app and the worker are still the same processes. The
+targets (step 2): every media start ≤ 5 s and 0 stalls, search p95 ≤ 200 ms,
+`/files/root?limit=200` p95 ≤ 200 ms, `/health` p95 ≤ 50 ms (each without a single failed
+request), `MemAvailable` ≥ 1.5 GiB, no container `OOMKilled` (DS, with a memory limit), the app and
+the worker still alive, the index reading again within 90 s, and with OnlyOffice saving ≤ 1.2 × the
+baseline and 0 lost words (only if the editors ran fully in both steps next to the load test). Each
+target says `gehaald`, `niet gehaald` or `niet te meten`. At the end there is a `=== kort ===`
+block.
 
-Nodig, naast `uv` en `ffmpeg`: een gebouwde web-app (`cd web && npm run build`), en voor de scans
-`tesseract` met `nld`, `eng` en `osd` en het lettertype DejaVu Sans (`fonts-dejavu-core`). Met
-`--kort` slaat het script de scans zonder die over en zegt dat (`niet in deze meting`); zonder
-`--kort` stopt het meteen met de reden.
+Needed, besides `uv` and `ffmpeg`: a built web app (`cd web && npm run build`), and for the scans
+`tesseract` with `nld`, `eng` and `osd` and the DejaVu Sans font (`fonts-dejavu-core`). With
+`--kort` the script skips the scans without them and says so (`niet in deze meting`); without
+`--kort` it stops right away with the reason.
 
-**Kort** (zoals de job `e2e-media-perf` in CI, als rapport: 60 s per fase, 1 sessie media,
-300 documenten per stap, 300 foto's en, met `tesseract`, 20 scans; zonder OnlyOffice; ±5 minuten):
+**Short** (like the job `e2e-media-perf` in CI, as a report: 60 s per phase, 1 media session, 300
+documents per step, 300 photos and, with `tesseract`, 20 scans; without OnlyOffice; ±5 minutes):
 
 ```bash
 cd api
 uv run python ../e2e/perf/zoek_samen.py --kort --json /tmp/zoek-samen.json
 ```
 
-**Heel, met OnlyOffice** (300 s per fase, 3 sessies, 5.000 documenten per stap, 5.000 foto's,
-500 scans, 5 bewerkers; ±40 minuten, plus het maken van de foto's en scans). Dit gebruikt de echte
-DS van de office-metingen (`e2e/office_ds.sh`, zie `docs/fase-4/e2e.md`, "Met de echte DS") en
-Chromium voor de bewerkers. DS moet een geheugengrens hebben, anders zegt `OOMKilled` niets en
-stopt het script: `office_ds.sh` zet `--memory 2g` alleen als
-`docker info --format '{{.MemoryLimit}} {{.CPUCfsQuota}}'` `true true` zegt (anders start DS met
-de hand met `--memory 2g --memory-swap 2g`). Het script zet de worker zelf op 3 cores, zoals
-`compose.media-limits.yaml` hem op de LXC begrenst (`cpus: 3`, een core vrij voor de app); de app,
-DS en de bewerkers niet. Draai het dus niet onder `taskset`: dan deelt de app de cores van ffmpeg en
-staat dat onder `niet in deze meting`. Draai het op een rustige machine met ±8 GB vrij:
+**Full, with OnlyOffice** (300 s per phase, 3 sessions, 5,000 documents per step, 5,000 photos,
+500 scans, 5 editors; ±40 minutes, plus creating the photos and scans). This uses the real DS of
+the office measurements (`e2e/office_ds.sh`) and Chromium for the editors. DS must have a memory
+limit, otherwise `OOMKilled` means nothing and the script stops: `office_ds.sh` only sets
+`--memory 2g` if `docker info --format '{{.MemoryLimit}} {{.CPUCfsQuota}}'` says `true true`
+(otherwise start DS by hand with `--memory 2g --memory-swap 2g`). The script limits the worker to
+3 cores itself, as `compose.media-limits.yaml` does on the LXC (`cpus: 3`, one core free for the
+app); not the app, DS or the editors. So don't run it under `taskset`: then the app shares the
+ffmpeg cores and that ends up under `niet in deze meting`. Run it on a quiet machine with ±8 GB
+free:
 
 ```bash
 export OFFICE_DS_NAME=meet-ds OFFICE_DS_PORT=18150 OFFICE_DS_DIR=/tmp/meet-ds \
@@ -403,29 +397,27 @@ E2E_REAL_DS=http://127.0.0.1:18150 E2E_REAL_DS_SECRET_FILE=/tmp/meet-ds/jwt.secr
 cd .. && bash e2e/office_ds.sh stop
 ```
 
-Kleiner kan met `--duur`, `--sessies` en `--bewerkers` (bijvoorbeeld `--sessies 2 --bewerkers 3`,
-de maat voor 8 GB van §4.5). Met `--docs`, `--fotos` of `--scans` kleiner is het niet meer de last
-van §4.5; dat staat dan onder `niet in deze meting`. Exitcode 1 als een poort van stap 2 niet
-gehaald of niet te meten is (met `--kort` altijd 0). Zonder `--office` zijn de poorten van
-OnlyOffice en van `OOMKilled` niet te meten, dus eindigt een hele meting zonder OnlyOffice altijd
-op `niet geslaagd` (exitcode 1): de andere poorten staan er wel.
+Smaller is possible with `--duur`, `--sessies` and `--bewerkers` (for example `--sessies 2
+--bewerkers 3`, the size for 8 GB). With smaller `--docs`, `--fotos` or `--scans` it is no longer
+the full load; that is then listed under `niet in deze meting`. Exit code 1 if a step 2 target is
+missed or cannot be measured (always 0 with `--kort`). Without `--office` the OnlyOffice and
+`OOMKilled` targets cannot be measured, so a full measurement without OnlyOffice always ends on
+`niet geslaagd` (exit code 1): the other targets are still listed.
 
-**Met de analyse helemaal aan** (0.8.1, §4.5 stap 2): `--analyse <map met modellen>` en
-`--analyse-lock <models.lock>` zetten er een echte worker van de analyse bij, op één core, met
-gezichten en zoeken op beeld aan voor de beheerder van de meting, en de meting wacht tot zijn
-foto's in de beeldindex staan. De foto's zijn dan 1024 × 768, met de previews van 256 en 1024
-die de analyse leest, en elke 5 s gaat er één vraag naar zoeken op beeld (de woorden van die
-vragen staan nooit in het rapport). Twee poorten komen erbij: zoeken op
-beeld p95 ≤ 250 ms, en de som van het geheugen van de analyse (de hoogste VmHWM per soort proces)
-≤ 2,5 GB. Hoe het in de sandbox ging, met modellen van de echte vorm maar willekeurige gewichten:
-`docs/fase-6/metingen.md`, "Gezichten en beeld (0.8.1)". In CI draait `--kort --analyse nep`
-(een nep-worker) alleen als rapport. Op de LXC is dit niet nodig: daar meten `beeld-bench` en
-`analyse-bench` de CPU ([analyse.md](analyse.md), [gezichten.md](gezichten.md)).
+**With the analysis fully on** (0.8.1): `--analyse <folder with models>` and
+`--analyse-lock <models.lock>` add a real analysis worker, on one core, with faces and image search
+on for the admin of the measurement, and the measurement waits until its photos are in the image
+index. The photos are then 1024 × 768, with the 256 and 1024 previews the analysis reads, and
+every 5 s one image search query is sent (the words of those queries are never in the report). Two
+targets are added: image search p95 ≤ 250 ms, and the sum of the analysis memory (the highest
+VmHWM per process kind) ≤ 2.5 GB. In CI `--kort --analyse nep` (a fake worker) only runs as a
+report. On the LXC this is not needed: there `beeld-bench` and `analyse-bench` measure the CPU
+([analyse.md](analyse.md), [gezichten.md](gezichten.md)).
 
-De app draait uit `api/.venv` (zonder numpy en onnxruntime, zoals hij geleverd wordt); de worker
-van de analyse komt uit `api/.venv-analyse`, die er dus moet zijn. Nooit `uv run --extra analyse`
-zonder `UV_PROJECT_ENVIRONMENT=.venv-analyse`: dan komen numpy en onnxruntime in `api/.venv`. Zo
-draaide M13 (met DS zoals hierboven, en niet onder `taskset`):
+The app runs from `api/.venv` (without numpy and onnxruntime, as it ships); the analysis worker
+comes from `api/.venv-analyse`, which must therefore exist. Never `uv run --extra analyse` without
+`UV_PROJECT_ENVIRONMENT=.venv-analyse`: then numpy and onnxruntime end up in `api/.venv`. For
+example (with DS as above, and not under `taskset`):
 
 ```bash
 cd api && UV_PROJECT_ENVIRONMENT=.venv-analyse uv sync --frozen --extra analyse
@@ -435,39 +427,38 @@ E2E_REAL_DS=http://127.0.0.1:18150 E2E_REAL_DS_SECRET_FILE=/tmp/meet-ds/jwt.secr
   --analyse-lock <models.lock> --json /tmp/zoek-samen-i2.json
 ```
 
-**Ruimte op de schijf.** De hele meting moet ≥ 10 GiB vrij houden op de schijf van haar tijdelijke
-map: media weigert anders elke start (`503 media_busy`, reden `disk`; `DISK_MIN`, Keuze 31), en de
-poort van media faalt. Met `--analyse` gebruikte de meting tot 2,6 GiB, dus begin met ≥ 13 GiB
-vrij. In de sandbox brak de eerste run daarop af (11,69 GiB bij de start, 9,63 GiB in stap 1).
+**Disk space.** The whole measurement must keep ≥ 10 GiB free on the disk of its temporary folder:
+otherwise media refuses every start (`503 media_busy`, reason `disk`; `DISK_MIN`), and the media
+target fails. With `--analyse` the measurement used up to 2.6 GiB, so start with ≥ 13 GiB free.
 
-## Terug naar 0.8.1 van `ae163ac`
+## Back to 0.8.1 from `ae163ac`
 
-Werkt 0.8.2 niet goed, ga dan eerst hierheen terug: alles van 0.8.1 blijft, ook de gezichten en
-de beeldindex. Dat gaat ook met de analyse aan. Het zijn deze commando's, in deze volgorde, met de
-volledige commit van 0.8.1 (`ae163ac`):
+If 0.8.2 does not work well, go back here first: everything of 0.8.1 stays, including the faces
+and the image index. This also works with the analysis on. These are the commands, in this order,
+with the full commit of 0.8.1 (`ae163ac`):
 
 ```bash
 git -C /opt/platform/src fetch -q origin
-git -C /opt/platform/src cat-file -e 'ae163ac69470343de7bc8d876db1a48e7da9331e^{commit}' && echo "goed: 0.8.1 is er"
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/ae163ac69470343de7bc8d876db1a48e7da9331e/infra/single/install.sh -o /root/platform-install-0.8.1.sh && echo "goed: het script is er"
+git -C /opt/platform/src cat-file -e 'ae163ac69470343de7bc8d876db1a48e7da9331e^{commit}' && echo "ok: 0.8.1 is there"
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/ae163ac69470343de7bc8d876db1a48e7da9331e/infra/single/install.sh -o /root/platform-install-0.8.1.sh && echo "ok: the script is there"
 dc stop platform media
 dc run --rm --no-deps platform python -m app.cli db-backup
 dc run --rm --no-deps platform python -m app.cli db-downgrade 0012
 PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 PLATFORM_SRC_REF=ae163ac69470343de7bc8d876db1a48e7da9331e bash < /root/platform-install-0.8.1.sh
 ```
 
-Per stap (zoals bij 0.7.1 hieronder):
+Per step (as for 0.7.1 below):
 
-1. **Kijken of 0.8.1 er is, en het script in een bestand, vóór je iets stopt.** Zeggen de tweede
-   en de derde regel niet allebei "goed", stop dan.
-2. **Stoppen** (`dc stop platform media`). De container `analyse` mag blijven draaien: die komt
-   niet aan de database.
-3. **Een verse kopie** met het image van nu. Hij zegt
-   `De reservekopie staat in /data/backup/platform-0066-<tijd>.db (… MB).` Zegt hij iets anders,
-   stop dan: zonder deze kopie geen downgrade.
-4. **Het schema terug naar `0012`** met het image van nu, want alleen dat kent 0013 tot en met
-   0024. Op SQLite doen 0013, 0014 en 0020 niets; wat sinds 0.8.3 (0016, 0018 en 0019), met Sport (0021), met live tv (0022) en met Torrents (0024) bijkwam, gaat
-   weg. `db-downgrade` zegt:
+1. **Check that 0.8.1 is there, and the script in a file, before you stop anything.** If the
+   second and third lines don't both say "ok", stop.
+2. **Stop** (`dc stop platform media`). The `analyse` container may keep running: it does not touch
+   the database.
+3. **A fresh copy** with the current image. It says
+   `De reservekopie staat in /data/backup/platform-0071-<tijd>.db (… MB).` If it says anything
+   else, stop: no downgrade without this copy.
+4. **The schema back to `0012`** with the current image, because only that one knows the newer
+   migrations. Whatever came after 0.8.1 is removed (on SQLite some migrations remove nothing).
+   `db-downgrade` says (the CLI speaks Dutch):
 
    > Alle opmerkingen onder mappen en bestanden gaan weg. De mappen en bestanden zelf blijven.
    > Alle passkeys gaan weg. Inloggen gaat daarna weer met wachtwoord (en 2FA); een nieuwere
@@ -489,53 +480,51 @@ Per stap (zoals bij 0.7.1 hieronder):
    > De gevolgde films en series, de verzoeken en de geschiedenis van de downloads en ondertitels
    > gaan weg. Je bibliotheken en bestanden blijven.
 
-   en vraagt om "ja". Aan het eind: `De database staat nu op revisie 0012.` Zegt het
-   daarna `De WAL is niet leeg: …` (exitcode 3), draai dan
-   `dc run --rm --no-deps platform python -m app.cli db-checkpoint` tot het `De WAL is leeg.` zegt.
-   Zegt `db-downgrade` iets anders, stop dan, zet de kopie van stap 3 terug
-   (`backup/platform-0066-<tijd>.db`, zie "Een kopie terugzetten" hierboven) en draai het gewone
-   script van de branch.
-5. **0.8.1 installeren** met het script van `ae163ac`. Het maakt eerst nog een kopie (nu van
-   `0012`; die vervangt de kopie van `0012` van de update naar 0.8.2, en die van `0019` uit stap 3
-   blijft), bouwt het image van 0.8.1 en start het, met de analyse zoals hij stond.
+   and asks for "ja". At the end: `De database staat nu op revisie 0012.` If it then says
+   `De WAL is niet leeg: …` (exit code 3), run
+   `dc run --rm --no-deps platform python -m app.cli db-checkpoint` until it says `De WAL is leeg.`
+   If `db-downgrade` says anything else, stop, restore the copy from step 3
+   (`backup/platform-0071-<tijd>.db`, see "Restoring a copy" above) and run the normal script of
+   the branch.
+5. **Install 0.8.1** with the script of `ae163ac`. It first makes one more copy (now of `0012`;
+   it replaces the `0012` copy from the update to 0.8.2, and the copy from step 3 stays), builds
+   the 0.8.1 image and starts it, with the analysis as it was.
 
-Lukt de downgrade niet, dan kan het ook met de kopie van `0012` die de update naar 0.8.2 maakte
-(`backup/platform-0012-<tijd>.db`, zie "Een kopie terugzetten" hierboven): wat sinds die update in
-de database kwam, is dan weg. Daarna de laatste regel van het blok hierboven (het script van
-0.8.1).
+If the downgrade fails, you can also use the `0012` copy that the update to 0.8.2 made
+(`backup/platform-0012-<tijd>.db`, see "Restoring a copy" above): whatever entered the database
+since that update is then gone. Then the last line of the block above (the 0.8.1 script).
 
-**Weer vooruit.** Het script van de branch, zonder `PLATFORM_SRC_REF` (hetzelfde commando als bij
-"Terug naar 0.7.1" hieronder). De database gaat bij de start weer naar `0014`; op SQLite verandert
-daarbij niets.
+**Forward again.** The script of the branch, without `PLATFORM_SRC_REF` (the same command as in
+"Back to 0.7.1" below). The database migrates forward again at start.
 
-## Terug naar 0.8.0 van `59e0250`
+## Back to 0.8.0 from `59e0250`
 
-Sinds 0.8.0 kwamen er gezichten en zoeken op beeld bij (migratie 0011 en 0012, en de container
-`analyse`; in 0.8.1 standaard aan). Werkt 0.8.1 niet goed, ga dan eerst hierheen terug en niet
-naar 0.7.1: zoeken, plaatsnamen, duplicaten, personen en slimme albums blijven. Dat gaat ook met
-de analyse aan. Het zijn deze commando's, in deze
-volgorde, met de volledige commit van 0.8.0 (`59e0250`, de laatste vóór A0):
+Since 0.8.0 faces and image search were added (migrations 0011 and 0012, and the `analyse`
+container; on by default in 0.8.1). If 0.8.1 does not work well, go back here first and not to
+0.7.1: search, place names, duplicates, people and smart albums stay. This also works with the
+analysis on. These are the commands, in this order, with the full commit of 0.8.0 (`59e0250`, the
+last one before faces and image search):
 
 ```bash
 git -C /opt/platform/src fetch -q origin
-git -C /opt/platform/src cat-file -e '59e0250ba63d31c41b92f7ec8430446810db8a74^{commit}' && echo "goed: 0.8.0 is er"
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/59e0250ba63d31c41b92f7ec8430446810db8a74/infra/single/install.sh -o /root/platform-install-0.8.0.sh && echo "goed: het script is er"
+git -C /opt/platform/src cat-file -e '59e0250ba63d31c41b92f7ec8430446810db8a74^{commit}' && echo "ok: 0.8.0 is there"
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/59e0250ba63d31c41b92f7ec8430446810db8a74/infra/single/install.sh -o /root/platform-install-0.8.0.sh && echo "ok: the script is there"
 dc stop platform media
 dc run --rm --no-deps platform python -m app.cli db-backup
 dc run --rm --no-deps platform python -m app.cli db-downgrade 0010
 PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 PLATFORM_SRC_REF=59e0250ba63d31c41b92f7ec8430446810db8a74 bash < /root/platform-install-0.8.0.sh
 ```
 
-Per stap (zoals bij 0.7.1 hieronder):
+Per step (as for 0.7.1 below):
 
-1. **Kijken of 0.8.0 er is, en het script in een bestand, vóór je iets stopt.** Zeggen de tweede
-   en de derde regel niet allebei "goed", stop dan.
-2. **Stoppen** (`dc stop platform media`).
-3. **Een verse kopie** met het image van nu. Hij zegt
-   `De reservekopie staat in /data/backup/platform-0066-<tijd>.db (… MB).` Zegt hij iets anders,
-   stop dan: zonder deze kopie geen downgrade.
-4. **Het schema terug naar `0010`** met het image van nu, want alleen dat kent 0011 tot en met 0024.
-   `db-downgrade` zegt wat er weggaat:
+1. **Check that 0.8.0 is there, and the script in a file, before you stop anything.** If the
+   second and third lines don't both say "ok", stop.
+2. **Stop** (`dc stop platform media`).
+3. **A fresh copy** with the current image. It says
+   `De reservekopie staat in /data/backup/platform-0071-<tijd>.db (… MB).` If it says anything
+   else, stop: no downgrade without this copy.
+4. **The schema back to `0010`** with the current image, because only that one knows the newer
+   migrations. `db-downgrade` says what goes away:
 
    > Alle opmerkingen onder mappen en bestanden gaan weg. De mappen en bestanden zelf blijven.
    > Alle passkeys gaan weg. Inloggen gaat daarna weer met wachtwoord (en 2FA); een nieuwere
@@ -560,66 +549,67 @@ Per stap (zoals bij 0.7.1 hieronder):
    > De gezichten gaan weg: wat de analyse vond, met de voorstellen en de groepen, en wie welk
    > bestand uploadde. Je foto's blijven.
 
-   en vraagt om "ja". Stond de analyse nooit aan, dan zijn er geen gezichten en geen beeldindex;
-   weg is dan alleen wie welk bestand uploadde. Aan het eind: `De database staat nu op revisie
-   0010.` Zegt het daarna `De WAL is niet leeg: …` (exitcode 3), dan is het schema wel terug, maar
-   had nog iets de database open, en kan wat net gewist is nog in `platform.db-wal` staan. Kijk
-   met `docker ps` of platform en media echt stilstaan, en draai dan
-   `dc run --rm --no-deps platform python -m app.cli db-checkpoint` tot het `De WAL is leeg.` zegt.
-   Zegt `db-downgrade` iets anders, stop dan, zet de kopie van stap 3 terug
-   (`backup/platform-0066-<tijd>.db`, zie "Een kopie terugzetten" hierboven) en draai het gewone
-   script van de branch.
-5. **0.8.0 installeren** met het script van `59e0250`. Het maakt eerst nog een kopie (nu van
-   `0010`; die vervangt de kopie van `0010` van de update naar de branch, en die van `0014` uit
-   stap 3 blijft), bouwt het image van 0.8.0 en start het.
+   and asks for "ja". If the analysis was never on, there are no faces and no image index; then
+   only who uploaded which file goes away. At the end: `De database staat nu op revisie 0010.` If
+   it then says `De WAL is niet leeg: …` (exit code 3), the schema is back, but something still
+   had the database open, and what was just deleted may still be in `platform.db-wal`. Check with
+   `docker ps` that platform and media are really stopped, then run
+   `dc run --rm --no-deps platform python -m app.cli db-checkpoint` until it says `De WAL is leeg.`
+   If `db-downgrade` says anything else, stop, restore the copy from step 3
+   (`backup/platform-0071-<tijd>.db`, see "Restoring a copy" above) and run the normal script of
+   the branch.
+5. **Install 0.8.0** with the script of `59e0250`. It first makes one more copy (now of `0010`;
+   it replaces the `0010` copy from the update to the branch, and the copy from step 3 stays),
+   builds the 0.8.0 image and starts it.
 
-Wat blijft: alles van 0.8.0. Wat weg is: wie welk bestand uploadde, en de gezichten en de
-beeldindex als de analyse aan stond. Van 0.8.1 blijft ook iets liggen waar 0.8.0 niets mee doet:
-de regels `ANALYSE`, `ANALYSE_WORKER_KEY`, `MODELLEN_ROOT`, `SLEUTELS_ROOT` en `BEELD` in `.env`,
-en de mappen `/opt/platform/modellen` en `/opt/platform/sleutels/gezichten`. De container
-`analyse` haalt het script van 0.8.0 weg wanneer het de app start (`--remove-orphans`).
+What stays: everything of 0.8.0. What is gone: who uploaded which file, and the faces and the image
+index if the analysis was on. Some things from 0.8.1 stay behind that 0.8.0 does nothing with: the
+lines `ANALYSE`, `ANALYSE_WORKER_KEY`, `MODELLEN_ROOT`, `SLEUTELS_ROOT` and `BEELD` in `.env`, and
+the folders `/opt/platform/modellen` and `/opt/platform/sleutels/gezichten`. The 0.8.0 script
+removes the `analyse` container when it starts the app (`--remove-orphans`).
 
-**Weer vooruit.** Het script van de branch, zonder `PLATFORM_SRC_REF` (hetzelfde commando als bij
-"Terug naar 0.7.1" hieronder). De database gaat bij de start weer naar `0014`. Wie welk bestand
-uploadde, komt niet terug: een bestand zonder die regel telt als door de eigenaar geüpload. De
-modellen staan er nog, dus het script haalt niets opnieuw op. Zoeken op beeld staat daarna voor
-iedereen uit (die schakelaar zat in 0012); wie gezichten aan had, krijgt een nieuwe scan.
+**Forward again.** The script of the branch, without `PLATFORM_SRC_REF` (the same command as in
+"Back to 0.7.1" below). The database migrates forward again at start. Who uploaded which file does
+not come back: a file without that row counts as uploaded by the owner. The models are still
+there, so the script fetches nothing again. Image search is then off for everyone (that switch was
+in 0012); whoever had faces on gets a new scan.
 
-## Terug naar 0.7.1
+## Back to 0.7.1
 
-Alleen als 0.8.0 niet goed werkt. Liever niet: wat in fase 6 bijkwam, is daarna weg. Het zijn deze
-commando's, in deze volgorde, met de volledige commit van 0.7.1 (`80d5bb8`, de laatste vóór
-fase 6):
+Only if 0.8.0 does not work well. Preferably not: whatever search and photos added is gone
+afterwards. These are the commands, in this order, with the full commit of 0.7.1 (`80d5bb8`, the
+last one before search and photos):
 
 ```bash
 git -C /opt/platform/src fetch -q origin
-git -C /opt/platform/src cat-file -e '80d5bb8ce9cd937534f06a5bc5e4f54ec8509ad1^{commit}' && echo "goed: 0.7.1 is er"
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/80d5bb8ce9cd937534f06a5bc5e4f54ec8509ad1/infra/single/install.sh -o /root/platform-install-0.7.1.sh && echo "goed: het script is er"
+git -C /opt/platform/src cat-file -e '80d5bb8ce9cd937534f06a5bc5e4f54ec8509ad1^{commit}' && echo "ok: 0.7.1 is there"
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/80d5bb8ce9cd937534f06a5bc5e4f54ec8509ad1/infra/single/install.sh -o /root/platform-install-0.7.1.sh && echo "ok: the script is there"
 dc stop platform media
 dc run --rm --no-deps platform python -m app.cli db-backup
 dc run --rm --no-deps platform python -m app.cli db-downgrade 0009
 PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 PLATFORM_SRC_REF=80d5bb8ce9cd937534f06a5bc5e4f54ec8509ad1 bash < /root/platform-install-0.7.1.sh
 ```
 
-Per stap:
+Per step:
 
-1. **Kijken of 0.7.1 er is, en het script in een bestand, vóór je iets stopt.** Zeggen de tweede
-   en de derde regel niet allebei "goed", stop dan: de rest pas als de commit en het script er
-   zijn. Het script komt van de commit van 0.7.1 zelf, niet van de branch: zo draait het oude
-   script met het oude image. In een bestand, omdat `curl … | bash` met een adres dat er niet is
-   één regel van curl geeft en verder niets doet; dan stond de app al stil met het schema terug.
-2. **Stoppen** (`dc stop platform media`), zodat niets meer naar de nieuwe tabellen schrijft.
-3. **Een verse kopie** van de database zoals hij nu is, op `0014`, met het image van nu
-   (`db-backup`, dezelfde kopie als die van het script). Hij zegt
-   `De reservekopie staat in /data/backup/platform-0066-<tijd>.db (… MB).` (in de Console is dat
-   `$DATA_ROOT/backup/…`). Zegt hij iets anders, stop dan: zonder deze kopie geen downgrade. Hij
-   vervangt de vorige kopie van `0014`; die van `0009`, `0010`, `0012` en `0013` (als die er is)
-   blijven.
-4. **Het schema terug** met het image van nu, want alleen dat kent 0010 tot en met 0024.
-   `db-downgrade` vraagt eerst, als die er zijn, naar album-items die uit een regel van een slim
-   album komen en niet gedeeld worden: in 0.7.1 deelt een album elk item, dus die items zouden
-   ineens gedeeld zijn. Enter of "ja" haalt ze eerst uit het album (de standaard). Dan zegt het
-   wat er weggaat:
+1. **Check that 0.7.1 is there, and the script in a file, before you stop anything.** If the
+   second and third lines don't both say "ok", stop: the rest only once the commit and the script
+   are there. The script comes from the 0.7.1 commit itself, not from the branch: that way the old
+   script runs with the old image. In a file, because `curl … | bash` with an address that does
+   not exist gives one curl line and does nothing else; the app would then already be stopped with
+   the schema rolled back.
+2. **Stop** (`dc stop platform media`), so nothing writes to the new tables any more.
+3. **A fresh copy** of the database as it is now, with the current image (`db-backup`, the same
+   copy as the script's). It says
+   `De reservekopie staat in /data/backup/platform-0071-<tijd>.db (… MB).` (in the Console that is
+   `$DATA_ROOT/backup/…`). If it says anything else, stop: no downgrade without this copy. It
+   replaces the previous copy of the same version; the copies of `0009`, `0010`, `0012` and `0013`
+   (if there is one) stay.
+4. **The schema back** with the current image, because only that one knows 0010 and later.
+   `db-downgrade` first asks, if there are any, about album items that come from a smart album
+   rule and are not shared: in 0.7.1 an album shares every item, so those items would suddenly be
+   shared. Enter or "ja" removes them from the album first (the default). Then it says what goes
+   away:
 
    > Alle opmerkingen onder mappen en bestanden gaan weg. De mappen en bestanden zelf blijven.
    > Alle passkeys gaan weg. Inloggen gaat daarna weer met wachtwoord (en 2FA); een nieuwere
@@ -647,30 +637,30 @@ Per stap:
    > die je met de hand benoemde en de regels van slimme albums. Bestanden, delingen en albums
    > blijven, en zoeken op naam werkt gewoon.
 
-   en vraagt om "ja". Alles anders dan "ja" doet niets. Aan het eind:
-   `De database staat nu op revisie 0009.` Zegt het daarna `De WAL is niet leeg: …` (exitcode 3),
-   draai dan eerst `dc run --rm --no-deps platform python -m app.cli db-checkpoint`, zoals bij
-   0.8.0 hierboven. Zegt `db-downgrade` iets anders, stop dan, en zet de kopie van
-   stap 3 terug (`backup/platform-0066-<tijd>.db`, zie "Een kopie terugzetten" hierboven). Blijf
-   dan op 0.8.0: het gewone script van de branch ("Weer vooruit" hieronder), niet dat van 0.7.1.
-   Zo ben je niets kwijt.
-5. **0.7.1 installeren** met het script van 0.7.1. Het bouwt het image van 0.7.1 en start het.
-   De reservekopieën en `$DATA_ROOT/geo` blijven staan; 0.7.1 gebruikt ze niet.
+   and asks for "ja". Anything other than "ja" does nothing. At the end:
+   `De database staat nu op revisie 0009.` If it then says `De WAL is niet leeg: …` (exit code 3),
+   first run `dc run --rm --no-deps platform python -m app.cli db-checkpoint`, as for 0.8.0
+   above. If `db-downgrade` says anything else, stop, and restore the copy from step 3
+   (`backup/platform-0071-<tijd>.db`, see "Restoring a copy" above). Then stay on 0.8.0: the
+   normal script of the branch ("Forward again" below), not the 0.7.1 one. That way you lose
+   nothing.
+5. **Install 0.7.1** with the 0.7.1 script. It builds the 0.7.1 image and starts it. The safety
+   copies and `$DATA_ROOT/geo` stay; 0.7.1 does not use them.
 
-Wat blijft: je bestanden en hun versies, mappen, delingen, albums (zonder regels), accounts en 2FA,
-office en media. Wat weg is: de index (0.7.1 zoekt op naam zoals vroeger), plaatsnamen, plekken op
-de kaart, duplicaten, personen en de regels van slimme albums.
+What stays: your files and their versions, folders, shares, albums (without rules), accounts and
+2FA, office and media. What is gone: the index (0.7.1 searches by name as before), place names,
+places on the map, duplicates, people and the rules of smart albums.
 
-**Weer vooruit.** Het script van de branch, zonder `PLATFORM_SRC_REF`:
+**Forward again.** The script of the branch, without `PLATFORM_SRC_REF`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
 ```
 
-Het maakt eerst een nieuwe kopie van `0009` (die vervangt de vorige), migreert weer naar `0014`,
-en de achtergrond vult de index, de plekken en de hashes opnieuw (zie de tabel bij "De stand
-lezen"). Personen die je met de hand benoemde, de regels van slimme albums en wie welk bestand
-uploadde, komen niet terug.
+It first makes a new copy of `0009` (which replaces the previous one), migrates forward again,
+and the background fills the index, the places and the hashes again (see the table under "Reading
+the status"). People you named by hand, the rules of smart albums and who uploaded which file do
+not come back.
 
-De CI-job `infra` doet deze weg elke push echt (`infra/single/tests/test_install_search.sh
---stappen`, stap 6 en 7): met het script van `80d5bb8`, `db-downgrade 0009` en weer vooruit.
+The CI job `infra` really walks this path on every push (`infra/single/tests/test_install_search.sh
+--stappen`, steps 6 and 7): with the script of `80d5bb8`, `db-downgrade 0009` and forward again.

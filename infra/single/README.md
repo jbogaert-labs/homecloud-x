@@ -163,7 +163,7 @@ na het terugzetten opnieuw), maar verder de hele database: bewaar hem net zo afg
 **Terug naar 0.8.1 van `ae163ac`.** Werkt 0.8.2 niet goed, ga dan eerst hierheen terug: alles
 van 0.8.1 blijft, ook met de analyse aan. Het zijn deze commando's, in deze volgorde en met de
 volledige commit van 0.8.1 (`dc` uit Handige commando's hieronder; de uitleg per stap staat in
-`docs/runbooks/zoeken.md`, "Terug naar 0.8.1 van `ae163ac`"):
+`docs/runbooks/zoeken.md`, "Back to 0.8.1 from `ae163ac`"):
 
 ```bash
 git -C /opt/platform/src fetch -q origin
@@ -186,7 +186,7 @@ tot het `De WAL is leeg.` zegt. Weer vooruit: het commando van de branch hierond
 **Terug naar 0.8.0 van `59e0250`.** Werkt 0.8.1 niet goed, ga dan eerst hierheen terug en niet
 naar 0.7.1: alles van 0.8.0 blijft. Dat gaat ook met de analyse aan. Het zijn deze commando's, in
 deze volgorde en met de volledige commit van 0.8.0 (`dc` uit Handige commando's hieronder; de
-uitleg per stap staat in `docs/runbooks/zoeken.md`, "Terug naar 0.8.0 van `59e0250`"):
+uitleg per stap staat in `docs/runbooks/zoeken.md`, "Back to 0.8.0 from `59e0250`"):
 
 ```bash
 git -C /opt/platform/src fetch -q origin
@@ -217,7 +217,7 @@ scan.
 
 **Terug naar 0.7.1.** Alleen als 0.8.0 niet goed werkt. Het zijn deze commando's, in deze
 volgorde en met de volledige commit van 0.7.1 (`dc` uit Handige commando's hieronder; de uitleg
-per stap staat in `docs/runbooks/zoeken.md`, "Terug naar 0.7.1"):
+per stap staat in `docs/runbooks/zoeken.md`, "Back to 0.7.1"):
 
 ```bash
 git -C /opt/platform/src fetch -q origin

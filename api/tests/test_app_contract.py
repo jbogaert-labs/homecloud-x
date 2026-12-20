@@ -18,9 +18,11 @@ from app.media.types import AlbumDetail, CardPage, Item, MediaHome, PlayOut, Sho
 from app.routers.auth import Tokens
 from app.routers.files import Listing, NodeOut, VersionOut
 from app.routers.iptv import Channels
+from app.routers.media_lyrics import LyricsOut
 from app.routers.media_profiles import ProfilesOut
 from app.routers.media_suboffset import SubOffsetIn, SubOffsetOut
 from app.routers.shares import SharedItem, ShareOut
+from app.routers.streaming import Overview as StreamingOverview
 from app.search.types import SearchPage
 
 FIXTURES = Path(__file__).resolve().parents[2] / "apps/android/app/src/test/resources/api"
@@ -42,7 +44,12 @@ MODELS = {
     "file_search": SearchPage,
     "trash_node": NodeOut,
     "version": VersionOut,
+    "lyrics": LyricsOut,
+    "streaming": StreamingOverview,
 }
+# The podcast routes return plain dicts without a response model: test_podcasts_contract.py checks
+# these fixtures against the real answers instead
+CHECKED_ELSEWHERE = {"podcast_episodes", "podcast_play"}
 
 
 def _missing(expected, actual, path="") -> list[str]:
@@ -78,7 +85,7 @@ def test_contract_met_de_app(name: str):
 def test_alle_bestanden_hebben_een_model():
     if not FIXTURES.is_dir():
         pytest.skip("de apps staan niet in deze checkout")
-    assert {p.stem for p in FIXTURES.glob("*.json")} == set(MODELS)
+    assert {p.stem for p in FIXTURES.glob("*.json")} == set(MODELS) | CHECKED_ELSEWHERE
 
 
 @pytest.mark.skipif(not DESKTOP.is_dir(), reason="de apps staan niet in deze checkout")

@@ -105,7 +105,9 @@ def fakes() -> Iterator[tuple[Fakes, str, str]]:
         def do_POST(self) -> None:
             body = json.loads(self.body() or b"{}")
             if self.path == "/api/show":
-                return self.send(200, json.dumps({"capabilities": ["completion", "tools"]}).encode())
+                return self.send(
+                    200, json.dumps({"capabilities": ["completion", "tools"]}).encode()
+                )
             if self.path == "/api/chat":
                 f.chats.append(body)
                 lines = [
@@ -174,7 +176,9 @@ def test_jarvis_handsfree(admin: Any, server: Server, browsers: Any, fakes: Any)
 
         # Handsfree aan: Jarvis hoort zijn naam met de vraag in één adem, de assistent antwoordt
         page.get_by_label('Luisteren naar "Jarvis"').check()
-        expect(page.get_by_role("button", name="Jarvis luistert (klik om te stoppen)")).to_be_visible()
+        expect(
+            page.get_by_role("button", name="Jarvis luistert (klik om te stoppen)")
+        ).to_be_visible()
         expect(page.locator(".jarvis-heard")).to_contain_text("hoe laat is het?", timeout=30_000)
         expect(page.locator(".jarvis-answer")).to_contain_text("Het is tien uur. Fijne avond nog!")
         # Voorgelezen, zin per zin
@@ -182,7 +186,10 @@ def test_jarvis_handsfree(admin: Any, server: Server, browsers: Any, fakes: Any)
             if len(f.tts) >= 2:
                 break
             page.wait_for_timeout(200)
-        assert f.tts[:2] == ["Het is tien uur.", "Fijne avond nog!"], f.tts
+        # One request per sentence. The speaker asks for the next sentence while the previous
+        # one is still being made (web/src/jarvis/speaker.ts), so they can reach the speech
+        # service in either order; the queue still plays them in order.
+        assert sorted(f.tts[:2]) == ["Fijne avond nog!", "Het is tien uur."], f.tts
         assert any("prompt=Jarvis" in p for p in f.stt)  # een stukje voor het wekwoord
         system = f.chats[-1]["messages"][0]["content"]
         assert "Spraak: je heet Jarvis" in system and "Nederlands" in system

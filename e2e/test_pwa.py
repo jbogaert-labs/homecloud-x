@@ -33,6 +33,7 @@ BUILD_JS = r"""
 """
 UPDATE_TEXT = "Nieuwe versie beschikbaar"
 UPDATE_JS = "() => navigator.serviceWorker.getRegistration().then((r) => r.update())"
+CHECKED_JS = "() => performance.getEntriesByName('pwa:checked').length > 0"
 
 
 def rebuild(dist: Path, marker: str) -> str:
@@ -101,6 +102,13 @@ def toasts(page) -> Any:
 def wait_controlled(page) -> None:
     # Registreren gebeurt pas na load, het meetpunt van de pagina en een rustig moment
     page.wait_for_function(CONTROLLED_JS, timeout=30_000)
+    wait_checked(page)
+
+
+def wait_checked(page) -> None:
+    """De eerste controle na het openen is klaar (register.ts, CHECKED_MARK). Wat die vindt, neemt
+    de app stil (uitgerold terwijl de pagina dicht was): een build van de test pas daarna."""
+    page.wait_for_function(CHECKED_JS, timeout=30_000)
 
 
 def test_service_worker_neemt_over_en_manifest(site: PwaSite):
@@ -206,6 +214,7 @@ def test_nieuwe_versie_en_vernieuwen(site: PwaSite):
         toasts(page).get_by_role("button", name="Vernieuwen", exact=True).click()
     expect(page.locator('meta[name="e2e-build"]')).to_have_attribute("content", "twee")
     page.wait_for_function(CONTROLLED_JS)
+    wait_checked(page)
     assert page.evaluate(BUILD_JS) == second
     names = page.evaluate(CACHES_JS)
     assert f"platform-shell-{second}" in names
@@ -257,6 +266,7 @@ def test_nieuwe_versie_ander_tabblad_en_vanzelf(site: PwaSite):
 
     # Ronde 2: nog een build; zonder te klikken: naar een andere pagina gaan laadt hem vanzelf
     a.wait_for_function(CONTROLLED_JS)
+    wait_checked(a)
     third = site.rebuild("drie")
     a.evaluate(UPDATE_JS)
     expect(toasts(a).get_by_text(UPDATE_TEXT, exact=True)).to_be_visible(timeout=30_000)

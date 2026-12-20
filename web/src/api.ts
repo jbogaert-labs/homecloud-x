@@ -437,8 +437,14 @@ export function watchJson(fn: typeof watcher): SeenJson[] {
   return before;
 }
 
+/** Refresh this long before the access token expires, so a request never goes out with a token
+ * that the server already rejects (a harmless but noisy 401 in the browser's network log). */
+const REFRESH_MARGIN_MS = 60_000;
+
 export class Api {
   private token: string | null = null;
+  /** When the access token expires (ms since epoch); null = unknown (token from the Android app). */
+  private expiresAt: number | null = null;
   private refreshing: Promise<User | null> | null = null;
   /** Hoe de laatste refresh afliep. */
   lastRefresh: LastRefresh = { setupRequired: null, error: null };
@@ -476,6 +482,11 @@ export class Api {
   }
 
   private async raw(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
+    if (retry && this.token && this.expiresAt !== null && Date.now() > this.expiresAt - REFRESH_MARGIN_MS) {
+      // Almost expired: refresh first (webcheck 20/12: a 401 every 15 minutes on the busiest
+      // request). If it fails, the request goes out anyway and the 401 path below takes over.
+      await this.refresh().catch(() => null);
+    }
     const headers = new Headers(init.headers);
     const hadToken = this.token !== null;
     if (this.token) headers.set("Authorization", `Bearer ${this.token}`);
@@ -528,6 +539,7 @@ export class Api {
 
   private accept(tokens: Tokens): User {
     this.token = tokens.access_token;
+    this.expiresAt = tokens.expires_in > 0 ? Date.now() + tokens.expires_in * 1000 : null;
     return tokens.user;
   }
 
@@ -607,6 +619,7 @@ export class Api {
       return null;
     }
     this.token = token;
+    this.expiresAt = null;
     this.lastRefresh = { setupRequired: false, error: null };
     return (await res.json()) as User;
   }

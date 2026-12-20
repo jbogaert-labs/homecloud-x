@@ -110,6 +110,24 @@ def built_info(settings: Settings) -> dict[str, str]:
     return {k: str(raw.get(k) or "")[:64] for k in ("commit", "build_date")}
 
 
+SHA = re.compile(r"^[0-9a-f]{7,40}$")
+
+
+def commit_of(settings: Settings, built: dict[str, str] | None = None) -> str:
+    """The commit of this version: the first that looks like a commit hash, from PLATFORM_COMMIT
+    (ClusterForge), the image itself (PLATFORM_BUILD_COMMIT) or versie.json (install.sh).
+    ClusterForge can set PLATFORM_COMMIT to the tag it deployed (v0.10.0): that is the version,
+    not the commit, so it is only shown when nothing better is known."""
+    if built is None:
+        built = built_info(settings)
+    found = [
+        c.strip().lower()
+        for c in (settings.commit, settings.build_commit, built.get("commit", ""))
+        if c and c.strip()
+    ]
+    return next((c for c in found if SHA.match(c)), found[0] if found else "")
+
+
 def status(settings: Settings) -> dict[str, Any] | None:
     return _read_json(updates_dir(settings) / "status.json")
 
@@ -165,7 +183,7 @@ def overview(settings: Settings, state: dict[str, dict[str, Any]] | None = None)
     )
     return {
         "version": __version__,
-        "commit": settings.commit or built.get("commit", ""),
+        "commit": commit_of(settings, built),
         "build_date": settings.build_date or built.get("build_date", ""),
         "mode": settings.mode,
         "managed_by": managed,

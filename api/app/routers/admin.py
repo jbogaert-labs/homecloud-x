@@ -192,7 +192,7 @@ async def system_info(
         log.exception("Meldingen van media konden niet worden opgehaald")
     sqlite = settings.db_url.startswith("sqlite")
     info = SystemInfo(
-        version=f"{__version__} ({settings.commit[:7]})" if settings.commit else __version__,
+        version=_version_label(settings),
         mode=settings.mode,
         started_at=started,
         uptime_s=int((now - started).total_seconds()) if started else None,
@@ -517,3 +517,13 @@ async def https_renew(_: AdminUser, certs: Certs) -> HttpsStatus:
             429, "too_soon", str(e), headers={"Retry-After": str(e.retry_after)}
         ) from None
     return HttpsStatus(**certs.status())
+
+
+def _version_label(settings: Settings) -> str:
+    """ "0.10.0 (1a2b3c4)": the version with the short commit, when a commit hash is known."""
+    from app import updates
+
+    commit = updates.commit_of(settings)
+    if commit and updates.SHA.match(commit):
+        return f"{__version__} ({commit[:7]})"
+    return __version__

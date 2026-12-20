@@ -1,46 +1,46 @@
-# Runbook: failover-test (fase 1, mijlpaal)
+# Runbook: failover test (phase 1, milestone)
 
-Doel uit het stappenplan: node 1 hard uitzetten geeft 0 verloren commits en 0 verloren
-objecten, en de service is binnen 2 minuten terug.
+Goal from the step plan: hard-stopping node 1 loses 0 commits and 0 objects, and the service is
+back within 2 minutes.
 
-## Voorbereiding
+## Preparation
 
-1. `https://app.<domein>/beheer` toont "Alles in orde".
-2. Zoek de huidige PostgreSQL-primary (staat ook op de beheerpagina):
+1. `https://app.<domain>/beheer` shows "All fine".
+2. Find the current PostgreSQL primary (also on the admin page):
    `docker compose -f /opt/platform/compose.yaml exec postgres patronictl -c /etc/patroni/patroni.yml list`
-3. Start een schrijver die elke seconde een rij en een object schrijft en de tijd logt
-   (script volgt in fase 1 deel 2, `infra/scripts/failover-schrijver.py`).
+3. Start a writer that writes a row and an object every second and logs the time
+   (script follows in phase 1 part 2, `infra/scripts/failover-schrijver.py`).
 
 ## Test
 
-1. Zet in Proxmox de container van de primary **hard uit** (Stop, niet Shutdown). Noteer de tijd.
-2. Meet:
-   - promotietijd: tot de beheerpagina een nieuwe primary toont (of `patronictl list` op een andere node)
-   - VIP: `ping <vip>` en `curl -sk https://<vip>/` vanaf een ander apparaat
-   - S3-writes: blijft de schrijver objecten kwijt kunnen?
-3. Controleer na afloop: het aantal rijen en objecten is gelijk aan wat de schrijver
-   als bevestigd heeft gelogd (0 verloren).
+1. In Proxmox, **hard-stop** the primary's container (Stop, not Shutdown). Note the time.
+2. Measure:
+   - promotion time: until the admin page shows a new primary (or `patronictl list` on another node)
+   - VIP: `ping <vip>` and `curl -sk https://<vip>/` from another device
+   - S3 writes: can the writer keep storing objects?
+3. Check afterwards: the number of rows and objects equals what the writer logged as confirmed
+   (0 lost).
 
-## Herstel
+## Recovery
 
-1. Zet de container weer aan.
-2. Patroni zet de oude primary terug als standby (pg_rewind); controleer met `patronictl list`.
-3. SeaweedFS: vul ontbrekende kopieën aan met
+1. Start the container again.
+2. Patroni brings the old primary back as a standby (pg_rewind); check with `patronictl list`.
+3. SeaweedFS: restore missing copies with
    `echo "lock; volume.fix.replication; unlock" | docker compose -f /opt/platform/compose.yaml exec -T seaweed-master weed shell`.
-4. Leg de gemeten tijden vast in dit runbook.
+4. Record the measured times in this runbook.
 
-## Resultaten
+## Results
 
-| Datum | Promotietijd | VIP-overname | Verloren commits | Verloren objecten | Opmerking |
-|-------|--------------|--------------|------------------|-------------------|-----------|
+| Date | Promotion time | VIP takeover | Lost commits | Lost objects | Note |
+|------|----------------|--------------|--------------|--------------|------|
 | | | | | | |
 
-## Wat de app doet tijdens een korte hapering (bugfixronde 8/12)
+## What the app does during a short hiccup (bug fix round 8/12)
 
-Een nieuwe verbinding met de database probeert het opnieuw als PostgreSQL even weigert (het VIP
-dat verhuist, een herstart): na 0,2 s, dan steeds het dubbele tot 2 s, samen hooguit 15 s,
-elke poging hooguit 5 s (`app/db.py`, `CONNECT_RETRY_S`, `CONNECT_TIMEOUT_S`). Een verzoek
-wacht dan even in plaats van te falen. In het log: `Database niet bereikbaar (…); opnieuw
-proberen` en `Database weer bereikbaar na … s`. Blijft de database langer weg, of valt een
-verbinding midden in een verzoek weg, dan krijgt de web-app een 503 `db_unavailable` ("De
-database is even niet bereikbaar. Probeer het zo opnieuw.") in plaats van een kale 500.
+A new database connection retries when PostgreSQL briefly refuses (the VIP moving, a restart):
+after 0.2 s, then doubling up to 2 s, at most 15 s in total, each attempt at most 5 s
+(`app/db.py`, `CONNECT_RETRY_S`, `CONNECT_TIMEOUT_S`). A request then waits briefly instead of
+failing. In the log: `Database niet bereikbaar (…); opnieuw proberen` and
+`Database weer bereikbaar na … s`. If the database stays away longer, or a connection drops in the
+middle of a request, the web app gets a 503 `db_unavailable` ("The database is briefly
+unavailable. Try again in a moment.") instead of a bare 500.

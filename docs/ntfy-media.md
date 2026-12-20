@@ -1,39 +1,39 @@
-# Meldingen naar de centrale ntfy (plugin `ntfy-media`)
+# Notifications to the central ntfy (plugin `ntfy-media`)
 
-Volgens de handleiding "ntfy-integratie voor alle projecten" (8/12/2026). De ntfy-server draait
-centraal op het Mailrelay-cluster van ClusterForge (VIP `http://192.168.0.109`, voor de gsm
-`https://ntfy.example.com`). Het platform stuurt naar topic **`media`** met een eigen token
-(gebruiker `app-media`) dat alleen mag schrijven.
+Following the guide "ntfy integration for all projects" (8/12/2026). The ntfy server runs
+centrally on ClusterForge's Mailrelay cluster (VIP `http://192.168.0.109`, for the phone
+`https://ntfy.example.com`). The platform sends to topic **`media`** with a token of its own (user
+`app-media`) that may only write.
 
-## Instellen
+## Setting it up
 
-- **ClusterForge** zet `NTFY_URL`, `NTFY_TOKEN` en `NTFY_TOPIC` in de omgeving van het platform
-  (single: in `/opt/platform/.env`, `infra/single/compose.yaml` geeft ze door). Leeg = uit.
-- Of in **Beheer → Plugins → Meldingen naar ntfy (beheer) → Instellingen**: server, token
-  (verborgen), topic, minimale prioriteit, adres van het platform. Wat daar staat, gaat voor de
-  omgeving. Het token nooit in chat, git of logs.
-- Blok **Testmelding en stand**: waar het naartoe gaat, of er een token is (nooit het token zelf),
-  en de knop **Testmelding sturen**.
-- Netwerk: uitgaand TCP 80 naar 192.168.0.109 (ntfy).
+- **ClusterForge** sets `NTFY_URL`, `NTFY_TOKEN` and `NTFY_TOPIC` in the platform's environment
+  (single node: in `/opt/platform/.env`, `infra/single/compose.yaml` passes them on). Empty = off.
+- Or in **Admin → Plugins → Notifications to ntfy (admin) → Settings**: server, token (hidden),
+  topic, minimum priority, address of the platform. What is set there wins over the environment.
+  Never put the token in chat, git or logs.
+- Block **Test notification and status**: where it goes, whether there is a token (never the
+  token itself), and the button **Send test notification**.
+- Network: outbound TCP 80 to 192.168.0.109 (ntfy).
 
-## Wat er gemeld wordt
+## What is reported
 
-| Melding | Prioriteit | Opgelost |
+| Notification | Priority | Resolved |
 |---|---|---|
-| Datadisk bijna vol (per node) | high (4) | |
-| Reservekopie mislukt | high (4) | "weer gelukt" (3), alleen na een mislukte |
-| Drempel van Inzichten (o.a. SeaweedFS, schijf, CPU) | high (4) | "weer normaal" (3), alleen als hij eerder afging |
-| Virus gevonden (zonder bestandsnaam) | high (4) | |
-| Beschadigde bestanden in media (zonder namen; `docs/media-beschadigd.md`) | high (4) | "geen meer" (3), alleen na een melding |
-| Platform bijgewerkt (nieuwe commit) | default (3) | |
+| Data disk almost full (per node) | high (4) | |
+| Backup failed | high (4) | "succeeded again" (3), only after a failure |
+| Insights threshold (e.g. SeaweedFS, disk, CPU) | high (4) | "back to normal" (3), only if it fired before |
+| Virus found (without file name) | high (4) | |
+| Damaged files in media (without names; `docs/media-beschadigd.md`) | high (4) | "none left" (3), only after a notification |
+| Platform updated (new commit) | default (3) | |
 
-- Nooit persoonlijke meldingen (delen, opmerkingen, gesprekken, nieuwe aanmelding, opslag van
-  een gebruiker): die blijven in het belletje en de plugin "Meldingen op je telefoon".
-- Ontdubbelen: hetzelfde probleem hoogstens één keer per uur. De stand "afgegaan" staat in de
-  database (setting `ntfy_media`), zodat ook een commando (reservekopie) het "opgelost" weet.
-- Elke melding heeft een Click-link naar de juiste pagina (met het adres van het platform).
-- ntfy plat of geen token: het platform werkt gewoon verder (timeout 5 s). Wat niet aankwam,
-  wacht in een kleine wachtrij (20) en gaat elke minuut opnieuw.
+- Never personal notifications (sharing, comments, conversations, new sign-in, a user's
+  storage): those stay in the bell and the plugin "Notifications on your phone".
+- De-duplication: the same problem at most once an hour. The "fired" state is in the database
+  (setting `ntfy_media`), so a command (backup) also knows about "resolved".
+- Every notification has a Click link to the right page (with the platform's address).
+- ntfy down or no token: the platform just keeps working (timeout 5 s). What did not arrive waits
+  in a small queue (20) and is retried every minute.
 
 Code: `api/app/ntfy_media.py`, `api/app/routers/ntfy_media.py`,
-`web/src/admin/NtfyMediaPanel.tsx`. De haak is `notification_added` (app/notify.py).
+`web/src/admin/NtfyMediaPanel.tsx`. The hook is `notification_added` (app/notify.py).

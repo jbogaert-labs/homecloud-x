@@ -1,40 +1,38 @@
 # Passkeys
 
-Inloggen zonder wachtwoord met een passkey: vingerafdruk of gezicht op je telefoon of laptop,
-Windows Hello, of een beveiligingssleutel. Het platform doet de WebAuthn-controle zelf
-(`api/app/webauthn.py`), zonder extra bibliotheek.
+Sign in without a password with a passkey: fingerprint or face on your phone or laptop, Windows
+Hello, or a security key. The platform does the WebAuthn check itself (`api/app/webauthn.py`),
+without an extra library.
 
-## Gebruiken
+## Using them
 
-1. Ga naar **Account → Passkeys** en kies **Passkey toevoegen**. Je browser vraagt je
-   vingerafdruk, gezicht of pincode. Geef de passkey een naam (bv. "Telefoon").
-2. Op de inlogpagina staat dan **Inloggen met een passkey**. Je hoeft geen naam of wachtwoord
-   te typen; de passkey zegt wie je bent.
-3. Een passkey verwijderen kan bij **Account → Passkeys**. Je wachtwoord (en 2FA) blijft gewoon
-   werken.
+1. Go to **Account → Passkeys** and choose **Add passkey**. Your browser asks for your
+   fingerprint, face or PIN. Give the passkey a name (e.g. "Phone").
+2. The sign-in page then shows **Sign in with a passkey**. You do not type a name or password;
+   the passkey says who you are.
+3. You can remove a passkey under **Account → Passkeys**. Your password (and 2FA) keeps working.
 
-Een passkey vervangt het wachtwoord én de 2FA-code: de browser eist altijd je vingerafdruk,
-gezicht of pincode (user verification), dus het is al een tweede factor.
+A passkey replaces the password and the 2FA code: the browser always requires your fingerprint,
+face or PIN (user verification), so it already is a second factor.
 
-## Voorwaarden
+## Requirements
 
-- De pagina moet via **https** open staan (zoals `https://media.example.com`). Via
-  `http://192.168.1.146` in het LAN toont de inlogpagina de knop niet: browsers staan
-  passkeys alleen toe op https of op `localhost`.
-- Een passkey hoort bij de **domeinnaam** waarop je hem maakte. Een passkey gemaakt op
-  `media.example.com` werkt niet op een ander adres.
+- The page must be open over **https** (such as `https://media.example.com`). Over
+  `http://192.168.1.146` in the LAN the sign-in page does not show the button: browsers only
+  allow passkeys on https or on `localhost`.
+- A passkey belongs to the **domain name** on which you created it. A passkey created on
+  `media.example.com` does not work on another address.
 
-## Wat er gelogd wordt
+## What is logged
 
-- Inloggen met een passkey staat in het beveiligingslog als een gewone aanmelding, en geeft een
-  melding "nieuwe aanmelding" bij een onbekend apparaat.
-- Toevoegen en verwijderen staan in het log als `passkey_added` en `passkey_removed`.
+- Signing in with a passkey is in the security log as a normal sign-in, and gives a "new sign-in"
+  notification on an unknown device.
+- Adding and removing are in the log as `passkey_added` and `passkey_removed`.
 
-## Technisch
+## Technical
 
-- Ondersteund: ES256, EdDSA en RS256; attestation `none` (er wordt niet gecontroleerd welk merk
-  toestel het is).
-- De uitdaging wordt ondertekend met de geheime sleutel van de app en kan maar één keer gebruikt
-  worden. De teller van de passkey wordt bijgehouden om gekopieerde sleutels te herkennen.
-- Tabel `passkey`, migratie `0030`. Terug naar een versie zonder passkeys (`app.cli db-downgrade`)
-  wist de passkeys; inloggen met wachtwoord blijft werken.
+- Supported: ES256, EdDSA and RS256; attestation `none` (the make of the device is not checked).
+- The challenge is signed with the app's secret key and can be used only once. The passkey's
+  counter is tracked to recognise copied keys.
+- Table `passkey`, migration `0030`. Going back to a version without passkeys
+  (`app.cli db-downgrade`) deletes the passkeys; signing in with a password keeps working.

@@ -901,7 +901,13 @@ def test_over_met_alleen_het_toetsenbord(wereld: Wereld, aan: Browsers) -> None:
 
     def vraag(r: Any) -> None:
         pad = r.url.split("?", 1)[0]
-        if "/api/" in pad and not pad.endswith("/api/v1/events"):
+        # Background traffic of every page, not of /over: the event stream, and this tab as a
+        # remote-control target (telefoon plugin) reporting its new page title
+        if (
+            "/api/" in pad
+            and not pad.endswith("/api/v1/events")
+            and "/telefoon/players/" not in pad
+        ):
             gevraagd.append(f"{r.method} {pad}")
 
     page.on("request", vraag)

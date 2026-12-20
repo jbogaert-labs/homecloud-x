@@ -316,7 +316,7 @@ def test_gegevens_zonder_locatie(context_as, library: Library):
     info = viewer.get_by_role("complementary", name="Gegevens")
     expect(info).to_be_visible()
     expect(info.get_by_text(re.compile(r"^2\.?400 × 1\.?600 pixels$"))).to_be_visible()
-    photo = info.locator("section").filter(has=page.get_by_role("heading", name="Foto"))
+    photo = info.locator("section").filter(has=page.get_by_role("heading", name="Foto", exact=True))
     expect(photo).to_be_visible()
 
     def value(label: str):

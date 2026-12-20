@@ -106,8 +106,9 @@ INSTELLINGEN = "GET /api/v#/me/photo-settings"
 # gelijk. ANTWOORD zegt wat die routes in deze wandeling antwoorden.
 APPS = "GET /api/v#/account/app-passwords"
 ERBIJ: dict[str, list[str]] = {
-    "eva /account": [BEELD, APPS],
-    "jonas /account": [BEELD, APPS],
+    # /account vraagt GET /photos/beeld niet meer met de analyse uit (e4fdd9f5, online-test 13/12)
+    "eva /account": [APPS],
+    "jonas /account": [APPS],
     f"eva {VIEWER}": [INSTELLINGEN, BEELD],
     "eva /fotos/personen": [INSTELLINGEN],
     "eva /fotos/personen/{persoon}": [INSTELLINGEN],
@@ -288,6 +289,10 @@ APPS_LINK = ['    - link "Apps":', "      - /url: /apps"]
 # Plugins (docs/plugins.md): het laatste tabblad van Beheer, altijd (web/src/Beheer.tsx)
 BEHEER_TABS = '  - navigation "Onderdelen van beheer":'
 PLUGINS_TAB = ['    - link "Plugins":', "      - /url: /beheer/plugins"]
+# Over & updates (13/12, #393): het tabblad vlak voor Plugins
+OVER_TAB = ['    - link "Over & updates":', "      - /url: /beheer/over-updates"]
+# Crashreporter (0.10.0, #16): het tabblad tussen Over & updates en Plugins
+CRASH_TAB = ['    - link "Crashreporter":', "      - /url: /beheer/crashreporter"]
 
 
 def met_plugins(boom: list[str]) -> list[str]:
@@ -296,7 +301,7 @@ def met_plugins(boom: list[str]) -> list[str]:
     j = boom.index(BEHEER_TABS) + 1
     while j < len(boom) and boom[j].startswith("    "):
         j += 1
-    return boom[:j] + PLUGINS_TAB + boom[j:]
+    return boom[:j] + OVER_TAB + CRASH_TAB + PLUGINS_TAB + boom[j:]
 
 
 MENU_082 = {f"{wie} {pad}" for wie in ("eva", "jonas") for pad in (*PAGINAS, VIEWER)}
@@ -939,6 +944,54 @@ def verschil(oud: dict[str, Any], nu: dict[str, Any]) -> str:
     return "\n".join(regels[:400])
 
 
+# 0.10.0 (#13, foto's zoals PhotoPrism; #11 telefoon): de knoppen Diavoorstelling, Meer en
+# Favoriet maken, de extra filters (objectief, vorm, kleur, titel, favorieten), het blok "Over
+# deze foto" in de viewer en hun vragen aan de API. De telefoon-plugin meldt elk tabblad als
+# speler (PUT /telefoon/players/<tab>, een willekeurige naam); de schil vraagt previews in één POST.
+FOTO_KNOPPEN_010 = {
+    '- button "Diavoorstelling"',
+    '- button "Meer"',
+    '- button "Favoriet maken"',
+}
+FILTER_010_START = "- text: Merk en model, of de eerste woorden ervan (bijvoorbeeld canon). Telt"
+ROUTES_010 = ("GET /api/v#/photos/gear", "GET /api/v#/photos/<id>/info", "POST /api/v#/previews")
+TELEFOON_010 = "PUT /api/v#/telefoon/players/"
+
+
+def _diepte(regel: str) -> int:
+    return len(regel) - len(regel.lstrip())
+
+
+def zonder_010(boom: list[str], key: str) -> list[str]:
+    """Zonder de uitbreidingen van 0.10.0 op Foto's en in de viewer (zie FOTO_KNOPPEN_010)."""
+    if "/fotos" not in key:
+        return boom
+    uit: list[str] = []
+    i = 0
+    while i < len(boom):
+        r = boom[i].strip()
+        if r in FOTO_KNOPPEN_010:
+            i += 1
+            continue
+        if r == '- region "Over deze foto":':
+            d = _diepte(boom[i])
+            i += 1
+            while i < len(boom) and _diepte(boom[i]) > d:
+                i += 1
+            continue
+        if r.startswith(FILTER_010_START) and r.endswith(" Objectief"):
+            # De uitleg van Camera, dan de nieuwe filters tot en met "Alleen favorieten"
+            uit.append(boom[i].removesuffix(" Objectief"))
+            i += 1
+            while i < len(boom) and boom[i].strip() != "- text: Alleen favorieten":
+                i += 1
+            i += 1
+            continue
+        uit.append(boom[i])
+        i += 1
+    return uit
+
+
 def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: Browsers) -> None:
     nu: dict[str, Any] = {}
     antwoorden: dict[str, set[int]] = {}
@@ -965,11 +1018,13 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
     for key, pagina in nu.items():
         boom = zonder_ntfy(zonder_inzichten(zonder_passkeys(zonder_log(pagina["boom"]))))
-        pagina["boom"] = zonder_menu(zonder_nieuw(boom, key))
+        pagina["boom"] = zonder_010(zonder_menu(zonder_nieuw(boom, key)), key)
         pagina["api"] = [
             r
             for r in pagina["api"]
-            if r
+            if not r.startswith(TELEFOON_010)
+            and (r not in ROUTES_010 or r in oud.get(key, {}).get("api", []))
+            and r
             not in (
                 LOGROUTE,
                 LINKROUTE,

@@ -71,6 +71,20 @@ export function crashText(c: Crash): string {
   return lines.join("\n");
 }
 
+// Private IPv4 addresses (10/8, 172.16/12, 192.168/16, 127/8)
+const PRIVATE_IP = /\b(?:10|127)(?:\.\d{1,3}){3}\b|\b192\.168(?:\.\d{1,3}){2}\b|\b172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}\b/g;
+
+/** Text for a public bug report: no addresses of the home network. The host of this server
+ * becomes "media.example.com", private IP addresses "192.168.0.x" and the node name "node"
+ * (security review 20/12: the report goes to a public GitHub repo). */
+export function forPublic(text: string, host = typeof location === "undefined" ? "" : location.host, node = ""): string {
+  let out = text;
+  const name = host.split(":")[0];
+  for (const h of [host, name]) if (h) out = out.split(h).join("media.example.com");
+  if (node && node !== "local") out = out.split(node).join("node");
+  return out.replace(PRIVATE_IP, "192.168.0.x");
+}
+
 /** Het adres van een nieuwe bugmelding op GitHub met het formulier bug_report.yml ingevuld. Met
  * een crash: zijn melding als titel en zijn tekst als logs (ingekort tot MAX_LOG tekens, het eind
  * van een traceback is het belangrijkst). */
@@ -82,8 +96,8 @@ export function issueUrl(system: SystemInfo, crash?: Crash | null): string {
   q.set("version", version);
   if (system.install) q.set("install", system.install);
   if (crash) {
-    q.set("title", `[crash] ${crash.message.split("\n")[0].slice(0, 120)}`);
-    let log = crashText(crash);
+    q.set("title", forPublic(`[crash] ${crash.message.split("\n")[0].slice(0, 120)}`, undefined, crash.node));
+    let log = forPublic(crashText(crash), undefined, crash.node);
     if (log.length > MAX_LOG) log = `…\n${log.slice(-MAX_LOG)}`;
     q.set("logs", log);
     q.set("what", `${crash.kind === "web" ? "Web app" : "Server"} crash (${crash.source}).\n\n`);

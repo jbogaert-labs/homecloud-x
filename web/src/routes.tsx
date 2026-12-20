@@ -118,7 +118,7 @@ export const routes: readonly RouteDef[] = [
   // De pagina Torrents: zoeken via Prowlarr, downloaden via qBittorrent, verzoeken in eigen woorden
   // (media/TorrentsPage.tsx)
   route("/media/torrents", () => import("./media/TorrentsPage"), media, "media.torrents.title", "media"),
-  // Fase 11, stap 9: het begin van de app voor de LG webOS-tv (tv/TvStart.tsx, tv/tv.ts)
+  // Fase 11, stap 9: het begin van de app voor de LG webOS-tv (tv/TvStart.tsx, tv/mode.ts en tv/tv.ts)
   route("/tv", () => import("./tv/TvStart"), media, "media.title", "media"),
   // Live tv (IPTV): de kanalen, de speler en de gids (live/LivePage.tsx)
   route("/live/:id?", () => import("./live/LivePage"), ["live", "media"], "live.title", "media"),

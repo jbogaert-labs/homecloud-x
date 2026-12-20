@@ -586,7 +586,8 @@ def test_04_fotos_tijdlijn_album_delen_en_publieke_link(verhaal: Verhaal, tmp_pa
 
     def value(viewer: Any, label: str) -> Any:
         info = viewer.get_by_role("complementary", name="Gegevens")
-        section = info.locator("section").filter(has=page.get_by_role("heading", name="Foto"))
+        foto = page.get_by_role("heading", name="Foto", exact=True)
+        section = info.locator("section").filter(has=foto)
         return section.locator("div").filter(has=page.locator("dt", has_text=label)).locator("dd")
 
     expect(value(viewer, "Camera")).to_have_text("Testmerk Model X")
@@ -594,7 +595,7 @@ def test_04_fotos_tijdlijn_album_delen_en_publieke_link(verhaal: Verhaal, tmp_pa
     expect(value(viewer, "Datum")).to_have_text(re.compile(r"1 mei 2024.*12:30"))
     # 52°22'30" N, 4°53'0" O; buiten de rij Plek geen locatie (geen label, geen coördinaten)
     info = viewer.get_by_role("complementary", name="Gegevens")
-    photo = info.locator("section").filter(has=page.get_by_role("heading", name="Foto"))
+    photo = info.locator("section").filter(has=page.get_by_role("heading", name="Foto", exact=True))
     plek = info.get_by_role("region", name="Plek", exact=True)
     expect(plek).to_contain_text("52,3750° N, 4,8833° O")
     expect(plek).to_contain_text("Alleen jij ziet de plek.")
@@ -1354,7 +1355,7 @@ def test_12_pwa_offline_en_een_nieuwe_versie(verhaal: Verhaal) -> None:
     """De service worker bedient de app op localhost; offline herladen (Anna in een eigen
     context) geeft de schil met de balk, en weer online komt de app zelf terug; een nieuwe
     build geeft "Nieuwe versie beschikbaar" en Shift+N laadt hem."""
-    from test_pwa import rebuild
+    from test_pwa import rebuild, wait_checked
 
     v = verhaal
     v.nodig("eerste start")
@@ -1393,6 +1394,7 @@ def test_12_pwa_offline_en_een_nieuwe_versie(verhaal: Verhaal) -> None:
     page.reload()
     expect(page.get_by_role("navigation", name="Hoofdmenu")).to_be_visible()
     page.wait_for_function(CONTROLLED_JS, timeout=30_000)
+    wait_checked(page)
 
     # Een nieuwe build uitrollen terwijl de app open is (de eigen kopie van web/dist)
     rebuild(v.dist, "verhaal")

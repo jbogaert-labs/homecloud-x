@@ -15,6 +15,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   `media.example.com`, `192.168.0.x` and `node`).
 - Dependency updates for known vulnerabilities: dnspython 2.9.2 (CVE-2026-128089) and
   opentelemetry-api 1.46.2 (CVE-2026-126360).
+- *Office*: after signing out on another device, an open document editor of that login could
+  reconnect for up to 15 more seconds. A permission check that was still running while the
+  sign-out happened stored its stale "allowed" answer in the cache that the sign-out had just
+  cleared.
 
 ### Fixed
 - Error messages of the in-browser emulator and of ListenBrainz showed in Dutch in the English

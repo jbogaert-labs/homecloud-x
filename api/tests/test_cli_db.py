@@ -295,9 +295,7 @@ def test_de_docs_noemen_wat_de_weg_terug_naar_081_kwijtmaakt():
     db-downgrade noemt dan PG_SEARCH_LOST en PG_LOST; het runbook en de README van fase 6 noemen
     ze allebei, niet alleen de zoekindex."""
     docs = API_DIR.parent / "docs"
-    for path, begin in (
-        (docs / "runbooks" / "cluster.md", "What `MET_DATABASE=downgrade` does"),
-    ):
+    for path, begin in ((docs / "runbooks" / "cluster.md", "What `MET_DATABASE=downgrade` does"),):
         part = _alinea(path, begin)
         assert "search index" in part, path.name
         assert "photo places" in part, path.name

@@ -46,7 +46,7 @@ def test_slug_zoals_github():
 def test_inhoud_volgt_de_koppen():
     text = DOC.read_text(encoding="utf-8")
     assert START in text, "docs/tools.md has no contents"
-    assert current(text) == toc(text), "the contents of docs/tools.md are out of date: regenerate them"
+    assert current(text) == toc(text), "docs/tools.md contents are stale: regenerate"
 
 
 def test_elk_anker_bestaat_en_is_uniek():

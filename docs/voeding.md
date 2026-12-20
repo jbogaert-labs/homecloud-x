@@ -1,45 +1,44 @@
-# Voeding (plugin `voeding`, het voedingsdeel van wger)
+# Nutrition (plugin `voeding`, the nutrition part of wger)
 
-Jonas (13-12): wger moet uit kunnen, dus ook het voedingsdeel. Een eigen plugin (los aan of uit),
-het tabblad **Voeding** in Sport naast Activiteiten en Workouts (`docs/workouts.md`).
+Jonas (13-12): wger must be able to go, so its nutrition part too. A plugin of its own (on or off
+separately), the **Nutrition** tab in Sport next to Activities and Workouts (`docs/workouts.md`).
 
-## Wat het doet
+## What it does
 
-- **Dagboek**: per dag wat je at (tijd, maaltijd, hoeveelheid in gram of porties), met de
-  totalen tegenover de doelen van je plan (energie, eiwit, koolhydraten, vet, vezels). Geplande
-  maaltijden van het plan met één klik als gegeten.
-- **Voedingsmiddelen**: waarden per 100 g (of ml): energie, eiwit, koolhydraten (waarvan
-  suikers), vet (waarvan verzadigd), vezels, zout, en een portie (bijv. 1 snee = 35 g).
-  Favorieten en wat je vaak eet staan bovenaan. Zoeken in **Open Food Facts** (open databank,
-  geen sleutel; server-side, User-Agent zonder gegevens van de gebruiker) of met de
-  **streepjescode** (camera via BarcodeDetector in Chrome op Android, of de cijfers typen).
-- **Plannen** (wger: nutrition plans): doelen per dag, vanaf/tot, alleen bijhouden of met vaste
-  maaltijden (naam, tijd, voedingsmiddelen met gram). Het plan van een dag is het jongste plan dat
-  op die dag loopt.
-- **Overzicht**: energie per dag en het gemiddelde tegenover de doelen (7 tot 365 dagen).
-- Het energieverbruik per dag (BMI, Mifflin-St Jeor) staat bij Workouts → Lichaam.
+- **Diary**: per day what you ate (time, meal, amount in grams or portions), with the totals
+  against the goals of your plan (energy, protein, carbohydrates, fat, fibre). Planned meals of
+  the plan can be marked as eaten in one click.
+- **Foods**: values per 100 g (or ml): energy, protein, carbohydrates (of which sugars), fat (of
+  which saturated), fibre, salt, and a portion (e.g. 1 slice = 35 g). Favourites and what you eat
+  often are on top. Search in **Open Food Facts** (open database, no key; server-side, User-Agent
+  without user data) or by **barcode** (camera via BarcodeDetector in Chrome on Android, or type
+  the digits).
+- **Plans** (wger: nutrition plans): goals per day, from/until, tracking only or with fixed meals
+  (name, time, foods with grams). The plan of a day is the most recent plan running on that day.
+- **Overview**: energy per day and the average against the goals (7 to 365 days).
+- Energy use per day (BMI, Mifflin-St Jeor) is under Workouts → Body.
 
-## Overnemen uit wger
+## Import from wger
 
-Sport → Voeding → **Overnemen uit wger** (adres + API-sleutel, niet bewaard):
+Sport → Nutrition → **Import from wger** (address + API key, not stored):
 
-| wger | wordt |
+| wger | becomes |
 | --- | --- |
-| `nutritionplan` | plan: naam (`description`), doelen, alleen bijhouden, start en einde |
-| `meal` + `mealitem` | maaltijden van het plan, gram (een portie via `ingredientweightunit` wordt gram) |
-| `nutritiondiary` | dagboek: dag, tijd, maaltijd, gram, opmerking |
-| `ingredient/{id}` | voedingsmiddel (bron wger; natrium × 2,5 = zout); dezelfde streepjescode als een eigen wordt die |
+| `nutritionplan` | plan: name (`description`), goals, tracking only, start and end |
+| `meal` + `mealitem` | meals of the plan, grams (a portion via `ingredientweightunit` becomes grams) |
+| `nutritiondiary` | diary: day, time, meal, grams, note |
+| `ingredient/{id}` | food (source wger; sodium × 2.5 = salt); the same barcode as an own food becomes that one |
 
-Opnieuw overnemen maakt niets dubbel (plannen en dagboek onthouden hun `wger_id`; maaltijden van
-een plan worden vervangen). De dialoog toont per soort **in wger** naast **hier**.
+Importing again creates no duplicates (plans and diary remember their `wger_id`; meals of a plan
+are replaced). The dialog shows **in wger** next to **here** per kind.
 
-## Techniek
+## Technical
 
 - Server: `api/app/routers/voeding.py` (`/api/v1/voeding`), `api/app/voeding/off.py` (Open Food
   Facts), `api/app/voeding/wger.py`. Tests: `api/tests/test_voeding.py`,
   `e2e/test_workouts_meer_web.py`.
-- Tabellen (migratie 0064): `food_item`, `food_plan`, `food_meal`, `food_meal_item`, `food_log`.
-  Ze blijven als de plugin uit staat. Een voedingsmiddel dat in het dagboek of een plan staat,
-  gaat alleen weg na bevestigen (`?force=true`; die regels gaan mee).
-- Web: `web/src/voeding/` (één lazy chunk op `/sport/voeding/:view?`).
-- Firewall: `world.openfoodfacts.org` (443) voor zoeken en streepjescodes.
+- Tables (migration 0064): `food_item`, `food_plan`, `food_meal`, `food_meal_item`, `food_log`.
+  They stay when the plugin is off. A food that is in the diary or a plan is only removed after
+  confirmation (`?force=true`; those rows go with it).
+- Web: `web/src/voeding/` (one lazy chunk on `/sport/voeding/:view?`).
+- Firewall: `world.openfoodfacts.org` (443) for search and barcodes.

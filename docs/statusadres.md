@@ -1,20 +1,20 @@
-# Statusadres in het LAN
+# Status address in the LAN
 
-Plugin `statusadres` (ingebouwd, standaard aan; Jonas 8-12, voor de tegel "API-sleutels en
-verbruik" van zijn homepage). Een klein adres **zonder login en zonder sleutel**, alleen vanuit
-het eigen netwerk, dat gecachet teruggeeft wat het platform zelf van OpenSubtitles krijgt
+Plugin `statusadres` (built in, on by default; Jonas 8-12, for the "API keys and usage" tile of
+his homepage). A small address **without login and without key**, only from the own network,
+that returns a cached copy of what the platform itself gets from OpenSubtitles
 (`/api/v1/infos/user`). Code: `api/app/routers/statusadres.py`, tests:
 `api/tests/test_statusadres.py`.
 
-## Adres
+## Address
 
 ```
-GET http://<adres van het platform in het LAN>/api/v1/status/opensubtitles
+GET http://<address of the platform in the LAN>/api/v1/status/opensubtitles
 ```
 
-Poort 80 (gewoon http in het LAN). In het cluster is het adres het VIP van het platform (hetzelfde
-als `PLATFORM_LAN_ADDRESS`), zodat het na een failover blijft werken; bij de single install het IP
-van de container.
+Port 80 (plain http in the LAN). In the cluster the address is the VIP of the platform (the same
+as `PLATFORM_LAN_ADDRESS`), so it keeps working after a failover; with the single install the IP
+of the container.
 
 ```json
 {
@@ -29,33 +29,33 @@ van de container.
 }
 ```
 
-| `status` | Betekenis |
+| `status` | Meaning |
 | --- | --- |
-| `ok` | Zoals OpenSubtitles het nu zegt. |
-| `stale` | De vraag aan OpenSubtitles lukte nu niet; de laatste goede tellers met hun `checked_at`, en `error`. |
-| `not_configured` | Geen sleutel van OpenSubtitles in Beheer → Media → Ondertitels. Alle tellers `null`. |
-| `no_account` | Een sleutel zonder account: OpenSubtitles geeft dan geen tellers. Alle tellers `null`. |
-| `error` | Nog niet gelukt sinds de start of sinds een andere sleutel. `error`: `refused` (sleutel of account geweigerd), `limited` (te veel vragen) of `failed` (niet bereikbaar, fout antwoord). |
+| `ok` | As OpenSubtitles says it now. |
+| `stale` | The request to OpenSubtitles failed just now; the last good counters with their `checked_at`, and `error`. |
+| `not_configured` | No OpenSubtitles key in Admin → Media → Subtitles. All counters `null`. |
+| `no_account` | A key without account: OpenSubtitles then gives no counters. All counters `null`. |
+| `error` | Not yet succeeded since start or since a different key. `error`: `refused` (key or account refused), `limited` (too many requests) or `failed` (unreachable, bad answer). |
 
-- **Nooit** de sleutel, de gebruikersnaam, het wachtwoord, het user_id of het niveau van het
-  account; ook niet de tekst van een fout.
-- **Gecachet**: hoogstens één vraag aan OpenSubtitles per 15 minuten, één tegelijk (wie intussen
-  vraagt, krijgt hetzelfde antwoord). Het token van de login gaat 12 uur mee; een geweigerd token
-  = één keer opnieuw inloggen. Een andere sleutel of een ander account in Beheer telt meteen. Een
-  homepage die één keer per uur vraagt, kost dus één aanvraag per uur bij OpenSubtitles.
-- **reset_time_utc**: `/infos/user` zegt het niet. OpenSubtitles zet de teller om middernacht UTC
-  terug (hun melding bij een volle teller: "Your quota will be renewed in … (… 23:59:59 UTC)"),
-  dus de eerstvolgende middernacht UTC na `checked_at` (01:00 in Brussel in de winter).
-- `Cache-Control: no-store`; geen CORS: de homepage vraagt het server-side op.
+- **Never** the key, user name, password, user_id or the level of the account; nor the text of an
+  error.
+- **Cached**: at most one request to OpenSubtitles per 15 minutes, one at a time (whoever asks
+  meanwhile gets the same answer). The login token lasts 12 hours; a refused token = log in again
+  once. A different key or account in Admin counts immediately. A homepage that asks once an hour
+  thus costs one request per hour at OpenSubtitles.
+- **reset_time_utc**: `/infos/user` does not say it. OpenSubtitles resets the counter at midnight
+  UTC (their message on a full counter: "Your quota will be renewed in … (… 23:59:59 UTC)"), so
+  the next midnight UTC after `checked_at` (01:00 in Brussels in winter).
+- `Cache-Control: no-store`; no CORS: the homepage fetches it server-side.
 
-## Alleen het LAN
+## LAN only
 
-Het adres van wie vraagt **en** elk adres in `X-Forwarded-For`, `X-Real-IP` en `Forwarded` moet
-in het LAN liggen: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, loopback, link-local of fc00::/7.
-Anders `403 lan_only`. Wie via Nginx Proxy Manager van buiten komt (je eigen domein), wordt dus
-geweigerd, ook als `PLATFORM_TRUSTED_PROXIES` leeg is (dan lijkt NPM zelf de vrager, maar NPM zet
-het echte adres in `X-Forwarded-For` en `X-Real-IP`).
+The address of the requester **and** every address in `X-Forwarded-For`, `X-Real-IP` and
+`Forwarded` must be in the LAN: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, loopback, link-local
+or fc00::/7. Otherwise `403 lan_only`. Whoever comes from outside via Nginx Proxy Manager (your
+own domain) is thus refused, even when `PLATFORM_TRUSTED_PROXIES` is empty (then NPM itself looks
+like the requester, but NPM puts the real address in `X-Forwarded-For` and `X-Real-IP`).
 
-## Uitzetten
+## Turning it off
 
-Beheer → Plugins → **Statusadres in het LAN** uit: de route bestaat dan niet meer (404).
+Admin → Plugins → **Status address in the LAN** off: the route then no longer exists (404).

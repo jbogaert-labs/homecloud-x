@@ -157,6 +157,16 @@ NIEUW = {
     "food_meal_item": 0,
     "food_log": 0,
     "book_read": 0,  # 0065 boeken: lezen (Mijn boeken)
+    "transfer_link": 0,  # 0066 overdracht: publieke links
+    "media_listen": 0,  # 0067 luisteren
+    "listenbrainz_link": 0,
+    "podcast_feed": 0,  # 0068 podcasts
+    "podcast_episode": 0,
+    "phone_link": 0,  # 0069 telefoon
+    "media_rating": 0,  # 0070 media zoals Plex
+    "media_watchlist": 0,
+    "blob_color": 0,
+    "photo_info": 0,  # 0071 foto-info
 }
 
 # De routes die fase 11 toevoegt (na 0.8.0)
@@ -245,6 +255,28 @@ FASE11 = (
     "/api/v1/admin/storage/libraries",
     "/api/v1/admin/media/damaged",
     "/api/v1/media/prefs",
+    # 0.10.0: crashreporter (#16), media zoals Plex/Plexamp (#12: geschiedenis, luisteren, radio,
+    # sterren, Op mijn lijst, genres, over), foto's zoals PhotoPrism (#13)
+    "/api/v1/crashreporter",
+    "/api/v1/media/history",
+    "/api/v1/media/home/more",
+    "/api/v1/media/items/",
+    "/api/v1/media/libraries/",
+    "/api/v1/media/listenbrainz",
+    "/api/v1/media/listens",
+    "/api/v1/media/music/search",
+    "/api/v1/media/radio",
+    "/api/v1/media/ratings/",
+    "/api/v1/media/shows/",
+    "/api/v1/media/smart/",
+    "/api/v1/media/surprise",
+    "/api/v1/media/watchlist",
+    "/api/v1/photos/calendar",
+    "/api/v1/photos/edit",
+    "/api/v1/photos/folders",
+    "/api/v1/photos/gear",
+    "/api/v1/photos/year/",
+    "/api/v1/photos/{node_id}/info",
 )
 
 
@@ -281,13 +313,29 @@ OPENAPI = "GET /api/openapi.json"
 # verandert: password_change_required (account resetten, 0018; hier altijd false) in elke
 # gebruiker, comments (het aantal opmerkingen, BACKLOG punt 38; hier altijd 0) in elke node;
 # app_one_node en https.proxy in /admin/status (testronde 13/12: API stand-by en HTTPS via NPM)
-NIEUWE_VELDEN = ("password_change_required", "comments", "app_one_node", "proxy", "beeld_available")
+NIEUWE_VELDEN = (
+    "password_change_required",
+    "comments",
+    "app_one_node",
+    "proxy",
+    "beeld_available",
+    "setup_code_required",  # auth/status, setup-code van de eerste beheerder (14/12, #432)
+    "explain",  # params van invalid_input: de Engelse uitleg (14/12, #432)
+    "raw",  # foto's: het RAW-bestand naast de JPEG (0.10.0, #13)
+    "raw_name",
+)
+# invalid_input noemt sinds #432 het veld en de reden: "Ongeldige invoer bij 'x': ..."
+ONGELDIG = "Ongeldige invoer"
 
 
 def zonder_reset(waarde):
     """Zonder NIEUWE_VELDEN moet een antwoord gelijk zijn aan dat van 0.8.0."""
     if isinstance(waarde, dict):
-        return {k: zonder_reset(v) for k, v in waarde.items() if k not in NIEUWE_VELDEN}
+        uit = {k: zonder_reset(v) for k, v in waarde.items() if k not in NIEUWE_VELDEN}
+        bericht = uit.get("message")
+        if uit.get("code") == "invalid_input" and str(bericht).startswith(f"{ONGELDIG} bij '"):
+            uit["message"] = ONGELDIG
+        return uit
     if isinstance(waarde, list):
         return [zonder_reset(v) for v in waarde]
     # Een lijst bewaart elke vorm als tekst (wandel.vorm, json.dumps met sort_keys)

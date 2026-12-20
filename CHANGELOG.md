@@ -27,6 +27,45 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   needs a typed confirmation (the CT number, or the serial number of every disk for a new pool)
   and the admin's password. Every change is written to the security log.
 
+### Security
+- *Crash reporter → Report on GitHub*: the prefilled public bug report no longer contains the
+  address of your server, private IP addresses or the node name (they become
+  `media.example.com`, `192.168.0.x` and `node`).
+- Dependency updates for known vulnerabilities: dnspython 2.9.2 (CVE-2026-128089) and
+  opentelemetry-api 1.46.2 (CVE-2026-126360).
+- *Office*: after signing out on another device, an open document editor of that login could
+  reconnect for up to 15 more seconds. A permission check that was still running while the
+  sign-out happened stored its stale "allowed" answer in the cache that the sign-out had just
+  cleared.
+
+### Fixed
+- Error messages of the in-browser emulator and of ListenBrainz showed in Dutch in the English
+  app: they had no English text yet.
+- *Photos*: the timeline month list (`GET /photos/months`) got slower in 0.10.0 on large
+  libraries (about 110 ms instead of under 100 ms on 50,000 photos): the check that hides a RAW
+  file next to its JPEG now compares the extension once and finds the JPEG through the index.
+- The rollback steps in the install README and the search runbook named the backup copy
+  after an old migration (`platform-0066-<tijd>.db`); it is named after the current one.
+- The container log of the app showed no warnings or errors of the app itself since 0.10.0
+  (such as "mediaworker niet bereikbaar"): the crash reporter's log handler switched off
+  Python's default output.
+- *Photos → Memories* got slower in 0.10.0 (p95 60 ms instead of under 50 ms on 100,000 files):
+  finding the RAW file next to each photo read every file of its folder; it now looks up only
+  the possible RAW names through the index.
+- A plugin setting changed under *Admin → Plugins* could briefly fall back to the old value
+  (up to 5 seconds) when a background task read the settings at the same moment.
+- *Webscraper → Quick scrape* with the bookmarklet received nothing since the COOP header came
+  in: the page it opens now goes without `Cross-Origin-Opener-Policy`, so the page you scrape can
+  hand it over.
+- A new version that came out right after the first visit was taken without the *New version
+  available* notice.
+- The first load of the web app was over its budget (118.4 KB): the TV remote-control keys now
+  load only on a TV.
+- The cluster update script now creates the data folders of the *Podcasts* and *Music
+  recognition* plugins (Permission denied on the first update).
+- `install.sh`: checks with `grep -q` at the end of a pipe could fail at random under
+  `pipefail`; they now read from a here-string or process substitution.
+
 ## [0.10.0] - 2026-12-19
 
 ### Added

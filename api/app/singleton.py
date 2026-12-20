@@ -15,12 +15,16 @@ node, één proces) is elke ronde van jezelf.
 
 Wie het laatst draaide (BACKLOG punt 55): na elke ronde die van jou was, schrijft `once` in de
 tabel setting (sleutel `achtergrond:<naam>`) welke node, wanneer, hoe lang en of het lukte.
+A round that was cancelled (the app stopping for an update or restart, or its plugin turned off)
+is recorded as stopped, not as failed: a long-running loop such as the downloader queue only ever
+ends that way (webcheck 20/12: "failed: CancelledError").
 GET /api/v1/admin/background toont dat op /beheer, zodat je ziet dat het slot werkt: één
 node per ronde, en na een uitval neemt een andere het over.
 """
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import time
@@ -56,17 +60,26 @@ async def once(settings: Settings, name: str) -> AsyncIterator[bool]:
             return
         started, t0 = datetime.now(UTC), time.monotonic()
         error: str | None = None
+        stopped = False
         try:
             yield True
+        except asyncio.CancelledError:
+            stopped = True
+            raise
         except BaseException as exc:
             error = f"{type(exc).__name__}: {exc}"[:300]
             raise
         finally:
-            await _record(settings, name, started, time.monotonic() - t0, error)
+            await _record(settings, name, started, time.monotonic() - t0, error, stopped)
 
 
 async def _record(
-    settings: Settings, name: str, started: datetime, seconds: float, error: str | None
+    settings: Settings,
+    name: str,
+    started: datetime,
+    seconds: float,
+    error: str | None,
+    stopped: bool = False,
 ) -> None:
     """Wie de ronde draaide; een fout hier breekt de ronde nooit."""
     try:
@@ -75,6 +88,7 @@ async def _record(
             "started_at": started.isoformat(),
             "seconds": round(seconds, 3),
             "error": error,
+            "stopped": stopped,
         }
         async with AsyncSession(get_engine(settings)) as session:
             row = await session.get(Setting, (PREFIX + name)[:64])

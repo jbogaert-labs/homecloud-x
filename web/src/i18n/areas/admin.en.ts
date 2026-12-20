@@ -76,6 +76,7 @@ const en: Translation<typeof nl> = {
     state: "Result",
     ok: "done ({seconds} s)",
     failed: "failed: {error}",
+    stopped: "stopped by an update or restart (not an error)",
     names: {
       "agenda-abonnementen": "Refreshing calendar subscriptions",
       "agenda-herinneringen": "Appointment reminders",

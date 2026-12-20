@@ -11,6 +11,15 @@ export interface BackgroundRound {
   started_at: string;
   seconds: number;
   error: string | null;
+  /** Cancelled by an update, a restart or turning the plugin off: not a failure. */
+  stopped?: boolean;
+}
+
+/** The result column: failed, stopped (not an error) or done. */
+export function roundState(r: BackgroundRound): { text: string; className: string } {
+  if (r.error) return { text: t("admin.background.failed", { error: r.error }), className: "down" };
+  if (r.stopped) return { text: t("admin.background.stopped"), className: "" };
+  return { text: t("admin.background.ok", { seconds: r.seconds.toFixed(1) }), className: "up" };
 }
 
 const KNOWN = ["agenda-abonnementen", "agenda-herinneringen", "mediabeheer", "nas-sync"] as const;
@@ -53,16 +62,17 @@ export default function BackgroundBlock(): JSX.Element | null {
               </tr>
             </thead>
             <tbody>
-              {rounds.map((r) => (
-                <tr key={r.name}>
-                  <td>{roundName(r.name)}</td>
-                  <td>{r.node}</td>
-                  <td>{fmt.dateTime(r.started_at)}</td>
-                  <td className={r.error ? "down" : "up"}>
-                    {r.error ? t("admin.background.failed", { error: r.error }) : t("admin.background.ok", { seconds: r.seconds.toFixed(1) })}
-                  </td>
-                </tr>
-              ))}
+              {rounds.map((r) => {
+                const state = roundState(r);
+                return (
+                  <tr key={r.name}>
+                    <td>{roundName(r.name)}</td>
+                    <td>{r.node}</td>
+                    <td>{fmt.dateTime(r.started_at)}</td>
+                    <td className={state.className || undefined}>{state.text}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -75,6 +75,7 @@ export default {
     state: "Hoe",
     ok: "gelukt ({seconds} s)",
     failed: "mislukt: {error}",
+    stopped: "gestopt door een update of herstart (geen fout)",
     names: {
       "agenda-abonnementen": "Agenda-abonnementen verversen",
       "agenda-herinneringen": "Herinneringen bij afspraken",

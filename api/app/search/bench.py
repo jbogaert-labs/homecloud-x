@@ -47,11 +47,18 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from app.clitaal import t as _t
-
 if TYPE_CHECKING:  # alleen voor de typen: de app pas bij draaien (zie boven)
     from app.config import Settings
     from app.search.rebuild import Checked
+
+
+def _t(nl: str, en: str) -> str:
+    """The text in the language of the command line. The app is imported only here: at the top
+    only the standard library (tools/zoekbench takes over the generator)."""
+    from app.clitaal import t
+
+    return t(nl, en)
+
 
 # Een vaste dag, niet nu: dezelfde seed geeft overal dezelfde boom (ook de datums)
 DAG = datetime(2026, 11, 3, 12, 0, tzinfo=UTC)

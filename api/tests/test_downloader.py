@@ -3,6 +3,7 @@ nagebootst met een httpx.MockTransport, met Range zoals een echte server."""
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import re
 import uuid
@@ -147,7 +148,17 @@ async def test_http_zonder_range_html_en_fouten(tmp_path, server):
 
 
 @pytest.fixture
-async def rt(settings, client):
+async def rt(settings, client, monkeypatch):
+    # The tests drive the queue themselves (_run). The plugin's own loop (service.loop) would
+    # pick the same queued items in the background, and on a slow runner it won the race: the
+    # item stayed "active" for the test (seen on PostgreSQL in CI).
+    monkeypatch.setattr(
+        catalog,
+        "PLUGINS",
+        tuple(
+            dataclasses.replace(p, tasks=()) if p.id == "downloader" else p for p in catalog.PLUGINS
+        ),
+    )
     r = runtime.Runtime(app, settings)
     app.state.plugins = r
     await r.start()

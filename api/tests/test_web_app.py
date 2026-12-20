@@ -188,6 +188,19 @@ async def test_exacte_csp_en_beveiligingsheaders(client, dist):
     )
 
 
+@pytest.mark.anyio
+async def test_snel_scrapen_zonder_coop(client, dist):
+    """De bladwijzer van Snel scrapen opent /webscraper/snel vanaf een andere site en praat er met
+    postMessage mee: met COOP verbrak de browser die band (e2e test_snel_scrapen, 20/12). De rest
+    houdt COOP; dezelfde CSP overal."""
+    r = await client.get("/webscraper/snel?van=bladwijzer")
+    assert r.status_code == 200 and "cross-origin-opener-policy" not in r.headers
+    assert r.headers["content-security-policy"] == EXACT_CSP
+    for path in ("/", "/webscraper", "/webscraper/snel/x"):
+        r = await client.get(path)
+        assert r.headers["cross-origin-opener-policy"] == "same-origin-allow-popups", path
+
+
 def test_accept_encoding_lezen():
     assert accepted_codings("gzip, br;q=0.5") == {"gzip": 1.0, "br": 0.5}
     assert accepted_codings("BR ; q=0 , *;q=0.1") == {"br": 0.0, "*": 0.1}
@@ -206,16 +219,22 @@ def test_nginx_conf_heeft_dezelfde_headers():
     import re
     from pathlib import Path
 
+    from app import main
     from app.main import _security_headers
 
     conf = (Path(__file__).resolve().parents[2] / "web" / "nginx.conf").read_text()
+    assert all(f"location = {p} {{" in conf for p in main.NO_COOP)
     locations = len(re.findall(r"^\s*location ", conf, re.M))
     assert locations >= 4
     assert conf.count(f'add_header Content-Security-Policy "{EXACT_CSP}" always;') == locations
     for name, value in _security_headers():
         header = "-".join(p.capitalize() for p in name.decode().split("-"))
         line = f'add_header {header} "{value.decode()}" always;'
-        assert conf.count(line) == locations, line
+        # COOP niet op /webscraper/snel (main.NO_COOP): daar een location minder
+        expected = (
+            locations - len(main.NO_COOP) if header == "Cross-Origin-Opener-Policy" else locations
+        )
+        assert conf.count(line) == expected, line
     assert "gzip_static on;" in conf
     assert "try_files $uri =404;" in conf
 

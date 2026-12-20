@@ -56,6 +56,25 @@ jobs:
         with:
           category: /language:${{ matrix.language }}
           output: codeql-results
+      - name: Findings in the job log and the run summary
+        if: always()
+        run: |
+          shopt -s nullglob
+          for f in codeql-results/*.sarif; do
+            jq -r '.runs[]
+              | ([.tool.driver.rules[]?, .tool.extensions[]?.rules[]?]
+                 | map({(.id): (.properties["security-severity"] // "-")}) | add // {}) as $sev
+              | .results[]
+              | .locations[0].physicalLocation as $at
+              | "\($sev[.ruleId] // "-")\t\(.ruleId)\t\($at.artifactLocation.uri):\($at.region.startLine)"' "$f"
+          done | sort -rn | tee findings.tsv
+          {
+            echo "### CodeQL (${{ matrix.language }}): $(wc -l < findings.tsv) findings"
+            echo
+            echo '| Severity | Rule | Location |'
+            echo '| --- | --- | --- |'
+            sed 's/\t/ | /g; s/^/| /; s/$/ |/' findings.tsv
+          } >> "$GITHUB_STEP_SUMMARY"
       # The SARIF also as an artifact: readable without access to the Security tab
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

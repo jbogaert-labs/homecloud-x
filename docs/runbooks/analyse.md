@@ -5,7 +5,7 @@ searching by what is on a photo. The computing happens in a container of its own
 `platform-analyse-1`: without network, read-only, as a user of its own (uid 10003), without
 capabilities. Per photo the app gives it only the preview (as a file that is already open, never a
 path), and gets boxes and numbers back. What the analysis is and how to switch it on and off is in
-`infra/single/README.md` (Gezichten en zoeken op beeld: de container analyse). This runbook covers
+`infra/single/README.md` (Faces and image search: the analysis container). This runbook covers
 what the script does, the status, the isolation, switching off, the models, the keys and going back
 to 0.8.0; the search-by-image part is under "Search by image".
 

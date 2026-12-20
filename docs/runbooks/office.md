@@ -14,7 +14,7 @@ curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/sing
 
 Below it is called simply "the script"; a setting goes in front, like `curl … | OFFICE=uit bash`.
 As long as 0.6.0 is not yet on `main`, use the branch address and `PLATFORM_BRANCH`, as in
-`infra/single/README.md` ("Bijwerken naar 0.6.0").
+`infra/single/README.md` ("From 0.5.0: office is added (0.6.0)").
 
 ## Behind a reverse proxy (from 0.8.2)
 

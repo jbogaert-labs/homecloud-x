@@ -42,7 +42,7 @@ cluster all nodes see the same (API: `api/app/routers/branding.py`).
    when logging in the user chooses a new password right away and turns 2FA on again.
 
 The full explanation (also for the cluster) is in
-[infra/single/README.md](../infra/single/README.md#kan-niet-inloggen-wachtwoord-of-2fa-kwijt).
+[infra/single/README.md](../infra/single/README.md#cannot-log-in-password-or-2fa-lost).
 
 ## Storage
 

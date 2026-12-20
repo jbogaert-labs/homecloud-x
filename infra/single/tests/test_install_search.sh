@@ -1040,7 +1040,7 @@ problems = []
 if None in LOST71:
     problems.append("api/app/cli.py: een van de teksten *_LOST niet gevonden")
 docs = {
-    "README.md": ((top / "infra/single/README.md"), "**Terug naar 0.8.1 van `ae163ac`.**", "**Terug naar 0.8.0 van `59e0250`.**", "**Terug naar 0.7.1.**", ("## ", "**Terug naar ")),
+    "README.md": ((top / "infra/single/README.md"), "**Back to 0.8.1 from `ae163ac`.**", "**Back to 0.8.0 from `59e0250`.**", "**Back to 0.7.1.**", ("## ", "**Back to ")),
     "zoeken.md": ((top / "docs/runbooks/zoeken.md"), "## Back to 0.8.1 from `ae163ac`", "## Back to 0.8.0 from `59e0250`", "## Back to 0.7.1", ("## ",)),
 }
 for name, (path, mark81, mark80, mark71, ends) in docs.items():

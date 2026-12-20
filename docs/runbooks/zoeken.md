@@ -4,8 +4,8 @@ Version 0.8.0 searches the content of documents, also of scans with OCR, adds pl
 countries to photos, finds duplicates and knows people. Searching by name lives in the database
 itself (triggers) and works right away. The rest happens in the background: the content of
 documents, the text of scans, the place, camera and hash of photos. What 0.8.0 is and how to
-update is in `infra/single/README.md` ("Bijwerken naar 0.8.0 (zoeken en foto's)").
-Version 0.8.1 adds faces and image search ("Bijwerken naar 0.8.1 (gezichten en zoeken op beeld)"
+update is in `infra/single/README.md` ("Updating to 0.8.0 (search and photos)").
+Version 0.8.1 adds faces and image search ("Updating to 0.8.1 (faces and image search)"
 in the same README); those have their own runbooks: [analyse.md](analyse.md) and
 [gezichten.md](gezichten.md).
 This runbook covers what the script does, the safety copy, place names, reading the status, the
@@ -13,7 +13,7 @@ weekly check, rebuilding the index, measuring search, measuring search next to m
 back to 0.8.1 from `ae163ac`, back to 0.8.0 from `59e0250` and back to 0.7.1.
 
 Everything below happens in the Console of the container (the LXC), as root. `dc` is the function
-from the README (Handige commando's): `docker compose` with exactly the files of the install
+from the README (Handy commands): `docker compose` with exactly the files of the install
 script. The data lives in `DATA_ROOT` from `/opt/platform/.env`: `/tank/platform`, or without a
 mount point `/tank`, `/opt/platform/data/platform`. In the app that folder is called `/data`. The
 commands below use `$DATA_ROOT`; set it in the Console first:
@@ -99,7 +99,7 @@ ls -l "$DATA_ROOT/backup"
 ```
 
 This is a safety net for the update, not a backup: the copy is on the same disk. The backup stays
-the ZFS snapshot of `/tank/platform` (README, "Back-up"; without `/tank` there is none).
+the ZFS snapshot of `/tank/platform` (README, "Backup"; without `/tank` there is none).
 
 **Restoring a copy.** Only if the database itself is broken, or `db-downgrade` (below) fails.
 Whatever changed after the copy is not in it: new folders, uploads, shares and changes since that

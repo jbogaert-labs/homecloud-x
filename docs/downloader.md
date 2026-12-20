@@ -1,85 +1,85 @@
 # Downloader (plugin `downloader`)
 
-Jonas 13-12: "een downloader plugin waarmee je alles kan downloaden (onder andere torrent die we
-al hebben), die we kunnen laten scannen door ClamAV (vinkje aan of niet), en laten downloaden naar
-ergens in de cloud of ergens op pc". Vervangt pyLoad (de aparte container kan weg).
+Jonas 13-12: "a downloader plugin that can download everything (among others torrents, which we
+already have), that we can have scanned by ClamAV (checkbox or not), and download to somewhere in
+the cloud or somewhere on the PC". Replaces pyLoad (the separate container can go).
 
-Ingebouwd en standaard aan. Uit: geen routes, geen taak, geen menu-item; de tabellen (0062) en
-wat er al gedownload is, blijven.
+Built in and on by default. Off: no routes, no task, no menu item; the tables (0062) and whatever
+was already downloaded stay.
 
-## Wat het kan
+## What it can do
 
-- **Links plakken** in Bestanden → Downloader (`/downloader`): één per regel, of gewoon een stuk
-  tekst (een mail, een forumbericht): de links worden eruit gehaald, zonder dubbele, hooguit 500
-  per keer. Een linklijst (.txt) openen kan ook. Alle links van één keer vormen een **pakket**
-  met één bestemming en dezelfde vinkjes (zoals in pyLoad).
-- **Bestemming**: een map in Bestanden (de mappenkiezer; ook een gedeelde map met schrijfrecht),
-  of **mijn pc**: de server downloadt het en de browser haalt het op als het klaar is (vanzelf als
-  de pagina open staat, anders met de knop "Opslaan op pc"). De server houdt die bestanden
-  `bewaar_dagen` (standaard 7) dagen bij.
-- **http(s)**: hervatten na een pauze, een netwerkfout of een herstart (Range met If-Range op de
-  ETag of Last-Modified: veranderde het bestand op de server, dan begint het opnieuw). Kent de
-  server Range en is het bestand groter dan 8 MB, dan in **stukken tegelijk** (optie, standaard
-  4). De naam komt uit Content-Disposition of uit het adres. Gebruiker en wachtwoord kunnen in
-  het adres (`https://naam:wachtwoord@…`).
-- **ftp en ftps** (`ftp://naam:wachtwoord@host/pad`, zonder naam anoniem): hervatten met REST
-  (kan de server dat niet, dan van voor af aan).
-- **Video's van websites**: YouTube, Vimeo, Dailymotion, Twitch, TikTok, Instagram, VRT MAX, … gaan
-  via de YouTube-helper (`POST /video`, yt-dlp; vraagt `YOUTUBE=aan`). Ook een gewone link die een
-  webpagina blijkt in plaats van een bestand, probeert de downloader daarna als video. Per pakket:
-  de video, of alleen het geluid als mp3.
-- **Torrents** (magnet-links en adressen op `.torrent`): via Media → Torrents, met de qBittorrent
-  van mediabeheer (dezelfde weg als "Zelf toevoegen"). Zoals daar alleen voor een beheerder en
-  alleen naar een map in Bestanden; de voortgang komt van de torrent en staat ook op de pagina
-  Torrents.
-- **ClamAV** (vinkje per pakket, alleen als de plugin virusscan aan staat): elk bestand gaat eerst
-  door clamd, vóór het in Bestanden of op de pc komt. Besmet: weggegooid, stand "Besmet" met de
-  naam van wat ClamAV vond, en een melding. Groter dan de grens van de virusscan: niet gescand (dat
-  staat erbij). Een schone uitslag wordt bewaard zoals bij de gewone virusscan (Bestanden toont
-  hem). Torrents gaan buiten dit vinkje om; met de virusscan aan worden ze daarna gewoon in de
-  achtergrond nagekeken zoals elk nieuw bestand.
-- **Uitpakken** (vinkje, alleen naar Bestanden en met de plugin tools aan): zip, 7z, rar, tar…
-  komen uitgepakt in een map naast het archief (de tools van Bestanden, met dezelfde grenzen).
-  Van een archief in delen alleen het eerste deel. Archieven met een wachtwoord nog niet.
-- Pauzeren, hervatten en opnieuw proberen per download of per pakket; een netwerkfout probeert hij
-  vanzelf opnieuw (5 keer, telkens langer wachten). Klaar of mislukt: een melding (belletje, en
-  met ntfy of mail ook daar).
+- **Paste links** in Files → Downloader (`/downloader`): one per line, or just a piece of text (a
+  mail, a forum post): the links are extracted, without duplicates, at most 500 at a time. Opening
+  a link list (.txt) works too. All links of one go form a **package** with one destination and
+  the same checkboxes (as in pyLoad).
+- **Destination**: a folder in Files (the folder picker; also a shared folder with write
+  permission), or **my PC**: the server downloads it and the browser fetches it when it is done
+  (automatically when the page is open, otherwise with the button "Save to PC"). The server keeps
+  those files for `bewaar_dagen` (default 7) days.
+- **http(s)**: resume after a pause, a network error or a restart (Range with If-Range on the ETag
+  or Last-Modified: if the file changed on the server, it starts over). If the server supports
+  Range and the file is larger than 8 MB, in **parallel pieces** (option, default 4). The name
+  comes from Content-Disposition or from the address. User and password can be in the address
+  (`https://name:password@…`).
+- **ftp and ftps** (`ftp://name:password@host/path`, anonymous without name): resume with REST (if
+  the server cannot, from the start).
+- **Videos from websites**: YouTube, Vimeo, Dailymotion, Twitch, TikTok, Instagram, VRT MAX, … go
+  via the YouTube helper (`POST /video`, yt-dlp; needs `YOUTUBE=aan`). A plain link that turns out
+  to be a web page instead of a file is also tried as a video afterwards. Per package: the video,
+  or only the audio as mp3.
+- **Torrents** (magnet links and addresses ending in `.torrent`): via Media → Torrents, with the
+  qBittorrent of media management (the same way as "Add yourself"). As there, only for an admin
+  and only to a folder in Files; the progress comes from the torrent and is also on the Torrents
+  page.
+- **ClamAV** (checkbox per package, only when the virus scan plugin is on): every file first goes
+  through clamd, before it lands in Files or on the PC. Infected: thrown away, state "Infected"
+  with the name of what ClamAV found, and a notification. Larger than the virus scan limit: not
+  scanned (that is shown). A clean result is stored as with the normal virus scan (Files shows
+  it). Torrents bypass this checkbox; with the virus scan on they are checked in the background
+  afterwards like every new file.
+- **Extract** (checkbox, only to Files and with the tools plugin on): zip, 7z, rar, tar… arrive
+  extracted in a folder next to the archive (the Files tools, with the same limits). Of a
+  multi-part archive only the first part. Archives with a password not yet.
+- Pause, resume and retry per download or per package; a network error is retried
+  automatically (5 times, waiting longer each time). Done or failed: a notification (bell, and
+  with ntfy or mail there too).
 
-## Opties (Beheer → Plugins → Downloader)
+## Options (Admin → Plugins → Downloader)
 
-| Optie | Standaard | |
+| Option | Default | |
 |---|---|---|
-| Downloads tegelijk | 3 | voor iedereen samen |
-| Stukken per download | 4 | 1 = nooit in stukken |
-| Snelheidsgrens (KB/s) | 0 | voor alle downloads samen; 0 = geen |
-| Grootste download (GB) | 0 | 0 = geen grens |
-| Bestanden voor de pc bewaren (dagen) | 7 | |
-| Ook adressen in het eigen netwerk | uit | uit: niets van 192.168.…, localhost, … (ook niet na een doorverwijzing; ook in de YouTube-helper) |
+| Downloads at once | 3 | for everyone together |
+| Pieces per download | 4 | 1 = never in pieces |
+| Speed limit (KB/s) | 0 | for all downloads together; 0 = none |
+| Largest download (GB) | 0 | 0 = no limit |
+| Keep files for the PC (days) | 7 | |
+| Also addresses in the own network | off | off: nothing from 192.168.…, localhost, … (not even after a redirect; also in the YouTube helper) |
 
-## Hoe het werkt
+## How it works
 
-- `app/downloader/links.py`: links vinden en hun soort (http, ftp, video, torrent).
-- `app/downloader/fetch.py`: het downloaden zelf. Per link een werkmap `downloader/werk/<id>/` met
-  `plan.json` en een bestand per stuk; aan het einde één bestand in `out/`.
-- `app/downloader/service.py`: de wachtrij (taak `loop`, op één node tegelijk via app.singleton).
-  Bij het begin gaat wat nog "bezig" stond terug in de wachtrij (de stukken blijven: hervatten).
-  Pauzeren en weghalen gebeuren in de database; de wachtrij ziet het binnen een seconde. Klaar:
-  ClamAV, dan `place_file` (rechten, quotum en versies zoals een upload) of de map `downloader/pc/`.
-  Elke 10 minuten opruimen: pc-bestanden na de bewaartijd, pakketten die al 30 dagen klaar zijn,
-  werkmappen zonder download.
-- `app/routers/downloader.py`: de API (zie de docstring). Het bestand voor de pc gaat via een
-  kortlevende link met een eigen soort token, zoals de downloadlink van Bestanden.
-- De eigen map `downloader` staat in `data_dirs` (Platform bijwerken zet hem klaar met eigenaar
-  10001). In het cluster ligt hij op de gedeelde datamap, zodat een andere node kan hervatten.
+- `app/downloader/links.py`: finding links and their kind (http, ftp, video, torrent).
+- `app/downloader/fetch.py`: the downloading itself. Per link a work folder
+  `downloader/werk/<id>/` with `plan.json` and a file per piece; at the end one file in `out/`.
+- `app/downloader/service.py`: the queue (task `loop`, on one node at a time via app.singleton).
+  At start whatever was still "busy" goes back into the queue (the pieces stay: resume). Pausing
+  and removing happen in the database; the queue sees it within a second. Done: ClamAV, then
+  `place_file` (permissions, quota and versions like an upload) or the folder `downloader/pc/`.
+  Cleanup every 10 minutes: PC files after the retention time, packages done for 30 days, work
+  folders without download.
+- `app/routers/downloader.py`: the API (see the docstring). The file for the PC goes via a
+  short-lived link with its own kind of token, like the Files download link.
+- The own folder `downloader` is in `data_dirs` (Update platform prepares it with owner 10001). In
+  the cluster it is on the shared data folder, so another node can resume.
 
-## Uitrol
+## Rollout
 
-- Migratie 0062 (twee nieuwe tabellen).
-- Video's: de YouTube-helper opnieuw bouwen (nieuw eindpunt `/video`).
-- Niets nieuws te openen in de firewall: de server haalt zelf op (uitgaand).
+- Migration 0062 (two new tables).
+- Videos: rebuild the YouTube helper (new endpoint `/video`).
+- Nothing new to open in the firewall: the server fetches itself (outgoing).
 
-## Wat (nog) niet (pyLoad wel)
+## What not (yet) (pyLoad does)
 
-- Accounts bij filehosters (premium), captcha's, Click'n'Load en DLC-containers.
-- Archieven met een wachtwoord uitpakken.
-- Een planning (alleen 's nachts downloaden).
+- Accounts at file hosters (premium), captchas, Click'n'Load and DLC containers.
+- Extracting archives with a password.
+- A schedule (download only at night).

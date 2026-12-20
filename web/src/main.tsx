@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { initI18n } from "./i18n";
 import { registerServiceWorker } from "./pwa/register";
-import { initTv } from "./tv/tv";
+import { initTv } from "./tv/mode";
 import "./tokens.css";
 import "./base.css";
 import "./ui/ui.css";

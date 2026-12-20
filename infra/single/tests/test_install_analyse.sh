@@ -166,7 +166,7 @@ make_src() {
   mkdir -p "$SRC/infra/single" "$SRC/api/app/analyse"
   cp "$top/infra/single/compose.yaml" "$top/infra/single/compose.analyse.yaml" \
     "$top/infra/single/compose.analyse-limits.yaml" "$SRC/infra/single/"
-  cp -r "$top/api/app/analyse/licenties" "$SRC/api/app/analyse/"
+  cp -R "$top/api/app/analyse/licenties" "$SRC/api/app/analyse/"
   write_lock
 }
 without_analyse() { rm -f "$SRC/infra/single/compose.analyse.yaml" "$SRC/infra/single/compose.analyse-limits.yaml"; }
@@ -713,7 +713,7 @@ check "zonder grenzen (geen cgroup-controllers): geen compose.analyse-limits.yam
 echo "== de container start niet, of de stand is niet ok: alleen een waarschuwing"
 UP_RC=1
 run_main "$install_sh"
-check "start faalt: exit 3 (installatietest 14/12), Let op, geen analyse-status" eval '[ "$MAIN_RC" = 3 ] && said_part "NIET GESTART / NOT STARTED: analyse (gezichten)" && said "Let op: de container analyse kon niet starten (de melding van Docker staat hierboven); het platform werkt verder zonder gezichten." && ! logged analyse-status'
+check "start faalt: exit 3 (installatietest 14/12), Let op, geen analyse-status" eval '[ "$MAIN_RC" = 3 ] && said_part "NIET GESTART: analyse (gezichten)" && said "Let op: de container analyse kon niet starten (de melding van Docker staat hierboven); het platform werkt verder zonder gezichten." && ! logged analyse-status'
 check "start faalt: de eindtekst zegt het, met opnieuw proberen" eval 'said "Gezichten (de container analyse): aan, maar de container analyse kon niet starten (de melding van Docker staat hierboven)." && said_part "  Opnieuw proberen: "'
 UP_RC=0
 STATUS_OUT="Analyse: models_missing (map/b.onnx)"

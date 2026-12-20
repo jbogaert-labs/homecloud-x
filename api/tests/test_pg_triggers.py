@@ -45,7 +45,7 @@ from app.models import (
     User,
 )
 from app.search import purge, rebuild, schema, weekcheck
-from tests.conftest import PG_URL
+from tests.conftest import PG_URL, _pg_drop
 from tests.factories import create_file, create_folder, create_user, maker
 from tests.pgboom import ZERO, boom, dsn, fill, nalopen, rows, run
 
@@ -778,8 +778,8 @@ async def test_een_database_met_een_icu_collatie(tmp_path):
             await app_db.get_engine(settings).dispose()
             app_db._engine.cache_clear()
     finally:
-        await admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
         await admin.close()
+        await _pg_drop(name)  # with a retry while an autovacuum worker is busy on it
 
 
 RANGE = (

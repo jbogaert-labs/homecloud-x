@@ -82,7 +82,8 @@ FETCH_JS = """async (url) => {
 
 
 PUBLIC_PLAY_JS = """async ({ url, key, body }) => {
-  // play vanuit de publieke pagina; bij 409 media_probe_pending na Retry-After opnieuw
+  // play from the public page, like the player: after Retry-After again on 409
+  // media_probe_pending and on 503 media_busy with reason worker (see worker_busy)
   const end = Date.now() + 30000;
   for (;;) {
     const r = await fetch(url, {
@@ -92,7 +93,8 @@ PUBLIC_PLAY_JS = """async ({ url, key, body }) => {
     });
     const detail = (await r.json()).detail ?? null;
     const pending = r.status === 409 && detail && detail.code === "media_probe_pending";
-    if (!pending || Date.now() > end) return { status: r.status, detail };
+    const busy = r.status === 503 && detail && detail.code === "media_busy" && detail.params?.reason === "worker";
+    if (!(pending || busy) || Date.now() > end) return { status: r.status, detail };
     await new Promise((ok) => setTimeout(ok, 1000 * Number(r.headers.get("retry-after") || 1)));
   }
 }"""

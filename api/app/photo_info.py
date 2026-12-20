@@ -100,14 +100,21 @@ def raw_hidden(n: Any) -> ColumnElement[bool]:
     eigenaar): dan staat alleen die op de tijdlijn (een stack, zoals PhotoPrism)."""
     cols = _cols(n)
     m = Node.__table__.alias("stack_m")
-    lower = func.lower(cols.name)
-    raw = or_(*(lower.like(f"%.{ext}") for ext in RAW_EXT))
+    # Every RAW extension has three letters: one comparison of the last four characters instead
+    # of a LIKE per extension, on every photo of the timeline (GET /photos/months, 50k photos)
+    raw = func.lower(func.substr(cols.name, func.length(cols.name) - 3)).in_(
+        [f".{ext}" for ext in RAW_EXT]
+    )
     base = func.lower(func.substr(cols.name, 1, func.length(cols.name) - 4))
+    # search_name (fold of the name) finds the sibling through ix_node_parent_order; the
+    # comparison on lower(name) keeps the exact rule (capitals do not count, accents do)
+    folded = func.substr(cols.search_name, 1, func.length(cols.search_name) - 4)
     sibling = exists().where(
         m.c.parent_id == cols.parent_id,
+        m.c.kind == "file",
+        m.c.search_name.in_([folded + "." + ext for ext in SHOWN_EXT]),
         m.c.owner_id == cols.owner_id,
         m.c.dead == 0,
-        m.c.kind == "file",
         m.c.id != cols.id,
         func.lower(m.c.name).in_([base + "." + ext for ext in SHOWN_EXT]),
     )

@@ -29,4 +29,6 @@ export default {
   media_provider_rate: { en: "The provider is slowing down requests; try again soon" },
   media_playlist_full: { en: "A playlist has at most {max} tracks" },
   media_watchlist_full: { en: "Your watchlist holds at most {max} titles" },
+  listenbrainz_token: { en: "ListenBrainz does not know this token" },
+  listenbrainz_unreachable: { en: "ListenBrainz cannot be reached right now" },
 } satisfies Record<string, { en: string }>;

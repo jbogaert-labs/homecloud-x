@@ -298,6 +298,7 @@ PAREN = [
     ("search/types.ts", "PersonRef", S.PersonRef),
     ("search/types.ts", "PlaceRef", S.PlaceRef),
     ("search/types.ts", "GroupItem", S.GroupItem),
+    ("search/types.ts", "PhotoGroupItem", S.PhotoGroupItem),
     ("search/types.ts", "Groups", S.Groups),
     ("search/types.ts", "IndexProgress", S.IndexProgress),
     ("search/types.ts", "SearchPage", S.SearchPage),

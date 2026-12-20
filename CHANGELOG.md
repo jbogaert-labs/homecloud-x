@@ -17,6 +17,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   opentelemetry-api 1.46.2 (CVE-2026-126360).
 
 ### Fixed
+- Error messages of the in-browser emulator and of ListenBrainz showed in Dutch in the English
+  app: they had no English text yet.
+- *Photos*: the timeline month list (`GET /photos/months`) got slower in 0.10.0 on large
+  libraries (about 110 ms instead of under 100 ms on 50,000 photos): the check that hides a RAW
+  file next to its JPEG now compares the extension once and finds the JPEG through the index.
 - The rollback steps in the install README and the search runbook named the backup copy
   after an old migration (`platform-0066-<tijd>.db`); it is named after the current one.
 - The container log of the app showed no warnings or errors of the app itself since 0.10.0

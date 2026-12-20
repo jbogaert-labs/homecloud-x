@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Lekscan: geen geheimen, interne IP-adressen of hostnamen van het eigen netwerk in dit (publieke)
-# repo. Draait in CI op elke PR en push (job "Lekscan") en lokaal:
+# Leak scan: no secrets, internal IP addresses or hostnames of the home network in this (public)
+# repo. Runs in CI on every PR and push (job "Lekscan") and locally:
 #
-#   tools/lekscan.sh                # gitleaks + het patroon
-#   GITLEAKS=uit tools/lekscan.sh   # zonder gitleaks (geen download)
+#   tools/lekscan.sh                # gitleaks + the pattern
+#   GITLEAKS=uit tools/lekscan.sh   # without gitleaks (no download)
 #
-# Scant de bestanden die git kent (ook nieuwe, niet genegeerde). Elke regel in .lekscan-allow is
-# een regex (GEEN commentaar) tegen "pad:regel:inhoud"; een treffer die er een raakt, telt niet.
-# Gebruik in voorbeelden en tests 192.168.0.x/192.168.1.x, 10.0.0.x en example.com.
-# LEKSCAN_EXTRA (CI: repo-variabele) voegt eigen woorden toe die zelf niet in het repo mogen staan.
+# Scans the files git knows (also new, not ignored ones). Every line in .lekscan-allow is a regex
+# (NO comments) matched against "path:line:content"; a hit that matches one does not count.
+# Use 192.168.0.x/192.168.1.x, 10.0.0.x and example.com in examples and tests.
+# LEKSCAN_EXTRA (CI: repo variable) adds words of your own that may not be in the repo themselves.
 set -euo pipefail
 
 top=$(cd "$(dirname "$0")/.." && pwd)
@@ -27,16 +27,16 @@ if [ "${GITLEAKS:-aan}" != uit ]; then
   mkdir "$work/tree"
   tar -c --null -T "$work/files" | tar -x -C "$work/tree"
   "$work/gitleaks" dir "$work/tree" --config "$top/.gitleaks.toml" --redact --no-banner --exit-code 1 \
-    || { echo "FOUT: gitleaks vond mogelijke geheimen" >&2; exit 1; }
+    || { echo "ERROR: gitleaks found possible secrets" >&2; exit 1; }
 fi
 
 xargs -0 grep -nIE "$PAT" <"$work/files" >"$work/hits.txt" || true
 rc=0
 grep -vEf .lekscan-allow "$work/hits.txt" >"$work/hits2.txt" || rc=$?
-[ "$rc" -le 1 ] || { echo "FOUT: .lekscan-allow bevat een ongeldige regex" >&2; exit 1; }
+[ "$rc" -le 1 ] || { echo "ERROR: .lekscan-allow contains an invalid regex" >&2; exit 1; }
 if [ -s "$work/hits2.txt" ]; then
-  echo "FOUT: interne IP's/hostnamen ($(wc -l <"$work/hits2.txt") regels):" >&2
+  echo "ERROR: internal IPs/hostnames ($(wc -l <"$work/hits2.txt") lines):" >&2
   head -50 "$work/hits2.txt" >&2
   exit 1
 fi
-echo "Lekscan schoon ($(tr -cd '\0' <"$work/files" | wc -c) bestanden)"
+echo "Leak scan clean ($(tr -cd '\0' <"$work/files" | wc -c) files)"

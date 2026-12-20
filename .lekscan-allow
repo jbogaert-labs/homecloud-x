@@ -17,3 +17,4 @@ insecureServer\("http://172\.20\.1\.1"\)
 ^api/tests/test_office_monitor\.py:[0-9]+:.*"10\.1\.0\.1"
 ^api/tests/test_serve_proxy\.py:[0-9]+:.*192\.168\.90\.10
 ^tools/lekscan\.sh:[0-9]+:PAT=
+^\.github/workflows/ci\.yml:[0-9]+:  ARCHIEF: https://github\.com/Jonasz1996/alles-in-1-file-office-media-platform$

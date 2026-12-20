@@ -206,6 +206,7 @@ function Pins({ pins, onChange }: { pins: Pin[]; onChange: (p: Pin[]) => void })
             inputMode="url"
             value={link}
             onChange={(e) => setLink(e.target.value)}
+            // i18n-ignore: een voorbeeldadres, geen tekst
             placeholder="https://open.spotify.com/playlist/…"
             aria-invalid={error ? true : undefined}
           />

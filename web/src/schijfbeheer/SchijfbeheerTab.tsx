@@ -577,7 +577,7 @@ function NodeSection({ n, ask, zfs }: { n: NodeView; ask: Ask; zfs: boolean }): 
           <h3>{t("schijfbeheer.parts.containers")}</h3>
           <PartProblem part="containers" error={n.errors.containers} />
           <Containers node={n.node} containers={n.containers} storages={n.storages} ask={ask} />
-          {zfs && <ZfsSection node={n.node} disks={n.disks} writes={ask !== null} />}
+          {zfs && <ZfsSection node={n.node} disks={n.disks} containers={n.containers} writes={ask !== null} />}
         </>
       )}
     </section>

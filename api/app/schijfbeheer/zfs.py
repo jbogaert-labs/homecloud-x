@@ -38,6 +38,9 @@ PARAMS: dict[str, dict[str, type]] = {
     "dataset_create": {"dataset": str, "props": dict},
     "dataset_set": {"dataset": str, "props": dict},
     "arc_max": {"bytes": int},
+    # Phase D: moving off TrueNAS
+    "pool_import": {"pool": str, "id": str, "new_name": str},
+    "ct_bind_mount": {"dataset": str, "vmid": int, "ct_path": str, "read_only": bool},
 }
 
 
@@ -102,6 +105,10 @@ def target_of(action: str, params: dict[str, Any], node: str) -> str:
     """What the admin types to confirm: the thing the action touches."""
     if action == "arc_max":
         return node
+    if action == "ct_bind_mount":
+        return str(params.get("vmid") or "")
+    if action == "pool_import":
+        return str(params.get("new_name") or params.get("pool") or "")
     if action == "snapshot_destroy":
         return str(params.get("snapshot") or "")
     if action.startswith("dataset_") or action == "snapshot_create":

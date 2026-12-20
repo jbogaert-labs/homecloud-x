@@ -12,7 +12,7 @@ import { Field } from "../ui/Field";
 import { toast } from "../ui/toast";
 import { type PlanOut, Review } from "./Changes";
 import { diskPath, LAYOUTS, layoutFits, PROPS, type ZfsLayout } from "./format";
-import type { Disk } from "./SchijfbeheerTab";
+import type { Container, Disk } from "./SchijfbeheerTab";
 
 const API = "/api/v1/schijfbeheer";
 
@@ -70,6 +70,8 @@ export interface ZfsState {
   arc: { max: number; configured: number | null; size: number; c_max: number; hits: number; misses: number };
   mem_total: number;
   devices_known: boolean;
+  /** Pools zpool import finds (phase D: moving off TrueNAS). */
+  importable?: { name: string; id: string; state: string; other_system: boolean }[];
 }
 
 export interface Schedule {
@@ -90,9 +92,10 @@ export interface ZfsAsk {
   action: string;
   title: string;
   params: Params;
-  form?: "layout" | "disks" | "disk" | "dataset_create" | "dataset_set" | "snapshot" | "arc";
+  form?: "layout" | "disks" | "disk" | "dataset_create" | "dataset_set" | "snapshot" | "arc" | "import" | "bind";
   dataset?: ZfsDataset;
   arc?: number;
+  containers?: Container[];
 }
 
 function DiskPicker({
@@ -149,6 +152,12 @@ function AskForm({ ask, free, onPlan }: { ask: ZfsAsk; free: Disk[]; onPlan: (p:
         : {},
   );
   const [gib, setGib] = useState(String(Math.round((ask.arc ?? 0) / 1024 ** 3)));
+  const cts = ask.containers ?? [];
+  const [vmid, setVmid] = useState(cts[0]?.vmid ?? 0);
+  const [ctPath, setCtPath] = useState(
+    ask.dataset ? `/mnt/${ask.dataset.name.slice(ask.dataset.name.lastIndexOf("/") + 1)}` : "",
+  );
+  const [readOnly, setReadOnly] = useState(true);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const p: Params = { ...ask.params };
@@ -182,6 +191,13 @@ function AskForm({ ask, free, onPlan }: { ask: ZfsAsk; free: Disk[]; onPlan: (p:
       }
       case "arc":
         Object.assign(p, { bytes: Math.max(0, Math.round(Number(gib) * 1024 ** 3)) });
+        break;
+      case "import":
+        if (name.trim()) Object.assign(p, { new_name: name.trim() });
+        break;
+      case "bind":
+        if (!vmid) return;
+        Object.assign(p, { vmid, ct_path: ctPath.trim(), read_only: readOnly });
         break;
     }
     onPlan(p);
@@ -253,6 +269,45 @@ function AskForm({ ask, free, onPlan }: { ask: ZfsAsk; free: Disk[]; onPlan: (p:
         </>
       )}
       {ask.form === "dataset_set" && propFields}
+      {ask.form === "import" && (
+        <Field label={t("schijfbeheer.zfs.newName")} hint={t("schijfbeheer.zfs.newNameHint")}>
+          {(c) => <input {...c} value={name} onChange={(e) => setName(e.target.value)} data-autofocus />}
+        </Field>
+      )}
+      {ask.form === "bind" &&
+        (cts.length === 0 ? (
+          <p className="muted">{t("schijfbeheer.zfs.noContainers")}</p>
+        ) : (
+          <>
+            <Field label={t("schijfbeheer.zfs.container")}>
+              {(c) => (
+                <select {...c} value={vmid} onChange={(e) => setVmid(Number(e.target.value))}>
+                  {cts.map((ct) => (
+                    <option key={ct.vmid} value={ct.vmid}>
+                      {t("schijfbeheer.containers.ct", { vmid: String(ct.vmid), name: ct.name })}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label={t("schijfbeheer.zfs.ctPath")} hint={t("schijfbeheer.zfs.ctPathHint")}>
+              {(c) => (
+                <input
+                  {...c}
+                  required
+                  pattern="/.+"
+                  value={ctPath}
+                  onChange={(e) => setCtPath(e.target.value)}
+                  data-autofocus
+                />
+              )}
+            </Field>
+            <label className="check">
+              <input type="checkbox" checked={readOnly} onChange={(e) => setReadOnly(e.target.checked)} />{" "}
+              {t("schijfbeheer.zfs.readOnly")}
+            </label>
+          </>
+        ))}
       {ask.form === "arc" && (
         <Field label={t("schijfbeheer.zfs.arcGib")} hint={t("schijfbeheer.zfs.arcHint")}>
           {(c) => (
@@ -544,7 +599,17 @@ function Schedules({ node, datasets, writes }: { node: string; datasets: ZfsData
 const CLASSES = ["data", "log", "cache", "spare", "special", "dedup"];
 
 /** ZFS of one node through ClusterForge. Loads only on request (it runs a script on the host). */
-export function ZfsSection({ node, disks, writes }: { node: string; disks: Disk[]; writes: boolean }): JSX.Element {
+export function ZfsSection({
+  node,
+  disks,
+  containers,
+  writes,
+}: {
+  node: string;
+  disks: Disk[];
+  containers: Container[];
+  writes: boolean;
+}): JSX.Element {
   const [open, setOpen] = useState(false);
   const [st, setSt] = useState<ZfsState | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -775,6 +840,19 @@ export function ZfsSection({ node, disks, writes }: { node: string; disks: Disk[
                             ),
                             "link",
                           )}
+                        {d.type === "filesystem" &&
+                          d.mountpoint.startsWith("/") &&
+                          d.mountpoint !== "/" &&
+                          btn(
+                            t("schijfbeheer.zfs.bind"),
+                            a(
+                              "ct_bind_mount",
+                              t("schijfbeheer.zfs.bindTitle", { dataset: d.name }),
+                              { dataset: d.name },
+                              { form: "bind", dataset: d, containers },
+                            ),
+                            "link",
+                          )}
                         {btn(
                           t("schijfbeheer.zfs.properties"),
                           a(
@@ -831,6 +909,33 @@ export function ZfsSection({ node, disks, writes }: { node: string; disks: Disk[
             )}
           </p>
           <p className="muted">{t("schijfbeheer.zfs.ramCache")}</p>
+          <h4>{t("schijfbeheer.zfs.importTitle")}</h4>
+          <p className="muted">{t("schijfbeheer.zfs.importHint")}</p>
+          {(st.importable ?? []).length === 0 ? (
+            <p className="muted">{t("schijfbeheer.zfs.noImportable")}</p>
+          ) : (
+            <ul className="schijf-problems" data-schijf="zfs-importable">
+              {(st.importable ?? []).map((p) => (
+                <li key={`${p.name}-${p.id}`} data-importable={p.name}>
+                  <code>{p.name}</code> <span className="muted">· {p.id} · {p.state}</span>{" "}
+                  {p.other_system ? (
+                    <span className="schijf-problem">{t("schijfbeheer.zfs.notExported")}</span>
+                  ) : (
+                    btn(
+                      t("schijfbeheer.zfs.importPool"),
+                      a(
+                        "pool_import",
+                        t("schijfbeheer.zfs.importTitleOf", { pool: p.name }),
+                        { pool: p.name, id: p.id },
+                        { form: "import" },
+                      ),
+                      "link",
+                    )
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       )}
       {ask && <ZfsDialog node={node} ask={ask} free={free} onClose={() => setAsk(null)} onDone={() => void load()} />}

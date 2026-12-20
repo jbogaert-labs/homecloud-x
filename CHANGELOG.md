@@ -39,6 +39,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   Every change has the same dry run, typed confirmation and password as the Proxmox changes.
   New **automatic snapshots** per dataset (every hour, day or week, keep N) only ever remove
   their own snapshots.
+- **Disk management: moving off TrueNAS.** *Show ZFS* lists pools that can be imported, such as
+  a TrueNAS pool after Export/Disconnect, and imports them without force or upgrade. A ZFS file
+  system can be bound into a container, read-only by default, to bring its files in with the
+  normal import. Needs ClusterForge with the actions `pool_import` and `ct_bind_mount`.
 
 ## [0.10.0] - 2026-12-19
 

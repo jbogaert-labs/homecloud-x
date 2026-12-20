@@ -1,88 +1,88 @@
-# Externe opslag (plugin `extern`)
+# External storage (plugin `extern`)
 
-Stand: 8-12-2026 (bugfixronde 1: SMB 3.1.1, shares ophalen, SMB-foutcodes). Wens van Jonas: in Bestanden een tabblad naast *Gedeeld met mij* om naar
-SMB, (S)FTP en NFS te verbinden, de verbinding op te slaan en de bestanden te zien en te bewerken
-zoals in Bestanden, binnen de rechten die je op de server hebt.
+As of 8-12-2026 (bugfix round 1: SMB 3.1.1, fetching shares, SMB error codes). Wish from Jonas:
+in Files a tab next to *Shared with me* to connect to SMB, (S)FTP and NFS, store the connection
+and see and edit the files as in Files, within the permissions you have on the server.
 
-Dit is de **client-kant**. De servers (het platform zelf als NAS) zijn de plugins `nas-*`
+This is the **client side**. The servers (the platform itself as NAS) are the plugins `nas-*`
 (docs/nas-protocollen.md).
 
-## Wat het kan
+## What it can do
 
-- **Verbindingen** per gebruiker: SMB (Windows-shares, Samba, TrueNAS, Synology), SFTP, FTPS
-  (expliciet TLS), FTP en NFSv3. Naam, server, poort, share of export, startmap, gebruiker,
-  (domein), wachtwoord, bij SFTP ook een privésleutel, bij NFS uid en gid. **Testen** vóór het
-  bewaren; een verbinding kan **alleen-lezen** staan.
-- **Bladeren** in Bestanden → *Externe opslag*: mappen openen, kruimelpad, grootte en datum.
-- **Openen** (afbeeldingen, pdf, video met doorspoelen via Range, …) in een nieuw tabblad,
-  **downloaden**, **tekstbestanden bewerken** (tot 2 MB) en een **nieuw tekstbestand**.
-- **Uploaden** van de pc, **nieuwe map**, **hernoemen**, **verwijderen** (ook mappen met inhoud;
-  op de server zelf, dus zonder prullenbak: de web-app zegt dat).
-- **Kopiëren naar Bestanden** (bestanden en mappen, met inhoud; bestaat het al, dan wordt de oude
-  inhoud een versie) en **uit Bestanden hierheen** (een map of bestand).
-- Rechten: wat de server toestaat (de login op de server), plus *alleen lezen* per verbinding.
-  Gasten hebben het tabblad niet.
+- **Connections** per user: SMB (Windows shares, Samba, TrueNAS, Synology), SFTP, FTPS (explicit
+  TLS), FTP and NFSv3. Name, server, port, share or export, start folder, user, (domain),
+  password, for SFTP also a private key, for NFS uid and gid. **Test** before saving; a connection
+  can be **read only**.
+- **Browse** in Files → *External storage*: open folders, breadcrumb, size and date.
+- **Open** (images, pdf, video with seeking via Range, …) in a new tab, **download**, **edit text
+  files** (up to 2 MB) and a **new text file**.
+- **Upload** from the PC, **new folder**, **rename**, **delete** (also folders with content; on
+  the server itself, so without trash: the web app says so).
+- **Copy to Files** (files and folders, with content; if it already exists, the old content
+  becomes a version) and **from Files to here** (a folder or file).
+- Permissions: what the server allows (the login on the server), plus *read only* per connection.
+  Guests do not have the tab.
 
-## Hoe
+## How
 
-| Soort | Hoe | Opmerking |
+| Kind | How | Remark |
 |---|---|---|
-| SMB | **eigen** SMB2/3-client (`app/extern/smb.py`): dialect 2.0.2, 2.1, 3.0, 3.0.2 en **3.1.1** (8-12: preauth-integriteit SHA-512, sleutels uit de preauth-hash); NTLMv2 in SPNEGO; ondertekenen (HMAC-SHA256 / AES-CMAC); versleutelen (AES-128-GCM bij 3.1.1, AES-128-CCM bij 3.0.x) als share of sessie het eist; **share leeg = de hele server** (Jonas 7-12): `/` toont de schijf-shares via srvsvc NetrShareEnum op IPC$, `/<share>/…` werkt in die share | geen Kerberos |
-| SFTP | asyncssh (dezelfde bibliotheek als de server `nas-sftp`) | sleutel van de server wordt de eerste keer onthouden; daarna weigert de verbinding een andere (zoals `ssh`) |
-| FTP/FTPS | ftplib (standaardbibliotheek) in een thread; MLSD, anders LIST (unix en DOS) | FTPS: vingerafdruk van het certificaat onthouden vóór het wachtwoord gaat; gewoon FTP stuurt het wachtwoord onversleuteld |
-| NFS | **eigen** NFSv3-client over TCP (`app/extern/nfs.py`), AUTH_SYS | MOUNT-poort via de portmapper (111), anders dezelfde poort als NFS. Een unprivileged LXC kan niet koppelen: de app praat zelf NFS |
+| SMB | **own** SMB2/3 client (`app/extern/smb.py`): dialects 2.0.2, 2.1, 3.0, 3.0.2 and **3.1.1** (8-12: preauth integrity SHA-512, keys from the preauth hash); NTLMv2 in SPNEGO; signing (HMAC-SHA256 / AES-CMAC); encryption (AES-128-GCM with 3.1.1, AES-128-CCM with 3.0.x) when share or session requires it; **empty share = the whole server** (Jonas 7-12): `/` shows the disk shares via srvsvc NetrShareEnum on IPC$, `/<share>/…` works in that share | no Kerberos |
+| SFTP | asyncssh (the same library as the server `nas-sftp`) | the server key is remembered the first time; afterwards the connection refuses another one (like `ssh`) |
+| FTP/FTPS | ftplib (standard library) in a thread; MLSD, otherwise LIST (unix and DOS) | FTPS: certificate fingerprint remembered before the password goes; plain FTP sends the password unencrypted |
+| NFS | **own** NFSv3 client over TCP (`app/extern/nfs.py`), AUTH_SYS | MOUNT port via the portmapper (111), otherwise the same port as NFS. An unprivileged LXC cannot mount: the app speaks NFS itself |
 
-- Verbindingen staan in de setting `extern` (per gebruiker), het wachtwoord en de sleutel
-  versleuteld met AES-GCM uit het app-geheim (zoals mail en ntfy). **Geen tabel, geen migratie.**
-  Het wachtwoord gaat nooit terug naar de browser.
-- Fouten worden vaste codes (`extern_auth`, `extern_unreachable`, `extern_host_key`, …): nooit
-  de tekst van de server in een antwoord of log. Bij SMB komen er twee vaste namen bij, in
-  `params`: `nt_status` (bv. `STATUS_LOGON_FAILURE`, `STATUS_ACCESS_DENIED`,
-  `STATUS_BAD_NETWORK_NAME`) en `step` (`connect`, `negotiate`, `login`, `shares`, `share`).
-  De web-app toont ze onder de melding ("SMB-code STATUS_LOGON_FAILURE, bij inloggen"), met een
-  tip voor wat je op de server nakijkt.
-- Een link om te openen of te downloaden is 10 minuten geldig en hoort bij één pad
-  (`POST /api/v1/extern/{id}/link`); het antwoord heeft `Content-Security-Policy: sandbox`.
-- Een kleine pool houdt een verbinding 60 s open na gebruik, zodat bladeren snel gaat.
+- Connections are in the setting `extern` (per user), the password and key encrypted with AES-GCM
+  from the app secret (like mail and ntfy). **No table, no migration.** The password never goes
+  back to the browser.
+- Errors become fixed codes (`extern_auth`, `extern_unreachable`, `extern_host_key`, …): never
+  the server's text in an answer or log. For SMB two fixed names are added, in `params`:
+  `nt_status` (e.g. `STATUS_LOGON_FAILURE`, `STATUS_ACCESS_DENIED`, `STATUS_BAD_NETWORK_NAME`)
+  and `step` (`connect`, `negotiate`, `login`, `shares`, `share`). The web app shows them under
+  the message ("SMB code STATUS_LOGON_FAILURE, at login"), with a tip on what to check on the
+  server.
+- A link to open or download is valid for 10 minutes and belongs to one path
+  (`POST /api/v1/extern/{id}/link`); the response has `Content-Security-Policy: sandbox`.
+- A small pool keeps a connection open for 60 s after use, so browsing is fast.
 
-## SMB: shares ophalen en fouten (TrueNAS)
+## SMB: fetching shares and errors (TrueNAS)
 
-In het formulier staat bij SMB de knop **Shares ophalen** (`POST /api/v1/extern/shares`, met
-de gegevens uit het formulier; bij bewerken met het bewaarde wachtwoord). Zoals Dolphin met
-`smb://gebruiker@server/`: de server geeft zijn schijf-shares (via IPC$, met dezelfde login), je
-kiest er een of *Hele server*. Verborgen shares (`naam$`) staan er niet bij.
+For SMB the form has the button **Fetch shares** (`POST /api/v1/extern/shares`, with the data
+from the form; when editing with the stored password). Like Dolphin with `smb://user@server/`: the
+server gives its disk shares (via IPC$, with the same login), you choose one or *Whole server*.
+Hidden shares (`name$`) are not listed.
 
-| Melding (code) | Stap | Wat het is | Nakijken |
+| Message (code) | Step | What it is | Check |
 |---|---|---|---|
-| De server weigert de login (`extern_auth`, meestal `STATUS_LOGON_FAILURE`) | inloggen | gebruiker of wachtwoord fout | TrueNAS: een lokale gebruiker met *Samba Authentication* aan; het wachtwoord nog eens opnieuw zetten als SMB later is aangezet (TrueNAS bewaart de SMB-hash pas dan); domein leeg laten |
-| De server verbreekt de verbinding meteen (`extern_closed`) | kennismaken | *hosts allow* / *hosts deny* van de SMB-dienst: Samba stuurt een negatieve NetBIOS-sessie en sluit, nog voor het inloggen | het IP-adres van het platform toelaten (of de lijst leeg), firewall |
-| De server geeft zijn lijst met shares niet (`extern_no_share_list`) | lijst met shares ophalen | IPC$ of srvsvc geweigerd (bv. *hosts allow* op IPC$, of een gebruiker zonder rechten op de lijst) | de naam van de share zelf invullen |
-| Deze share bestaat niet (`extern_no_share`, `STATUS_BAD_NETWORK_NAME`) | share openen | tikfout in de naam | Shares ophalen |
-| De server weigert dit (`extern_denied`, `STATUS_ACCESS_DENIED`) | share openen | de share weigert deze gebruiker | ACL van de share en de map, *hosts allow* van de share |
+| The server refuses the login (`extern_auth`, usually `STATUS_LOGON_FAILURE`) | login | user or password wrong | TrueNAS: a local user with *Samba Authentication* on; set the password once more if SMB was turned on later (TrueNAS only stores the SMB hash then); leave domain empty |
+| The server closes the connection right away (`extern_closed`) | negotiate | *hosts allow* / *hosts deny* of the SMB service: Samba sends a negative NetBIOS session and closes, before login | allow the platform's IP address (or empty the list), firewall |
+| The server does not give its list of shares (`extern_no_share_list`) | fetching the share list | IPC$ or srvsvc refused (e.g. *hosts allow* on IPC$, or a user without rights on the list) | fill in the share name yourself |
+| This share does not exist (`extern_no_share`, `STATUS_BAD_NETWORK_NAME`) | opening the share | typo in the name | Fetch shares |
+| The server refuses this (`extern_denied`, `STATUS_ACCESS_DENIED`) | opening the share | the share refuses this user | ACL of the share and the folder, *hosts allow* of the share |
 
-Een server die alleen 3.1.1 toelaat (Samba met `server min protocol = SMB3`, wat Samba als
-3.1.1 leest; ook een strenge TrueNAS of Windows) werkt sinds 8-12; eerder niet.
-Getest tegen een echte Samba met alleen 3.1.1 en versleuteling verplicht
-(`api/tests/test_extern_samba.py`, `e2e/test_extern_shares.py`).
+A server that only allows 3.1.1 (Samba with `server min protocol = SMB3`, which Samba reads as
+3.1.1; also a strict TrueNAS or Windows) works since 8-12; it did not before. Tested against a
+real Samba with only 3.1.1 and encryption required (`api/tests/test_extern_samba.py`,
+`e2e/test_extern_shares.py`).
 
-## NFS en de "secure"-poort
+## NFS and the "secure" port
 
-Een Linux-NFS-server weigert standaard verbindingen van een bronpoort boven 1023. De app probeert
-een lage poort, maar draait niet als root. Zet dus op de server `insecure` bij de export
-(`/etc/exports`), of bij TrueNAS in de NFS-dienst **Allow non-root mount**. NFS kent geen
-wachtwoord: de server vertrouwt het IP-adres van het platform (en de uid/gid uit de verbinding).
+A Linux NFS server refuses connections from a source port above 1023 by default. The app tries a
+low port, but does not run as root. So set `insecure` on the export on the server
+(`/etc/exports`), or in TrueNAS **Allow non-root mount** in the NFS service. NFS has no password:
+the server trusts the platform's IP address (and the uid/gid from the connection).
 
 ## API
 
-Zie de kop van `api/app/routers/extern.py`. Tests: `api/tests/test_extern.py` (alle vier de
-soorten tegen de eigen NAS-servers) en `api/tests/test_extern_samba.py` (tegen een echte Samba,
-SMB 2.1, 3.0.2 en 3.1.1 met versleuteling, hosts deny, IPC$ geweigerd, shares ophalen via de API;
-alleen als `smbd` er is). `e2e/test_extern_shares.py`: het formulier met Shares ophalen en de
-foutcode met de tip.
+See the header of `api/app/routers/extern.py`. Tests: `api/tests/test_extern.py` (all four kinds
+against the own NAS servers) and `api/tests/test_extern_samba.py` (against a real Samba, SMB 2.1,
+3.0.2 and 3.1.1 with encryption, hosts deny, IPC$ refused, fetching shares via the API; only when
+`smbd` is present). `e2e/test_extern_shares.py`: the form with Fetch shares and the error code with
+the tip.
 
-## Niet (nog)
+## Not (yet)
 
-- WebDAV als soort (kan later: dezelfde vorm); S3.
-- Office-documenten rechtstreeks op de server openen in OnlyOffice: eerst *Kopiëren naar
-  Bestanden*, daar bewerken.
-- Delen van een verbinding met andere gebruikers (elke gebruiker maakt zijn eigen).
+- WebDAV as a kind (possible later: the same shape); S3.
+- Opening Office documents directly on the server in OnlyOffice: first *Copy to Files*, edit
+  there.
+- Sharing a connection with other users (each user makes their own).

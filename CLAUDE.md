@@ -7,6 +7,9 @@
   comments, and new docs and code comments. The app itself stays fully bilingual: every
   user-facing string in both `nl` and `en` (`npm run check:i18n -- --strict` in CI). Some older
   internal notes in `docs/` are still in Dutch.
+- No AI attribution (Jonas 20/12): commits, PR descriptions and release notes carry no
+  `Co-Authored-By` line, no `Claude-Session` link and no "Generated with Claude Code" line. Old
+  commits and PRs stay as they are (never rewrite history for this).
 - This repo is PUBLIC. Never secrets, internal IP addresses, hostnames of the home network or
   names of family members in code, tests or docs. Use 192.168.0.x/192.168.1.x, 10.0.0.x and
   example.com. The CI job Lekscan (`tools/lekscan.sh`) enforces this; exceptions only on purpose

@@ -155,17 +155,15 @@ class Meter:
         """Typ een vraag in het lege veld bovenaan (de focus staat erin); tot de lijst er is."""
         q = self.vraag("typen")
         self.wis(page)
-
-        # The answer for the whole query: on a busy runner a request for the first letters can
-        # come back first, or be cancelled by the next keystroke (no body)
-        def heel(r: Any) -> bool:
-            return (
+        # The answer for the whole query: the app cancels the request for the first letters
+        # when the next ones come (typing slower than the debounce), and a cancelled response
+        # has no body
+        with page.expect_response(
+            lambda r: (
                 "/api/v1/search/suggest?" in r.url
-                and r.status == 200
-                and parse_qs(urlsplit(r.url).query).get("q") == [q]
+                and parse_qs(urlsplit(r.url).query).get("q") == [q.strip()]
             )
-
-        with page.expect_response(heel) as antwoord:
+        ) as antwoord:
             page.keyboard.type(q)
         s = antwoord.value.json()
         namen = sum(len(s[k]) for k in ("names", "people", "places", "tags", "albums"))

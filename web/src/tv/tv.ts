@@ -17,9 +17,6 @@
 // /tv?uit=1 zet de tv-stand op dit toestel weer uit.
 
 import { best, type Dir } from "./spatial";
-import "./tv.css";
-
-const KEY = "tv.v1";
 
 const KEYS = {
   left: 37,
@@ -47,29 +44,6 @@ const DIRS: Record<number, Dir> = { 37: "left", 38: "up", 39: "right", 40: "down
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-function stored(): boolean {
-  try {
-    return localStorage.getItem(KEY) !== null;
-  } catch {
-    return false;
-  }
-}
-
-function store(on: boolean, app = "webos"): void {
-  try {
-    if (on) localStorage.setItem(KEY, app);
-    else localStorage.removeItem(KEY);
-  } catch {
-    /* geen opslag: alleen voor deze keer */
-  }
-}
-
-let active = false;
-
-export function isTv(): boolean {
-  return active;
-}
 
 function visible(el: Element): boolean {
   const r = el.getBoundingClientRect();
@@ -267,19 +241,7 @@ function onKey(e: KeyboardEvent): void {
   }
 }
 
-/** Bij de start van de app: de tv-stand aan als dit toestel hem onthoudt of de tv-app hem vraagt. */
-export function initTv(): void {
-  if (typeof window === "undefined") return;
-  const params = new URLSearchParams(location.search);
-  if (location.pathname === "/tv" && params.has("uit")) {
-    store(false);
-    return;
-  }
-  const app = params.get("app");
-  if (app === "webos" || app === "tizen") store(true, app);
-  else if (location.pathname === "/tv") store(true);
-  if (!stored()) return;
-  active = true;
-  document.documentElement.classList.add("tv");
+/** Handle the remote control (mode.ts loads this chunk only in TV mode). */
+export function startTv(): void {
   window.addEventListener("keydown", onKey, true);
 }

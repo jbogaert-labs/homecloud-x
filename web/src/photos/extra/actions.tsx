@@ -164,7 +164,7 @@ export function DateDialog({
               <NumberField label={t("photos_extra.date.hours")} value={hours} onChange={setHours} />
               <NumberField label={t("photos_extra.date.minutes")} value={minutes} onChange={setMinutes} />
               <div className="field">
-                <label htmlFor="photo-date-dir">&nbsp;</label>
+                <label htmlFor="photo-date-dir">{"\u00a0"}</label>
                 <select
                   id="photo-date-dir"
                   value={later ? "later" : "earlier"}

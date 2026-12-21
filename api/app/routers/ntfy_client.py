@@ -46,6 +46,7 @@ _STATUS = {
     "unreachable": (502, "De ntfy-server is niet bereikbaar"),
     "server": (502, "De ntfy-server gaf een fout"),
     "builtin": (409, "De ingebouwde meldingen van het platform kun je hier alleen lezen"),
+    "lan": (422, "Een ntfy-server in het eigen netwerk kan alleen een beheerder toevoegen"),
 }
 
 
@@ -122,9 +123,9 @@ async def state(user: Me, session: Session) -> dict[str, Any]:
     }
 
 
-async def _test(server: dict) -> None:
+async def _test(server: dict, user: Any) -> None:
     try:
-        await nc.check(server)
+        await nc.check(server, allow_lan=user.role == "admin")
     except nc.ClientError as e:
         raise _fail(e) from None
 
@@ -136,7 +137,7 @@ async def add_server(body: ServerIn, user: Me, session: Session, settings: Cfg) 
     except nc.ClientError as e:
         raise _fail(e) from None
     try:
-        await _test(entry)
+        await _test(entry, user)
     except Exception:
         await nc.remove_server(
             session, user.id, entry["id"]
@@ -272,7 +273,7 @@ async def send(sub_id: str, body: SendIn, user: Me, session: Session, settings: 
     if body.title:
         payload["title"] = body.title
     try:
-        await nc.publish(settings, server, sub["topic"], payload)
+        await nc.publish(settings, server, sub["topic"], payload, allow_lan=user.role == "admin")
     except nc.ClientError as e:
         raise _fail(e) from None
     return Response(status_code=204)

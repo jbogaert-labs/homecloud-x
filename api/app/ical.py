@@ -50,6 +50,36 @@ def split(line: str) -> tuple[str, dict[str, str], str]:
     return name.upper(), p, value
 
 
+NODE_PARAM = "X-PLATFORM-NODE"
+
+
+def platform_nodes(text: str) -> set[str]:
+    """The files in Bestanden that the ATTACH lines of this text point to (X-PLATFORM-NODE)."""
+    found = set()
+    for line in unfold(text):
+        name, params, _value = split(line)
+        if name == "ATTACH" and params.get(NODE_PARAM):
+            found.add(params[NODE_PARAM])
+    return found
+
+
+def keep_platform_nodes(text: str, allowed: set[str]) -> str:
+    """The text without the ATTACH lines that point to a file in Bestanden outside `allowed`.
+    Only the server may add such a reference (POST /taken/tasks/{id}/files checks access to the
+    file); a client can only keep the ones the stored item already had. Unchanged text when
+    there is nothing to drop."""
+    lines = unfold(text)
+    keep = []
+    for line in lines:
+        name, params, _value = split(line)
+        if name == "ATTACH" and NODE_PARAM in params and params[NODE_PARAM] not in allowed:
+            continue
+        keep.append(line)
+    if len(keep) == len(lines):
+        return text
+    return "\r\n".join(fold(line) for line in keep) + "\r\n"
+
+
 ESCAPED = re.compile(r"\\([\\,;nN])")
 
 

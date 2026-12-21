@@ -47,6 +47,10 @@ CACHE_S = 5.0
 force = ""
 _cache: dict[str, dict[str, Any]] | None = None
 _read_at = 0.0
+# Counts every store(): a read() that was already running when a write happened no longer puts
+# the old row in memory (a background task read just before a change and then overwrote it with
+# the old state until CACHE_S later)
+_stored = 0
 _lock = asyncio.Lock()
 
 
@@ -82,9 +86,12 @@ async def read(session: AsyncSession, *, fresh: bool = False) -> dict[str, dict[
     global _cache, _read_at
     if not fresh and _cache is not None and time.monotonic() - _read_at < CACHE_S:
         return effective(_cache)
+    before = _stored
     row = await session.get(Setting, KEY, populate_existing=True)
-    _cache = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
-    _read_at = time.monotonic()
+    value = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
+    if before != _stored and _cache is not None:
+        return effective(_cache)  # written meanwhile: that state is newer than this row
+    _cache, _read_at = value, time.monotonic()
     return effective(_cache)
 
 
@@ -103,7 +110,7 @@ async def read_or_none(maker: Any) -> dict[str, dict[str, Any]] | None:
 
 async def store(session: AsyncSession, plugin_id: str, **changes: Any) -> dict[str, Any]:
     """Wijzigt de rij van één plugin (en commit). Geeft de nieuwe stand van die plugin."""
-    global _cache, _read_at
+    global _cache, _read_at, _stored
     async with _lock:
         row = await session.get(Setting, KEY, populate_existing=True)
         value = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
@@ -117,6 +124,7 @@ async def store(session: AsyncSession, plugin_id: str, **changes: Any) -> dict[s
             row.value = value  # een nieuw dict: SQLAlchemy ziet de wijziging
         await session.commit()
         _cache, _read_at = value, time.monotonic()
+        _stored += 1
         return effective(value)[plugin_id]
 
 
@@ -152,11 +160,77 @@ def require(plugin_id: str):
 
 
 def options_of(state: dict[str, dict[str, Any]], plugin_id: str) -> dict[str, Any]:
-    """De instellingen van een plugin: wat bewaard is, anders de standaard uit de catalogus."""
+    """De instellingen van een plugin: wat bewaard is, anders de standaard uit de catalogus.
+    Geheimen (kind "secret") staan versleuteld in de database en komen hier ontsleuteld uit."""
     plugin = catalog.by_id()[plugin_id]
     saved = (state.get(plugin_id) or {}).get("options")
     saved = saved if isinstance(saved, dict) else {}
-    return {o.key: saved.get(o.key, o.default) for o in plugin.options}
+    out = {}
+    for o in plugin.options:
+        value = saved.get(o.key, o.default)
+        out[o.key] = reveal_secret(plugin_id, o.key, value) if o.kind == "secret" else value
+    return out
+
+
+# Geheimen van plugins (tokens, wachtwoorden, API-sleutels) versleuteld in de database
+# (app/sealbox.py), met de plugin en de sleutel als associated data.
+SECRET_PURPOSE = "plugin secrets"
+
+
+def seal_secret(plugin_id: str, key: str, value: Any) -> Any:
+    if not isinstance(value, str) or not value:
+        return value
+    from app import sealbox
+
+    return sealbox.seal(SECRET_PURPOSE, f"{plugin_id}:{key}", value.encode())
+
+
+def reveal_secret(plugin_id: str, key: str, value: Any) -> Any:
+    """Het geheim; een oude onversleutelde waarde zoals ze is; "" als het niet te ontsleutelen
+    is (een ander app-geheim)."""
+    if not isinstance(value, dict):
+        return value
+    from app import sealbox
+
+    raw = sealbox.unseal(SECRET_PURPOSE, f"{plugin_id}:{key}", value)
+    return raw.decode() if raw is not None else ""
+
+
+async def seal_stored_secrets(session: AsyncSession) -> int:
+    """Bij het starten: oude onversleutelde geheimen van plugins versleutelen. Geeft het aantal."""
+    state = await read(session, fresh=True)
+    count = 0
+    for plugin in catalog.PLUGINS:
+        saved = (state.get(plugin.id) or {}).get("options")
+        if not isinstance(saved, dict):
+            continue
+        changed = dict(saved)
+        for o in plugin.options:
+            if o.kind == "secret" and isinstance(saved.get(o.key), str) and saved[o.key]:
+                changed[o.key] = seal_secret(plugin.id, o.key, saved[o.key])
+                count += 1
+        if changed != saved:
+            await store(session, plugin.id, options=changed)
+    return count
+
+
+async def unseal_stored_secrets(session: AsyncSession) -> int:
+    """Before a database downgrade: sealed secrets back to plain text, the form older versions
+    read (app/seal_at_rest.py). Returns the number."""
+    state = await read(session, fresh=True)
+    count = 0
+    for plugin in catalog.PLUGINS:
+        saved = (state.get(plugin.id) or {}).get("options")
+        if not isinstance(saved, dict):
+            continue
+        changed = dict(saved)
+        for o in plugin.options:
+            if o.kind == "secret" and isinstance(saved.get(o.key), dict):
+                changed[o.key] = reveal_secret(plugin.id, o.key, saved[o.key])
+                count += 1
+        if changed != saved:
+            await store(session, plugin.id, options=changed)
+    return count
 
 
 def hooks(state: dict[str, dict[str, Any]], point: str) -> list[tuple[str, Any]]:

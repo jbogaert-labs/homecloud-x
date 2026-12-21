@@ -415,7 +415,8 @@ const PhotoCell = memo(function PhotoCell({
       )}
       {it?.raw && (
         <span className="photo-badge photo-badge-raw" aria-hidden="true">
-          RAW
+          {/* de naam van het bestandsformaat, geen tekst om te vertalen */}
+          {"RAW"}
         </span>
       )}
       {note && (

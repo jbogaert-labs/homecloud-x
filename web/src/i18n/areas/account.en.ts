@@ -107,6 +107,8 @@ const en: Translation<typeof nl> = {
     webdav: "WebDAV address",
     name: "Name (e.g. TrueNAS or rclone)",
     make: "Create app password",
+    password: "Confirm with your password",
+    code: "Code from your app (or a recovery code)",
     madeTitle: "Your new app password",
     madeText: "You will only see it once. Username: {login}",
     done: "Done",

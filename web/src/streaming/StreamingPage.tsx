@@ -16,7 +16,7 @@ import { originOf } from "../inbedden/embed";
 import { useFrameBlocked } from "../inbedden/useFrameBlocked";
 import { Link } from "../links";
 import type { RouteProps } from "../router";
-import { isTv } from "../tv/tv";
+import { isTv } from "../tv/mode";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { PageTitle } from "../ui/PageTitle";
@@ -206,6 +206,7 @@ function Pins({ pins, onChange }: { pins: Pin[]; onChange: (p: Pin[]) => void })
             inputMode="url"
             value={link}
             onChange={(e) => setLink(e.target.value)}
+            // i18n-ignore: een voorbeeldadres, geen tekst
             placeholder="https://open.spotify.com/playlist/…"
             aria-invalid={error ? true : undefined}
           />

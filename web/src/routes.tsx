@@ -118,7 +118,7 @@ export const routes: readonly RouteDef[] = [
   // De pagina Torrents: zoeken via Prowlarr, downloaden via qBittorrent, verzoeken in eigen woorden
   // (media/TorrentsPage.tsx)
   route("/media/torrents", () => import("./media/TorrentsPage"), media, "media.torrents.title", "media"),
-  // Fase 11, stap 9: het begin van de app voor de LG webOS-tv (tv/TvStart.tsx, tv/tv.ts)
+  // Fase 11, stap 9: het begin van de app voor de LG webOS-tv (tv/TvStart.tsx, tv/mode.ts en tv/tv.ts)
   route("/tv", () => import("./tv/TvStart"), media, "media.title", "media"),
   // Live tv (IPTV): de kanalen, de speler en de gids (live/LivePage.tsx)
   route("/live/:id?", () => import("./live/LivePage"), ["live", "media"], "live.title", "media"),
@@ -206,7 +206,10 @@ export const routes: readonly RouteDef[] = [
   // QR-codes (plugin qr-codes, docs/qr.md)
   route("/qr", () => import("./qr/QrPage"), ["qr", "tools", "browser", "toolstabs"], "qr.title", "qr", own),
   // VaultX-snapshots (plugin vaultx, docs/vaultx.md)
-  route("/vaultx", () => import("./vaultx/VaultxPage"), ["vaultx", "toolstabs"], "vaultx.title", "vaultx", own),
+  // Alleen beheerders: de snapshot is de (versleutelde) kluis van wie VaultX beheert
+  route("/vaultx", () => import("./vaultx/VaultxPage"), ["vaultx", "toolstabs"], "vaultx.title", "vaultx", {
+    roles: ["admin"],
+  }),
   // Op afstand (plugin rustdesk, docs/rustdesk.md)
   route("/op-afstand", () => import("./rustdesk/RemotePage"), ["rustdesk", "toolstabs"], "rustdesk.title", "remote", own),
   // Games (plugin games, docs/games.md): de bibliotheken Games

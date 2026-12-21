@@ -8,12 +8,18 @@
 #
 # Stappen, met de stand in <data>/updates/status.json en de uitvoer in <data>/updates/laatste.log:
 #   1. voorbereiden: de tag ophalen en nakijken (een tag die er niet is: afgebroken, niets veranderd)
-#   2. backup:       .env, de commit van nu en een volledige kopie van platform.db naar
+#   2. backup:       .env en de commit van nu naar $PLATFORM_ROOT/backup/zelfupdate-<tijd>/ (van
+#                    root, 700), een volledige kopie van platform.db naar
 #                    <data>/backup/zelfupdate-<tijd>/ (de laatste 3 blijven bewaard)
 #   3. bijwerken:    install.sh van de NIEUWE versie met PLATFORM_SRC_REF=<tag>
 #   4. controle:     /health moet binnen de tijd antwoorden en de code moet op de tag staan
 #   5. terugrollen:  bij een fout in 3 of 4: app stoppen, .env en platform.db terugzetten en
 #                    install.sh van de VORIGE commit draaien. Lukt ook dat niet: "mislukt".
+#
+# Veiligheid: dit script draait als root, maar <data> (en dus <data>/updates en <data>/backup) is
+# van de app. Alles daarin leest en schrijft het als de app-gebruiker (as_app, uid 10001): een
+# symlink die de app daar neerzet, laat root dan niets anders overschrijven of chownen. Wat bij
+# het terugrollen terug moet in .env komt uit de map van root, nooit uit <data>.
 #
 # Voor tests: PLATFORM_ROOT, ZELFUPDATE_HEALTH_TRIES en ZELFUPDATE_HEALTH_SLEEP.
 set -euo pipefail
@@ -25,6 +31,22 @@ HEALTH_TRIES=${ZELFUPDATE_HEALTH_TRIES:-90}
 HEALTH_SLEEP=${ZELFUPDATE_HEALTH_SLEEP:-2}
 TAG_RE='^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
 KEEP=3
+APP_UID=10001
+LOG=$PLATFORM_ROOT/.zelfupdate.log
+
+# Een commando als de app-gebruiker (als root), anders gewoon (tests, of al die gebruiker)
+as_app() {
+  if [ "$(id -u)" = 0 ]; then
+    setpriv --reuid="$APP_UID" --regid="$APP_UID" --clear-groups -- "$@"
+  else
+    "$@"
+  fi
+}
+
+# publish <bestand in <data>/updates>: stdin daarheen, als de app-gebruiker, via een rename
+publish() {
+  as_app sh -c 'umask 022; cat >"$1.part" && mv -f "$1.part" "$1"' publish "$1"
+}
 
 # Een waarde uit .env, zonder het bestand te sourcen
 env_value() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1; }
@@ -36,9 +58,9 @@ status() {
   local einde=""
   case "$1" in bezig) ;; *) einde=$(now) ;; esac
   printf '{"state":"%s","stap":"%s","van":"%s","naar":"%s","begin":"%s","einde":"%s"}\n' \
-    "$1" "$2" "${OLD:-}" "${TAG:-}" "$BEGIN" "$einde" >"$U/.status.json.part"
-  chmod 644 "$U/.status.json.part"
-  mv -f "$U/.status.json.part" "$U/status.json"
+    "$1" "$2" "${OLD:-}" "${TAG:-}" "$BEGIN" "$einde" | publish "$U/status.json"
+  [ -f "$LOG" ] && publish "$U/laatste.log" <"$LOG"
+  return 0
 }
 
 # De taal van het log (Beheer → Over & updates): INSTALL_LANG, anders de standaardtaal van het
@@ -46,7 +68,7 @@ status() {
 taal() {
   case "${INSTALL_LANG:-$(env_value DEFAULT_LOCALE 2>/dev/null || true)}" in
     en | en[_-]*) TAAL=en ;;
-    *) TAAL=nl ;;
+    *) TAAL='nl' ;;
   esac
   export INSTALL_LANG=$TAAL
 }
@@ -92,32 +114,39 @@ dst.close()
 sys.exit(0 if ok == "ok" else 1)
 ' /data/platform.db "/data/backup/$(basename "$dest")/platform.db" </dev/null
   else
-    cp -p "$DATA_ROOT/platform.db" "$dest/platform.db"
+    as_app cp -p "$DATA_ROOT/platform.db" "$dest/platform.db"
   fi
-  [ -s "$dest/platform.db" ]
+  as_app test -s "$dest/platform.db"
 }
 
+# restore <map van root> <map in data>: .env uit de map van root, de database als de app-gebruiker
 restore() {
-  local b=$1
+  local rb=$1 b=$2
   compose stop -t 60 platform </dev/null || true
-  cp -p "$b/env" "$ENV_FILE"
-  if [ -f "$b/platform.db" ]; then
-    cp "$b/platform.db" "$DATA_ROOT/.platform.db.terug"
-    chown 10001:10001 "$DATA_ROOT/.platform.db.terug" 2>/dev/null || true
-    chmod 600 "$DATA_ROOT/.platform.db.terug"
-    rm -f "$DATA_ROOT/platform.db-wal" "$DATA_ROOT/platform.db-shm" "$DATA_ROOT/platform.db-journal"
-    mv -f "$DATA_ROOT/.platform.db.terug" "$DATA_ROOT/platform.db"
-  fi
+  cp -p "$rb/env" "$ENV_FILE"
+  # shellcheck disable=SC2016 # $1 en $2 zijn van de shell van as_app
+  as_app sh -c '
+    [ -f "$1/platform.db" ] || exit 0
+    umask 077
+    cp "$1/platform.db" "$2/.platform.db.terug" &&
+      rm -f "$2/platform.db-wal" "$2/platform.db-shm" "$2/platform.db-journal" &&
+      mv -f "$2/.platform.db.terug" "$2/platform.db"' restore "$b" "$DATA_ROOT"
 }
 
+# De nieuwste $KEEP back-ups van de zelfupdate blijven (in de map van root en in data)
 opruimen() {
-  # De nieuwste $KEEP back-ups van de zelfupdate blijven
-  find "$DATA_ROOT/backup" -mindepth 1 -maxdepth 1 -type d -name 'zelfupdate-*' -printf '%f\n' 2>/dev/null |
-    sort -r | tail -n +$((KEEP + 1)) | while read -r oud; do rm -rf -- "${DATA_ROOT:?}/backup/$oud"; done
+  local oud
+  find "$PLATFORM_ROOT/backup" -mindepth 1 -maxdepth 1 -type d -name 'zelfupdate-*' -printf '%f\n' 2>/dev/null |
+    sort -r | tail -n +$((KEEP + 1)) | while read -r oud; do rm -rf -- "${PLATFORM_ROOT:?}/backup/$oud"; done
+  # shellcheck disable=SC2016 # $1 en $2 zijn van de shell van as_app
+  as_app sh -c '
+    find "$1" -mindepth 1 -maxdepth 1 -type d -name "zelfupdate-*" -printf "%f\n" 2>/dev/null |
+      sort -r | tail -n +"$2" | while read -r oud; do rm -rf -- "$1/$oud"; done' opruimen \
+    "$DATA_ROOT/backup" $((KEEP + 1))
 }
 
 main() {
-  local req origin new tmp_new tmp_old b rc=0
+  local req origin new tmp_new tmp_old b rb t rc=0
   taal
   DATA_ROOT=$(env_value DATA_ROOT)
   [ -n "$DATA_ROOT" ] || { zeg "Geen DATA_ROOT in $ENV_FILE" "No DATA_ROOT in $ENV_FILE"; exit 1; }
@@ -125,12 +154,16 @@ main() {
   req=$U/aanvraag.json
   exec 9>"$PLATFORM_ROOT/.zelfupdate.lock"
   flock -n 9 || exit 0
-  [ -f "$req" ] || exit 0
-  TAG=$(sed -n 's/.*"tag"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$req" | head -n 1)
-  rm -f -- "$req"
+  if [ "$(id -u)" = 0 ] && ! command -v setpriv >/dev/null; then
+    echo "zelfupdate: setpriv ontbreekt (util-linux); niets gedaan" >&2
+    exit 1
+  fi
+  as_app test -f "$req" || exit 0
+  TAG=$(as_app cat "$req" | sed -n 's/.*"tag"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+  as_app rm -f -- "$req"
   BEGIN=$(now) OLD=""
-  exec >"$U/laatste.log" 2>&1
-  chmod 644 "$U/laatste.log"
+  # Het log in de map van root; status() zet een kopie in <data>/updates (als de app-gebruiker)
+  exec >"$LOG" 2>&1
   if ! [[ $TAG =~ $TAG_RE ]]; then
     TAG=""
     zeg "Ongeldige tag in de aanvraag." "Invalid tag in the request."
@@ -161,19 +194,20 @@ main() {
 
   stap "Back-up" "Backup"
   status bezig backup
-  b=$DATA_ROOT/backup/zelfupdate-$(date -u +%Y%m%dT%H%M%SZ)
-  mkdir -p "$DATA_ROOT/backup"
-  install -d -m 700 "$b"
-  chown 10001:10001 "$DATA_ROOT/backup" "$b" 2>/dev/null || true
-  cp -p "$ENV_FILE" "$b/env"
-  printf '%s\n' "$OLD" >"$b/commit"
-  if ! backup_db "$b"; then
+  t=zelfupdate-$(date -u +%Y%m%dT%H%M%SZ)
+  rb=$PLATFORM_ROOT/backup/$t b=$DATA_ROOT/backup/$t
+  install -d -m 700 "$PLATFORM_ROOT/backup" "$rb"
+  cp -p "$ENV_FILE" "$rb/env"
+  printf '%s\n' "$OLD" >"$rb/commit"
+  if ! as_app sh -c 'umask 077; mkdir -p "$1" && mkdir "$2"' backup "$DATA_ROOT/backup" "$b" ||
+    ! backup_db "$b"; then
     zeg "De back-up van de database lukte niet. Er is niets veranderd." "The database backup failed. Nothing has changed."
-    rm -rf -- "$b"
+    as_app rm -rf -- "$b" || true
+    rm -rf -- "$rb"
     status afgebroken backup
     exit 1
   fi
-  zeg "Back-up in $b" "Backup in $b"
+  zeg "Back-up in $rb en $b" "Backup in $rb and $b"
 
   stap "Bijwerken naar $TAG ($new)" "Updating to $TAG ($new)"
   status bezig bijwerken
@@ -201,13 +235,13 @@ main() {
 
   stap "Terugrollen naar $OLD" "Rolling back to $OLD"
   status bezig terugrollen
-  restore "$b"
+  restore "$rb" "$b"
   if PLATFORM_REPO=$origin PLATFORM_SRC_REF=$OLD PLATFORM_ROOT=$PLATFORM_ROOT bash "$tmp_old" </dev/null && health; then
     zeg "De vorige versie draait weer, met de database en .env van vóór de update." "The previous version runs again, with the database and .env from before the update."
     status teruggerold terugrollen
     exit 1
   fi
-  zeg "Terugrollen lukte niet. Back-up: $b (env, platform.db, commit)." "Rolling back failed. Backup: $b (env, platform.db, commit)."
+  zeg "Terugrollen lukte niet. Back-up: $rb (env, commit) en $b (platform.db)." "Rolling back failed. Backup: $rb (env, commit) and $b (platform.db)."
   status mislukt terugrollen
   exit 1
 }

@@ -256,6 +256,12 @@ def install(data_dir: Path, node: str) -> None:
     if _handler is not None:
         return
     _handler = CrashHandler()
+    root = logging.getLogger()
+    if not root.handlers:
+        # Without any handler, Python prints warnings and errors through logging.lastResort.
+        # Our handler on the root would switch that off, and the container log would lose
+        # every warning of the app (such as "mediaworker niet bereikbaar"). Keep it explicitly.
+        root.addHandler(logging.lastResort)
     # De wortel (alles wat doorgeeft) en uvicorn, dat zelf niet doorgeeft (propagate False):
     # "Exception in ASGI application" komt via uvicorn.error
     for name in ("", "uvicorn"):

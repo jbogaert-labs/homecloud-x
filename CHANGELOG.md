@@ -10,6 +10,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- *Tasks*: a task attachment could be any file whose id the user knew. A CalDAV client could
+  write a reference to another user's file into its own task, and the attachment download
+  served it without an access check. The download now requires read access in Files (or that
+  the file is an attachment of the shared list), and references to files are kept only when
+  Tasks itself added them.
 - Uploads in chunks (Nextcloud clients, WebDAV) and `curl` uploads to *Transfer* could fill the
   disk: chunked uploads were checked against the quota one upload at a time, `curl` uploads not
   at all, and users without a quota had no limit. All running chunked uploads of a user now count

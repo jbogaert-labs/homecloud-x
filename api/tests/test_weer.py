@@ -416,11 +416,16 @@ async def test_radar(client, admin, rt, nep, settings):
     )
     assert r.status_code == 200 and r.headers["content-type"] == "image/png"
     assert all("/256/7/" in u and "/2/1_0.png" in u for u in calls if "tilecache" in u)
-    n = len(calls)
+
+    # Only the tiles count: the weather refresh in the background can call the forecast meanwhile
+    def tiles() -> int:
+        return sum("tilecache" in u for u in calls)
+
+    n = tiles()
     r = await client.get(
         f"{API}/radar/1765190400.png", params={"lat": 50.8, "lon": 3.9}, headers=headers
     )
-    assert len(calls) == n  # uit het geheugen
+    assert tiles() == n  # uit het geheugen
     r = await client.get(f"{API}/radar/1.png", params={"lat": 50.8, "lon": 3.9}, headers=headers)
     assert r.status_code == 404
 

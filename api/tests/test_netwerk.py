@@ -158,3 +158,21 @@ async def test_uit_is_weg(client, admin, rt):
     await client.post("/api/v1/admin/plugins/netwerk-snelheid/disable", headers=headers)
     assert (await client.get(f"{SP}/ping", headers=headers)).status_code == 404
     assert (await client.get(SC, headers=headers)).status_code == 200
+
+
+async def test_sitecheck_blijft_op_internet_ook_na_een_doorverwijzing():
+    """Security: wie geen beheerder is, kon via een doorverwijzing (robots.txt, de pagina) of
+    DNS rebinding toch een adres in het eigen netwerk laten ophalen. Nu gaat elke verbinding
+    voor hen door netguard: alleen het publieke adres dat hij zelf controleerde."""
+    from app import netguard
+
+    assert S._guarded(True) is None
+    guarded = S._guarded(False, verify=False)
+    assert isinstance(guarded, netguard.GuardedTransport)
+    with pytest.raises(netguard.Refused):
+        await S.check_http("http://127.0.0.1:9/", False, transport=guarded)
+    files = await S.check_files("http://127.0.0.1:9", S._guarded(False))
+    assert not files["robots"]["found"] and files["robots"]["status"] is None
+    # Een privé-adres verpakt in IPv6 telt ook als eigen netwerk
+    with pytest.raises(S.CheckError):
+        S.allowed(["::ffff:192.168.1.5"], allow_lan=False)

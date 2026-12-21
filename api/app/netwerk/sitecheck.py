@@ -33,6 +33,8 @@ from urllib.parse import urljoin, urlsplit
 import anyio
 import httpx
 
+from app import netguard
+
 TIMEOUT = 12.0
 MAX_PAGE = 3 * 1024 * 1024
 PORTS = (21, 22, 25, 53, 80, 110, 143, 443, 465, 587, 993, 995, 3306, 3389, 5432, 6379, 8080, 8443)
@@ -122,8 +124,16 @@ def allowed(ips: list[str], allow_lan: bool) -> None:
         ip = ipaddress.ip_address(a)
         if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
             raise CheckError("Dat adres kan niet")
-        if not ip.is_global and not allow_lan:
+        # netguard.public also unwraps IPv6 forms (mapped, 6to4, NAT64) of a private address
+        if not allow_lan and not netguard.public(a):
             raise CheckError("Een adres in het eigen netwerk kan alleen de beheerder controleren")
+
+
+def _guarded(allow_lan: bool, *, verify: bool = True) -> httpx.AsyncBaseTransport | None:
+    """For everyone but an admin: a transport that only connects to public addresses it checked
+    itself (app/netguard.py), also after a redirect, so DNS rebinding cannot reach the own
+    network. None for an admin (check_http then checks every hop with allowed())."""
+    return None if allow_lan else netguard.GuardedTransport(verify=verify)
 
 
 # --- DNS ------------------------------------------------------------------------------------
@@ -307,7 +317,7 @@ async def http_to_https(host: str, transport=None) -> bool | None:
 # --- TLS ------------------------------------------------------------------------------------
 
 
-def _tls_sync(host: str, port: int) -> dict[str, Any]:
+def _tls_sync(host: str, port: int, ip: str | None = None) -> dict[str, Any]:
     from cryptography import x509
     from cryptography.x509.oid import ExtensionOID, NameOID
 
@@ -315,7 +325,7 @@ def _tls_sync(host: str, port: int) -> dict[str, Any]:
     ctx = ssl.create_default_context()
     try:
         with (
-            socket.create_connection((host, port), timeout=8) as sock,
+            socket.create_connection((ip or host, port), timeout=8) as sock,
             ctx.wrap_socket(sock, server_hostname=host) as s,
         ):
             der = s.getpeercert(binary_form=True)
@@ -326,7 +336,7 @@ def _tls_sync(host: str, port: int) -> dict[str, Any]:
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
         with (
-            socket.create_connection((host, port), timeout=8) as sock,
+            socket.create_connection((ip or host, port), timeout=8) as sock,
             ctx.wrap_socket(sock, server_hostname=host) as s,
         ):
             der = s.getpeercert(binary_form=True)
@@ -364,8 +374,9 @@ def _tls_sync(host: str, port: int) -> dict[str, Any]:
     return out
 
 
-async def check_tls(host: str, port: int = 443) -> dict[str, Any]:
-    return await anyio.to_thread.run_sync(_tls_sync, host, port)
+async def check_tls(host: str, port: int = 443, ip: str | None = None) -> dict[str, Any]:
+    """ip: connect to this address (the one run() checked) with host as the TLS name."""
+    return await anyio.to_thread.run_sync(_tls_sync, host, port, ip)
 
 
 # --- pagina ---------------------------------------------------------------------------------
@@ -499,13 +510,15 @@ async def run(
     t0 = time.monotonic()
     async with httpx.AsyncClient(timeout=TIMEOUT, headers={"User-Agent": UA}) as client:
         http, dns, ipinfo, tls, files, domain, redirect = await asyncio.gather(
-            _safe(check_http(url, allow_lan)),
+            _safe(check_http(url, allow_lan, _guarded(allow_lan, verify=False))),
             _safe(check_dns(client, doh_url, host)),
             _safe(check_ip(client, doh_url, ips)),
-            _safe(check_tls(host, (parts.port or 443) if parts.scheme == "https" else 443)),
-            _safe(check_files(f"{parts.scheme}://{parts.netloc}")),
+            _safe(check_tls(host, (parts.port or 443) if parts.scheme == "https" else 443, ips[0])),
+            _safe(
+                check_files(f"{parts.scheme}://{parts.netloc}", _guarded(allow_lan, verify=False))
+            ),
             _safe(check_domain(client, registrable(host))),
-            _safe(http_to_https(host)),
+            _safe(http_to_https(host, _guarded(allow_lan))),
         )
         port_scan = await _safe(check_ports(ips[0])) if ports else None
     report: dict[str, Any] = {

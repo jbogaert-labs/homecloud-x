@@ -10,6 +10,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- *Site check* (Network testing): for users who are not an admin, every connection now goes
+  through the same address guard as the other fetchers. A redirect (of the page or of
+  `robots.txt`/`sitemap.xml`) or a DNS answer that changes between check and connect could
+  still reach an address in the own network. The TLS check connects to the address that was
+  checked.
 - Secrets at rest: the 2FA secret of every account and the secret plugin settings (tokens,
   passwords, API keys) are now stored encrypted in the database (AES-GCM with a key derived
   from the app secret). Existing values are encrypted at the first start of this version. A

@@ -69,6 +69,7 @@ Sonos speelt geen DLNA-servers af; gebruik daar de muziekbibliotheek via SMB (pl
 | `PORT` / `HTTPS_PORT` | `80` / `443` | poorten op de host |
 | `TRUSTED_PROXIES` | leeg | adressen van de reverse proxy |
 | `SECURE_COOKIES` | `false` | `true` als het via https gaat |
+| `PASSKEY_RP_ID` | leeg | het domein van de passkeys (bv. `media.example.com`); leeg = de hostnaam van het verzoek |
 | `MAX_UPLOAD_BYTES` | 50 GiB | grootste upload |
 | `HEALTH_TOKEN` | leeg | token voor `/health/details` en `/metrics` (monitoring) |
 | `OFFICE`, `ANALYSE`, `BEELD`, `PLAATSEN`, `ZELFUPDATE` | `aan` | onderdelen (`aan`/`uit`) |

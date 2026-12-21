@@ -10,6 +10,9 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- *Passkeys*: new setting `PASSKEY_RP_ID` (`PLATFORM_PASSKEY_RP_ID`). Set to the public domain,
+  passkeys are only created and accepted for that host name, whatever Host header a request
+  carries. Empty keeps the old behaviour (the host name of the request).
 - *Site check* (Network testing): for users who are not an admin, every connection now goes
   through the same address guard as the other fetchers. A redirect (of the page or of
   `robots.txt`/`sitemap.xml`) or a DNS answer that changes between check and connect could

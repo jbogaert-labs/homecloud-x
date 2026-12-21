@@ -10,6 +10,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- *Tasks*: a task attachment could be any file whose id the user knew. A CalDAV client could
+  write a reference to another user's file into its own task, and the attachment download
+  served it without an access check. The download now requires read access in Files (or that
+  the file is an attachment of the shared list), and references to files are kept only when
+  Tasks itself added them.
 - *Crash reporter → Report on GitHub*: the prefilled public bug report no longer contains the
   address of your server, private IP addresses or the node name (they become
   `media.example.com`, `192.168.0.x` and `node`).

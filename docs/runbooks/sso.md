@@ -1,64 +1,63 @@
-# Inloggen via Authentik (SSO)
+# Logging in via Authentik (SSO)
 
-Naast het eigen wachtwoord kan het inlogscherm een knop **Inloggen met Authentik** tonen
-(OpenID Connect, authorization code met PKCE). De eigen accounts blijven werken; SSO is een extra
-weg naar hetzelfde account. De code staat in `api/app/routers/auth_oidc.py`, het scherm in
-`/beheer` → Beveiliging.
+Next to the own password, the login screen can show a button **Log in with Authentik** (OpenID
+Connect, authorization code with PKCE). The own accounts keep working; SSO is an extra way to the
+same account. The code is in `api/app/routers/auth_oidc.py`, the screen in `/beheer` → Security.
 
-## Instellen
+## Setup
 
 1. In Authentik: **Applications → Providers → Create → OAuth2/OpenID Provider**.
    - Client type: *Confidential*.
-   - Redirect URI: die van /beheer → Beveiliging → Inloggen via Authentik, bijvoorbeeld
+   - Redirect URI: the one from /beheer → Security → Log in via Authentik, for example
      `https://media.example.com/api/v1/auth/oidc/callback`.
-   - Scopes: `openid`, `email` en `profile` (de standaard).
-   - Signing key: een certificaat (RS256). Zonder ondertekensleutel tekent Authentik met HS256 en
-     het client-geheim; dat werkt ook.
-2. **Applications → Create**: een applicatie met die provider. Wil je het beperken, bind dan een
-   groep of gebruik het veld "Alleen voor deze groep" in het platform (claim `groups`).
-3. In het platform: /beheer → Beveiliging → Inloggen via Authentik. Vul de **issuer** in (in
-   Authentik: "OpenID Configuration Issuer", bijvoorbeeld
-   `https://auth.example.com/application/o/platform/`), het client-ID en het geheim. Opslaan
-   controleert of de discovery van de provider bereikbaar is (anders 503 sso_unreachable).
-4. Achter Nginx Proxy Manager met een ander adres dan de server zelf ziet: vul **Adres van het
-   platform** in (`https://media.example.com`), zodat de redirect-URI klopt.
+   - Scopes: `openid`, `email` and `profile` (the default).
+   - Signing key: a certificate (RS256). Without signing key Authentik signs with HS256 and the
+     client secret; that works too.
+2. **Applications → Create**: an application with that provider. To restrict it, bind a group or
+   use the field "Only for this group" in the platform (claim `groups`).
+3. In the platform: /beheer → Security → Log in via Authentik. Fill in the **issuer** (in
+   Authentik: "OpenID Configuration Issuer", for example
+   `https://auth.example.com/application/o/platform/`), the client ID and the secret. Saving
+   checks whether the provider's discovery is reachable (otherwise 503 sso_unreachable).
+4. Behind Nginx Proxy Manager with a different address than the server itself sees: fill in
+   **Address of the platform** (`https://media.example.com`), so the redirect URI matches.
 
-## Hoe een login een account vindt
+## How a login finds an account
 
-Principe: SSO is een **toevoeging**, geen omzetting. Inloggen met e-mailadres, wachtwoord en 2FA
-blijft altijd werken (voor de apps en API-clients, en als Authentik of de proxy plat ligt), en
-SSO zet dat nooit uit.
+Principle: SSO is an **addition**, not a replacement. Logging in with e-mail address, password
+and 2FA always keeps working (for the apps and API clients, and when Authentik or the proxy is
+down), and SSO never turns that off.
 
-- Alleen de **koppeling** telt (het account in Authentik, `sub`, rij `auth_oidc_links` in de
-  tabel `setting`). Een ander e-mailadres in Authentik geeft geen ander account.
-- Een bestaand account koppelt **nooit vanzelf**. Een SSO-login met het e-mailadres van een
-  bestaand account dat nog niet gekoppeld is, geeft `sso_not_linked`: de gebruiker logt in met
-  zijn wachtwoord, gaat naar **Account → Inloggen via Authentik → Koppelen**, bevestigt met zijn
-  wachtwoord (en 2FA-code) en logt dan in bij Authentik. Ontkoppelen kan op dezelfde plek. Het
-  beveiligingslog toont `sso_linked` en `sso_unlinked`.
-- Met "Nieuwe accounts aanmaken" maakt een onbekend (geverifieerd) adres een **gewone gebruiker**
-  aan, nooit een beheerder, en alleen als er nog geen account met dat adres is. Zo'n account kan
-  bij Account **zelf een wachtwoord instellen** zonder het huidige te kennen (het heeft er nog
-  geen), zodat gewoon inloggen ook werkt. Ontkoppelen kan pas daarna.
-- De 2FA van het platform geldt niet voor SSO: zet MFA in Authentik aan.
-- Een geblokkeerd account blijft geblokkeerd.
+- Only the **link** counts (the account in Authentik, `sub`, row `auth_oidc_links` in the table
+  `setting`). A different e-mail address in Authentik does not give a different account.
+- An existing account **never links by itself**. An SSO login with the e-mail address of an
+  existing account that is not linked yet gives `sso_not_linked`: the user logs in with their
+  password, goes to **Account → Log in via Authentik → Link**, confirms with their password (and
+  2FA code) and then logs in at Authentik. Unlinking is in the same place. The security log shows
+  `sso_linked` and `sso_unlinked`.
+- With "Create new accounts" an unknown (verified) address creates an **ordinary user**, never
+  an admin, and only when there is no account with that address yet. Such an account can **set a
+  password itself** under Account without knowing the current one (it has none yet), so ordinary
+  login works too. Unlinking is possible only after that.
+- The platform's 2FA does not apply to SSO: turn on MFA in Authentik.
+- A blocked account stays blocked.
 
-Koppelingen van voor deze regel (de eerste login koppelde toen op e-mailadres) blijven staan.
+Links from before this rule (the first login then linked by e-mail address) stay.
 
-## Problemen
+## Problems
 
-De callback stuurt terug naar `/?sso=<code>`; het inlogscherm zegt er een zin bij. In het log
-van de app staat `inloggen via OIDC: <code>`.
+The callback sends back to `/?sso=<code>`; the login screen adds a sentence. The app log has
+`inloggen via OIDC: <code>`.
 
-| Code | Betekenis |
+| Code | Meaning |
 |------|-----------|
-| sso_failed | De provider weigerde, het token klopte niet (handtekening, issuer, client-ID, nonce) of de provider was niet bereikbaar. Klopt de issuer exact (met `/` achteraan)? |
-| sso_unknown | Geen account met dat e-mailadres, en "Nieuwe accounts aanmaken" staat uit. |
-| sso_not_linked | Er is een account met dat e-mailadres, maar het is niet gekoppeld. De gebruiker koppelt het zelf bij Account. |
-| sso_taken | (koppelen) Dat Authentik-account hangt al aan een ander account hier. |
-| sso_email | Geen (geverifieerd) e-mailadres in het token. Scope `email` aan? Of zet "vertrouwen" aan. |
-| sso_group | Niet in de groep van "Alleen voor deze groep". |
-| sso_expired | De cookie met de state ontbrak of was ouder dan 10 minuten (ander venster, of cookies geblokkeerd). |
+| sso_failed | The provider refused, the token was wrong (signature, issuer, client ID, nonce) or the provider was unreachable. Does the issuer match exactly (with `/` at the end)? |
+| sso_unknown | No account with that e-mail address, and "Create new accounts" is off. |
+| sso_not_linked | There is an account with that e-mail address, but it is not linked. The user links it themselves under Account. |
+| sso_taken | (linking) That Authentik account is already attached to another account here. |
+| sso_email | No (verified) e-mail address in the token. Scope `email` on? Or turn on "trust". |
+| sso_group | Not in the group of "Only for this group". |
+| sso_expired | The cookie with the state was missing or older than 10 minutes (other window, or cookies blocked). |
 
-Een koppeling ongedaan maken: de gebruiker doet het zelf bij Account, of `UPDATE setting SET
-value = value - '<sub>' WHERE key = 'auth_oidc_links';` (PostgreSQL).
+Undoing a link: the user does it themselves under Account, or `UPDATE setting SET value = value -
+'<sub>' WHERE key = 'auth_oidc_links';` (PostgreSQL).

@@ -1,335 +1,327 @@
-# AI-assistent (plugin `assistent`)
+# AI assistant (plugin `assistent`)
 
-Stand: 8-12-2026 (de pagina via de API meesturen, routekaart, tools per vraag en per onderdeel,
-kennisbank). Vraag van Jonas: "lokale AI-integratie: een chatbot + integratie in media waar
-de AI het scherm kan zien en live meehelpen, zoals jij nu doet in mijn browser"; "alle AI draait op
-CT 151, daarop heb ik al Qwen en Ollama, zelfde model voor alles, moet ik niet altijd opnieuw
-inladen".
+As of 8-12-2026 (sending the page via the API, route map, tools per question and per section,
+knowledge base). The request: "local AI integration: a chatbot + integration in media where the AI
+can see the screen and help live"; "all AI runs on one existing Ollama server (with Qwen), the same
+model for everything, it must not be reloaded all the time".
 
-Een **plugin** (docs/plugins.md), **standaard uit**: Beheer → Plugins → AI-assistent → Aanzetten.
-Geen tabellen, geen achtergrondtaak, geen extra container. Uit = geen route, geen JavaScript. Eén
-instelling `assistent` (in de tabel `setting`) onthoudt welk model de assistent laatst geladen zag
-en hoe lang laden duurde (voor de knop "Model laden").
+A **plugin** (docs/plugins.md), **off by default**: Beheer → Plugins → AI assistant → Switch on. No
+tables, no background task, no extra container. Off = no route, no JavaScript. One setting
+`assistent` (in the `setting` table) remembers which model the assistant last saw loaded and how long
+loading took (for the "Load model" button).
 
-## Wat de gebruiker ziet
+## What the user sees
 
-- Een knop **rechtsboven in de balk, links van het belletje** (Jonas, 7-12: "naar rechts boven
-  naast meldingen"). Een klik opent het chatpaneel rechts, net onder de balk; op een telefoon
-  schermvullend. Staat er een viewer open (een modale dialoog: de balk is dan onbruikbaar), dan
-  staat er een ronde knop linksonder in die viewer, en opent het paneel daar.
-- **Model laden**: staat er niets geladen op de AI-server, dan toont het paneel "Er is geen model
-  geladen" met de knop **Model laden (naam)** en een geschatte duur; tijdens het laden een
-  **voortgangsbalk** (een schatting, zie "Model laden" hieronder).
-- De assistent **kijkt mee** met de pagina, **via de API** (Jonas 8-12), niet met een
-  schermafbeelding (die komt er alleen bij met "Scherm meesturen", hieronder): bij elke vraag stuurt de web-app het onderdeel en het adres, het gekozen tabblad, de open
-  map en het open bestand, een open venster, wat geselecteerd is (met ids), geselecteerde tekst,
-  **de gegevens die de pagina van de server laadde** (de inhoud van de map, de afspraken, de taken,
-  met hun ids) en de tekst van de pagina. Uit te zetten met het vinkje "Pagina meesturen"
-  (onthouden op het apparaat); dan krijgt het model alleen het adres. Zie "De pagina meesturen".
-- **Scherm meesturen** (vinkje, alleen als het model kan zien en op een computer met Chrome of
-  Edge): bij elke vraag gaat er vanzelf een schermafbeelding van het hele tabblad van het platform
-  mee, zonder het paneel. De browser vraagt één keer "dit tabblad delen"; daarna gaat het vanzelf
-  tot je het vinkje uitzet of het delen in de browser stopt. Zie "Scherm meesturen".
-- **Beeld meesturen** (alleen als het model kan zien): het open bestand (de server maakt er een
-  afbeelding van: de preview van een foto, pdf of document) of het huidige beeld van een video
-  (canvas in de browser). Ook een afbeelding van je apparaat (knop, plakken of slepen).
-- Het antwoord komt **woord per woord**. Terwijl de vraag wacht, staat er waarom: "In de rij
-  (plaats 2)", "De GPU is tot 14:35 gereserveerd", "Wacht op de AI-server… 12 s".
-- **Acties**: het model kan zoeken, mappen bekijken, tekst lezen, een bestand bekijken, een pagina
-  openen, en (na **Toestaan**) een map maken, hernoemen, verplaatsen, kopiëren, naar de prullenbak,
-  een tekstbestand maken en een afspraak zetten. Elke wijziging toont eerst een kaart met wat er
-  gebeurt (met namen, niet met id's) en de knoppen Toestaan / Weigeren.
-- **Kennisbank**: bij een vraag hoe iets werkt of waar iets staat zoekt de assistent in de
-  handleiding, de uitleg, de plugins en je eigen notities (map Kennisbank in Mijn bestanden), op
-  trefwoorden, zonder extra model. Zie "Kennisbank".
-- Het gesprek blijft bewaard **op dit apparaat** (localStorage, per gebruiker) tot "Nieuw gesprek".
+- A button **top right in the bar, left of the bell**. A click opens the chat panel on the right,
+  just below the bar; full screen on a phone. If a viewer is open (a modal dialog: the bar is then
+  unusable), there is a round button bottom left in that viewer, and the panel opens there.
+- **Load model**: if nothing is loaded on the AI server, the panel shows "No model is loaded" with the
+  button **Load model (name)** and an estimated duration; while loading a **progress bar** (an
+  estimate, see "Loading the model" below).
+- The assistant **looks along** with the page **via the API**, not with a screenshot (that only comes
+  along with "Send screen", below): with every question the web app sends the section and the
+  address, the chosen tab, the open folder and the open file, an open dialog, what is selected (with
+  ids), selected text, **the data the page loaded from the server** (the folder's content, the
+  appointments, the tasks, with their ids) and the page's text. Can be switched off with the "Send
+  page" tick (remembered on the device); then the model only gets the address. See "Sending the
+  page".
+- **Send screen** (tick, only if the model can see and on a computer with Chrome or Edge): with every
+  question a screenshot of the platform's whole tab goes along automatically, without the panel. The
+  browser asks once "share this tab"; after that it goes by itself until you untick or sharing stops
+  in the browser. See "Sending the screen".
+- **Send image** (only if the model can see): the open file (the server makes an image of it: the
+  preview of a photo, pdf or document) or the current frame of a video (canvas in the browser). Also
+  an image from your device (button, paste or drag).
+- The answer comes **word by word**. While the question waits, it says why: "In the queue (place
+  2)", "The GPU is reserved until 14:35", "Waiting for the AI server… 12 s".
+- **Actions**: the model can search, look at folders, read text, look at a file, open a page, and
+  (after **Allow**) create a folder, rename, move, copy, move to the bin, create a text file and add an
+  appointment. Every change first shows a card with what will happen (with names, not ids) and the
+  buttons Allow / Refuse.
+- **Knowledge base**: for a question about how something works or where something is, the assistant
+  searches the manual, the explanations, the plugins and your own notes (folder Kennisbank in My
+  files), by keywords, without an extra model. See "Knowledge base".
+- The conversation is kept **on this device** (localStorage, per user) until "New conversation".
 
-## Backend: de bestaande Ollama op CT 151
+## Backend: the existing Ollama server
 
-Instellingen (Beheer → Plugins → AI-assistent):
+Settings (Beheer → Plugins → AI assistant):
 
-| Instelling | Standaard | Wat |
+| Setting | Default | What |
 |---|---|---|
-| Adres van Ollama | `http://192.168.1.151:11434` | de server; het platform past er **niets** aan |
-| Model | leeg | leeg = het model dat Ollama nu geladen heeft (`GET /api/ps`) |
-| Model vanzelf laden bij een vraag | uit | aan: een vraag laadt het model zelf als er niets geladen is (met de balk); uit: alleen met de knop |
-| Geladen houden na laden (keep_alive) | leeg | alleen als de assistent zelf laadt: bv. `30m`, `24h`, `-1`; leeg = de standaard van de server (`OLLAMA_KEEP_ALIVE`) |
-| Vragen tegelijk | 1 | hoeveel vragen tegelijk naar de GPU gaan |
-| Hoogstens wachten in de rij | 180 s | daarna "te druk" |
-| Hoogstens wachten op een antwoord | 180 s | tijd tot het eerste woord (en tussen twee stukken) |
-| Hoogstens per antwoord | 600 s | daarna afgebroken |
-| Eerst nadenken | uit | voor een model dat kan nadenken (Qwen3): `think` aan of uit |
-| Pauzevensters | leeg | bv. `20-35`: vragen wachten tot het venster voorbij is |
-| Map met eigen notities (kennisbank) | `Kennisbank` | de map in Mijn bestanden die de kennisbank ook doorzoekt (zie "Kennisbank") |
+| Ollama address | empty | the server, e.g. `http://192.168.1.60:11434`; the platform changes **nothing** on it |
+| Model | empty | empty = the model Ollama has loaded now (`GET /api/ps`) |
+| Load the model automatically on a question | off | on: a question loads the model itself when nothing is loaded (with the bar); off: only with the button |
+| Keep loaded after loading (keep_alive) | empty | only when the assistant loads itself: e.g. `30m`, `24h`, `-1`; empty = the server's default (`OLLAMA_KEEP_ALIVE`) |
+| Questions at once | 1 | how many questions go to the GPU at once |
+| Maximum wait in the queue | 180 s | then "too busy" |
+| Maximum wait for an answer | 180 s | time until the first word (and between two chunks) |
+| Maximum per answer | 600 s | then aborted |
+| Think first | off | for a model that can think (Qwen3): `think` on or off |
+| Pause windows | empty | e.g. `20-35`: questions wait until the window is over |
+| Folder with own notes (knowledge base) | `Kennisbank` | the folder in My files the knowledge base also searches (see "Knowledge base") |
 
-Afspraken met de server, zodat het model nooit opnieuw ingeladen hoeft te worden:
+Agreements with the server, so the model never has to be reloaded:
 
-- **Nooit een ander model laden.** Het model is wat `GET /api/ps` nu toont. Staat er een ander
-  model geladen dan het ingestelde, dan weigert de assistent ("ander model geladen") in plaats van
-  het te verdringen. Staat er niets geladen, dan laadt alleen de knop "Model laden" (of een vraag,
-  als "Model vanzelf laden" aan staat) **hetzelfde** model: zie "Model laden".
-- **keep_alive nooit korter.** Elke aanvraag aan Ollama zet de vervaltijd van het model opnieuw (op
-  haar keep_alive of de standaard van de server). De assistent geeft de tijd mee die het model nog
-  had volgens `expires_at` (minstens 5 minuten), of `-1` als het voor altijd geladen is.
-- **Geen `options`** (`num_ctx`, `num_gpu`, …): die laden het model opnieuw. De assistent past
-  zich aan het contextvenster aan waarmee het model geladen is (`context_length` uit `/api/ps`,
-  anders 4096): oudere berichten vallen weg, de systeemprompt en de laatste vraag blijven.
-- Wat het model kan, komt uit `POST /api/show` (`capabilities`: `vision`, `tools`, `thinking`);
-  dat laadt niets. Kan het model niet zien, dan verdwijnen de beeldknoppen; kan het geen tools,
-  dan antwoordt het alleen met tekst.
+- **Never load another model.** The model is what `GET /api/ps` shows now. If a model other than the
+  configured one is loaded, the assistant refuses ("other model loaded") instead of pushing it out. If
+  nothing is loaded, only the "Load model" button (or a question, if "Load the model automatically" is
+  on) loads **the same** model: see "Loading the model".
+- **keep_alive never shorter.** Every request to Ollama resets the model's expiry (to its keep_alive
+  or the server's default). The assistant passes the time the model still had according to
+  `expires_at` (at least 5 minutes), or `-1` if it is loaded forever.
+- **No `options`** (`num_ctx`, `num_gpu`, …): those reload the model. The assistant adapts to the
+  context window the model was loaded with (`context_length` from `/api/ps`, otherwise 4096): older
+  messages drop off, the system prompt and the last question stay.
+- What the model can do comes from `POST /api/show` (`capabilities`: `vision`, `tools`, `thinking`);
+  that loads nothing. If the model cannot see, the image buttons disappear; if it cannot use tools, it
+  answers with text only.
 
-### Model laden
+### Loading the model
 
-Jonas (7-12): "een knop om het model te laden als dat niet het geval is en een balk met vooruitgang
-als dat kan" (`api/app/assistent_laden.py`, `web/src/assistent/progress.ts`).
+A button to load the model when it is not loaded, with a progress bar where possible
+(`api/app/assistent_laden.py`, `web/src/assistent/progress.ts`).
 
-- **Alleen als Ollama niets geladen heeft** (`/api/ps` leeg, vlak voor het laden nog eens
-  gevraagd). Staat er iets anders geladen (ook een embedding-model), dan laadt de knop niets
-  ("ander model geladen"): nooit een model naast of in plaats van een ander.
-- **Welk model**: het ingestelde; anders het model dat de assistent het laatst geladen zag (de
-  status onthoudt dat in de instelling `assistent`); anders het enige taalmodel op de server
-  (`GET /api/tags`, embedding-modellen tellen niet). Levert dat niets op (meerdere modellen en nog
-  nooit iets gezien), dan kiest **een beheerder** in het paneel uit de taalmodellen op de server;
-  een gewone gebruiker ziet dan "er is nog geen model gekozen". Daarna onthoudt de assistent die
-  keuze. Een opgegeven model telt alleen voor een beheerder en alleen als er geen model is
-  ingesteld.
-- **Niet in een pauzevenster**: dan is de GPU voor iets anders gereserveerd; de knop staat uit met
-  "tot 14:35".
-- **Laden** = `POST /api/generate` met alleen het model (Ollama laadt het en antwoordt met
-  `done_reason: "load"`); `keep_alive` alleen als de beheerder "Geladen houden na laden" invulde,
-  anders de standaard van de server. Geen `options`.
-- **Voortgang**: Ollama meldt geen voortgang bij het laden. De balk is een **schatting**: de echte
-  laadtijd van de vorige keer (onthouden), anders 3 s + de grootte van het model aan 250 MB/s. Tot
-  de geschatte tijd loopt hij gelijkmatig naar 90 %, daarna steeds trager naar 99 %; vol pas als
-  het model er echt is. Eronder "Nog ongeveer 8 s (geschat)" of "Duurt langer dan geschat…".
-- **Eén laadbeurt tegelijk** in het proces: wie intussen ook op de knop drukt of een vraag stelt,
-  volgt dezelfde beurt (een vraag toont de balk in het gesprek en gaat daarna verder). Het laden
-  loopt op de server door als het paneel dicht gaat; open je het weer, dan volgt het de status.
-- Mislukt het (model weg, te lang, AI-server weg), dan staat de fout in het vak en onthoudt de
-  assistent niets.
+- **Only if Ollama has nothing loaded** (`/api/ps` empty, asked again just before loading). If
+  something else is loaded (an embedding model too), the button loads nothing ("other model loaded"):
+  never a model next to or instead of another.
+- **Which model**: the configured one; otherwise the model the assistant last saw loaded (the status
+  remembers it in the `assistent` setting); otherwise the only language model on the server
+  (`GET /api/tags`, embedding models do not count). If that yields nothing (several models and nothing
+  ever seen), **an administrator** picks from the server's language models in the panel; a normal user
+  then sees "no model has been chosen yet". After that the assistant remembers the choice. A model
+  passed explicitly only counts for an administrator and only when no model is configured.
+- **Not in a pause window**: then the GPU is reserved for something else; the button is disabled with
+  "until 14:35".
+- **Loading** = `POST /api/generate` with only the model (Ollama loads it and answers with
+  `done_reason: "load"`); `keep_alive` only if the administrator filled in "Keep loaded after
+  loading", otherwise the server's default. No `options`.
+- **Progress**: Ollama reports no progress when loading. The bar is an **estimate**: the real loading
+  time of last time (remembered), otherwise 3 s + the model's size at 250 MB/s. Up to the estimated
+  time it moves evenly to 90 %, then ever slower to 99 %; full only when the model is really there.
+  Below it "About 8 s left (estimated)" or "Taking longer than estimated…".
+- **One load at a time** in the process: whoever presses the button or asks a question in the
+  meantime follows the same load (a question shows the bar in the conversation and then continues).
+  Loading continues on the server when the panel closes; reopen it and it follows the status.
+- If it fails (model gone, too long, AI server gone), the error is shown in the box and the assistant
+  remembers nothing.
 
-### Gedeelde GPU: wachtrij en time-outs
+### Shared GPU: queue and timeouts
 
-De RTX 3060 Ti is in tijdsloten verdeeld (:00-:15 AI-verslag, :20-:35 upscaling, :45-:60 pentest)
-en ClusterForge gebruikt dezelfde Ollama voor zijn eigen assistent. Daarom:
+The GPU is divided into time slots (e.g. :00-:15 AI report, :20-:35 upscaling, :45-:60 pentest) and
+ClusterForge uses the same Ollama for its own assistant. Therefore:
 
-- Eén rij voor het hele platform (`app/assistent.py`, `Queue`): standaard één vraag tegelijk, de
-  rest wacht in volgorde en ziet zijn plaats. Na "Hoogstens wachten in de rij": nette fout.
-- Ollama heeft zelf ook een rij (voor vragen van ClusterForge en het AI-verslag). Is die vol
-  (503), dan "te druk"; komt het eerste woord niet binnen de tijd, dan "antwoordt niet op tijd".
-- Optioneel **pauzevensters**: in die minuten van het uur wacht een vraag tot het venster voorbij
-  is (past dat niet in de wachttijd, dan meteen een melding met het uur).
-- Een **hartslag**: zolang er niets te sturen is, gaat er elke 15 s een regel `wait` naar de
-  browser, zodat Nginx Proxy Manager (standaard 60 s) de verbinding niet afbreekt.
-- De browser kan altijd **Stoppen**: dan breekt de server de aanvraag bij Ollama ook af.
+- One queue for the whole platform (`app/assistent.py`, `Queue`): one question at a time by default,
+  the rest waits in order and sees its place. After "Maximum wait in the queue": a clean error.
+- Ollama also has a queue of its own (for questions from ClusterForge and the AI report). If it is full
+  (503), "too busy"; if the first word does not come in time, "does not answer in time".
+- Optional **pause windows**: in those minutes of the hour a question waits until the window is over
+  (if that does not fit in the wait time, a message with the time right away).
+- A **heartbeat**: as long as there is nothing to send, a `wait` line goes to the browser every 15 s,
+  so Nginx Proxy Manager (default 60 s) does not drop the connection.
+- The browser can always **Stop**: then the server aborts the request at Ollama too.
 
-## De pagina meesturen
+## Sending the page
 
-Jonas testte op 8-12: "Pagina meesturen" werkte niet. Het model zei dat hij op `/bestanden` zat,
-dat die pagina niet bestaat, en verzon adressen als `/zoeken?q=...`. Oorzaken: Ollama laadt het
-model standaard met een venster van **4096 tokens** (minder dan 24 GB VRAM; we zetten `num_ctx`
-nooit zelf, dat laadt het model opnieuw), de vijftien tools kostten daar al ±1800 van, en van de
-pagina bleef zo'n 900 tekens over; een tabblad telde als selectie; en er was geen lijst met de
-echte pagina's (Bestanden is `/`, niet `/bestanden`). Nu:
+Tested 8-12: "Send page" did not work. The model said it was on `/bestanden`, that the page does not
+exist, and invented addresses like `/zoeken?q=...`. Causes: Ollama loads the model with a window of
+**4096 tokens** by default (less than 24 GB VRAM; we never set `num_ctx` ourselves, that reloads the
+model), the fifteen tools already cost ±1800 of that, and only about 900 characters of the page were
+left; a tab counted as a selection; and there was no list of the real pages (Files is `/`, not
+`/bestanden`). Now:
 
-- **Gegevens via de API** (`web/src/assistent/capture.ts`): `api.ts` meldt elk JSON-antwoord op
-  GET (`watchJson`); de assistent onthoudt de laatste per pagina, zonder wat de schil overal vraagt
-  (meldingen, menu, plugins; een adres dat op drie pagina's opduikt, telt ook als schil). Wie de
-  assistent aan had, onthoudt bij het opstarten even de eerste antwoorden (de map komt binnen voor
-  het chunk van de assistent er is). Uit = niemand kijkt mee: één `if` per antwoord.
-  Een antwoord wordt **korte regels** (`toLines`): een lijst als één regel per item
-  (`- id=n4 name=foto.jpg kind=file size=2.1 MB`), zonder previews, handtekeningen, tokens of
-  wachtwoorden, datums in de tijd van de gebruiker.
-- **Korte ids** (`refs.ts`): een uuid kost een model zo'n twintig tokens; alles wat naar het model
-  gaat krijgt `n1`, `n2`, ... en wat het model vraagt krijgt de uuids terug. Per gesprek bewaard.
-  Een kort id dat de web-app niet kent, geeft een duidelijke fout ("zoek het eerst op").
-- **Routekaart** (`pages.ts`): de onderdelen van deze gebruiker uit `nav/apps.ts` (dezelfde lijst
-  als het menu: rol, plugins, media) plus de pagina's zonder menu-item (Zoeken, Prullenbak, de
-  tabbladen van Beheer, ...). Het model krijgt de namen ("Onderdelen") en navigeert met een naam:
-  `ga_naar("Agenda")`. Een adres mag ook, maar alleen als het een route is; `/bestanden` wordt
-  Bestanden (`/`), iets onbekends geeft een fout met de namen die wel bestaan.
-- **Tools per vraag** (`assistent_tools.select`): het model krijgt altijd `huidige_pagina`,
-  `ga_naar` en `zoeken`, plus de tools van het onderdeel dat open staat, van woorden in de vraag
-  ("afspraak" → agenda, "hernoem" → bestanden wijzigen) en die het al gebruikte. De web-app kent
-  ze allemaal. Wijzigen in Bestanden is een eigen module: alleen als de vraag erom vraagt.
-- **Wat past** (`app/assistent.py`): `budget()` rekent met het venster uit `/api/ps`
-  (`context_length`), het antwoord (768 tokens, +1024 als nadenken aan staat) en de tools;
-  `system_room()` geeft de systeemprompt bij de eerste vraag bijna alles, later tot 60 %;
-  `system_prompt()` kort eerst de tekst en de gegevens van de pagina in (de gegevens krijgen de
-  meeste plaats: daar staan de ids), daarna valt de lijst met onderdelen weg; `fit()` laat oude
-  berichten weg en kort tool-antwoorden in. Een tool-antwoord is hoogstens `result_chars`
-  (status: een kwart van het venster, 1200 tot 8000 tekens).
-- **`huidige_pagina`**: dezelfde pagina als tool, met meer plaats (bv. na `ga_naar`, of als niet
-  alles in de systeemprompt paste). Met "Pagina meesturen" uit krijgt het model alleen het adres.
+- **Data via the API** (`web/src/assistent/capture.ts`): `api.ts` reports every JSON response to a GET
+  (`watchJson`); the assistant remembers the last one per page, without what the shell asks
+  everywhere (notifications, menu, plugins; an address that turns up on three pages also counts as
+  shell). Whoever had the assistant on briefly remembers the first responses at startup (the folder
+  arrives before the assistant's chunk is there). Off = nobody looks along: one `if` per response. A
+  response becomes **short lines** (`toLines`): a list as one line per item
+  (`- id=n4 name=photo.jpg kind=file size=2.1 MB`), without previews, signatures, tokens or passwords,
+  dates in the user's time.
+- **Short ids** (`refs.ts`): a uuid costs a model about twenty tokens; everything going to the model
+  gets `n1`, `n2`, ... and whatever the model asks gets the uuids back. Kept per conversation. A short
+  id the web app does not know gives a clear error ("look it up first").
+- **Route map** (`pages.ts`): this user's sections from `nav/apps.ts` (the same list as the menu:
+  role, plugins, media) plus the pages without a menu item (Search, Bin, the Beheer tabs, ...). The
+  model gets the names ("Sections") and navigates by name: `ga_naar("Agenda")`. An address is allowed
+  too, but only if it is a route; `/bestanden` becomes Files (`/`), something unknown gives an error
+  with the names that do exist.
+- **Tools per question** (`assistent_tools.select`): the model always gets `huidige_pagina`, `ga_naar`
+  and `zoeken`, plus the tools of the open section, of words in the question ("afspraak" → agenda,
+  "hernoem" → changing files) and the ones it already used. The web app knows them all. Changing
+  Files is a module of its own: only when the question asks for it.
+- **What fits** (`app/assistent.py`): `budget()` calculates with the window from `/api/ps`
+  (`context_length`), the answer (768 tokens, +1024 when thinking is on) and the tools;
+  `system_room()` gives the system prompt almost everything on the first question, later up to 60 %;
+  `system_prompt()` first shortens the page's text and data (the data get the most room: that is
+  where the ids are), then the list of sections drops off; `fit()` drops old messages and shortens
+  tool answers. A tool answer is at most `result_chars` (status: a quarter of the window, 1200 to
+  8000 characters).
+- **`huidige_pagina`**: the same page as a tool, with more room (e.g. after `ga_naar`, or when not
+  everything fit in the system prompt). With "Send page" off the model only gets the address.
 
-## Scherm meesturen
+## Sending the screen
 
-Jonas vroeg op 8-12 (Qwen 3.5 9B kan zien): "optie om screenshot mee te sturen die automatisch
-fullscreen is binnen media project". Een webpagina mag het scherm alleen zien als de gebruiker het
-deelt, dus (`web/src/assistent/screen.ts`):
+Requested 8-12 (Qwen 3.5 9B can see): an option to send a screenshot automatically, full screen within
+the media app. A web page may only see the screen if the user shares it, so
+(`web/src/assistent/screen.ts`):
 
-- **Eén keer delen**: het vinkje (of de eerste vraag met het vinkje aan) vraagt `getDisplayMedia`
-  met `preferCurrentTab`: Chrome en Edge vragen "dit tabblad delen". We aanvaarden alleen een
-  tabblad (`displaySurface` = `browser`), nooit een venster of het hele scherm; anders een melding
-  en gaat het vinkje uit. De stroom blijft open tot het vinkje uit gaat, de gebruiker in de balk van
-  de browser op "Stoppen met delen" drukt, of de assistent verdwijnt (uitloggen, plugin uit). Het
-  vinkje wordt onthouden op het apparaat, het delen niet: na herladen vraagt de browser het opnieuw.
-- **Weinig werk**: hoogstens 10 beelden per seconde en niet groter dan 1280 px; de browser maakt
-  alleen een beeld als de pagina verandert. Niets gaat ergens heen behalve bij een vraag.
-- **De afbeelding**: bij elke vraag, en na `ga_naar` (de nieuwe pagina). Het paneel verdwijnt even
-  (100 tot 400 ms) zodat de hele pagina erop staat; we wachten op een beeld dat opgenomen is nadat
-  het paneel weg was (`requestVideoFrameCallback` met `captureTime`, en `ImageCapture.grabFrame()`
-  vraagt een nieuw beeld als de pagina stilstaat), hoogstens 1,5 s. JPEG, hoogstens 1280 px.
-- **Alleen de nieuwste** gaat naar het model (`forServer` in `store.ts`): een oude
-  schermafbeelding is voorbij en kost alleen plaats. Ze worden niet bewaard op het apparaat.
-- Niet op een telefoon of in de app (daar kan een webpagina geen tabblad delen); daar blijft
-  "Pagina meesturen" (de API) de manier.
+- **Share once**: the tick (or the first question with the tick on) asks `getDisplayMedia` with
+  `preferCurrentTab`: Chrome and Edge ask "share this tab". We only accept a tab (`displaySurface` =
+  `browser`), never a window or the whole screen; otherwise a message and the tick goes off. The
+  stream stays open until the tick goes off, the user presses "Stop sharing" in the browser's bar, or
+  the assistant disappears (logging out, plugin off). The tick is remembered on the device, the
+  sharing is not: after a reload the browser asks again.
+- **Little work**: at most 10 frames per second and no larger than 1280 px; the browser only makes a
+  frame when the page changes. Nothing goes anywhere except with a question.
+- **The image**: with every question, and after `ga_naar` (the new page). The panel disappears
+  briefly (100 to 400 ms) so the whole page is in it; we wait for a frame captured after the panel was
+  gone (`requestVideoFrameCallback` with `captureTime`, and `ImageCapture.grabFrame()` asks for a new
+  frame when the page is still), at most 1.5 s. JPEG, at most 1280 px.
+- **Only the newest** goes to the model (`forServer` in `store.ts`): an old screenshot is past and
+  only costs room. They are not kept on the device.
+- Not on a phone or in the app (a web page cannot share a tab there); there "Send page" (the API)
+  remains the way.
 
-## Acties (tools)
+## Actions (tools)
 
-De lijst staat op één plek: `api/app/assistent_tools.py`. Het model krijgt naam, uitleg en
-parameters; de web-app krijgt ook hoe ze de aanvraag maakt. **De browser voert de actie uit** met
-de sessie van de gebruiker (`web/src/assistent/tools.ts`), dus de assistent kan nooit meer dan de
-gebruiker zelf, en alles staat in de gewone activiteitenlog.
+The list is in one place: `api/app/assistent_tools.py`. The model gets name, explanation and
+parameters; the web app also gets how to make the request. **The browser carries out the action**
+with the user's session (`web/src/assistent/tools.ts`), so the assistant can never do more than the
+user themselves, and everything is in the normal activity log.
 
-| Tool | Wat | Bevestiging |
+| Tool | What | Confirmation |
 |---|---|---|
-| `huidige_pagina` | wat er nu op de pagina staat (web-app, geen aanvraag) | nee |
-| `zoeken` | `GET /api/v1/search` | nee |
-| `map_inhoud` | `GET /api/v1/files/{map_id}/children` (leeg: de hoofdmap) | nee |
-| `bestand_info` | `GET /api/v1/files/{id}` | nee |
-| `tekst_lezen` | `GET /api/v1/files/{id}/content` (hoogstens 200 kB, alleen tekst) | nee |
-| `bekijk_bestand` | de afbeelding van een bestand gaat naar het model | nee |
-| `ga_naar` | een onderdeel openen, met zijn naam (of een map of bestand) | nee |
-| `kennisbank` | `GET /api/v1/assistent/kennis?q=…`: zoeken in de kennisbank (zie "Kennisbank") | nee |
-| `map_maken` | `POST /api/v1/files/{map_id}/folders` | **ja** |
-| `hernoemen`, `verplaatsen` | `PATCH /api/v1/files/{id}` | **ja** |
-| `kopieren` | `POST /api/v1/files/{id}/copy` | **ja** |
-| `naar_prullenbak` | `DELETE /api/v1/files/{id}` (terug te halen) | **ja** |
-| `tekstbestand_maken` | `PUT /api/v1/files/{map_id}/upload` | **ja** |
-| `agenda_overzicht`, `agenda_afspraken` | agenda lezen (alleen als de plugin agenda aan staat) | nee |
-| `agenda_afspraak_maken` | `POST /api/v1/agenda/events` | **ja** |
-| `taken_lijsten`, `taken_bekijken`, `taak_info` | takenlijsten en taken (plugin taken): weergave, lijst of zoeken | nee |
-| `taak_maken` | `POST /api/v1/taken/tasks` | **ja** |
-| `taak_afvinken` | `POST /api/v1/taken/tasks/{id}/done` (de bevestiging toont de titel) | **ja** |
-| `weer_nu`, `weer_voorspelling` | het weer op de plaats van de gebruiker (plugin weer) | nee |
-| `cameras`, `camera_tijdlijn` | de camera's die je mag zien, opnames en bewegingen (plugin camera) | nee |
-| `camera_beeld` | het live beeld (`GET /api/v1/camera/cameras/{id}/live.jpg`) gaat naar het model | nee |
-| `meldingen` | de meldingen van het belletje | nee |
-| `meldingscentrum`, `meldingscentrum_problemen` | statusbord en problemen (plugin meldingen) | nee |
-| `media_overzicht`, `media_zoeken`, `media_info` | bibliotheken, verder kijken, zoeken, details (als media aan staat) | nee |
-| `film_online_zoeken`, `mijn_verzoeken`, `downloads` | opzoeken bij TMDB, aanvragen en downloads (plugin mediabeheer) | nee |
-| `verzoek_doen` | `POST /api/v1/arr/requests` (een beheerder keurt goed) | **ja** |
-| `systeemstatus`, `achtergrondtaken`, `plugins_overzicht`, `gebruikers`, `opslag` | beheer: **alleen een beheerder** krijgt ze | nee |
+| `huidige_pagina` | what is on the page now (web app, no request) | no |
+| `zoeken` | `GET /api/v1/search` | no |
+| `map_inhoud` | `GET /api/v1/files/{map_id}/children` (empty: the home folder) | no |
+| `bestand_info` | `GET /api/v1/files/{id}` | no |
+| `tekst_lezen` | `GET /api/v1/files/{id}/content` (at most 200 kB, text only) | no |
+| `bekijk_bestand` | the image of a file goes to the model | no |
+| `ga_naar` | open a section, by its name (or a folder or file) | no |
+| `kennisbank` | `GET /api/v1/assistent/kennis?q=…`: search the knowledge base (see "Knowledge base") | no |
+| `map_maken` | `POST /api/v1/files/{map_id}/folders` | **yes** |
+| `hernoemen`, `verplaatsen` | `PATCH /api/v1/files/{id}` | **yes** |
+| `kopieren` | `POST /api/v1/files/{id}/copy` | **yes** |
+| `naar_prullenbak` | `DELETE /api/v1/files/{id}` (recoverable) | **yes** |
+| `tekstbestand_maken` | `PUT /api/v1/files/{map_id}/upload` | **yes** |
+| `agenda_overzicht`, `agenda_afspraken` | read the calendar (only when the agenda plugin is on) | no |
+| `agenda_afspraak_maken` | `POST /api/v1/agenda/events` | **yes** |
+| `taken_lijsten`, `taken_bekijken`, `taak_info` | task lists and tasks (plugin taken): view, list or search | no |
+| `taak_maken` | `POST /api/v1/taken/tasks` | **yes** |
+| `taak_afvinken` | `POST /api/v1/taken/tasks/{id}/done` (the confirmation shows the title) | **yes** |
+| `weer_nu`, `weer_voorspelling` | the weather at the user's place (plugin weer) | no |
+| `cameras`, `camera_tijdlijn` | the cameras you may see, recordings and motion (plugin camera) | no |
+| `camera_beeld` | the live image (`GET /api/v1/camera/cameras/{id}/live.jpg`) goes to the model | no |
+| `meldingen` | the bell's notifications | no |
+| `meldingscentrum`, `meldingscentrum_problemen` | status board and problems (plugin meldingen) | no |
+| `media_overzicht`, `media_zoeken`, `media_info` | libraries, continue watching, search, details (when media is on) | no |
+| `film_online_zoeken`, `mijn_verzoeken`, `downloads` | look up at TMDB, requests and downloads (plugin mediabeheer) | no |
+| `verzoek_doen` | `POST /api/v1/arr/requests` (an administrator approves) | **yes** |
+| `systeemstatus`, `achtergrondtaken`, `plugins_overzicht`, `gebruikers`, `opslag` | admin: **only an administrator** gets them | no |
 
-**Per onderdeel** (Jonas 8-12, deel 2): de tools staan in modules (kern, bestanden, agenda, taken,
-weer, camera, meldingen, media, beheer). Het model krijgt per vraag de kern, de module van het
-onderdeel dat open staat (`APP_MODULE`, ook de pagina's van Beheer en Media) en de modules van
-woorden uit de vraag (`KEYWORDS`: "regen" → weer, "vink ... af" → taken, "voordeur" → camera).
-Een tijdwoord ("morgen") is de agenda, tenzij de vraag over iets anders gaat ("het weer morgen").
-De rechten zijn altijd die van de gebruiker: de browser doet de aanvraag met zijn sessie; beheer
-krijgt een gewone gebruiker niet eens te zien, media alleen als media aan staat.
-`pick` (per tool) zegt wat van een groot antwoord naar het model gaat (de voorspelling: 12 uren
-en 10 dagen, niet 48 uren met iconen); Unix-seconden (camera's) worden een leesbaar tijdstip.
+**Per section** (8-12, part 2): the tools are in modules (core, files, agenda, tasks, weather, camera,
+notifications, media, admin). Per question the model gets the core, the module of the open section
+(`APP_MODULE`, also the Beheer and Media pages) and the modules of words in the question (`KEYWORDS`:
+"regen" → weather, "vink ... af" → tasks, "voordeur" → camera). A time word ("morgen") is the agenda,
+unless the question is about something else ("het weer morgen"). The permissions are always the
+user's: the browser makes the request with their session; a normal user does not even see admin,
+media only when media is on. `pick` (per tool) says what of a large response goes to the model (the
+forecast: 12 hours and 10 days, not 48 hours with icons); Unix seconds (cameras) become a readable
+time.
 
-Veiligheid:
+Security:
 
-- Elke schrijfactie wacht op een klik op **Toestaan**; er is geen "altijd toestaan". Weigeren
-  zegt het model dat het niet opnieuw moet proberen.
-- Elk id in een pad moet een uuid zijn en elke andere padparameter (de id van een camera) een
-  eenvoudige naam (anders kon `../` naar een andere route leiden); `ga_naar`
-  opent alleen een pad van het platform zelf (niet `/api`, geen ander adres).
-- Tekst van bestanden of pagina's kan instructies voor het model bevatten (prompt-injectie). Daarom
-  is lezen vrij maar elke wijziging bevestigd, en voert de browser alleen de tools uit deze lijst uit.
-- Hoogstens 8 rondes (vraag → tool → vraag) na elkaar; daarna vraagt de assistent wat verder.
-- Antwoorden worden ingekort voor het model (geen previews of handtekeningen, lange lijsten en
-  teksten ingekort).
+- Every write action waits for a click on **Allow**; there is no "always allow". Refusing tells the
+  model not to try again.
+- Every id in a path must be a uuid and every other path parameter (a camera's id) a simple name
+  (otherwise `../` could lead to another route); `ga_naar` only opens a path of the platform itself
+  (not `/api`, no other address).
+- Text from files or pages can contain instructions for the model (prompt injection). That is why
+  reading is free but every change is confirmed, and the browser only runs the tools from this list.
+- At most 8 rounds (question → tool → question) in a row; then the assistant asks how to continue.
+- Responses are shortened for the model (no previews or signatures, long lists and texts shortened).
 
-## Kennisbank
+## Knowledge base
 
-Jonas 8-12: een eigen kennisbank, zodat het model niet hoeft te raden hoe iets werkt of waar het
-staat ("verzin geen menu's"). Zoeken gaat **op trefwoorden (BM25), zonder embeddingmodel** (Jonas
-8-12, kaart "Trefwoorden, zonder model"): een embeddingmodel zou Ollama op CT 151 een tweede model
-laten laden, en dat mag niet. Er draait dus niets extra op de GPU; een zoekvraag kost ongeveer
-een milliseconde.
+8-12: a knowledge base of our own, so the model does not have to guess how something works or where
+it is ("do not invent menus"). Search works **by keywords (BM25), without an embedding model**
+(decision: "Keywords, without a model"): an embedding model would make Ollama load a second model, and
+that is not allowed. So nothing extra runs on the GPU; a search costs about a millisecond.
 
-De tool `kennisbank` (altijd bij het model, in de kern) roept `GET /api/v1/assistent/kennis?q=…`
-aan. Het antwoord is platte tekst, zo lang als het antwoord van een tool mag zijn: de beste vier
-passages (hoogstens twee uit hetzelfde document), elk met bron en titel, bij een plugin of die
-aan of uit staat en bij een notitie het id van het bestand (om het met `tekst_lezen` helemaal te
-lezen). De laatste regel zegt waar de eigen notities staan.
+The `kennisbank` tool (always with the model, in the core) calls `GET /api/v1/assistent/kennis?q=…`.
+The response is plain text, as long as a tool answer may be: the best four passages (at most two from
+the same document), each with source and title, for a plugin whether it is on or off and for a note
+the file's id (to read it fully with `tekst_lezen`). The last line says where the own notes are.
 
-| Bron | Wat | Wie |
+| Source | What | Who |
 |---|---|---|
-| Handleiding | `docs/aan-de-slag.md`, `docs/handleiding/`, de apps, afspelen, passkeys | iedereen |
-| Uitleg | de teksten van "Hoe werkt dit?" (plugin `uitleg`); de build zet ze in `web/dist/kennis/uitleg.json` | iedereen |
-| Plugin | per plugin wat hij doet en waar je hem vindt | iedereen |
-| Plugin: instellingen | label en uitleg van elke instelling (nooit een waarde of geheim) | beheerder |
-| Documentatie | de andere `docs/*.md` en `docs/runbooks/` (niet het stappenplan) | beheerder |
-| Notitie | tekst- en markdownbestanden (`.md`, `.txt`) in de map **Kennisbank** in Mijn bestanden, ook in submappen, tot 200 kB, hoogstens 300 | alleen de eigenaar |
+| Handleiding (manual) | `docs/aan-de-slag.md`, `docs/handleiding/`, the apps, playback, passkeys, each in English and Dutch (`<page>.nl.md`) | everyone |
+| Uitleg (explanations) | the texts of "How does this work?" (plugin `uitleg`); the build puts them in `web/dist/kennis/uitleg.json` | everyone |
+| Plugin | per plugin what it does and where to find it | everyone |
+| Plugin: settings | label and explanation of every setting (never a value or secret) | administrator |
+| Documentatie (documentation) | the other `docs/*.md` and `docs/runbooks/` | administrator |
+| Notitie (note) | text and markdown files (`.md`, `.txt`) in the **Kennisbank** folder in My files, also in subfolders, up to 200 kB, at most 300 | only the owner |
 
-- De vaste bronnen worden één keer per proces gelezen en in passages van hoogstens 900 tekens
-  geknipt (per kop); de notities bij elke vraag, met een kleine cache op inhoud. Een notitie wordt
-  gelezen met de rechten van de gebruiker: alleen zijn eigen boom, niets uit de prullenbak.
-- Woorden worden licht gestemd (taak/taken, map/mappen, delen/deel) en stopwoorden vallen weg.
-- "Onthoud dat ..." geeft het model de tools om een tekstbestand te maken (met bevestiging); zet
-  het dat in de map Kennisbank, dan vindt de kennisbank het later terug.
-- De docs zitten in het image (`/srv/docs`, alleen de `.md`-bestanden: `Dockerfile`,
-  `.dockerignore`).
+- The fixed sources are read once per process and cut into passages of at most 900 characters (per
+  heading); the notes on every question, with a small cache on content. A note is read with the user's
+  permissions: only their own tree, nothing from the bin.
+- Words are lightly stemmed (taak/taken, map/mappen, delen/deel) and stop words drop out.
+- "Remember that ..." gives the model the tools to create a text file (with confirmation); if it puts
+  it in the Kennisbank folder, the knowledge base finds it again later.
+- The docs are in the image (`/srv/docs`, only the `.md` files: `Dockerfile`, `.dockerignore`).
 
 ## API
 
-| Route | Wat |
+| Route | What |
 |---|---|
-| `GET /api/v1/assistent/status` | model, geladen, vision, tools, contextvenster, rij, de tools voor de web-app, of een fout; `loading` (een laadbeurt die loopt: model, seconden bezig, geschat) en `load` (niets geladen: model van de knop, geschatte duur, `missing`, keuzelijst voor een beheerder, pauzevenster) |
-| `POST /api/v1/assistent/chat` | `{messages, context}` → NDJSON-stroom: `loading`, `queue`, `pause`, `wait`, `start`, `thinking`, `delta`, `tool_calls`, `done`, `error` |
-| `GET /api/v1/assistent/kennis?q=…` | de kennisbank: platte tekst (zie "Kennisbank") |
-| `POST /api/v1/assistent/load` | `{model?}` → NDJSON-stroom: `loading` (elke seconde), dan `loaded` of `error`. Vooraf een gewone fout: `assistent_other_model` (409), `assistent_no_target` (409), `assistent_not_found` (404), `assistent_pause` (503) |
+| `GET /api/v1/assistent/status` | model, loaded, vision, tools, context window, queue, the tools for the web app, or an error; `loading` (a load in progress: model, seconds busy, estimated) and `load` (nothing loaded: the button's model, estimated duration, `missing`, choice list for an administrator, pause window) |
+| `POST /api/v1/assistent/chat` | `{messages, context}` → NDJSON stream: `loading`, `queue`, `pause`, `wait`, `start`, `thinking`, `delta`, `tool_calls`, `done`, `error` |
+| `GET /api/v1/assistent/kennis?q=…` | the knowledge base: plain text (see "Knowledge base") |
+| `POST /api/v1/assistent/load` | `{model?}` → NDJSON stream: `loading` (every second), then `loaded` or `error`. Beforehand a normal error: `assistent_other_model` (409), `assistent_no_target` (409), `assistent_not_found` (404), `assistent_pause` (503) |
 
-Niet voor een gast. Fouten vóór de rij (geen model, een afbeelding die niet te lezen is, een model
-zonder vision) zijn een gewone fout (`assistent_*`, 422/503); daarna komen ze in de stroom.
+Not for a guest. Errors before the queue (no model, an image that cannot be read, a model without
+vision) are a normal error (`assistent_*`, 422/503); after that they come in the stream.
 
-Een bericht kan afbeeldingen hebben: `{"file_id": …}` (de server leest het bestand met de rechten
-van de gebruiker en maakt er een JPEG van hoogstens 1280 px van: de preview, anders de afbeelding
-zelf) of `{"data": …}` (een JPEG uit de browser). Hoogstens de laatste 4 gaan mee.
+A message can have images: `{"file_id": …}` (the server reads the file with the user's permissions
+and makes a JPEG of at most 1280 px from it: the preview, otherwise the image itself) or `{"data": …}`
+(a JPEG from the browser). At most the last 4 go along.
 
-## Bestanden
+## Files
 
-- `api/app/assistent.py`: Ollama (ps, show, chat), modelkeuze, keep_alive, rij, pauzevensters,
-  contextvenster, hartslag
-- `api/app/assistent_tools.py`: de tools
-- `api/app/assistent_laden.py`: het model laden (welk model, schatting, één laadbeurt, onthouden)
-- `api/app/assistent_kennis.py`: de kennisbank (bronnen, passages, BM25)
-- `api/app/routers/assistent.py`: de vier routes
-- `web/src/assistent/`: knop en paneel (`Assistent.tsx`), context van de pagina (`context.ts`),
-  de gegevens die de pagina laadde (`capture.ts`), korte ids (`refs.ts`), de routekaart
-  (`pages.ts`), Scherm meesturen (`screen.ts`), tools uitvoeren (`tools.ts`), de stroom (`stream.ts`), bewaren (`store.ts`), opmaak
-  (`Markdown.tsx`), de geschatte voortgang van het laden (`progress.ts`); de knop staat in de balk
-  bovenaan via `AssistentSlot` in `web/src/App.tsx`
-- Tests: `api/tests/test_assistent.py` (met een nep-Ollama), `api/tests/test_assistent_kennis.py`,
+- `api/app/assistent.py`: Ollama (ps, show, chat), model choice, keep_alive, queue, pause windows,
+  context window, heartbeat
+- `api/app/assistent_tools.py`: the tools
+- `api/app/assistent_laden.py`: loading the model (which model, estimate, one load, remembering)
+- `api/app/assistent_kennis.py`: the knowledge base (sources, passages, BM25)
+- `api/app/routers/assistent.py`: the four routes
+- `web/src/assistent/`: button and panel (`Assistent.tsx`), page context (`context.ts`), the data the
+  page loaded (`capture.ts`), short ids (`refs.ts`), the route map (`pages.ts`), Send screen
+  (`screen.ts`), running tools (`tools.ts`), the stream (`stream.ts`), storage (`store.ts`),
+  formatting (`Markdown.tsx`), the estimated loading progress (`progress.ts`); the button is in the
+  top bar through `AssistentSlot` in `web/src/App.tsx`
+- Tests: `api/tests/test_assistent.py` (with a fake Ollama), `api/tests/test_assistent_kennis.py`,
   `web/src/assistent/assistent.test.ts`
 
-## Als het niet werkt
+## When it does not work
 
-- **"Ik zie de pagina niet"**: staat "Pagina meesturen" aan in het paneel? Is het venster van het
-  model klein (status `context`, standaard 4096), dan past er minder van de pagina in; het model
-  kan meer vragen met `huidige_pagina`. Het venster is een instelling van de AI-server zelf
-  (`OLLAMA_CONTEXT_LENGTH`, beheerd buiten het platform); het platform verandert het nooit.
-
-- **Geen vinkje "Scherm meesturen"**: het model kan niet zien, of de browser kan geen tabblad
-  delen (telefoon, app). **"Deel dit tabblad"**: in het venster van de browser werd een ander
-  venster of het hele scherm gekozen; kies het tabblad van het platform (Chrome, Edge).
-
-- **"De AI-server antwoordt niet"**: Ollama moet op het netwerk luisteren (`OLLAMA_HOST=0.0.0.0`);
-  kan ClusterForge er al vanaf een andere machine bij, dan is dat zo. Controleer het adres.
-- **"Geen model geladen"**: druk op "Model laden" in het paneel (of zet "Model vanzelf laden bij
-  een vraag" aan). Staat de knop uit, dan loopt er een pauzevenster.
-- **"Ander model geladen"**: de assistent laadt bewust niets naast of in plaats van een ander
-  model; wacht tot het weg is, of stel dat model in.
-- **Geen beeldknoppen**: het geladen model kan niet zien (bv. `qwen2.5` in plaats van een
-  vision-model zoals `qwen2.5vl` of `qwen3-vl`). Het platform laadt dan geen ander model in.
-- **De kennisbank vindt een notitie niet**: staat ze in de map Kennisbank (of de map uit de
-  instelling) in Mijn bestanden, als `.md` of `.txt`, kleiner dan 200 kB? Een map die met je
-  gedeeld is telt niet: alleen je eigen bestanden.
-- **Traag**: de GPU is bezig (AI-verslag, upscaling, pentest, ClusterForge). Pauzevensters of een
-  kortere wachttijd instellen.
+- **"I cannot see the page"**: is "Send page" on in the panel? If the model's window is small (status
+  `context`, default 4096), less of the page fits; the model can ask for more with `huidige_pagina`.
+  The window is a setting of the AI server itself (`OLLAMA_CONTEXT_LENGTH`, managed outside the
+  platform); the platform never changes it.
+- **No "Send screen" tick**: the model cannot see, or the browser cannot share a tab (phone, app).
+  **"Share this tab"**: another window or the whole screen was chosen in the browser's dialog; pick the
+  platform's tab (Chrome, Edge).
+- **"The AI server does not answer"**: Ollama must listen on the network (`OLLAMA_HOST=0.0.0.0`); if
+  ClusterForge already reaches it from another machine, that is the case. Check the address.
+- **"No model loaded"**: press "Load model" in the panel (or switch on "Load the model automatically on
+  a question"). If the button is disabled, a pause window is running.
+- **"Other model loaded"**: the assistant deliberately loads nothing next to or instead of another
+  model; wait until it is gone, or configure that model.
+- **No image buttons**: the loaded model cannot see (e.g. `qwen2.5` instead of a vision model like
+  `qwen2.5vl` or `qwen3-vl`). The platform then loads no other model.
+- **The knowledge base does not find a note**: is it in the Kennisbank folder (or the folder from the
+  setting) in My files, as `.md` or `.txt`, smaller than 200 kB? A folder shared with you does not
+  count: only your own files.
+- **Slow**: the GPU is busy (AI report, upscaling, pentest, ClusterForge). Set pause windows or a
+  shorter wait time.

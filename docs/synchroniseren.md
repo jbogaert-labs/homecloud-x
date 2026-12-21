@@ -1,122 +1,115 @@
-# Synchroniseren (plugin `sync`)
+# Sync (plugin `sync`)
 
-Stand: 7-12-2026. Wens van Jonas: een tabblad *Synchroniseren* in Bestanden dat Syncthing
-vervangt, met alle functies die Syncthing nu heeft en wat nog handig is voor onze cloud. Keuze:
-**compatibel met Syncthing**. Het platform is voor Syncthing een gewoon apparaat, dus de
-Syncthing op je pc, de Syncthing-app op je telefoon of een NAS met Syncthing koppel je er zonder
-iets nieuws te installeren aan. De eigen desktop-client blijft WebDAV.
+As of 7-12-2026. Wish from Jonas: a tab *Sync* in Files that replaces Syncthing, with all
+functions Syncthing has now and what is also handy for our cloud. Choice: **compatible with
+Syncthing**. For Syncthing the platform is an ordinary device, so you link the Syncthing on your
+PC, the Syncthing app on your phone or a NAS with Syncthing to it without installing anything new.
+The own desktop client stays WebDAV.
 
-## Wat het kan
+## What it can do
 
-Zoals Syncthing:
+Like Syncthing:
 
-- **Apparaat-ID** van het platform, met **QR-code** voor de telefoon-app. Een beheerder kan het
-  ID van een **bestaande Syncthing overnemen** (cert.pem en key.pem): dan verbinden de apparaten
-  die al met die Syncthing gekoppeld waren voortaan met het platform, zonder dat je iets op die
-  apparaten verandert.
-- **Apparaten**: toevoegen met hun ID (met naam en adressen: `dynamic` of `tcp://adres:poort`),
-  pauzeren, **mappen vanzelf aannemen**, verwijderen. Een onbekend apparaat dat verbindt, komt in
-  de lijst **wachtend** (toevoegen of negeren). Ook apparaten die de **lokale ontdekking** in het
-  netwerk vindt, staan erbij.
-- **Mappen**: elke map uit Bestanden, of een nieuwe in `Synchroniseren/<naam>`. Soort
-  **verzenden en ontvangen**, **alleen verzenden** (met *Wijzigingen overschrijven*) of **alleen
-  ontvangen** (met *Lokale wijzigingen terugdraaien*). Delen met meerdere apparaten, map-ID,
-  **negeerpatronen** in de vorm van `.stignore` (`*`, `**`, `?`, `[a-z]`, `{a,b}`, `/` vooraan,
-  `!`, `(?i)`, `(?d)`, `//`), extra scan met een interval, **volgorde van ophalen** (willekeurig,
-  alfabetisch, kleinste, grootste, oudste of nieuwste eerst), **verwijderen negeren**, hoeveel
-  **conflictkopieën**, pauzeren. Een map die een apparaat aanbiedt, verschijnt bovenaan:
-  aannemen (nieuw of bij een bestaande map met hetzelfde ID) of negeren.
-- **Blokken**: alleen wat veranderd is, gaat over de lijn (blokken van 128 KiB tot 16 MiB, met
-  SHA-256 gecontroleerd). Hernoemen en verplaatsen sturen niets opnieuw. LZ4-compressie van de
-  andere kant wordt gelezen.
-- **Conflicten** zoals Syncthing: de nieuwste wijziging wint, de andere blijft als
-  `naam.sync-conflict-JJJJMMDD-UUMMSS-<apparaat>.ext`. Het tabblad toont alle conflictkopieën
-  (openen of weggooien).
-- **Stand**: per map bijgewerkt, scannen, synchroniseren (met procent), niet bijgewerkt of fout;
-  overal en op het platform (bestanden, mappen, grootte), wat nog op te halen is, fouten per
-  bestand, laatste scan en ophaalmoment, **recente wijzigingen** (wie, wat, wanneer). Per apparaat:
-  verbonden of niet, adres, programma en versie, sinds wanneer, snelheid, totaal ontvangen en
-  verstuurd, hoe ver elke map is.
+- **Device ID** of the platform, with a **QR code** for the phone app. An admin can **take over
+  the ID of an existing Syncthing** (cert.pem and key.pem): then the devices already linked to
+  that Syncthing connect to the platform from then on, without changing anything on those
+  devices.
+- **Devices**: add with their ID (with name and addresses: `dynamic` or `tcp://address:port`),
+  pause, **auto-accept folders**, remove. An unknown device that connects lands in the list as
+  **pending** (add or ignore). Devices found by **local discovery** in the network are listed too.
+- **Folders**: any folder from Files, or a new one in `Synchroniseren/<name>`. Type **send and
+  receive**, **send only** (with *Override changes*) or **receive only** (with *Revert local
+  changes*). Sharing with several devices, folder ID, **ignore patterns** in the shape of
+  `.stignore` (`*`, `**`, `?`, `[a-z]`, `{a,b}`, leading `/`, `!`, `(?i)`, `(?d)`, `//`), extra
+  scan with an interval, **pull order** (random, alphabetical, smallest, largest, oldest or newest
+  first), **ignore deletes**, how many **conflict copies**, pause. A folder a device offers
+  appears at the top: accept (new or onto an existing folder with the same ID) or ignore.
+- **Blocks**: only what changed goes over the wire (blocks of 128 KiB to 16 MiB, verified with
+  SHA-256). Renaming and moving send nothing again. LZ4 compression from the other side is read.
+- **Conflicts** like Syncthing: the newest change wins, the other stays as
+  `name.sync-conflict-YYYYMMDD-HHMMSS-<device>.ext`. The tab shows all conflict copies (open or
+  throw away).
+- **State**: per folder up to date, scanning, syncing (with percentage), out of sync or error;
+  global and on the platform (files, folders, size), what is still to pull, errors per file, last
+  scan and pull moment, **recent changes** (who, what, when). Per device: connected or not,
+  address, program and version, since when, speed, total received and sent, how far each folder
+  is.
 
-Extra voor onze cloud:
+Extra for our cloud:
 
-- De bestanden staan gewoon in **Bestanden**: zoeken, previews, delen, OnlyOffice, foto's en
-  muziek werken er meteen op.
-- **Versiebeheer** zonder `.stversions`: een overschreven of verwijderd bestand staat bij de
-  **versies** en in de **prullenbak** van Bestanden.
-- Een wijziging in Bestanden (web, WebDAV, apps) gaat **meteen** naar de apparaten: het platform
-  hoort het zelf, zonder bestandswachter of wachttijd. De scan met interval is alleen een extra
-  controle.
-- Per **gebruiker**: elke gebruiker koppelt eigen apparaten en mappen; het **quotum** geldt ook
-  voor wat binnenkomt. Geen grens op de grootte van een bestand. Gasten hebben het tabblad niet.
-- Werkt in het **cluster**: één motor (eigen advisory lock in PostgreSQL); de andere nodes sturen
-  verbindingen op de poort door naar die node, dus de VIP werkt altijd.
+- The files are simply in **Files**: search, previews, sharing, OnlyOffice, photos and music work
+  on them right away.
+- **Versioning** without `.stversions`: an overwritten or deleted file is in the **versions** and
+  in the **trash** of Files.
+- A change in Files (web, WebDAV, apps) goes to the devices **right away**: the platform hears it
+  itself, without file watcher or delay. The interval scan is only an extra check.
+- Per **user**: every user links their own devices and folders; the **quota** also applies to what
+  comes in. No limit on the size of a file. Guests do not have the tab.
+- Works in the **cluster**: one engine (own advisory lock in PostgreSQL); the other nodes forward
+  connections on the port to that node, so the VIP always works.
 
-## Instellen
+## Setup
 
-1. **Beheer → Plugins → Synchroniseren**: aanzetten. Instellingen: *Poort* (22000), *Naam van
-   het apparaat* (Platform), *Adres voor je apparaten* en *Lokale ontdekking*. Het adres toont
-   het tabblad aan de gebruikers. Leeg = automatisch `tcp://<VIP>:<poort>` (grijs in het veld),
-   met als VIP het eerste dat bekend is: `PLATFORM_LAN_ADDRESS` (ClusterForge zet het op het
-   VIP van het platform), het *Extern adres* van NAS-NFS of NAS-FTP, of het IP in de adresbalk
-   als je het platform via zijn IP opent (een domeinnaam niet: die gaat via Nginx Proxy
-   Manager, dat poort 22000 niet doorgeeft). Wil je iets anders, vul het dan zelf in, bv.
-   `tcp://192.168.1.145:22000` (meer adressen met een komma).
-2. De poort publiceren: single install `infra/single/compose.yaml` (`SYNC_PORT`, standaard
-   22000/tcp); in ClusterForge 22000/tcp op de platform-stack (alleen LAN, of via een
-   port-forward als telefoons van buiten moeten kunnen).
-3. Bestanden → **Synchroniseren**: het apparaat-ID kopiëren of de QR-code scannen.
-4. Op het apparaat in Syncthing: *Apparaat toevoegen* met dat ID en als adres het adres uit stap 1.
-5. Op het platform verschijnt het apparaat als wachtend: toevoegen. Daarna een map delen vanaf
-   het apparaat (aannemen op het platform) of op het platform een map toevoegen en het apparaat
-   aanvinken.
+1. **Admin → Plugins → Sync**: turn it on. Settings: *Port* (22000), *Device name* (Platform),
+   *Address for your devices* and *Local discovery*. The tab shows the address to the users.
+   Empty = automatic `tcp://<VIP>:<port>` (grey in the field), with as VIP the first one known:
+   `PLATFORM_LAN_ADDRESS` (ClusterForge sets it to the platform's VIP), the *External address* of
+   NAS-NFS or NAS-FTP, or the IP in the address bar when you open the platform via its IP (a
+   domain name not: that goes via Nginx Proxy Manager, which does not pass port 22000). If you
+   want something else, fill it in yourself, e.g. `tcp://192.168.1.145:22000` (more addresses
+   with a comma).
+2. Publish the port: single install `infra/single/compose.yaml` (`SYNC_PORT`, default
+   22000/tcp); in ClusterForge 22000/tcp on the platform stack (LAN only, or via a port forward if
+   phones from outside must be able to connect).
+3. Files → **Sync**: copy the device ID or scan the QR code.
+4. On the device in Syncthing: *Add device* with that ID and as address the address from step 1.
+5. On the platform the device appears as pending: add it. Then share a folder from the device
+   (accept on the platform) or add a folder on the platform and tick the device.
 
-Lokale ontdekking (UDP 21027) werkt alleen als het platform rechtstreeks in het netwerk hangt
-(host-netwerk). In Docker met een bridge-netwerk komen de broadcasts niet door: vul dan op het
-apparaat het vaste adres in. Het platform hoeft het adres van het apparaat niet te kennen (laat
-`dynamic` staan): het apparaat verbindt zelf.
+Local discovery (UDP 21027) only works when the platform is directly in the network (host
+network). In Docker with a bridge network the broadcasts do not get through: then fill in the
+fixed address on the device. The platform does not need to know the device's address (leave
+`dynamic`): the device connects itself.
 
-## Overstappen van een bestaande Syncthing
+## Moving from an existing Syncthing
 
-- **Hetzelfde apparaat-ID houden** (aangeraden als er al veel apparaten gekoppeld zijn): zet de
-  oude Syncthing uit en neem in het tabblad (onderaan, alleen voor de beheerder) zijn `cert.pem`
-  en `key.pem` over. Op de apparaten verander je dan alleen het adres naar dat van het platform
-  (stond het op `dynamic`, vul het dan nu in).
-- Zet de bestanden eerst in Bestanden (bv. via de NAS-import), voeg dan de map toe met **hetzelfde
-  map-ID** en kies die map. Wat al gelijk is, wordt niet opnieuw verstuurd: alleen de index gaat
-  over de lijn.
-- Of een **nieuw ID**: voeg het platform op elk apparaat toe als nieuw apparaat.
+- **Keep the same device ID** (recommended when many devices are already linked): turn off the
+  old Syncthing and take over its `cert.pem` and `key.pem` in the tab (at the bottom, admin only).
+  On the devices you then only change the address to that of the platform (if it was `dynamic`,
+  fill it in now).
+- Put the files in Files first (e.g. via the NAS import), then add the folder with **the same
+  folder ID** and choose that folder. What is already equal is not sent again: only the index goes
+  over the wire.
+- Or a **new ID**: add the platform on each device as a new device.
 
-## Hoe
+## How
 
-| Onderdeel | Bestand |
+| Component | File |
 |---|---|
-| Certificaat, apparaat-ID (SHA-256 van het certificaat, base32 met Luhn-tekens) | `api/app/sync/ident.py` |
-| TLS 1.2/1.3 met wederzijdse, zelfondertekende certificaten (pyOpenSSL, ALPN `bep/1.0`) | `api/app/sync/tls.py` |
-| BEP v1: Hello, ClusterConfig, Index/IndexUpdate, Request/Response, Ping, Close (eigen protobuf) | `api/app/sync/proto.py`, `conn.py` |
-| LZ4-blokken van de andere kant | `api/app/sync/lz4.py` |
-| Index per map en apparaat (versievectoren, sequence, blokken) | tabel `sync_file`, `api/app/sync/store.py` |
-| Scannen, globale versie, ophalen, conflicten | `api/app/sync/folder.py` |
-| Lezen en schrijven in Bestanden (blobs, versies, prullenbak) | `api/app/sync/fs.py` |
-| Motor: luisteren, verbinden, ontdekking, stand | `api/app/sync/engine.py` |
-| API | `api/app/routers/sync.py` (zie de kop) |
-| Tabblad | `web/src/sync/SyncPage.tsx` |
+| Certificate, device ID (SHA-256 of the certificate, base32 with Luhn characters) | `api/app/sync/ident.py` |
+| TLS 1.2/1.3 with mutual, self-signed certificates (pyOpenSSL, ALPN `bep/1.0`) | `api/app/sync/tls.py` |
+| BEP v1: Hello, ClusterConfig, Index/IndexUpdate, Request/Response, Ping, Close (own protobuf) | `api/app/sync/proto.py`, `conn.py` |
+| LZ4 blocks from the other side | `api/app/sync/lz4.py` |
+| Index per folder and device (version vectors, sequence, blocks) | table `sync_file`, `api/app/sync/store.py` |
+| Scanning, global version, pulling, conflicts | `api/app/sync/folder.py` |
+| Reading and writing in Files (blobs, versions, trash) | `api/app/sync/fs.py` |
+| Engine: listening, connecting, discovery, state | `api/app/sync/engine.py` |
+| API | `api/app/routers/sync.py` (see the header) |
+| Tab | `web/src/sync/SyncPage.tsx` |
 
-- Tabellen (migratie 0053): `sync_device`, `sync_folder`, `sync_file`, `sync_remote`. De stand
-  van de motor staat elke 3 s in de setting `sync:status`; genegeerde apparaten en mappen in
-  `sync:ignored`.
-- Plugin uit = de motor stopt, geen routes, geen JS. De tabellen en het certificaat
-  (`DATA_DIR/sync/`) blijven.
-- Tests: `api/tests/test_sync.py` (onderdelen en API) en `api/tests/test_sync_syncthing.py` (tegen
-  een **echte Syncthing**: koppelen, map aanbieden, bestanden twee kanten op, groot bestand,
-  wijzigen, hernoemen zonder opnieuw versturen, verwijderen, conflict; alleen als `syncthing` er
-  is, `SYNCTHING_BIN` kiest een andere). Getest met Syncthing 1.27; 2.x spreekt hetzelfde
-  protocol.
+- Tables (migration 0053): `sync_device`, `sync_folder`, `sync_file`, `sync_remote`. The engine's
+  state is in the setting `sync:status` every 3 s; ignored devices and folders in `sync:ignored`.
+- Plugin off = the engine stops, no routes, no JS. The tables and the certificate
+  (`DATA_DIR/sync/`) stay.
+- Tests: `api/tests/test_sync.py` (components and API) and `api/tests/test_sync_syncthing.py`
+  (against a **real Syncthing**: linking, offering a folder, files both ways, large file,
+  changing, renaming without resending, deleting, conflict; only when `syncthing` is present,
+  `SYNCTHING_BIN` picks another). Tested with Syncthing 1.27; 2.x speaks the same protocol.
 
-## Niet (nog)
+## Not (yet)
 
-- Globale ontdekking (discovery.syncthing.net), relays, NAT-traversal en QUIC: verbinden gaat over
-  TCP naar een vast adres of via lokale ontdekking.
-- Introducers, onvertrouwde (versleutelde) apparaten, bandbreedtegrenzen.
-- Symlinks, eigenaar en rechten van bestanden: die kent Bestanden niet. Een symlink van een
-  apparaat wordt niet overgenomen en staat bij de fouten van de map.
+- Global discovery (discovery.syncthing.net), relays, NAT traversal and QUIC: connecting goes over
+  TCP to a fixed address or via local discovery.
+- Introducers, untrusted (encrypted) devices, bandwidth limits.
+- Symlinks, owner and permissions of files: Files does not know them. A symlink from a device is
+  not taken over and is listed under the folder's errors.

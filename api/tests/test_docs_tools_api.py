@@ -65,6 +65,6 @@ def test_elke_optie_van_omzetten_staat_in_de_docs():
         keys |= set(re.findall(r'opts(?:\.get\(|\[)"([a-z_]+)"', inspect.getsource(fn)))
     assert {"format", "blur", "transparent", "auto"} <= keys
     text = DOC.read_text(encoding="utf-8")
-    section = text.split("## Opties bij omzetten", 1)[1].split("\n## ", 1)[0]
+    section = text.split("## Convert options", 1)[1].split("\n## ", 1)[0]
     missing = sorted(k for k in keys if f"`{k}" not in section)
-    assert not missing, f"niet bij Opties bij omzetten in docs/tools-api.md: {missing}"
+    assert not missing, f"not under Convert options in docs/tools-api.md: {missing}"

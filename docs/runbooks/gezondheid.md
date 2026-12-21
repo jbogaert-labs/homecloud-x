@@ -1,40 +1,40 @@
-# Gezondheid en metrics (ClusterForge, Zabbix)
+# Health and metrics (ClusterForge, Zabbix)
 
-`/health` zegt alleen dat het proces draait. Voor een echte check zijn er twee routes, allebei
-alleen met een token:
+`/health` only says the process runs. For a real check there are two routes, both only with a
+token:
 
-| Route | Antwoord |
+| Route | Answer |
 |-------|----------|
-| `GET /health/details` | JSON met `status` (`ok`, `degraded`, `down`), versie, node, modus en per onderdeel de stand. **200** bij ok en degraded, **503** bij down. |
-| `GET /metrics` | Prometheus-tekst: `platform_up`, `platform_degraded`, `platform_database_up`, `platform_database_latency_seconds`, `platform_database_migration_current`, `platform_storage_writable`, `platform_storage_free_bytes`, `platform_storage_total_bytes`, `platform_media_worker_up`, `platform_users`, `platform_files`, `platform_blob_bytes`, `platform_info{version,node,mode}`, en de zware tools: `platform_tools_running` (naast de grenzen `platform_tools_slots_total` en `platform_tools_slots_per_user`; bijv. een melding als running een kwartier gelijk is aan slots_total), `platform_tools_runs_total{kind}` (pdf, convert, info, favicon, collage, animate, extract, pack, ocr), `platform_tools_seconds{kind}` (histogram van de duur; bijv. p95 met `histogram_quantile(0.95, rate(platform_tools_seconds_bucket[1h]))`), `platform_tools_refused_total`, `platform_tools_refused_by_kind_total{kind}` (429 "te druk") en `platform_tools_pdf_op_seconds{op}` (som en aantal per PDF-bewerking: gemiddelde met `rate(..._sum[1h]) / rate(..._count[1h])`), `platform_tools_errors_total{kind,code}` (mislukt: de foutcode van de werker, zoals `pdf_unreadable`, of `crash` en `timeout`; een stijgende `crash` is een melding waard), en vertalen: `platform_tools_translate_total{kind}` en `platform_tools_translate_chars_total{kind}` (text of file) en `platform_tools_translate_errors_total{kind,code}` (bijv. `translate_unreachable`: LibreTranslate is weg), en `platform_tools_convert_total{format}` (omgezette afbeeldingen per doelformaat). Tellers sinds de start van het proces, per node. |
+| `GET /health/details` | JSON with `status` (`ok`, `degraded`, `down`), version, node, mode and the state per component. **200** on ok and degraded, **503** on down. |
+| `GET /metrics` | Prometheus text: `platform_up`, `platform_degraded`, `platform_database_up`, `platform_database_latency_seconds`, `platform_database_migration_current`, `platform_storage_writable`, `platform_storage_free_bytes`, `platform_storage_total_bytes`, `platform_media_worker_up`, `platform_users`, `platform_files`, `platform_blob_bytes`, `platform_info{version,node,mode}`, and the heavy tools: `platform_tools_running` (next to the limits `platform_tools_slots_total` and `platform_tools_slots_per_user`; e.g. an alert when running equals slots_total for a quarter of an hour), `platform_tools_runs_total{kind}` (pdf, convert, info, favicon, collage, animate, extract, pack, ocr), `platform_tools_seconds{kind}` (histogram of the duration; e.g. p95 with `histogram_quantile(0.95, rate(platform_tools_seconds_bucket[1h]))`), `platform_tools_refused_total`, `platform_tools_refused_by_kind_total{kind}` (429 "too busy") and `platform_tools_pdf_op_seconds{op}` (sum and count per PDF operation: average with `rate(..._sum[1h]) / rate(..._count[1h])`), `platform_tools_errors_total{kind,code}` (failed: the worker's error code, such as `pdf_unreadable`, or `crash` and `timeout`; a rising `crash` is worth an alert), and translation: `platform_tools_translate_total{kind}` and `platform_tools_translate_chars_total{kind}` (text or file) and `platform_tools_translate_errors_total{kind,code}` (e.g. `translate_unreachable`: LibreTranslate is gone), and `platform_tools_convert_total{format}` (converted images per target format). Counters since the start of the process, per node. |
 
-## Aanzetten
+## Turning it on
 
-1. Zet in `/opt/platform/.env` een lang willekeurig token, bijvoorbeeld de uitvoer van
+1. Put a long random token in `/opt/platform/.env`, for example the output of
    `openssl rand -hex 32`:
    ```
    HEALTH_TOKEN=<token>
    ```
-2. Start de app opnieuw (`docker compose up -d` in `/opt/platform`, of via ClusterForge).
-3. Testen: `curl -H "Authorization: Bearer <token>" http://<node>/health/details`.
+2. Restart the app (`docker compose up -d` in `/opt/platform`, or via ClusterForge).
+3. Test: `curl -H "Authorization: Bearer <token>" http://<node>/health/details`.
 
-Zonder `HEALTH_TOKEN` geven de routes 404, zodat niemand kan aftasten wat er draait.
+Without `HEALTH_TOKEN` the routes give 404, so nobody can probe what runs.
 
-## Wat de onderdelen betekenen
+## What the components mean
 
-- **database**: `SELECT 1` lukt (met de tijd erbij), en de migratie in de database is die van de
-  code (`revision` = `head`). Een oude migratie (bijv. halverwege een update) is `degraded`; geen
-  database is `down`.
-- **storage**: in de blobmap kan een bestand worden gemaakt en weggehaald, en er is meer dan 5 %
-  vrij. Een mount die hangt of alleen-lezen is, is `down` (na 10 s); bijna vol is `degraded`.
-- **media_worker**: antwoordt de mediaworker binnen 3 s (`off` als media uit staat). Zonder
-  worker werkt Bestanden gewoon, dus dit maakt het geheel hooguit `degraded`.
+- **database**: `SELECT 1` works (with the time), and the migration in the database is the one
+  of the code (`revision` = `head`). An old migration (e.g. halfway through an update) is
+  `degraded`; no database is `down`.
+- **storage**: a file can be created and removed in the blob folder, and more than 5 % is free. A
+  mount that hangs or is read-only is `down` (after 10 s); almost full is `degraded`.
+- **media_worker**: the media worker answers within 3 s (`off` when media is off). Without worker
+  Files works fine, so this makes the whole at most `degraded`.
 
-## ClusterForge en Zabbix
+## ClusterForge and Zabbix
 
-- **ClusterForge-check:** HTTP-check op `/health/details` met de kop `Authorization: Bearer
-  <token>`; gezond = status 200. Zo ziet ClusterForge het verschil tussen "poort open" en "app
-  werkt" (bijv. de SeaweedFS-mount hangt: 503).
-- **Zabbix:** een HTTP-agent-item op `/health/details` (JSON, preprocessing JSONPath
-  `$.status`), met een trigger op `<> "ok"`. Of `/metrics` met de Prometheus-preprocessing van
-  Zabbix (bijv. `platform_storage_free_bytes`).
+- **ClusterForge check:** HTTP check on `/health/details` with the header `Authorization: Bearer
+  <token>`; healthy = status 200. This way ClusterForge sees the difference between "port open"
+  and "app works" (e.g. the SeaweedFS mount hangs: 503).
+- **Zabbix:** an HTTP agent item on `/health/details` (JSON, preprocessing JSONPath `$.status`),
+  with a trigger on `<> "ok"`. Or `/metrics` with Zabbix's Prometheus preprocessing (e.g.
+  `platform_storage_free_bytes`).

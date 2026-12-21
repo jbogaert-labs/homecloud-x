@@ -1,56 +1,57 @@
-# Automatische ondertitels met Whisper
+# Automatic subtitles with Whisper
 
-Idee van Jonas (30-11-2026): ondertitels lokaal maken met Whisper op de RTX 3060 Ti, binnen het
-GPU-venster (:20-:35). Zelfde opzet als de AI-upscaling (`docs/fase-11/ai-upscaling.md`).
+Idea from Jonas (30-11-2026): create subtitles locally with Whisper on the RTX 3060 Ti, within
+the GPU window (:20-:35). Same setup as the AI upscaling (`infra/upscaler/README.md`).
 
-## Onderdelen
+## Components
 
-| Waar | Wat |
+| Where | What |
 |------|-----|
-| `api/app/arr/whisper.py` | instellingen (`arr_settings` → `whisper`), token (alleen sha256), de kaart delen met de upscaler, "automatisch" |
-| `api/app/routers/arr_whisper.py` | rij voor beheerders, instellingen, en de API van de ondertitelaar (`/api/v1/whisper`) |
-| `api/migrations/versions/0025_whisper.py` | tabel `arr_whisper` (de rij) |
-| `infra/ondertitelaar/` | de container: whisper.cpp met CUDA, ffmpeg, `ondertitelaar.py` (alleen standaardbibliotheek) |
-| `web/src/admin/WhisperBlock.tsx` | /beheer → Media → Automatische ondertitels |
-| `web/src/media/WhisperButton.tsx` | knop **Ondertitels maken** op de pagina van een film of aflevering (beheerders) |
+| `api/app/arr/whisper.py` | settings (`arr_settings` → `whisper`), token (sha256 only), sharing the card with the upscaler, "automatic" |
+| `api/app/routers/arr_whisper.py` | queue for admins, settings, and the API of the subtitler (`/api/v1/whisper`) |
+| `api/migrations/versions/0025_whisper.py` | table `arr_whisper` (the queue) |
+| `infra/ondertitelaar/` | the container: whisper.cpp with CUDA, ffmpeg, `ondertitelaar.py` (standard library only) |
+| `web/src/admin/WhisperBlock.tsx` | /beheer → Media → Automatic subtitles |
+| `web/src/media/WhisperButton.tsx` | button **Create subtitles** on the page of a movie or episode (admins) |
 
-## Werking
+## How it works
 
-1. Een beheerder zet een video in de rij (knop), of de app doet het zelf met **Automatisch**:
-   elke 30 minuten hooguit 5 films/afleveringen **zonder ondertitel in de doeltaal** (standaard
-   Nederlands; zonder doeltaal: zonder enige ondertitel), de nieuwste eerst, en niet als het
-   geluid al in die taal is. Zoeken er bronnen (OpenSubtitles, plugin Extra ondertitelbronnen),
-   dan pas als die al zochten en niets vonden. Met **Eerst vertalen** vertaalt het platform eerst
-   een ondertitel in een andere taal als die er is, zonder de kaart (`docs/ondertitels.md`).
-   Elke video één keer.
-2. De ondertitelaar vraagt elke minuut werk (`claim`). De app geeft alleen werk als het aan staat,
-   het venster open is (`seconds_left`) en de upscaler de kaart niet gebruikt (een upscale-job
-   `running` die zich in de laatste 3 minuten meldde). Andersom krijgt de upscaler geen werk
-   zolang een Whisper-job bezig is. Eén job tegelijk; een job die al liep gaat voor (hervatten).
-3. ffmpeg haalt alleen de audio uit de video (rechtstreeks via `/source`, met het token), mono
-   16 kHz. De audio gaat in stukken van 5 minuten door `whisper-cli` op de GPU. Voor elk stuk:
-   genoeg tijd over in het venster (vorige stuk × 1,5) en genoeg vrij videogeheugen? Anders
-   stoppen tot het volgende venster.
-4. Na het eerste stuk ligt de taal vast (`detected`), zodat de hele film in één taal blijft.
-5. Klaar: de stukken samen (tijden verschoven, opnieuw genummerd, ruis als "♪" of "[Music]" en
-   dubbele regels weg) en als `PUT /result?lang=<taal>` naar de app. Die zet
-   `<naam>.<taal>.whisper.srt` naast de video, als de eigenaar van de video (zoals OpenSubtitles).
-   De scanner koppelt hem aan de video (`whisper` in de naam is een onbekend woord en telt niet
-   mee voor de taal) en de speler toont hem.
+1. An admin queues a video (button), or the app does it itself with **Automatic**: every 30
+   minutes at most 5 movies/episodes **without a subtitle in the target language** (Dutch by
+   default; without target language: without any subtitle), newest first, and not when the audio
+   is already in that language. If sources search (OpenSubtitles, plugin Extra subtitle sources),
+   only once those searched and found nothing. With **Translate first** the platform first
+   translates a subtitle in another language if there is one, without the card
+   (`docs/ondertitels.md`). Each video once.
+2. The subtitler asks for work every minute (`claim`). The app only gives work when it is on, the
+   window is open (`seconds_left`) and the upscaler is not using the card (an upscale job
+   `running` that reported in the last 3 minutes). Conversely the upscaler gets no work while a
+   Whisper job is busy. One job at a time; a job that was already running goes first (resume).
+3. ffmpeg extracts only the audio from the video (directly via `/source`, with the token), mono
+   16 kHz. The audio goes through `whisper-cli` on the GPU in pieces of 5 minutes. For each piece:
+   enough time left in the window (previous piece × 1.5) and enough free video memory? Otherwise
+   stop until the next window.
+4. After the first piece the language is fixed (`detected`), so the whole movie stays in one
+   language.
+5. Done: the pieces joined (times shifted, renumbered, noise like "♪" or "[Music]" and duplicate
+   lines removed) and sent as `PUT /result?lang=<language>` to the app. That puts
+   `<name>.<language>.whisper.srt` next to the video, as the owner of the video (like
+   OpenSubtitles). The scanner links it to the video (`whisper` in the name is an unknown word and
+   does not count for the language) and the player shows it.
 
-## Grenzen
+## Limits
 
-- Whisper zelf vertaalt alleen naar het Engels. Naar een andere doeltaal (Nederlands) vertaalt
-  het platform het resultaat daarna met de vertaalmotor van Tools → Vertalen (taak
-  `ondertitels.vertalen`, `api/app/arr/subfill.py`): `<naam>.nl.whisper.srt`.
-- Een `.whisper.srt` telt als ondertitel in die taal: de bronnen zoeken voor die taal daarna
-  niet meer.
-- Het model komt van huggingface.co (`WHISPER_MODEL_URL`); met `WHISPER_MODEL_SHA256` controleert
-  de ondertitelaar het.
-- Single-node zonder kaart: alles blijft werken; zonder ondertitelaar blijft de rij gewoon staan.
+- Whisper itself only translates to English. To another target language (Dutch) the platform
+  then translates the result with the translation engine of Tools → Translate (task
+  `ondertitels.vertalen`, `api/app/arr/subfill.py`): `<name>.nl.whisper.srt`.
+- A `.whisper.srt` counts as a subtitle in that language: the sources no longer search for that
+  language afterwards.
+- The model comes from huggingface.co (`WHISPER_MODEL_URL`); with `WHISPER_MODEL_SHA256` the
+  subtitler verifies it.
+- Single node without card: everything keeps working; without subtitler the queue just stays.
 
 ## Cluster (ClusterForge)
 
-Geen wijziging aan het ClusterForge-template nodig: de migratie 0025 loopt mee met de gewone
-update, en de ondertitelaar is (zoals de upscaler) een losse container op platformnode2 die met
-`PLATFORM_URL` naar de VIP praat.
+No change to the ClusterForge template needed: migration 0025 runs with the normal update, and
+the subtitler is (like the upscaler) a separate container on platformnode2 that talks to the VIP
+with `PLATFORM_URL`.

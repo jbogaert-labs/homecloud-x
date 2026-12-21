@@ -1,129 +1,130 @@
-# Navigatie (plugin `navigatie`)
+# Navigation (plugin `navigatie`)
 
-Een eigen gps in het platform, fase 1 van 3 (Jonas, 8/12/2026). Code: `api/app/navigatie/`,
-`api/app/routers/navigatie.py`, `web/src/navigatie/`, routeserver `infra/valhalla/`. Tests:
+An own GPS in the platform, phase 1 of 3 (Jonas, 8/12/2026). Code: `api/app/navigatie/`,
+`api/app/routers/navigatie.py`, `web/src/navigatie/`, route server `infra/valhalla/`. Tests:
 `api/tests/test_navigatie.py`, `web/src/navigatie/navigatie.test.ts`.
 
-## Regels
+## Rules
 
-- **Plugin**, standaard uit: Beheer → Plugins → Navigatie. Uit = geen routes, geen menu-item, geen
-  JavaScript. Aan = alleen de API; er is geen achtergrondtaak.
-- **Offline eerst**: de kaart (tegels, lettertypes, iconen) staat op het platform. De browser
-  praat alleen met het platform, nooit met Protomaps, Valhalla, Nominatim of een verkeersbron.
-- **Online alleen voor**: verkeersinfo (elke 2 minuten, alleen als iemand de kaart of een route
-  opvraagt), adressen zoeken (Nominatim, max. 1 per seconde, 24 u cache) en het installeren van een
-  regio. Zoeken in de buurt stuurt een vak van ±1° rond je plek, afgerond op 0,1° (niet je precieze
-  plek).
-- **Je plek in de browser**: "Mijn locatie" en rijden vragen de plek aan de browser. Daarvoor staat
-  in de kop `Permissions-Policy` `geolocation=(self)` zolang de plugin aan staat (alleen de eigen
-  pagina's; `app/main.py`, `_permissions_policy`). Uit: `geolocation=()` zoals altijd. De losse
-  web-image (`web/nginx.conf`) volgt de standaard (plugin uit), daar blijft de plek dicht.
-- **Geen geheimen naar buiten**: `GET /gezondheid` (zonder login) geeft alleen of het werkt, geen
-  foutteksten; foutmeldingen van verkeersbronnen gaan zonder querystring of `key=`/`token=` naar
-  `/verkeer` en `/route` (klaar voor de sleutels van TomTom of HERE).
-- **Performance**: MapLibre is één eigen chunk (± 308 kB gzip, grens `mapLib` in
-  `web/scripts/budget.mjs`), alleen op `/navigatie`. De pagina zelf is ± 3 kB. Een tegel opzoeken
-  = de wortelmap en hooguit één bladmap uit het geheugen, één `pread`.
+- **Plugin**, off by default: Admin → Plugins → Navigation. Off = no routes, no menu item, no
+  JavaScript. On = only the API; there is no background task.
+- **Offline first**: the map (tiles, fonts, icons) is on the platform. The browser only talks to
+  the platform, never to Protomaps, Valhalla, Nominatim or a traffic source.
+- **Online only for**: traffic info (every 2 minutes, only when someone requests the map or a
+  route), searching addresses (Nominatim, max. 1 per second, 24 h cache) and installing a region.
+  Searching nearby sends a box of ±1° around your location, rounded to 0.1° (not your exact
+  location).
+- **Your location in the browser**: "My location" and driving ask the browser for the location.
+  For that the header `Permissions-Policy` has `geolocation=(self)` as long as the plugin is on
+  (only the own pages; `app/main.py`, `_permissions_policy`). Off: `geolocation=()` as always. The
+  separate web image (`web/nginx.conf`) follows the default (plugin off), there the location stays
+  closed.
+- **No secrets outside**: `GET /gezondheid` (without login) only says whether it works, no error
+  texts; error messages of traffic sources go to `/verkeer` and `/route` without query string or
+  `key=`/`token=` (ready for TomTom or HERE keys).
+- **Performance**: MapLibre is one own chunk (± 308 kB gzip, limit `mapLib` in
+  `web/scripts/budget.mjs`), only on `/navigatie`. The page itself is ± 3 kB. Looking up a tile =
+  the root directory and at most one leaf directory from memory, one `pread`.
 
-## Regio's (installeerbare pakketten)
+## Regions (installable packages)
 
-`api/app/navigatie/regios.py`: België, Nederland, Luxemburg, Benelux, Frankrijk, Duitsland en
-Wereld. Per regio een of meer rechthoeken (kaart) en een of meer OSM-extracten van Geofabrik
-(routedata). Uitbreiden = één regel erbij.
+`api/app/navigatie/regios.py`: Belgium, the Netherlands, Luxembourg, Benelux, France, Germany and
+World. Per region one or more rectangles (map) and one or more OSM extracts from Geofabrik (route
+data). Extending = one line more.
 
-- **Kaart**: het platform leest met HTTP-range-verzoeken de mappen van de dagelijkse wereldkaart
-  van Protomaps (`https://build.protomaps.com/YYYYMMDD.pmtiles`, ± 120 GB, zoom 0-15) en haalt
-  alleen de tegels van de regio op. Eigen implementatie van PMTiles v3 (`pmtiles.py`), geen
-  Go-tool. Resultaat: `<opslag>/kaart/<regio>.pmtiles`. Wereld = het hele bestand downloaden.
-- **Grootte vooraf**: de tabel toont een schatting; "Grootte berekenen" leest de mappen en geeft
-  de exacte grootte. Past het niet in de vrije ruimte, dan begint de installatie niet.
-- **Opslagmap**: optie "Opslagmap voor kaarten" (leeg = `<datamap>/navigatie`). Zo kan een grote
-  regio op een andere schijf dan de NAS.
-- **Routedata**: de routeserver (`infra/valhalla`) vraagt de lijst OSM-extracten op bij
-  `GET /api/v1/navigatie/routedata` (zonder login) en bouwt opnieuw als die verandert.
-- Delen van een continent (heel Europa) komen later: het uitsnijden houdt alle vermeldingen in het
-  geheugen; dat is goed tot een groot land (Duitsland, Frankrijk), niet voor Europa.
+- **Map**: with HTTP range requests the platform reads the directories of the daily world map of
+  Protomaps (`https://build.protomaps.com/YYYYMMDD.pmtiles`, ± 120 GB, zoom 0-15) and fetches only
+  the tiles of the region. Own implementation of PMTiles v3 (`pmtiles.py`), no Go tool. Result:
+  `<storage>/kaart/<region>.pmtiles`. World = download the whole file.
+- **Size beforehand**: the table shows an estimate; "Compute size" reads the directories and gives
+  the exact size. If it does not fit in the free space, the installation does not start.
+- **Storage folder**: option "Storage folder for maps" (empty = `<data folder>/navigatie`). This
+  way a large region can go on another disk than the NAS.
+- **Route data**: the route server (`infra/valhalla`) asks for the list of OSM extracts at
+  `GET /api/v1/navigatie/routedata` (without login) and rebuilds when it changes.
+- Parts of a continent (all of Europe) come later: the cutting keeps all entries in memory; that
+  is fine up to a large country (Germany, France), not for Europe.
 
-## Verkeer
+## Traffic
 
-`api/app/navigatie/verkeer.py`: een adapterlaag (`Bron` met `meldingen()`), nu één bron:
-`vvc` = Vlaams Verkeerscentrum, `https://www.verkeerscentrum.be/uitwisseling/datex2v3full`
-(DATEX II v3, elke minuut ververst). De parser kijkt alleen naar lokale namen, dus v2 werkt ook.
-Ongevallen, files, werken, afsluitingen, hindernissen, evenementen; met de vertraging als de bron
-die geeft. Langs een route: meldingen binnen 120 m, in volgorde. Afgesloten wegen gaan als
-`exclude_locations` naar Valhalla (alleen auto, uit te zetten). Later: NDW (Nederland) en een
-TomTom/HERE-sleutel voor wereldwijd (sleutelronde), elk een nieuwe klasse.
+`api/app/navigatie/verkeer.py`: an adapter layer (`Bron` with `meldingen()`), now one source:
+`vvc` = Flemish Traffic Centre, `https://www.verkeerscentrum.be/uitwisseling/datex2v3full` (DATEX
+II v3, refreshed every minute). The parser only looks at local names, so v2 works too. Accidents,
+jams, roadworks, closures, obstacles, events; with the delay when the source gives it. Along a
+route: incidents within 120 m, in order. Closed roads go as `exclude_locations` to Valhalla (car
+only, can be turned off). Later: NDW (the Netherlands) and a TomTom/HERE key for worldwide (key
+round), each a new class.
 
 ## API
 
-Zie de docstring van `api/app/routers/navigatie.py`.
+See the docstring of `api/app/routers/navigatie.py`.
 
-## Fase 2: offline in de Android-app (0.6.0)
+## Phase 2: offline in the Android app (0.6.0)
 
-- Knop *Navigatie* rechtsboven in Media (en de snelkoppeling `navigatie`). De kaart is MapLibre
-  Native (`org.maplibre.gl:android-sdk` 12.3, Maven Central) in `apps/android/.../nav/`.
-- **Kaarten** (scherm *Kaarten*): de regio's uit `GET /info` (`bytes`, `installed_at` = versie,
-  `bbox`) naar het toestel halen. Een WorkManager-taak met melding haalt eerst de stijl
-  (`GET /stijl/{light|dark}.json`), iconen en lettertypes (`offline` in `/info`: stapels x
-  bereiken), dan `GET /regios/{id}/bestand` met Range: verder na een onderbreking, opnieuw als het
-  platform intussen een nieuwere versie heeft. Standaard alleen via wifi. *Bijwerken* verschijnt
-  als `installed_at` op het platform anders is.
-  - Verder gaan alleen op dezelfde kaart (0.7.1): de taak vraagt eerst `/info` opnieuw, stuurt
-    `If-Range` met de ETag, en het bestand zegt zijn versie in `X-Kaart-Versie`.
-  - Ruimte: eerst nakijken of de kaart past met 100 MB marge (anders meteen een melding op de
-    kaart). Een mislukte download zegt waarom (ruimte, niet meer op het platform, plugin uit,
-    opnieuw inloggen) en ruimt zijn halve bestand op; ook *Stoppen* en halve downloads zonder taak
-    worden opgeruimd.
-- **Offline**: de stijl wordt `pmtiles://file://<kaart>` + `file://` voor lettertypes en iconen
-  (`NavLogic.offlineStyle`). De app kiest de kleinste kaart op het toestel die je plek bevat;
-  zonder kaart de tegels van het platform (`NavLogic.onlineStyle`, met het token via de OkHttp
-  van MapLibre). Buiten al je kaarten ook die van het platform; pas zonder netwerk de grootste
-  kaart van het toestel.
-- **Back-up**: bestemmingen, de laatste route en de kaarten gaan niet mee in de Google-back-up
-  (privacy, en de 25 MB-grens).
-- **Navigeren**: zoeken en routes gaan via het platform (`/zoek`, `/route`); de laatste route
-  wordt bewaard, zodat je zonder netwerk verder rijdt (afwijken rekent dan niet opnieuw). Je
-  plek met de LocationManager (geen Google-diensten), stappen uitgesproken (nl-BE), tijdens het
-  navigeren een dienst op de voorgrond (type location) met de volgende stap in de melding (op het
-  vergrendelscherm alleen "Navigatie loopt"). Zonder toestemming voor de plek start navigeren
-  niet (eerst de vraag). Aangekomen: na 20 seconden stopt navigeren vanzelf.
-- **Stijl**: dezelfde lagen als de web-app. `web/scripts/navigatie-stijl.mjs` schrijft ze naar
-  `api/app/navigatie/stijl/`; na een update van `@protomaps/basemaps`: `npm run navigatie:stijl`
-  (een test faalt anders).
-- Niet offline: zoeken en een nieuwe route (Valhalla op het toestel is te zwaar voor nu).
+- Button *Navigation* at the top right in Media (and the shortcut `navigatie`). The map is
+  MapLibre Native (`org.maplibre.gl:android-sdk` 12.3, Maven Central) in `apps/android/.../nav/`.
+- **Maps** (screen *Maps*): fetch the regions from `GET /info` (`bytes`, `installed_at` =
+  version, `bbox`) to the device. A WorkManager task with a notification first fetches the style
+  (`GET /stijl/{light|dark}.json`), icons and fonts (`offline` in `/info`: stacks x ranges), then
+  `GET /regios/{id}/bestand` with Range: continues after an interruption, starts over when the
+  platform has a newer version meanwhile. By default only over Wi-Fi. *Update* appears when
+  `installed_at` on the platform differs.
+  - Continuing only on the same map (0.7.1): the task asks `/info` again first, sends `If-Range`
+    with the ETag, and the file states its version in `X-Kaart-Versie`.
+  - Space: first check whether the map fits with a 100 MB margin (otherwise a message on the map
+    right away). A failed download says why (space, no longer on the platform, plugin off, log in
+    again) and cleans up its half file; *Stop* and half downloads without a task are cleaned up
+    too.
+- **Offline**: the style becomes `pmtiles://file://<map>` + `file://` for fonts and icons
+  (`NavLogic.offlineStyle`). The app picks the smallest map on the device that contains your
+  location; without map the platform's tiles (`NavLogic.onlineStyle`, with the token via
+  MapLibre's OkHttp). Outside all your maps also the platform's; only without network the largest
+  map on the device.
+- **Backup**: destinations, the last route and the maps do not go into the Google backup
+  (privacy, and the 25 MB limit).
+- **Navigating**: search and routes go via the platform (`/zoek`, `/route`); the last route is
+  kept, so you keep driving without network (deviating then does not recompute). Your location
+  with the LocationManager (no Google services), steps spoken (nl-BE), while navigating a
+  foreground service (type location) with the next step in the notification (on the lock screen
+  only "Navigation running"). Without location permission navigating does not start (first the
+  question). Arrived: after 20 seconds navigating stops by itself.
+- **Style**: the same layers as the web app. `web/scripts/navigatie-stijl.mjs` writes them to
+  `api/app/navigatie/stijl/`; after an update of `@protomaps/basemaps`: `npm run navigatie:stijl`
+  (otherwise a test fails).
+- Not offline: search and a new route (Valhalla on the device is too heavy for now).
 
-## Fase 3: in de auto (0.7.0)
+## Phase 3: in the car (0.7.0)
 
-- **Android Auto** (`apps/android/.../auto/`): een navigatie-app via de Car App Library
-  (`androidx.car.app:app` 1.4, categorie NAVIGATION). Ze tekent dezelfde `NavMap` op het scherm
-  van de auto (een virtueel scherm met een Presentation op de Surface van Android Auto) en volgt
-  dezelfde `NavEngine` als de telefoon. Een route die je op de telefoon start, staat dus ook in de
-  auto, en omgekeerd.
-  - Schermen: de kaart met de volgende stap (pijltje uit `Turn`, het manoeuvretype van Valhalla)
-    en de aankomsttijd; *Waar naartoe?* met de recente bestemmingen en *Zoeken* (toetsenbord of
-    stem van de auto); een routevoorbeeld met alternatief en *Start*.
-  - Sjabloonregels: hooguit één knop met tekst in de knoppenbalk (met een route: *Start* + zoeken
-    als icoon), minCarApiLevel 2 (knoppen op de kaart, vegen en knijpen).
-  - "Navigeer naar ..." van de Google-assistent of een andere app komt binnen als `geo:` en opent
-    het routevoorbeeld.
-  - Muziek blijft de bestaande media-app in Android Auto (MusicService).
-  - **Bijladen (sideload)**: Android Auto toont apps van buiten de Play Store pas na *Instellingen
-    → Android Auto → Versie* tien keer tikken (ontwikkelaar), dan in het menu met de drie puntjes
-    *Ontwikkelaarsinstellingen → Onbekende bronnen*. Een debug-APK aanvaardt elke host (ook de
-    Desktop Head Unit); een release-APK alleen de hosts van Google.
-- **Media auto** (`launcher/AutoHome.kt`): een eigen startscherm voor een tablet of een
-  Android-scherm in de wagen. Het heeft een klok, de volgende stap als je navigeert, en grote tegels
-  voor Navigatie, Muziek, Gesprekken, Assistent, Live tv en Media, plus *Alle apps*. Met de
-  schakelaar onderaan wordt het het standaard startscherm (een activity-alias met HOME, standaard
-  uit). De tegel *Assistent* opent de web-app met het paneel meteen open (`/?assistent=1`) via
-  dezelfde token-brug als Gesprekken.
-- Niet gebouwd: een eigen auto-besturingssysteem; Android Auto laat geen eigen launcher toe, dus
-  "media auto" is de launcher op het scherm zelf, en Android Auto krijgt de navigatie-app.
+- **Android Auto** (`apps/android/.../auto/`): a navigation app via the Car App Library
+  (`androidx.car.app:app` 1.4, category NAVIGATION). It draws the same `NavMap` on the car's
+  screen (a virtual display with a Presentation on Android Auto's Surface) and follows the same
+  `NavEngine` as the phone. A route you start on the phone is thus also in the car, and the other
+  way round.
+  - Screens: the map with the next step (arrow from `Turn`, Valhalla's maneuver type) and the
+    arrival time; *Where to?* with recent destinations and *Search* (keyboard or the car's voice);
+    a route preview with alternative and *Start*.
+  - Template rules: at most one button with text in the action strip (with a route: *Start* +
+    search as icon), minCarApiLevel 2 (buttons on the map, swipe and pinch).
+  - "Navigate to ..." from the Google Assistant or another app comes in as `geo:` and opens the
+    route preview.
+  - Music stays the existing media app in Android Auto (MusicService).
+  - **Sideloading**: Android Auto only shows apps from outside the Play Store after tapping
+    *Settings → Android Auto → Version* ten times (developer), then in the three-dot menu
+    *Developer settings → Unknown sources*. A debug APK accepts any host (also the Desktop Head
+    Unit); a release APK only Google's hosts.
+- **Media auto** (`launcher/AutoHome.kt`): an own home screen for a tablet or an Android screen
+  in the car. It has a clock, the next step when you navigate, and large tiles for Navigation,
+  Music, Conversations, Assistant, Live TV and Media, plus *All apps*. With the switch at the
+  bottom it becomes the default home screen (an activity alias with HOME, off by default). The
+  tile *Assistant* opens the web app with the panel open right away (`/?assistent=1`) via the same
+  token bridge as Conversations.
+- Not built: an own car operating system; Android Auto does not allow an own launcher, so "media
+  auto" is the launcher on the screen itself, and Android Auto gets the navigation app.
 
 ## ClusterForge
 
-- **Platform**: geen nieuwe container, geen migratie. Map `<DATA>/navigatie` (eigenaar 10001,
-  `platform-bijwerken.sh` zet hem klaar). Opslag: België ± 1 GB, Benelux ± 2,5 GB, wereld ± 125 GB.
-- **Routeserver**: stack `infra/valhalla` (zie de README daar): poort 8002 in het LAN, RAM en
-  schijf per regio in de tabel van de README.
-- **Firewall** (uitgaand 443): zie `infra/valhalla/README.md`.
+- **Platform**: no new container, no migration. Folder `<DATA>/navigatie` (owner 10001,
+  `platform-bijwerken.sh` prepares it). Storage: Belgium ± 1 GB, Benelux ± 2.5 GB, world ± 125 GB.
+- **Route server**: stack `infra/valhalla` (see the README there): port 8002 in the LAN, RAM and
+  disk per region in the README's table.
+- **Firewall** (outgoing 443): see `infra/valhalla/README.md`.

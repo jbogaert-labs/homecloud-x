@@ -1,104 +1,103 @@
-# Runbook: belastingstest (uploads en lijsten)
+# Runbook: load test (uploads and listings)
 
-Open punt van fase 2 in `docs/stappenplan.md`: "Load-test: 50 parallelle uploads, 200 req/s op
-listing". Eigen script, geen k6: `e2e/perf/belasting.py` (alleen de standaardbibliotheek van
-Python, draait vanaf elke pc met python3).
+Open item of phase 2 of the original plan: "Load test: 50 parallel uploads, 200 req/s on
+listing". Own script, no k6: `e2e/perf/belasting.py` (only the Python standard library, runs from
+any PC with python3).
 
-## Wat het doet
+## What it does
 
-1. Maakt een map `belasting-<datum>-<tijd>` in je hoofdmap.
-2. **Uploads**: 50 verbindingen tegelijk, elk één bestand van 5 MiB met eigen willekeurige
-   inhoud (de server kan niet dedupliceren). Meet p50, p95, max en MiB/s.
-3. **Lijsten**: 200 verzoeken per seconde op de inhoud van die map (`/files/{map}/children`),
-   verdeeld over 20 verbindingen, 30 seconden lang. Meet p50, p95, p99, max en hoe vaak het
-   ritme niet gehaald werd ("keer achter").
-4. Zet de map in de prullenbak en wist hem definitief (`--niet-opruimen` laat hem staan).
+1. Creates a folder `belasting-<date>-<time>` in your home folder.
+2. **Uploads**: 50 connections at once, each one file of 5 MiB with its own random content (the
+   server cannot deduplicate). Measures p50, p95, max and MiB/s.
+3. **Listings**: 200 requests per second on the content of that folder
+   (`/files/{map}/children`), spread over 20 connections, for 30 seconds. Measures p50, p95, p99,
+   max and how often the rhythm was not met ("times behind").
+4. Puts the folder in the trash and deletes it for good (`--niet-opruimen` keeps it).
 
-Uitvoer: een blok `=== kort ===`. Met `--json uit.json` alles als JSON.
+Output: a block `=== kort ===`. With `--json uit.json` everything as JSON.
 
-## Draaien tegen de test-LXC
+## Running against the test LXC
 
-Gebruik de test-LXC (192.168.1.113), niet het cluster: de test schrijft 250 MiB en vraagt
-6.000 lijsten.
+Use the test LXC (192.168.1.113), not the cluster: the test writes 250 MiB and asks for 6,000
+listings.
 
 ```sh
 python3 e2e/perf/belasting.py --url http://192.168.1.113 \
-  --email jij@voorbeeld.be --wachtwoord '…'
+  --email you@example.com --wachtwoord '…'
 ```
 
-Staat 2FA aan voor je account (standaard verplicht), dan geeft inloggen met alleen een
-wachtwoord geen token. Neem dan het token uit de browser: open DevTools (F12), tab Netwerk,
-klik een verzoek naar `/api/v1/…`, kopieer de kop `Authorization` zonder `Bearer ` en geef
-`--token '<token>'`. Het token is 15 minuten geldig, een run duurt ongeveer een minuut.
+When 2FA is on for your account (mandatory by default), logging in with only a password gives no
+token. Then take the token from the browser: open DevTools (F12), tab Network, click a request to
+`/api/v1/…`, copy the header `Authorization` without `Bearer ` and pass `--token '<token>'`. The
+token is valid for 15 minutes, a run takes about a minute.
 
-Via HTTPS met een zelfgemaakt certificaat: voeg `--onveilig` toe.
+Via HTTPS with a self-made certificate: add `--onveilig`.
 
-## Snelheidsgrenzen
+## Rate limits
 
-De server heeft snelheidsgrenzen per gebruiker. Die blijven aan op een echte installatie; zie je
-in de uitvoer `fouten {'429': …}`, dan meet je de grens en niet de server. Verlaag dan
-`--lijst-rps`, of draai op een testinstallatie met `PLATFORM_RATE_LIMITS=false`.
+The server has rate limits per user. They stay on in a real installation; if you see
+`fouten {'429': …}` in the output, you are measuring the limit and not the server. Then lower
+`--lijst-rps`, or run on a test installation with `PLATFORM_RATE_LIMITS=false`.
 
-## Poorten
+## Gates
 
-Zonder opties is het alleen een rapport. Met `--poort-upload-p95 <ms>`, `--poort-lijst-p95 <ms>`
-en `--min-rps <n>` stopt het script met exit 1 als een poort niet gehaald wordt, en ook bij elke
-fout (5xx, 429, verbinding weg).
+Without options it is only a report. With `--poort-upload-p95 <ms>`, `--poort-lijst-p95 <ms>` and
+`--min-rps <n>` the script exits with 1 when a gate is not met, and also on any error (5xx, 429,
+connection lost).
 
-## In de tests
+## In the tests
 
-`api/tests/test_belasting.py` (marker `belasting`, niet in de gewone run) start een lege server
-en draait het script klein (10 × 1 MiB, 50 per seconde, 5 s):
+`api/tests/test_belasting.py` (marker `belasting`, not in the normal run) starts an empty server
+and runs the script small (10 × 1 MiB, 50 per second, 5 s):
 
 ```sh
 cd api && uv run pytest -m belasting tests/test_belasting.py -s
 BELASTING_ARGS="--uploads 50 --lijst-rps 200 --duur 30" uv run pytest -m belasting tests/test_belasting.py -s
 ```
 
-Met `BELASTING_DATABASE_URL=postgresql+asyncpg://…` draait de server op die lege
-PostgreSQL-database in plaats van SQLite (zoals het cluster).
+With `BELASTING_DATABASE_URL=postgresql+asyncpg://…` the server runs on that empty PostgreSQL
+database instead of SQLite (like the cluster).
 
-## Eerste meting en wat ze laat zien (sandbox, 30-11-2026)
+## First measurement and what it shows (sandbox, 30-11-2026)
 
-4 cores, SQLite, één app-proces, map van 50 bestanden:
+4 cores, SQLite, one app process, folder of 50 files:
 
-| | resultaat |
+| | result |
 |---|---|
-| 50 uploads van 5 MiB tegelijk | 50/50 in 2,7 s (93 MiB/s), p95 2,6 s |
-| lijsten, 1 client na elkaar | ±115 per seconde, p50 8 ms |
-| lijsten, 4 clients | ±80 per seconde, p50 49 ms |
-| lijsten, 20 clients (doel 200/s) | ±35 per seconde, p50 566 ms |
+| 50 uploads of 5 MiB at once | 50/50 in 2.7 s (93 MiB/s), p95 2.6 s |
+| listings, 1 client sequentially | ±115 per second, p50 8 ms |
+| listings, 4 clients | ±80 per second, p50 49 ms |
+| listings, 20 clients (goal 200/s) | ±35 per second, p50 566 ms |
 
-De poort van 200 per seconde haalt één proces op SQLite niet. Een profiel (cProfile op
-`python -m app.serve`) laat zien waar de tijd zit: niet in de Python-code van de route, maar in
-het heen en weer naar de thread van aiosqlite. Een lijst doet 8 SQL-vragen (gebruiker, login,
-map, kinderen, telling, tags, twee keer delingen), en elke vraag gaat 4 à 5 keer naar die thread
-en terug (execute, fetch, sluiten): ±40 keer per verzoek. Met meer clients tegelijk vechten de
-threads van de pool en de event loop om de GIL, en daalt de doorvoer in plaats van te stijgen.
+One process on SQLite does not reach the gate of 200 per second. A profile (cProfile on
+`python -m app.serve`) shows where the time goes: not in the Python code of the route, but in the
+back and forth to the aiosqlite thread. A listing does 8 SQL queries (user, login, folder,
+children, count, tags, shares twice), and each query goes 4 to 5 times to that thread and back
+(execute, fetch, close): ±40 times per request. With more clients at once the pool threads and
+the event loop fight over the GIL, and throughput drops instead of rising.
 
-Mogelijke verbeteringen, nog niet gebouwd: minder vragen per lijst (de twee vragen naar
-delingen en de telling samen), en een tweede app-proces (uvicorn `--workers`; vraagt dat de
-achtergrondtaken maar in één proces draaien). Op PostgreSQL (asyncpg, geen thread) speelt dit
-minder.
+Possible improvements, not built yet: fewer queries per listing (the two share queries and the
+count combined), and a second app process (uvicorn `--workers`; that requires the background
+tasks to run in only one process). On PostgreSQL (asyncpg, no thread) this matters less.
 
-## Tweede meting: SQLite tegenover PostgreSQL (sandbox, 30-11-2026)
+## Second measurement: SQLite versus PostgreSQL (sandbox, 30-11-2026)
 
-Zelfde machine, map van 5 bestanden, 20 clients, doel 200 per seconde, 10 s:
+Same machine, folder of 5 files, 20 clients, goal 200 per second, 10 s:
 
-| | lijsten per seconde | p50 | p95 |
+| | listings per second | p50 | p95 |
 |---|---|---|---|
 | SQLite (aiosqlite) | 72 | 276 ms | 378 ms |
 | PostgreSQL 16 (asyncpg) | 133 | 139 ms | 233 ms |
 
-Op PostgreSQL staat het app-proces tijdens de test op ±90 % van één core: het rekent, het wacht
-niet. Dat is ±7 ms Python per lijst, verdeeld over HTTP, de vier middlewares, het token, de
-SQL-opbouw van SQLAlchemy en het antwoord; er is geen ene plek die het grootste deel kost.
-httptools en uvloop staan al aan. Een kleinere pool voor SQLite (1 of 2 verbindingen in plaats
-van 15) gaf ±100 per seconde, maar dan wacht alles (ook een zoekvraag van 120 ms of een taak)
-op die ene verbinding; dat is niet gebouwd.
+On PostgreSQL the app process runs at ±90 % of one core during the test: it computes, it does not
+wait. That is ±7 ms of Python per listing, spread over HTTP, the four middlewares, the token,
+SQLAlchemy's SQL construction and the response; there is no single place that costs most of it.
+httptools and uvloop are already on. A smaller pool for SQLite (1 or 2 connections instead of 15)
+gave ±100 per second, but then everything (also a search of 120 ms or a task) waits for that one
+connection; that was not built.
 
-Conclusie: 200 per seconde vraagt een tweede app-proces (of een tweede node achter de VIP), niet
-een snellere route. Dat is een ontwerpkeuze: de achtergrondtaken, de live updates (SSE, nu in
-het geheugen van het proces) en de limieten moeten dan over processen heen werken. Voor een
-installatie met een handvol gebruikers is 130 lijsten per seconde op PostgreSQL ruim; de poort
-van 200 blijft een doel en geen eis tot Jonas anders beslist.
+Conclusion: 200 per second needs a second app process (or a second node behind the VIP), not a
+faster route. That is a design choice: the background tasks, the live updates (SSE, now in the
+process's memory) and the limits must then work across processes. For an installation with a
+handful of users 130 listings per second on PostgreSQL is plenty; the gate of 200 stays a goal
+and not a requirement until Jonas decides otherwise.

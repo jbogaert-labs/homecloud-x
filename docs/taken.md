@@ -1,117 +1,109 @@
-# Taken (plugin `taken`)
+# Tasks (plugin `taken`)
 
-Stand: 7-12-2026. Vraag van Jonas: Microsoft To Do vervangen, met alle functies en de bestaande
-taken erbij, zodat To Do weg kan. De plugin hangt aan de agenda (`requires=("agenda",)`): een
-takenlijst is een agenda waarin alleen taken passen, een taak is een VTODO. Zo blijven Tasks.org
-(met DAVx⁵) en Thunderbird dezelfde taken zien via CalDAV, zoals voorheen bij Agenda → Taken.
+As of 7-12-2026. Request from Jonas: replace Microsoft To Do, with all functions and the existing
+tasks, so To Do can go. The plugin hangs on the calendar (`requires=("agenda",)`): a task list is
+a calendar that only holds tasks, a task is a VTODO. That way Tasks.org (with DAVx⁵) and
+Thunderbird keep seeing the same tasks via CalDAV, as before with Calendar → Tasks.
 
-## Wat het doet
+## What it does
 
-- **Taken** in het hoofdmenu (groep Start), pagina `/taken`:
-  - links de **slimme lijsten** Mijn dag, Belangrijk, Gepland, Aan mij toegewezen, Alle en
-    Voltooid (aan of uit bij Instellingen, lege eventueel vanzelf verborgen), de standaardlijst
-    **Taken** en je eigen en gedeelde lijsten, in **groepen** (per gebruiker);
-  - in het midden de taken met een rond vinkje, een ster en een regel met de lijst, Mijn dag,
-    stappen ("1 van 3"), vervaldatum (rood als te laat), herinnering, herhalen, notitie, bijlagen,
-    categorieën en aan wie ze toegewezen is; voltooide taken onder **Voltooid** (in te klappen of
-    te verbergen per lijst);
-  - rechts het **detailvenster**: titel, **stappen** (afvinken, hernoemen, verplaatsen,
-    promoveren tot taak), Mijn dag, **herinnering** (later vandaag, morgen, volgende week, of een
-    datum en tijd), **vervaldatum** (vandaag, morgen, volgende week, of een datum), **herhalen**
-    (dagelijks, werkdagen, wekelijks, maandelijks, jaarlijks of aangepast: om de n
-    dagen/weken/maanden/jaren, op welke dagen, een aantal keer), **categorieën**, **toewijzen**
-    (in een gedeelde lijst), **bijlagen** en een **notitie**; onderaan verplaatsen, kopiëren en
-    verwijderen.
-- **Mijn dag** begint elke dag leeg; wat er gisteren in stond, staat bij **Suggesties** (met wat
-  te laat is, vandaag vervalt, binnenkort komt en onlangs toegevoegd is). Optie: taken die vandaag
-  (of eerder) vervallen vanzelf in Mijn dag.
-- **Gepland** in groepen: Eerder, Vandaag, Morgen, Later deze week, Later.
-- **Sorteren** per lijst (eigen volgorde, belangrijkheid, vervaldatum, alfabetisch,
-  aanmaakdatum); **eigen volgorde** door te slepen (of Alt+pijl omhoog/omlaag). Een taak naar een
-  lijst in de zijbalk slepen verplaatst haar; naar Mijn dag, Belangrijk of Gepland zet het dat
-  aan.
-- **Contextmenu** (rechtsklik, lang indrukken, Shift+F10) op een taak: Mijn dag, belangrijk,
-  voltooid, vervalt vandaag/morgen, vervaldatum weg, verplaatsen naar, kopiëren naar,
-  verwijderen.
-- **Lijstmenu**: hernoemen, kleur, naar groep, delen (zoals een agenda: lezen of bewerken, met
-  iemand of een groep), lijst verlaten, kopie maken, afdrukken, exporteren (JSON, CSV voor
-  Excel), voltooide verbergen, verwijderen.
-- **Zoeken** in titel, notitie, categorieën en stappen, over alle lijsten.
-- **Herinneringen** komen als melding in het platform (en via ntfy of mail als die plugins aan
-  staan), naar wie de taak toegewezen is, anders naar iedereen die de lijst ziet.
-- **Afvinken van een herhalende taak** werkt zoals in To Do: deze taak is af (zonder herhaling)
-  en er komt een nieuwe voor de volgende keer, met de stappen weer open en de herinnering mee
-  verschoven.
-- **Toewijzen** in een gedeelde lijst geeft de ander een melding ("… wees je een taak toe").
-- Instellingen zoals in To Do: nieuwe taken bovenaan, taken met een ster bovenaan, bevestigen
-  voor verwijderen, de slimme lijsten.
-- Sneltoetsen op de pagina: N (taak toevoegen), / (zoeken), Shift+N (nieuwe lijst), Shift+D (Mijn
-  dag), Escape (details sluiten).
-- Wat een ander in een gedeelde lijst doet (of jij in een ander tabblad) verschijnt meteen
-  (gebeurtenis `taken`); wat Tasks.org of Thunderbird via CalDAV doet, zie je als je terugkomt naar
-  het tabblad of na twee minuten.
+- **Tasks** in the main menu (group Start), page `/taken`:
+  - on the left the **smart lists** My Day, Important, Planned, Assigned to me, All and Completed
+    (on or off in Settings, empty ones optionally hidden automatically), the default list
+    **Tasks** and your own and shared lists, in **groups** (per user);
+  - in the middle the tasks with a round checkbox, a star and a line with the list, My Day, steps
+    ("1 of 3"), due date (red when overdue), reminder, repeat, note, attachments, categories and
+    to whom it is assigned; completed tasks under **Completed** (collapsible or hidden per list);
+  - on the right the **detail pane**: title, **steps** (tick off, rename, move, promote to task),
+    My Day, **reminder** (later today, tomorrow, next week, or a date and time), **due date**
+    (today, tomorrow, next week, or a date), **repeat** (daily, weekdays, weekly, monthly, yearly
+    or custom: every n days/weeks/months/years, on which days, a number of times),
+    **categories**, **assign** (in a shared list), **attachments** and a **note**; at the bottom
+    move, copy and delete.
+- **My Day** starts empty every day; what was in it yesterday is under **Suggestions** (with what
+  is overdue, due today, coming soon and recently added). Option: tasks due today (or earlier)
+  go into My Day automatically.
+- **Planned** in groups: Earlier, Today, Tomorrow, Later this week, Later.
+- **Sorting** per list (own order, importance, due date, alphabetical, creation date); **own
+  order** by dragging (or Alt+arrow up/down). Dragging a task to a list in the sidebar moves it;
+  to My Day, Important or Planned turns that on.
+- **Context menu** (right-click, long press, Shift+F10) on a task: My Day, important, completed,
+  due today/tomorrow, remove due date, move to, copy to, delete.
+- **List menu**: rename, colour, to group, share (like a calendar: read or edit, with someone or a
+  group), leave list, make a copy, print, export (JSON, CSV for Excel), hide completed, delete.
+- **Search** in title, note, categories and steps, across all lists.
+- **Reminders** arrive as a notification in the platform (and via ntfy or mail when those plugins
+  are on), to whoever the task is assigned to, otherwise to everyone who sees the list.
+- **Completing a recurring task** works like in To Do: this task is done (without recurrence) and
+  a new one appears for the next time, with the steps open again and the reminder shifted along.
+- **Assigning** in a shared list gives the other a notification ("… assigned you a task").
+- Settings as in To Do: new tasks at the top, starred tasks at the top, confirm before deleting,
+  the smart lists.
+- Shortcuts on the page: N (add task), / (search), Shift+N (new list), Shift+D (My Day), Escape
+  (close details).
+- What someone else does in a shared list (or you in another tab) appears right away (event
+  `taken`); what Tasks.org or Thunderbird do via CalDAV you see when you come back to the tab or
+  after two minutes.
 
-## Hoe
+## How
 
-- Een **lijst** is een `DavCollection` (soort calendar) met `components="VTODO"`: de agenda toont
-  er geen afspraken in en biedt ze niet aan bij een nieuwe afspraak (`forEvents` in
-  `web/src/agenda/api.ts`). De standaardlijst "Taken" (slug `taken`) maakt de plugin zelf; een
-  agenda met afspraken waarin ook taken staan (bv. "Persoonlijk"), toont Taken ook, maar weghalen
-  kan daar niet.
-- Een **taak** is een VTODO (`app/taken/vtodo.py`): SUMMARY, DESCRIPTION, STATUS/COMPLETED,
-  PRIORITY (ster = 1, zoals Tasks.org), DUE (dag, of dag en tijd uit een andere app), RRULE,
-  CATEGORIES, X-APPLE-SORT-ORDER (eigen volgorde), VALARM (herinnering), ATTACH (bijlagen) en
-  X-PLATFORM-ASSIGNEE (toegewezen). Een wijziging herschrijft alleen wat Taken beheert; de rest
-  (eigen velden van andere apps) blijft staan. Een **stap** is een VTODO met RELATED-TO naar de
-  taak, zoals subtaken in Tasks.org.
-- **Mijn dag**, groepen, de sortering en de instellingen zijn per gebruiker: instelling
-  `taken:<gebruiker>` (geen migratie). Een nieuwe dag zet Mijn dag leeg en bewaart de vorige bij
-  de suggesties.
-- **Herinneringen**: taak `app.taken.herinneringen:loop` (elke minuut, in het cluster op één
-  node via `app.singleton`); `reminded_for` op het object houdt het bij één melding per tijdstip.
-  Melding soort `reminder` (dezelfde als bij afspraken), toewijzen soort `todo`.
-- **Bijlagen** komen in Bestanden van wie ze toevoegt, map `Taken/<lijst>`; de taak verwijst er
-  met `ATTACH:urn:uuid:<node>` naar. Wie de lijst ziet, kan ze via de taak openen. Weghalen bij de
-  taak laat het bestand staan.
-- Alles gaat via dezelfde weg als CalDAV (`caldav.store_object`): dezelfde rechten (lezen of
-  bewerken), etags en synchronisatie.
+- A **list** is a `DavCollection` (kind calendar) with `components="VTODO"`: the calendar shows no
+  appointments in it and does not offer it for a new appointment (`forEvents` in
+  `web/src/agenda/api.ts`). The plugin creates the default list "Taken" (slug `taken`) itself; a
+  calendar with appointments that also holds tasks (e.g. "Persoonlijk") is shown by Tasks too, but
+  cannot be removed there.
+- A **task** is a VTODO (`app/taken/vtodo.py`): SUMMARY, DESCRIPTION, STATUS/COMPLETED, PRIORITY
+  (star = 1, like Tasks.org), DUE (day, or day and time from another app), RRULE, CATEGORIES,
+  X-APPLE-SORT-ORDER (own order), VALARM (reminder), ATTACH (attachments) and X-PLATFORM-ASSIGNEE
+  (assigned). A change only rewrites what Tasks manages; the rest (own fields of other apps)
+  stays. A **step** is a VTODO with RELATED-TO to the task, like subtasks in Tasks.org.
+- **My Day**, groups, the sorting and the settings are per user: setting `taken:<user>` (no
+  migration). A new day empties My Day and keeps the previous one for the suggestions.
+- **Reminders**: task `app.taken.herinneringen:loop` (every minute, in the cluster on one node via
+  `app.singleton`); `reminded_for` on the object keeps it to one notification per moment.
+  Notification kind `reminder` (the same as for appointments), assigning kind `todo`.
+- **Attachments** go into the Files of whoever adds them, folder `Taken/<list>`; the task refers to
+  it with `ATTACH:urn:uuid:<node>`. Whoever sees the list can open them via the task. Removing at
+  the task leaves the file.
+- Everything goes the same way as CalDAV (`caldav.store_object`): the same permissions (read or
+  edit), etags and sync.
 
-## Overnemen uit Microsoft To Do
+## Importing from Microsoft To Do
 
-Taken → Overnemen:
+Tasks → Import:
 
-- **Rechtstreeks**: aanmelden bij Microsoft met een code (device code, `Tasks.Read`, alleen
-  lezen). Het platform haalt alle lijsten, taken, stappen (checklist), notities, vervaldatums,
-  herinneringen, herhalingen, categorieën, belangrijkheid, voltooid (met datum), links en
-  bijlagen (tot 25 MB per bijlage) op via Microsoft Graph. Het token wordt niet bewaard. Standaard
-  met de publieke app "Microsoft Graph Command Line Tools"; wil je een eigen app-registratie, zet
-  dan de client-id bij Beheer → Plugins → Taken (persoonlijke accounts, openbare clientstromen
-  aan, machtiging Tasks.Read). De lijst "Taken" van To Do komt in de lijst Taken.
-- **Bestand**: JSON (wat Graph Explorer geeft voor `/me/todo/lists` of de taken van een lijst,
-  of een export van Taken), CSV (bv. uit Excel; kolommen zoals Titel, Lijst, Vervaldatum,
-  Herinnering, Belangrijk, Voltooid, Herhalen, Categorieën, Stappen met `|` ertussen, Notitie; ook
-  Engelse namen) of iCalendar (.ics met VTODO's).
-- Opnieuw overnemen dubbelt niets: elke taak krijgt een vaste UID (`import-` + hash van de bron),
-  dus een tweede keer werkt ze bij.
+- **Directly**: sign in to Microsoft with a code (device code, `Tasks.Read`, read only). The
+  platform fetches all lists, tasks, steps (checklist), notes, due dates, reminders, recurrences,
+  categories, importance, completed (with date), links and attachments (up to 25 MB per
+  attachment) via Microsoft Graph. The token is not stored. By default with the public app
+  "Microsoft Graph Command Line Tools"; if you want your own app registration, set the client id
+  at Admin → Plugins → Tasks (personal accounts, public client flows on, permission Tasks.Read).
+  To Do's list "Tasks" goes into the list Taken.
+- **File**: JSON (what Graph Explorer gives for `/me/todo/lists` or the tasks of a list, or an
+  export of Tasks), CSV (e.g. from Excel; columns such as Title, List, Due date, Reminder,
+  Important, Completed, Repeat, Categories, Steps separated by `|`, Note; Dutch names too) or
+  iCalendar (.ics with VTODOs).
+- Importing again duplicates nothing: every task gets a fixed UID (`import-` + hash of the
+  source), so a second time updates it.
 
 ## API
 
-`api/app/routers/taken.py` (bovenaan het overzicht van alle routes). De web-app staat in
-`web/src/taken/` (pagina, detailvenster, vensters, `model.ts` met de logica zonder DOM).
+`api/app/routers/taken.py` (the overview of all routes at the top). The web app is in
+`web/src/taken/` (page, detail pane, dialogs, `model.ts` with the logic without DOM).
 
-## Testen
+## Testing
 
-- `api/tests/test_taken.py`: VTODO lezen en schrijven, lijsten en Mijn dag, stappen, herhalen,
-  volgorde, herinneringen (één keer), delen en toewijzen, alleen lezen, suggesties, voorkeuren,
-  export, overnemen (JSON, CSV, iCalendar, Microsoft met een nagebootste Graph), bijlagen.
-- `web/src/taken/model.test.ts`: adressen, sorteren, Gepland, datums, herhalingen.
-- `e2e/test_taken_web.py`: Mijn dag, stap, vervaldatum, herhalen, ster, afvinken (volgende keer),
-  eigen lijst, overnemen uit CSV.
+- `api/tests/test_taken.py`: reading and writing VTODO, lists and My Day, steps, recurrence,
+  order, reminders (once), sharing and assigning, read only, suggestions, preferences, export,
+  importing (JSON, CSV, iCalendar, Microsoft with a fake Graph), attachments.
+- `web/src/taken/model.test.ts`: addresses, sorting, Planned, dates, recurrences.
+- `e2e/test_taken_web.py`: My Day, step, due date, repeat, star, completing (next time), own list,
+  importing from CSV.
 
-## Wat bewust niet
+## Deliberately not
 
-- Geen synchronisatie in twee richtingen met Microsoft: overnemen is eenmalig (of opnieuw, zonder
-  dubbels). Daarna is het platform de bron; To Do kan uit.
-- Geen gemarkeerde e-mails uit Outlook en geen taken uit Planner (die zitten niet in To Do zelf).
-- Geen thema's of achtergronden per lijst (wel een kleur); geen "Toegevoegd aan Mijn dag" als
-  sortering (de volgorde van Mijn dag is de eigen volgorde).
+- No two-way sync with Microsoft: importing is one-off (or again, without duplicates). After that
+  the platform is the source; To Do can go.
+- No flagged e-mails from Outlook and no tasks from Planner (those are not in To Do itself).
+- No themes or backgrounds per list (a colour is possible); no "Added to My Day" as sorting (the
+  order of My Day is the own order).

@@ -21,6 +21,9 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   cleared.
 
 ### Fixed
+- *Webscraper*: *Save and fetch* on a new job could stop with "This job is already running",
+  because the scheduler had already started the first fetch of the new job. That now counts as
+  started, and the page opens the job.
 - *Search*: the time budget of a search (180 ms) now counts from the start of the request, and
   the last round (names only) gets only what is left of it. Before, the permission checks and an
   overrun of the first round came on top, which pushed slow searches just past 200 ms on

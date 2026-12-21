@@ -24,6 +24,7 @@ import {
   namedFields,
   type Preview,
   show,
+  startRun,
   urlLines,
 } from "./api";
 import { SitemapEditor } from "./Sitemap";
@@ -176,7 +177,7 @@ export function Editor({ job, onSaved, onCancel }: { job: Job | null; onSaved: (
     try {
       const body = payload(draft);
       const saved = job ? await api.request<Job>("PATCH", `${API}/jobs/${job.id}`, body) : await api.request<Job>("POST", `${API}/jobs`, body);
-      if (run) await api.request("POST", `${API}/jobs/${saved.id}/run`);
+      if (run) await startRun(saved.id);
       onSaved(saved);
     } catch (e) {
       setError(errorText(e));

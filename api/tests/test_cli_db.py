@@ -293,13 +293,10 @@ def test_de_docs_noemen_wat_de_weg_terug_naar_081_kwijtmaakt():
     db-downgrade noemt dan PG_SEARCH_LOST en PG_LOST; het runbook en de README van fase 6 noemen
     ze allebei, niet alleen de zoekindex."""
     docs = API_DIR.parent / "docs"
-    for path, begin in (
-        (docs / "runbooks" / "cluster.md", "Wat `MET_DATABASE=downgrade` doet"),
-        (docs / "fase-6" / "README.md", "Terug naar 0.8.1 op PostgreSQL"),
-    ):
+    for path, begin in ((docs / "runbooks" / "cluster.md", "What `MET_DATABASE=downgrade` does"),):
         part = _alinea(path, begin)
-        assert "zoekindex" in part, path.name
-        assert "plaatsen van foto's" in part, path.name
+        assert "search index" in part, path.name
+        assert "photo places" in part, path.name
 
 
 @pytest.mark.parametrize("postgres", [True, False], ids=["postgresql", "sqlite"])

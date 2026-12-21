@@ -1,30 +1,30 @@
 # Games (plugin `games`)
 
-Stand: 7-12-2026, feature "Nieuwe bibliotheek Games" van Jonas' planning 6/12. Ingebouwd en
-standaard aan. Geen migratie, geen container, geen achtergrondtaak.
+State: 7-12-2026, feature "New library Games" from Jonas' planning of 6/12. Built in and on by
+default. No migration, no container, no background job.
 
-## Gebruik
+## Use
 
-1. Media → Nieuwe bibliotheek (of rechtsklik op een map) → soort **Games**. Elke map (of elk
-   los bestand) direct in die map is een spel; een `cover.jpg` / `folder.png` / `poster.webp`
-   in de map van een spel wordt het hoesje.
-2. **Kopieën in het cluster**: /beheer → Media → Bibliotheken → kopieën (1, 2 of 3). Dat is
-   dezelfde replicatie per bibliotheek als bij films en series (`app/blobsplit.py`): de inhoud
-   verhuist naar `blobs-r<n>/`, een eigen map met een eigen replicatieregel in SeaweedFS
-   (`docs/runbooks/replicatie.md`, alleen met `PLATFORM_BLOB_SPLIT=true`).
-3. **Downloaden**: Media → Torrents → soort **Games** (Prowlarr categorieën 1000 Console en 4000
-   PC, The Pirate Bay 401-408 en 499) → doel: de bibliotheek Games. Na het downloaden staat
-   het spel als map in de bibliotheek.
-4. Tab **Games** bovenaan (na Muziek): per bibliotheek de spellen met hoesje, grootte en aantal
-   bestanden; zoeken op naam; een klik opent de map in Bestanden.
+1. Media → New library (or right-click a folder) → kind **Games**. Every folder (or every single
+   file) directly in that folder is a game; a `cover.jpg` / `folder.png` / `poster.webp` in a
+   game's folder becomes its cover.
+2. **Copies in the cluster**: /beheer → Media → Libraries → copies (1, 2 or 3). That is the same
+   per-library replication as for movies and series (`app/blobsplit.py`): the content moves to
+   `blobs-r<n>/`, a folder of its own with its own replication rule in SeaweedFS
+   (`docs/runbooks/replicatie.md`, only with `PLATFORM_BLOB_SPLIT=true`).
+3. **Downloading**: Media → Torrents → kind **Games** (Prowlarr categories 1000 Console and 4000
+   PC, The Pirate Bay 401-408 and 499) → target: the Games library. After downloading, the game
+   is a folder in the library.
+4. Tab **Games** at the top (after Music): per library the games with cover, size and number of
+   files; search by name; a click opens the folder in Files.
 
-## Hoe
+## How
 
-- Een bibliotheek Games is een `MediaLibrary` met `kind = "games"` (geen nieuwe tabel): delen,
-  rechten, kopieën en Torrents werken zoals bij media. `NO_SCAN` in `app/media/types.py`: de
-  scanner zet voor deze soort niets klaar, er komen geen media-items.
-- `GET /api/v1/games` (`app/routers/games.py`, `app/games.py`): per zichtbare bibliotheek Games
-  de spellen, met grootte en bestanden in één recursieve query per bibliotheek (max 2000).
-- Op /media opent de kaart van een bibliotheek Games de pagina /games.
-- Uit: geen route, geen tab, geen soort Games bij Nieuwe bibliotheek (409 `media_games_off`) of
-  Torrents. Bestaande bibliotheken Games en hun bestanden blijven.
+- A Games library is a `MediaLibrary` with `kind = "games"` (no new table): sharing, permissions,
+  copies and Torrents work as for media. `NO_SCAN` in `app/media/types.py`: the scanner prepares
+  nothing for this kind, no media items are created.
+- `GET /api/v1/games` (`app/routers/games.py`, `app/games.py`): per visible Games library the
+  games, with size and files in one recursive query per library (max 2000).
+- On /media the card of a Games library opens the page /games.
+- Off: no route, no tab, no kind Games in New library (409 `media_games_off`) or Torrents.
+  Existing Games libraries and their files stay.

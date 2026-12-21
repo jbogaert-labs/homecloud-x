@@ -1,63 +1,64 @@
-# Websites volgen (plugin `websites`)
+# Following websites (plugin `websites`)
 
-Stand: 7-12-2026. Vraag van Jonas: changedetection.io vervangen. Websites om de zoveel tijd laten
-ophalen, de versies bewaren, de verschillen tonen en bijhouden, en het liefst werken met de
-Chrome-extensie van changedetection.io (of een eigen extensie die later meer kan).
+As of 7-12-2026. Request from Jonas: replace changedetection.io. Fetch websites every so often,
+keep the versions, show and track the differences, and preferably work with the Chrome extension
+of changedetection.io (or an own extension that can do more later).
 
-## Wat het doet
+## What it does
 
-- **Websites** in het hoofdmenu (groep Meer): een lijst met labels; per website de verschillen
-  tussen twee versies (standaard de laatste twee), alle versies met hun tekst, Nu controleren,
-  Pauzeren, Wijzigen en Verwijderen. Een blauw bolletje = een wijziging die je nog niet zag.
-- Per website: adres, naam (leeg = titel van de pagina), label, hoe vaak (5 minuten tot 1 week,
-  standaard elk uur), een **filter** (CSS-selector zoals `#prijs` of `div.product > span`, of
-  XPath zoals `//div[@id='prijs']`), regels die je wilt **negeren** (bv. een datum of teller) en
-  of je een **melding** wilt. Met **Voorbeeld** zie je meteen welke tekst de server overhoudt.
-- Bij een wijziging: een melding (soort `website`, met een link naar de verschillen). Staan de
-  plugins `ntfy` of `mail` aan, dan gaat ze ook daarheen (haak `notification_added`).
+- **Websites** in the main menu (group More): a list with labels; per website the differences
+  between two versions (by default the last two), all versions with their text, Check now, Pause,
+  Edit and Delete. A blue dot = a change you have not seen yet.
+- Per website: address, name (empty = title of the page), label, how often (5 minutes to 1 week,
+  hourly by default), a **filter** (CSS selector such as `#prijs` or `div.product > span`, or
+  XPath such as `//div[@id='prijs']`), lines you want to **ignore** (e.g. a date or counter) and
+  whether you want a **notification**. With **Preview** you immediately see which text the server
+  keeps.
+- On a change: a notification (kind `website`, with a link to the differences). When the plugins
+  `ntfy` or `mail` are on, it goes there too (hook `notification_added`).
 
-## Hoe
+## How
 
-- `app/websites.py`: ophalen (httpx, hoogstens 5 MB, doorverwijzingen gevolgd, alleen tekst, HTML,
-  JSON en XML), vergelijken op de sha256 van de tekst, snapshot bewaren, melding. De taak
-  `app.websites:loop` kijkt elke 20 s welke websites aan de beurt zijn (hoogstens 20 per ronde,
-  4 tegelijk). In het cluster draait de taak op elke node; een website wordt eerst geclaimd
-  (UPDATE van `next_check_at` met de oude waarde in de WHERE), zodat er één node ophaalt.
-- `app/websites_text.py`: alleen de standaardbibliotheek. HTML wordt tekst (script, style, svg en
-  head vallen weg; een nieuwe regel na elk blokelement). JSON wordt ingesprongen met gesorteerde
-  sleutels. Verschillen met `difflib`, met 3 regels context.
-- Tabellen `web_watch` en `web_snapshot` (**migratie 0046**). Hoogstens 100 versies per website.
-  Weg met de gebruiker of de website (CASCADE). Uit of verwijderd: de tabellen en gegevens blijven.
-- Plugin-optie **Alleen adressen op internet** (standaard uit): dan haalt de server niets uit het
-  eigen netwerk op (ook niet na een doorverwijzing).
-- Er draait **geen browser**: een pagina die haar inhoud alleen met JavaScript opbouwt, ziet de
-  server leeg. Vaak heeft zo'n site een JSON-adres dat je wel kunt volgen.
+- `app/websites.py`: fetching (httpx, at most 5 MB, redirects followed, only text, HTML, JSON and
+  XML), comparing on the sha256 of the text, storing the snapshot, notification. The task
+  `app.websites:loop` checks every 20 s which websites are due (at most 20 per round, 4 at a
+  time). In the cluster the task runs on every node; a website is claimed first (UPDATE of
+  `next_check_at` with the old value in the WHERE), so one node fetches.
+- `app/websites_text.py`: standard library only. HTML becomes text (script, style, svg and head
+  drop out; a new line after each block element). JSON is indented with sorted keys. Differences
+  with `difflib`, with 3 lines of context.
+- Tables `web_watch` and `web_snapshot` (**migration 0046**). At most 100 versions per website.
+  Gone with the user or the website (CASCADE). Off or removed: the tables and data stay.
+- Plugin option **Internet addresses only** (off by default): then the server fetches nothing
+  from the own network (not even after a redirect).
+- **No browser** runs: the server sees a page that builds its content only with JavaScript as
+  empty. Such a site often has a JSON address you can follow instead.
 
-## De Chrome-extensie
+## The Chrome extension
 
-Gekozen: **compatibel met de bestaande extensie** van changedetection.io (Chrome Web Store,
-`kefcfmgmlhmankjmnbijimhofdjekbop`, broncode Apache-2.0 op GitHub). Waarom: ze werkt meteen, komt
-met updates uit de Web Store, en een eigen extensie vraagt ofwel de ontwikkelaarsmodus (geen
-automatische updates, waarschuwing bij elke start) ofwel een eigen account in de Web Store. Wat de
-extensie doet, is klein en vast, dus het nabouwen is weinig werk. Een eigen extensie kan later
-nog altijd, op dezelfde API (bv. met "toon de verschillen van deze pagina").
+Chosen: **compatible with the existing extension** of changedetection.io (Chrome Web Store,
+`kefcfmgmlhmankjmnbijimhofdjekbop`, source code Apache-2.0 on GitHub). Why: it works right away,
+gets updates from the Web Store, and an own extension needs either developer mode (no automatic
+updates, warning at every start) or an own Web Store account. What the extension does is small
+and fixed, so rebuilding it is little work. An own extension is still possible later, on the
+same API (e.g. with "show the differences of this page").
 
-Wat de extensie verwacht (gelezen in haar broncode, versie 0.3.2):
+What the extension expects (read in its source code, version 0.3.2):
 
-| Stap | Extensie | Platform |
+| Step | Extension | Platform |
 |---|---|---|
-| Koppelen | op een tabblad dat eindigt op `#api` leest ze `document.getElementById("api-key").textContent`; basis = adres zonder `/settings` | pagina `/websites/settings#api` met `<code id="api-key">`; basis wordt `https://<host>/websites` |
-| Testen | `GET <basis>/api/v1/systeminfo` met `x-api-key` | `{version, watch_count, processors: [text_json_diff]}` |
-| Labels | `GET <basis>/api/v1/tags` | `{uuid: {uuid, title}}` (vaste uuid per label) |
-| Toevoegen | `POST <basis>/api/v1/watch` `{url, tag?, processor?, include_filters?}` | 201 `{uuid}`; `include_filters[0]` wordt het filter |
-| Openen | `<basis>/edit/<uuid>` | pagina `/websites/edit/<id>` |
+| Linking | on a tab ending in `#api` it reads `document.getElementById("api-key").textContent`; base = address without `/settings` | page `/websites/settings#api` with `<code id="api-key">`; base becomes `https://<host>/websites` |
+| Testing | `GET <base>/api/v1/systeminfo` with `x-api-key` | `{version, watch_count, processors: [text_json_diff]}` |
+| Labels | `GET <base>/api/v1/tags` | `{uuid: {uuid, title}}` (fixed uuid per label) |
+| Adding | `POST <base>/api/v1/watch` `{url, tag?, processor?, include_filters?}` | 201 `{uuid}`; `include_filters[0]` becomes the filter |
+| Opening | `<base>/edit/<uuid>` | page `/websites/edit/<id>` |
 
-De extensie roept aan vanaf `chrome-extension://…` zonder cookies: de routes onder
-`/websites/api/v1/` geven CORS (`Access-Control-Allow-Origin: *`, preflight 204) en kennen alleen
-de **API-sleutel** (per gebruiker, versleuteld bewaard in setting `websites_keys`, zoeken op de
-sha256). De sleutel geeft alleen toegang tot je eigen gevolgde websites. Een nieuwe sleutel maakt
-de oude meteen ongeldig. Andere processors (bv. `restock_diff`) geven 400.
+The extension calls from `chrome-extension://…` without cookies: the routes under
+`/websites/api/v1/` give CORS (`Access-Control-Allow-Origin: *`, preflight 204) and only know the
+**API key** (per user, stored encrypted in setting `websites_keys`, looked up by sha256). The key
+only gives access to your own followed websites. A new key invalidates the old one immediately.
+Other processors (e.g. `restock_diff`) give 400.
 
 ## API
 
-Zie de kop van `api/app/routers/websites.py`.
+See the header of `api/app/routers/websites.py`.

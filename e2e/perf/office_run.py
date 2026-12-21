@@ -66,7 +66,7 @@ import office_xml  # noqa: E402
 from conftest import report_only, write_result  # noqa: E402
 
 ROOT = HERE.parents[1]
-DOCS = ROOT / "docs" / "fase-4"
+DOCS = ROOT / "docs" / "metingen" / "fase-4"
 PART1 = ("office_open", "office_tunnels", "office_save", "office_inspect", "office_budget")
 PART2 = (
     "office_xml",

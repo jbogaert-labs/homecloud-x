@@ -1,6 +1,6 @@
-"""docs/tools.md heeft bovenaan een inhoud die precies de ##-koppen volgt (backlog-tools punt 98):
-een nieuwe kop zonder regel in de inhoud, of een link naar een kop die niet meer bestaat, laat
-deze test falen. Opnieuw maken: `python -m tests.test_docs_tools_toc` (vanuit api/)."""
+"""docs/tools.md has a table of contents at the top that follows the ## headings exactly: a new
+heading without a line in the contents, or a link to a heading that no longer exists, fails this
+test. Regenerate: `python -m tests.test_docs_tools_toc` (from api/)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 DOC = Path(__file__).resolve().parents[2] / "docs" / "tools.md"
-START = "## Inhoud"
+START = "## Contents"
 
 
 def slug(heading: str) -> str:
@@ -45,14 +45,14 @@ def test_slug_zoals_github():
 
 def test_inhoud_volgt_de_koppen():
     text = DOC.read_text(encoding="utf-8")
-    assert START in text, "docs/tools.md heeft geen inhoud"
-    assert current(text) == toc(text), "inhoud van docs/tools.md loopt achter: maak hem opnieuw"
+    assert START in text, "docs/tools.md has no contents"
+    assert current(text) == toc(text), "docs/tools.md contents are stale: regenerate"
 
 
 def test_elk_anker_bestaat_en_is_uniek():
     text = DOC.read_text(encoding="utf-8")
     slugs = [slug(h) for h in headings(text)]
-    assert len(slugs) == len(set(slugs)), "twee koppen met hetzelfde anker"
+    assert len(slugs) == len(set(slugs)), "two headings with the same anchor"
 
 
 if __name__ == "__main__":

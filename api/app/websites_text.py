@@ -167,11 +167,15 @@ Selector = list[list[Step]]  # alternatieven (komma), elk een keten
 
 
 # An unquoted attribute value holds no quotes: otherwise a quoted value could also match as an
-# unquoted one, and a long selector backtracks exponentially (ReDoS, CodeQL py/redos)
+# unquoted one, and a long selector backtracks exponentially (ReDoS, CodeQL py/redos). It holds no
+# "[" either: then a run of "[-=" made every match attempt scan to the end (polynomial, CodeQL
+# py/polynomial-redos)
 _COMPOUND = re.compile(
-    r"^(\*|[a-zA-Z][\w-]*)?((?:#[\w-]+|\.[\w-]+|\[[\w-]+(?:[~*]?=(?:\"[^\"]*\"|'[^']*'|[^\]\"']*))?\])*)$"
+    r"^(\*|[a-zA-Z][\w-]*)?((?:#[\w-]+|\.[\w-]+|\[[\w-]+(?:[~*]?=(?:\"[^\"]*\"|'[^']*'|[^\]\[\"']*))?\])*)$"
 )
-_PART = re.compile(r"#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:([~*]?=)(\"[^\"]*\"|'[^']*'|[^\]\"']*))?\]")
+_PART = re.compile(
+    r"#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:([~*]?=)(\"[^\"]*\"|'[^']*'|[^\]\[\"']*))?\]"
+)
 
 
 def _css_compound(text: str) -> Test:

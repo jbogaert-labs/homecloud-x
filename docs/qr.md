@@ -1,43 +1,43 @@
-# QR-codes (plugin `qr-codes`)
+# QR codes (plugin `qr-codes`)
 
-Stand: 7-12-2026. Vraag van Jonas ("andere zaken om over te zetten"): een QR-code-generator in het
-platform, zodat een losse QR-app niet meer nodig is.
+State: 7-12-2026. Request from Jonas ("other things to move over"): a QR code generator in the
+platform, so a separate QR app is no longer needed.
 
-## Wat het doet
+## What it does
 
-Pagina **/qr** (menu **Meer → QR-codes**):
+Page **/qr** (menu **More → QR codes**):
 
-| Soort | Wat erin staat |
+| Kind | What it contains |
 |---|---|
-| Link | de link (zonder `https://` vult de pagina het aan) |
-| Tekst | vrije tekst |
-| Wifi | `WIFI:T:WPA;S:<naam>;P:<wachtwoord>;;` (WPA, WEP of open; verborgen netwerk) |
-| Contact | vCard 3.0 (naam, bedrijf, functie, gsm, telefoon, e-mail, website, adres, notitie) |
-| E-mail | `mailto:` met onderwerp en bericht |
-| Sms | `SMSTO:<nummer>:<bericht>` |
-| Telefoon | `tel:` |
-| Locatie | `geo:<breedte>,<lengte>` (komma of punt), met een naam |
-| Afspraak | iCalendar `VEVENT` (titel, begin, einde, plaats, omschrijving) |
+| Link | the link (without `https://` the page adds it) |
+| Text | free text |
+| Wifi | `WIFI:T:WPA;S:<name>;P:<password>;;` (WPA, WEP or open; hidden network) |
+| Contact | vCard 3.0 (name, company, job title, mobile, phone, email, website, address, note) |
+| Email | `mailto:` with subject and message |
+| SMS | `SMSTO:<number>:<message>` |
+| Phone | `tel:` |
+| Location | `geo:<latitude>,<longitude>` (comma or point), with a name |
+| Event | iCalendar `VEVENT` (title, start, end, location, description) |
 
-Uiterlijk: kleur van de punten en van de drie hoeken (ogen), achtergrond of doorzichtig, punten
-vierkant / afgerond / rondjes, hoeken vierkant / afgerond / rond, rand (standaard 4 punten zoals de
-norm vraagt), foutcorrectie (L/M/Q/H). Een logo in het midden (PNG, JPG, SVG, WebP, hooguit 2 MB)
-zet de foutcorrectie op minstens Q (H vanaf 20% breedte) en laat het vlak eronder vrij. Te weinig
-contrast geeft een waarschuwing. De stijl (zonder logo) onthoudt de browser.
+Look: colour of the dots and of the three corners (eyes), background or transparent, dots square /
+rounded / circles, corners square / rounded / round, margin (4 modules by default as the standard
+asks), error correction (L/M/Q/H). A logo in the middle (PNG, JPG, SVG, WebP, at most 2 MB) sets
+error correction to at least Q (H from 20% width) and clears the area beneath it. Too little
+contrast gives a warning. The browser remembers the style (without the logo).
 
-Bewaren als **PNG** (256 tot 4096 px) of **SVG**, naar de pc of in een map van Bestanden (dezelfde
-vraag als bij Tools).
+Save as **PNG** (256 to 4096 px) or **SVG**, to the computer or into a folder in Files (the same
+dialog as in Tools).
 
-## Hoe
+## How
 
 - Server: `POST /api/v1/qr-codes/matrix {text, ecc, boost}` → `{size, version, ecc, rows}`
-  (`api/app/routers/qr_codes.py`, segno dat al in de app zit voor 2FA). Alleen de modules; te
-  lang geeft 422 `qr_too_long`. Niet voor gasten.
-- Browser: `web/src/qr/content.ts` (de inhoud per soort) en `web/src/qr/render.ts` (de SVG met
-  stijl, ogen en logo); de PNG tekent een canvas uit die SVG.
-- De snelle QR-tool bij **Tools → IT-tools** (plugin `tools`) blijft bestaan.
+  (`api/app/routers/qr_codes.py`, segno, which the app already has for 2FA). Only the modules;
+  too long gives 422 `qr_too_long`. Not for guests.
+- Browser: `web/src/qr/content.ts` (the content per kind) and `web/src/qr/render.ts` (the SVG with
+  style, eyes and logo); the PNG draws a canvas from that SVG.
+- The quick QR tool under **Tools → IT tools** (plugin `tools`) stays.
 
-## Uit
+## Off
 
-Plugin uit: de route `/api/v1/qr-codes/*` is weg (404), het menu-item en de pagina ook. Er is niets
-opgeslagen op de server.
+Plugin off: the route `/api/v1/qr-codes/*` is gone (404), and so are the menu item and the page.
+Nothing is stored on the server.

@@ -1,43 +1,44 @@
-# Boodschappen (plugin `boodschappen`)
+# Groceries (plugin `boodschappen`)
 
-Stand: 7-12-2026. Vraag van Jonas ("andere zaken om over te zetten"): een echte
-boodschappenlijst, los van de eenvoudige lijst bij Thuis → Recepten.
+State: 7-12-2026. Request from Jonas ("other things to move over"): a real shopping list,
+separate from the simple list in Home → Recipes.
 
-## Wat het doet
+## What it does
 
-Pagina **/boodschappen** (menu **Thuis → Boodschappen**), zoals Bring! of OurGroceries:
+Page **/boodschappen** (menu **Home → Groceries**), like Bring! or OurGroceries:
 
-- Meerdere lijsten (bv. "Week", "Colruyt", "Feest"). De eigenaar deelt een lijst met andere
-  gebruikers van het platform; wat de een erop zet of afvinkt, ziet de ander meteen (live via de
-  gebeurtenis `boodschappen.changed`, plus elke 30 s opnieuw voor het cluster).
-- Erop zetten: "2 kg appels", "melk x3" of "appels 2 kg" → hoeveelheid + naam. Meerdere regels
-  plakken zet ze er allemaal op. Staat iets er al (niet afgevinkt), dan komt de hoeveelheid erbij
-  ("2 kg + 1 kg") in plaats van een tweede regel.
-- Per **afdeling** in de volgorde van een gemiddelde Belgische supermarkt (groenten en fruit,
-  brood, vlees en vis, kaas en beleg, zuivel, ontbijt, pasta en rijst, conserven, koek en snoep,
-  dranken, diepvries, baby, verzorging, huishouden, huisdieren, overige). De afdeling raadt de
-  server uit de naam (`app/boodschappen.py`); kies je zelf een andere, dan onthoudt de lijst dat.
-- Afvinken in de winkel: afgevinkte items gaan naar "In de kar"; **Afgevinkte wissen** ruimt op.
-- **Vaak gekocht**: knoppen met wat de lijst vaak had en er nu niet op staat (ook als je typt).
-- Een item aanpassen: hoeveelheid, naam, opmerking, afdeling, of weg.
+- Several lists (e.g. "Week", "Colruyt", "Party"). The owner shares a list with other users of
+  the platform; what one adds or ticks off, the other sees at once (live through the event
+  `boodschappen.changed`, plus a refresh every 30 s for the cluster).
+- Adding: "2 kg apples", "milk x3" or "apples 2 kg" → quantity + name. Pasting several lines adds
+  them all. If an item is already there (not ticked off), the quantity is added ("2 kg + 1 kg")
+  instead of a second line.
+- Per **aisle** in the order of an average Belgian supermarket (fruit and vegetables, bread, meat
+  and fish, cheese and spreads, dairy, breakfast, pasta and rice, tins, biscuits and sweets,
+  drinks, frozen, baby, personal care, household, pets, other). The server guesses the aisle from
+  the name (`app/boodschappen.py`); if you pick another one, the list remembers it.
+- Ticking off in the shop: ticked items go to "In the cart"; **Clear ticked** tidies up.
+- **Often bought**: buttons with what the list often had and is not on it now (also while you
+  type).
+- Editing an item: quantity, name, note, aisle, or remove.
 
-## Samen met Thuis → Recepten
+## Together with Home → Recipes
 
-- "Naar de boodschappenlijst" bij een recept zet de ingrediënten op je eerste eigen lijst (haak
-  `shopping_add`, met de naam van het recept erbij). Staat de plugin uit, dan gebruikt Recepten
-  weer zijn eigen eenvoudige lijst.
-- Het tabblad Boodschappen bij Recepten wijst naar /boodschappen.
-- De eerste keer dat je /boodschappen opent zonder lijst, verhuizen de boodschappen van de oude
-  lijst (home_item, soort grocery) naar een lijst "Boodschappen".
+- "To the shopping list" on a recipe puts the ingredients on your first own list (hook
+  `shopping_add`, with the recipe's name). With the plugin off, Recipes uses its own simple list
+  again.
+- The Groceries tab in Recipes points to /boodschappen.
+- The first time you open /boodschappen without a list, the groceries of the old list
+  (home_item, kind grocery) move to a list "Groceries".
 
-## Hoe
+## How
 
-- Migratie **0052**: `shop_list`, `shop_member`, `shop_item`, `shop_known` (suggesties en de
-  gekozen afdeling per naam). Alles weg met de lijst, de lijst weg met zijn eigenaar.
-- API: `api/app/routers/boodschappen.py` (zie de docstring). Gasten: 403.
+- Migration **0052**: `shop_list`, `shop_member`, `shop_item`, `shop_known` (suggestions and the
+  chosen aisle per name). Everything goes with the list, the list goes with its owner.
+- API: `api/app/routers/boodschappen.py` (see the docstring). Guests: 403.
 - Web: `web/src/boodschappen/`.
 
-## Uit
+## Off
 
-Plugin uit: de routes zijn weg (404), het menu-item ook, en Recepten gebruikt zijn eigen lijst. De
-tabellen en je lijsten blijven bewaard.
+Plugin off: the routes are gone (404), so is the menu item, and Recipes uses its own list. The
+tables and your lists are kept.

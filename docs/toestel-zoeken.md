@@ -1,93 +1,94 @@
-# Toestel zoeken (plugin `toestel-zoeken`)
+# Find device (plugin `toestel-zoeken`)
 
-Stand: 7-12-2026. Vraag van Jonas ("andere zaken om over te zetten"): "find my device + integratie
-android app". Gebouwd als plugin: de Android-app meldt de plek van de telefoon, het platform toont
-ze op een kaart en laat de telefoon rinkelen. Geen Google-diensten nodig.
+As of 7-12-2026. Request from Jonas ("other things to move over"): "find my device + integration
+android app". Built as a plugin: the Android app reports the phone's location, the platform shows
+it on a map and lets the phone ring. No Google services needed.
 
-## Wat het doet
+## What it does
 
-Pagina **/toestel-zoeken** (menu **Meer → Toestel zoeken**), voor elke gebruiker behalve gasten,
-alleen de eigen toestellen:
+Page **/toestel-zoeken** (menu **More → Find device**), for every user except guests, only the
+own devices:
 
-- **Lijst** van je toestellen met de stand: *Direct bereikbaar* (de app heeft een open
-  verbinding), *Bereikbaar bij de volgende ronde*, *Meldt zich niet meer* of *Uitgezet op het
-  toestel*; batterij en de laatste plek (plaatsnaam offline, uit de eigen plaatsenlijst).
-- **Kaart** met de laatste plek, de nauwkeurigheid als cirkel en de route van de laatste 24 uur
-  of 7 dagen. De tegels komen via de server (cache 30 dagen), de browser praat niet met de
-  tegelserver. Zonder kaart (optie `tiles_url` leeg): coördinaten en een link naar OpenStreetMap.
-- **Laten rinkelen**: het alarmgeluid op vol volume, ook als de telefoon op stil staat, met
-  trillen en een melding met **Stoppen** (ook op het vergrendelscherm). Stopt met *Stoppen* op de
-  telefoon, met **Stoppen met rinkelen** op de pagina of na 5 minuten.
-- **Bericht tonen…**: hetzelfde, met je tekst in de melding (bv. "Gevonden? Bel 0470 …").
-- **Nu zoeken**: de telefoon zoekt meteen een nieuwe plek.
-- De stand van elke opdracht (verstuurd, ontvangen, rinkelt, klaar, mislukt) komt live binnen.
-- Menu per toestel: **Naam wijzigen…** en **Verwijderen…** (met alle plekken; de app gaat uit).
+- **List** of your devices with their state: *Directly reachable* (the app has an open
+  connection), *Reachable at the next round*, *No longer reporting* or *Turned off on the
+  device*; battery and the last location (place name offline, from the own list of places).
+- **Map** with the last location, the accuracy as a circle and the route of the last 24 hours or
+  7 days. The tiles come via the server (cache 30 days), the browser does not talk to the tile
+  server. Without map (option `tiles_url` empty): coordinates and a link to OpenStreetMap.
+- **Ring**: the alarm sound at full volume, even when the phone is on silent, with vibration and
+  a notification with **Stop** (also on the lock screen). Stops with *Stop* on the phone, with
+  **Stop ringing** on the page or after 5 minutes.
+- **Show message…**: the same, with your text in the notification (e.g. "Found it? Call 0470 …").
+- **Locate now**: the phone looks for a new location right away.
+- The state of each command (sent, received, ringing, done, failed) comes in live.
+- Menu per device: **Rename…** and **Delete…** (with all locations; the app turns off).
 
-## De Android-app (0.4.0)
+## The Android app (0.4.0)
 
-Tabblad **Synchroniseren → Toestel zoeken**:
+Tab **Sync → Find device**:
 
-- **Toestel zoeken aan**: vraagt toegang tot de locatie (en op Android 13+ meldingen), daarna
-  *Altijd toestaan* (anders alleen als de app open is). Meldt het toestel aan met de login van de
-  app; het toestel krijgt een eigen sleutel (`tz_…`) en blijft zo te vinden als de login verloopt.
-- **Plek melden om de** 15, 30 of 60 minuten (WorkManager; Android kan niet vaker en schuift
-  meldingen wat op om batterij te sparen). **Nu melden** meldt meteen.
-- **Direct bereikbaar** (standaard aan): een dienst met een stille melding houdt een verbinding
-  open (SSE, ping om de 25 s), zodat een opdracht binnen enkele seconden binnenkomt. Zonder komt
-  ze bij de volgende melding binnen. Kost wat meer batterij. Zet de batterijbeperking voor de app
-  uit (knop in het scherm), anders kan Android de verbinding stoppen.
-- De plek komt van de LocationManager van Android (fused vanaf Android 12, gps, netwerk): de
-  nauwkeurigste verse plek binnen 30 s, anders de laatst bekende (hooguit een week oud).
-- Wat misliep (geen toegang, locatie uit, geen plek) staat in de app en op de pagina.
-- Uitloggen of **uit** zetten in de app: het platform vergeet de sleutel (de plekken blijven tot je
-  het toestel verwijdert). Na een herstart of update van de telefoon gaat alles vanzelf weer aan.
+- **Find device on**: asks for location access (and on Android 13+ notifications), then *Allow
+  all the time* (otherwise only when the app is open). Registers the device with the app's login;
+  the device gets its own key (`tz_…`) and stays findable when the login expires.
+- **Report location every** 15, 30 or 60 minutes (WorkManager; Android cannot do it more often
+  and shifts reports a bit to save battery). **Report now** reports right away.
+- **Directly reachable** (on by default): a service with a silent notification keeps a connection
+  open (SSE, ping every 25 s), so a command arrives within seconds. Without it, it arrives at the
+  next report. Costs a bit more battery. Turn off battery optimisation for the app (button on the
+  screen), otherwise Android may stop the connection.
+- The location comes from Android's LocationManager (fused from Android 12, gps, network): the
+  most accurate fresh location within 30 s, otherwise the last known (at most a week old).
+- What went wrong (no access, location off, no location) is shown in the app and on the page.
+- Logging out or turning it **off** in the app: the platform forgets the key (the locations stay
+  until you delete the device). After a restart or update of the phone everything turns on again
+  by itself.
 
-Niet voor iPhone (een PWA kan niet op de achtergrond melden) en niet voor de desktop-app.
+Not for iPhone (a PWA cannot report in the background) and not for the desktop app.
 
-## Instellen (Beheer → Plugins → Toestel zoeken)
+## Setup (Admin → Plugins → Find device)
 
-| Optie | Standaard | Wat |
+| Option | Default | What |
 |---|---|---|
-| `tiles_url` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | de tegelserver; leeg = geen kaart |
-| `tiles_attribution` | © OpenStreetMap-bijdragers | de vermelding onder de kaart |
-| `keep_days` | 30 | zoveel dagen plekken bewaren (0 = alleen de laatste); de laatste blijft altijd |
+| `tiles_url` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | the tile server; empty = no map |
+| `tiles_attribution` | © OpenStreetMap contributors | the attribution under the map |
+| `keep_days` | 30 | keep locations for this many days (0 = only the last); the last always stays |
 
-De plugin staat standaard aan. Migratie 0057: `find_device`, `find_location`, `find_command`.
-Achtergrondtaak `app.toestel.service:loop` (elk uur): oude plekken weg en opdrachten laten
-verlopen (rinkelen en stoppen na 1 uur, nu zoeken na 24 uur).
+The plugin is on by default. Migration 0057: `find_device`, `find_location`, `find_command`.
+Background task `app.toestel.service:loop` (every hour): removes old locations and lets commands
+expire (ring and stop after 1 hour, locate now after 24 hours).
 
 ## API
 
-Voor de web-app (login van de gebruiker):
+For the web app (user login):
 
-| Wat | Verzoek |
+| What | Request |
 |---|---|
-| toestellen met hun laatste plek | `GET /api/v1/toestel-zoeken/overview` |
-| toestel aanmelden (de app) | `POST /api/v1/toestel-zoeken/devices` → `{device, token, created}` |
-| naam wijzigen | `PATCH /api/v1/toestel-zoeken/devices/{id}` |
-| verwijderen | `DELETE /api/v1/toestel-zoeken/devices/{id}` |
+| devices with their last location | `GET /api/v1/toestel-zoeken/overview` |
+| register device (the app) | `POST /api/v1/toestel-zoeken/devices` → `{device, token, created}` |
+| rename | `PATCH /api/v1/toestel-zoeken/devices/{id}` |
+| delete | `DELETE /api/v1/toestel-zoeken/devices/{id}` |
 | route | `GET /api/v1/toestel-zoeken/devices/{id}/locations?hours=24` |
-| opdracht | `POST /api/v1/toestel-zoeken/devices/{id}/commands` `{kind: ring\|stop\|locate, message?}` |
-| kaarttegel | `GET /api/v1/toestel-zoeken/tiles/{z}/{x}/{y}` |
+| command | `POST /api/v1/toestel-zoeken/devices/{id}/commands` `{kind: ring\|stop\|locate, message?}` |
+| map tile | `GET /api/v1/toestel-zoeken/tiles/{z}/{x}/{y}` |
 
-Voor het toestel (`Authorization: Bearer tz_…`):
+For the device (`Authorization: Bearer tz_…`):
 
-| Wat | Verzoek |
+| What | Request |
 |---|---|
-| plek en stand melden, opdrachten terug | `POST /api/v1/toestel-zoeken/device/report` |
-| opdrachten ophalen | `GET /api/v1/toestel-zoeken/device/commands` |
-| hoe het ging | `POST /api/v1/toestel-zoeken/device/commands/{id}` `{status: busy\|done\|failed, detail?}` |
-| open verbinding | `GET /api/v1/toestel-zoeken/device/stream` (`event: opdracht`, `event: uit`) |
-| uitgezet op het toestel | `DELETE /api/v1/toestel-zoeken/device` |
+| report location and state, commands back | `POST /api/v1/toestel-zoeken/device/report` |
+| fetch commands | `GET /api/v1/toestel-zoeken/device/commands` |
+| how it went | `POST /api/v1/toestel-zoeken/device/commands/{id}` `{status: busy\|done\|failed, detail?}` |
+| open connection | `GET /api/v1/toestel-zoeken/device/stream` (`event: opdracht`, `event: uit`) |
+| turned off on the device | `DELETE /api/v1/toestel-zoeken/device` |
 
-Alleen de sha256 van de sleutel staat in de database. Een opdracht wekt de open verbinding in
-hetzelfde proces meteen; draait de API met meer processen, dan kijkt de verbinding ook zelf om
-de 25 s in de database.
+Only the sha256 of the key is in the database. A command wakes the open connection in the same
+process right away; when the API runs with more processes, the connection also checks the
+database itself every 25 s.
 
-## Testen
+## Testing
 
-- API: `api/tests/test_toestel_zoeken.py` (SQLite en PostgreSQL).
-- Web: `web/src/toestel/toestel.test.ts`; e2e `e2e/test_toestel_zoeken.py` (een nep-telefoon
-  meldt zich aan, de pagina laat rinkelen, stopt, zoekt, wijzigt de naam en verwijdert).
-- App: `PureTest` (SSE lezen, opdrachten, interval, beste plek, modelnaam). Met een echte
-  telefoon testen: zie de testlijst in de PR.
+- API: `api/tests/test_toestel_zoeken.py` (SQLite and PostgreSQL).
+- Web: `web/src/toestel/toestel.test.ts`; e2e `e2e/test_toestel_zoeken.py` (a fake phone
+  registers, the page rings, stops, locates, renames and deletes).
+- App: `PureTest` (reading SSE, commands, interval, best location, model name). Testing with a
+  real phone: see the test list in the PR.

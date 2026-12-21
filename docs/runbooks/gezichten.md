@@ -1,118 +1,115 @@
-# Runbook: gezichten
+# Runbook: faces
 
-Gezichten vanzelf herkennen (fase 6, X2): het platform zoekt gezichten in de eigen foto's van
-wie het aanzet, en stelt voor wie het is ("Is dit Eva?"). Niets wordt vanzelf bevestigd. Het
-rekenen gebeurt in de container `analyse`; hoe die werkt, hoe je hem aan- en uitzet en wat elke
-melding betekent, staat in [analyse.md](analyse.md). Dit runbook gaat over de gezichten zelf: wat
-er bewaard wordt, de toestemming, de versleuteling, wissen, reservekopieën en snapshots (met de
-map met sleutels), de stand, `analyse-bench` en `analyse-kwaliteit`, en de wet.
+Recognising faces automatically: the platform looks for faces in the own photos of whoever switches
+it on, and suggests who it is ("Is this Eva?"). Nothing is confirmed automatically. The computing
+happens in the `analyse` container; how it works, how to switch it on and off and what each message
+means is in [analyse.md](analyse.md). This runbook is about the faces themselves: what is stored,
+the consent, the encryption, erasing, backups and snapshots (with the keys folder), the status,
+`analyse-bench` and `analyse-kwaliteit`, and the law.
 
-**Sinds 0.8.1 staat de analyse standaard aan, en gezichten per gebruiker uit.** Het
-installatiescript start de container `analyse`; elke gebruiker zet gezichten daarna zelf aan bij
-Account → Foto's. Tot hij dat doet, gebeurt er met zijn foto's niets. De kwaliteit is nog niet
-gemeten en de drempels zijn voorlopig (hieronder, `analyse-kwaliteit`). Met `ANALYSE=uit` draait
-de container niet, en dan is er in de web niets van gezichten te zien: geen schakelaar, geen
-voorstellen, op `/beheer` alleen dat de analyse uit staat. De app maakt dan geen rijen, geen jobs
-en geen bestanden voor gezichten.
+**Since 0.8.1 the analysis is on by default, and faces are off per user.** The install script
+starts the `analyse` container; each user then switches faces on themselves under Account → Photos.
+Until they do, nothing happens with their photos. The quality has not been measured yet and the
+thresholds are provisional (below, `analyse-kwaliteit`). With `ANALYSE=uit` the container does not
+run, and then the web shows nothing about faces: no switch, no suggestions, on `/beheer` only that
+the analysis is off. The app then creates no rows, no jobs and no files for faces.
 
-Alles hieronder gebeurt in de Console van de container (de LXC), als root, tenzij er "op de
-Proxmox-host" staat. `dc` is de functie uit de README (Handige commando's).
+Everything below happens in the container's (the LXC's) Console, as root, unless it says "on the
+Proxmox host". `dc` is the function from the README (Handy commands).
 
-## Wat er bewaard wordt
+## What is stored
 
-Alleen voor eigenaren die gezichten aan hebben, en alleen voor hun eigen foto's (Keuze 69: een
-foto die een ander in jouw map zette, alleen als die ander het ook aan heeft; via een publieke
-link nooit).
+Only for owners who have faces on, and only for their own photos (Choice 69: a photo someone else
+put in your folder, only if that person has it on too; through a public link never).
 
-| Wat | Waar | Inhoud |
+| What | Where | Content |
 |---|---|---|
-| een gevonden gezicht | `face` in `platform.db` | de foto, het kader (deel van de foto), de score van YuNet, en de vector: 128 getallen van SFace, **versleuteld** (540 bytes) |
-| een keuze | `face_person` | ja, nee of niet tonen, met de persoon; ook de afwijzingen ("nee, niet Anna") |
-| de stand per foto | `face_scan` | wacht, bezig, klaar, overgeslagen of mislukt (met een code), en met welke versie |
-| de stand per eigenaar | `face_owner` | wie aan de beurt is, de laatste groepsronde, of er gewist wordt |
-| de sleutel per eigenaar | `SLEUTELS_ROOT` (standaard `/opt/platform/sleutels/gezichten`), in de app op `/keys` | één bestand `<id>.key` per eigenaar: 32 willekeurige bytes, `0600`, van uid 10001 |
-| een bevestigde persoon op een foto | `photo_person` (personen van Z6) | net als een persoon die je met de hand benoemde; dit blijft na "uit" |
+| a found face | `face` in `platform.db` | the photo, the box (part of the photo), YuNet's score, and the vector: 128 numbers from SFace, **encrypted** (540 bytes) |
+| a choice | `face_person` | yes, no or do not show, with the person; also the rejections ("no, not Anna") |
+| the status per photo | `face_scan` | waiting, busy, done, skipped or failed (with a code), and with which version |
+| the status per owner | `face_owner` | whose turn it is, the last grouping round, whether erasing is in progress |
+| the key per owner | `SLEUTELS_ROOT` (default `/opt/platform/sleutels/gezichten`), in the app at `/keys` | one file `<id>.key` per owner: 32 random bytes, `0600`, owned by uid 10001 |
+| a confirmed person on a photo | `photo_person` (people) | just like a person you named by hand; this stays after "off" |
 
-- **Geen uitsneden op schijf.** De uitsnede van een gezicht maakt de app bij elke vraag uit de
-  preview van de foto, alleen voor de eigenaar, met `Cache-Control: no-store`.
-- **Nooit naar buiten**: geen vector, geen score van een vergelijking, geen sleutel, in geen
-  enkel antwoord van de API, log, foutmelding of gebeurtenis. De beheerder ziet alleen aantallen.
-- **Ruimte**: ±0,8 kB per gezicht in de database (`/beheer` toont het totaal).
+- **No crops on disk.** The app makes a face's crop from the photo's preview on every request, only
+  for the owner, with `Cache-Control: no-store`.
+- **Never outside**: no vector, no comparison score, no key, in any API response, log, error message
+  or event. The administrator only sees counts.
+- **Space**: ±0.8 kB per face in the database (`/beheer` shows the total).
 
-## De toestemming
+## Consent
 
-- Per gebruiker, standaard **uit**. Aanzetten doe je onder Account → Foto's → "Gezichten
-  herkennen in mijn foto's". Eerst komt een dialoog met wat er gebeurt (Keuze 66): dat het
-  biometrische data is, ook van mensen op je foto's die zelf niets kozen; dat de getallen
-  versleuteld op deze server staan; dat de beheerder er technisch bij kan; wat er met kopieën
-  gebeurt; en dat "uit" alles wist.
-- De beheerder kan het voor iedereen verbieden: `/beheer` → Zoeken en foto's → Gezichten →
-  "Gezichtsherkenning toestaan" uit. Dat wist de gezichten van iedereen, en wie het aan had,
-  staat daarna op uit. Weer toestaan zet niemand aan.
-- Een gast kan het niet aanzetten.
+- Per user, **off** by default. Switch it on under Account → Photos → "Recognise faces in my
+  photos". First a dialog explains what happens (Choice 66): that it is biometric data, also of
+  people on your photos who chose nothing themselves; that the numbers are stored encrypted on this
+  server; that the administrator can technically get at them; what happens with copies; and that
+  "off" erases everything.
+- The administrator can forbid it for everyone: `/beheer` → Search and photos → Faces → "Allow face
+  recognition" off. That erases everyone's faces, and whoever had it on is off afterwards. Allowing
+  it again switches nobody on.
+- A guest cannot switch it on.
 
-## De versleuteling
+## Encryption
 
-- Elke vector is versleuteld met AES-256-GCM, met een eigen sleutel per eigenaar; de id van het
-  gezicht zit in de versleuteling, dus een vector die naar een andere rij gekopieerd wordt, gaat
-  niet open. Alleen de app gebruikt de sleutel. De container `analyse` krijgt de vectoren
-  ontsleuteld in een verzegeld stuk geheugen (memfd) en ziet nooit een sleutel.
-- De sleutel wordt gemaakt bij de eerste vector van een eigenaar.
-- Een rij die niet te ontsleutelen is (geen sleutel, een andere sleutel, kapot), telt als gewist;
-  die foto krijgt een nieuwe scan.
+- Every vector is encrypted with AES-256-GCM, with a key of its own per owner; the face's id is part
+  of the encryption, so a vector copied to another row does not open. Only the app uses the key. The
+  `analyse` container gets the vectors decrypted in a sealed piece of memory (memfd) and never sees
+  a key.
+- The key is created with an owner's first vector.
+- A row that cannot be decrypted (no key, another key, broken) counts as erased; that photo gets a
+  new scan.
 
-## Wissen
+## Erasing
 
-| Wat | Wat er weg gaat | Wat blijft |
+| What | What goes | What stays |
 |---|---|---|
-| "uit" door de gebruiker | eerst de sleutel (weg, en de map gesynchroniseerd), dan alle rijen in `face`, `face_person`, `face_scan` en `face_owner` van die eigenaar | personen en `photo_person` (wat je zelf benoemde of bevestigde) |
-| "verbieden" door de beheerder | hetzelfde, voor iedereen | idem |
-| "Niet benoemde gezichten wissen" (op `/fotos/personen`) | de gezichten zonder ja | de bevestigde gezichten |
-| "niet tonen" | de vector van dat gezicht | het kader, zodat het niet terugkomt |
-| een persoon wissen | de gezichten met ja op die persoon worden "niet tonen", zonder vector | — |
-| een foto definitief wissen | zijn gezichten | — |
+| "off" by the user | first the key (gone, and the folder synced), then all rows in `face`, `face_person`, `face_scan` and `face_owner` of that owner | people and `photo_person` (what you named or confirmed yourself) |
+| "forbid" by the administrator | the same, for everyone | same |
+| "Erase unnamed faces" (on `/fotos/personen`) | the faces without a yes | the confirmed faces |
+| "do not show" | that face's vector | the box, so it does not come back |
+| erasing a person | the faces with yes on that person become "do not show", without vector | — |
+| permanently erasing a photo | its faces | — |
 
-- De database staat op `secure_delete`: gewiste rijen worden overschreven, ook in de WAL. Dat is
-  SQLite; op PostgreSQL (het cluster) is het anders, zie [In het cluster](#in-het-cluster).
-- Heeft iemand op dat moment de database open om te lezen, dan zegt `/beheer` "wissen wacht op
-  een lezer"; de job probeert het opnieuw tot het lukt. Een herstart halverwege maakt het af.
+- The database runs with `secure_delete`: erased rows are overwritten, also in the WAL. That is
+  SQLite; on PostgreSQL (the cluster) it is different, see [In the cluster](#in-the-cluster).
+- If someone has the database open for reading at that moment, `/beheer` says "erasing waits for a
+  reader"; the job retries until it succeeds. A restart halfway finishes it.
 
-## Reservekopieën en snapshots
+## Backups and snapshots
 
-**Wat het platform zelf maakt** (`app.cli db-backup`, en de reservekopie van `install.sh` vóór
-een update) bevat **geen** gezichten: de kopie gooit `face`, `face_person`, `face_scan` en
-`face_owner` leeg, zonder journaal, voordat hij af is. Na het terugzetten van zo'n kopie zijn er
-geen gezichten; wie het aan had, krijgt een nieuwe scan, en bevestigde personen komen terug als
-ja via hun kader. Hoe lang die scan duurt, is een schatting: ±2,2–2,5 uur per 55.000 foto's op één
-core (uit het ontwerp, K2-04). Gemeten is alleen de container zelf, in de sandbox: 1.043 foto's
-per minuut per core met één gezicht, op `9228eb6` ([x2b.md](../fase-6/x2b.md)). Op jouw CPU zegt
-`analyse-bench` het (hieronder).
+**What the platform makes itself** (`app.cli db-backup`, and `install.sh`'s backup before an update)
+contains **no** faces: the copy empties `face`, `face_person`, `face_scan` and `face_owner`, without
+journal, before it is finished. After restoring such a copy there are no faces; whoever had it on
+gets a new scan, and confirmed people come back as yes via their box. How long that scan takes is
+an estimate: ±2.2–2.5 hours per 55,000 photos on one core (from the design). Only the container
+itself was measured, in the sandbox: 1,043 photos per minute per core with one face, on `9228eb6`.
+On your CPU `analyse-bench` tells you (below).
 
-**Wat je zelf maakt** (de ZFS-snapshots van `/tank`, de offsite-kopie) bevat de rijen van
-gezichten tot die kopie weg is, met versleutelde vectoren. Na "uit" zijn ze daar niet meer te
-lezen, **zolang de map met sleutels niet in die kopie zit**. `SLEUTELS_ROOT` staat daarom buiten
-`/tank`: een snapshot van alleen de data heeft de sleutels niet.
+**What you make yourself** (the ZFS snapshots of `/tank`, the offsite copy) contains the face rows
+until that copy is gone, with encrypted vectors. After "off" they can no longer be read there,
+**as long as the keys folder is not in that copy**. That is why `SLEUTELS_ROOT` is outside `/tank`:
+a snapshot of only the data does not have the keys.
 
-### De map met sleutels niet in snapshots of backups
+### Keeping the keys folder out of snapshots and backups
 
-Op de LXC staat `/opt/platform` op de rootdisk. Een backup van de **hele** container (vzdump) en
-een snapshot van de container in Proxmox nemen de rootdisk mee, dus ook de sleutels. In zo'n
-kopie van vóór "uit" blijven oude vectoren leesbaar tot je die kopie weggooit. Zo houd je de
-sleutels uit de backups [niet getest in de sandbox: daar is geen Proxmox]:
+On the LXC `/opt/platform` is on the root disk. A backup of the **whole** container (vzdump) and a
+snapshot of the container in Proxmox take the root disk along, so the keys too. In such a copy from
+before "off", old vectors stay readable until you throw that copy away. This keeps the keys out of
+the backups [not tested in the sandbox: there is no Proxmox there]:
 
-1. **In de container**: de app stoppen en de map met sleutels opzij zetten. `dc stop` houdt de
-   app ook na een herstart van de container gestopt (`restart: unless-stopped`):
+1. **In the container**: stop the app and move the keys folder aside. `dc stop` keeps the app
+   stopped even after a container restart (`restart: unless-stopped`):
 
    ```bash
    dc stop platform
    mv /opt/platform/sleutels /opt/platform/sleutels.oud
    ```
 
-2. **Op de Proxmox-host**: een eigen mount point op `/opt/platform/sleutels`, met **Backup uit**
-   (vzdump slaat het dan over). In de web-interface: de container → Resources → Add → Mount
-   Point; een opslag naar keuze (1 GB is ruim: per gebruiker 32 bytes), Path
-   `/opt/platform/sleutels`, en het vinkje **Backup** uit. Of met de hand, met de container uit
-   (`<id>` is je container, `local-zfs` je opslag):
+2. **On the Proxmox host**: a mount point of its own on `/opt/platform/sleutels`, with **Backup
+   off** (vzdump then skips it). In the web interface: the container → Resources → Add → Mount
+   Point; a storage of your choice (1 GB is plenty: 32 bytes per user), Path
+   `/opt/platform/sleutels`, and the **Backup** tick off. Or by hand, with the container off (`<id>`
+   is your container, `local-zfs` your storage):
 
    ```bash
    pct shutdown <id>
@@ -120,130 +117,125 @@ sleutels uit de backups [niet getest in de sandbox: daar is geen Proxmox]:
    pct start <id>
    ```
 
-3. **In de container**: de sleutels terugzetten op het mount point, het script laten nakijken
-   (van 10001, `0700`, geen symlink) en de app starten, en dan de oude map weggooien:
+3. **In the container**: put the keys back on the mount point, let the script check them (owned by
+   10001, `0700`, no symlink) and start the app, then throw the old folder away:
 
    ```bash
    cp -a /opt/platform/sleutels.oud/gezichten /opt/platform/sleutels/
-   ls -ln /opt/platform/sleutels/gezichten   # elk bestand 0600 en van 10001
+   ls -ln /opt/platform/sleutels/gezichten   # every file 0600 and owned by 10001
    curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
    rm -rf /opt/platform/sleutels.oud
    ```
 
-   Backups van de container van vóór deze stap hebben de oude map nog; die blijven leesbaar tot
-   je ze weggooit.
+   Container backups from before this step still have the old folder; they stay readable until you
+   throw them away.
 
-4. **Snapshots van de container in Proxmox** nemen elk mount point mee, ook met Backup uit. Maak
-   je die (bijvoorbeeld vóór een update), gooi ze dan weg zodra je ze niet meer nodig hebt: tot
-   dan blijven de gezichten van vóór "uit" daarin leesbaar.
+4. **Container snapshots in Proxmox** take every mount point along, even with Backup off. If you
+   make them (for example before an update), throw them away as soon as you no longer need them:
+   until then the faces from before "off" stay readable in them.
 
-Wie de server beheert, kan bij een lopende app de sleutels lezen. Dat staat ook in de tekst bij
-het aanzetten.
+Whoever administers the server can read the keys while the app is running. The text shown when
+switching it on says so too.
 
-## De stand lezen
+## Reading the status
 
-- **Een gebruiker** ziet op `/fotos/personen` de regel "Gezichten zoeken: 120 van 5.400 foto's",
-  "Klaar: … gezichten in … foto's", of "Wacht op de analyse" (de container is er niet).
-- **De beheerder** ziet op `/beheer` → Zoeken en foto's → Gezichten: de stand van de analyse en de
-  modellen (met "sha256 klopt"), de grenzen, het aantal gebruikers met gezichten aan, de rij
-  `analyse` (wachtend, in het laatste uur, mislukt per code, waar hij op wacht), het totaal, de
-  snelheid, of het wissen wacht, en de kwaliteit. Geen namen, geen gezichten.
-- **De container**: `dc exec -T platform python -m app.cli analyse-status` (zie
-  [analyse.md](analyse.md), De stand lezen).
-- **Mislukt**: "Mislukte opnieuw" op `/beheer` zet de mislukte foto's terug in de rij. Een foto
-  die niet te lezen is (`unreadable`) of een antwoord dat niet klopt (`bad_output`), probeert de
-  rij niet vanzelf opnieuw; een time-out wel, drie keer.
-- **Eén foto**: in de viewer, infopaneel, rij Gezichten → "Opnieuw zoeken" zet die foto vooraan.
+- **A user** sees on `/fotos/personen` the line "Searching faces: 120 of 5,400 photos", "Done: …
+  faces in … photos", or "Waiting for the analysis" (the container is not there).
+- **The administrator** sees on `/beheer` → Search and photos → Faces: the status of the analysis
+  and the models (with "sha256 matches"), the limits, the number of users with faces on, the
+  `analyse` queue (waiting, in the last hour, failed per code, what it waits for), the total, the
+  speed, whether erasing waits, and the quality. No names, no faces.
+- **The container**: `dc exec -T platform python -m app.cli analyse-status` (see
+  [analyse.md](analyse.md), Reading the status).
+- **Failed**: "Retry failed" on `/beheer` puts the failed photos back in the queue. A photo that
+  cannot be read (`unreadable`) or an answer that does not add up (`bad_output`) is not retried by
+  the queue by itself; a timeout is, three times.
+- **One photo**: in the viewer, info panel, row Faces → "Search again" puts that photo at the front.
 
-Het zoeken wijkt: lopen er twee of meer video-omzettingen, start OnlyOffice, of staat `/beheer`
-op pauze, dan wacht de rij (`/beheer` zegt waarop).
+The search yields: when two or more video conversions are running, OnlyOffice starts, or `/beheer`
+is paused, the queue waits (`/beheer` says on what).
 
-## Hoe snel is het op deze CPU: `analyse-bench`
+## How fast is it on this CPU: `analyse-bench`
 
 ```bash
-dc exec -T platform python -m app.cli analyse-bench            # 200 gemaakte foto's
-dc exec -T platform python -m app.cli analyse-bench --fotos 50 # sneller, minder precies
+dc exec -T platform python -m app.cli analyse-bench            # 200 generated photos
+dc exec -T platform python -m app.cli analyse-bench --fotos 50 # faster, less precise
 ```
 
-Stuurt gemaakte foto's van 1024 × 768 (ruis, een verloop, een landschap; zonder gezicht) door de
-echte container, zoals de scan dat doet. Uitvoer: ms per foto, foto's per minuut, en hoe lang
-wat er nu wacht nog duurt. De uitkomst komt ook op `/beheer` (Snelheid). De tijd per extra
-gezicht meet hij niet: gemaakte foto's hebben geen gezicht. In de sandbox was dat 29,4 ms per
-gezicht op `9228eb6` ([x2b.md](../fase-6/x2b.md)); X2a mat eerder 23,2–29,5 ms
-([x2a.md](../fase-6/x2a.md)). Exitcode 0 met een uitkomst, 1 als er niets gemeten is (de
-analyse staat uit, is niet bereikbaar of bezig; de reden staat op stderr). Draai hem als de rij
-leeg is of op pauze staat: hij wacht anders op de scan.
+Sends generated photos of 1024 × 768 (noise, a gradient, a landscape; without a face) through the
+real container, as the scan does. Output: ms per photo, photos per minute, and how long what is
+waiting now will take. The result also shows on `/beheer` (Speed). It does not measure the time per
+extra face: generated photos have no face. In the sandbox that was 29.4 ms per face on `9228eb6`; an
+earlier measurement gave 23.2–29.5 ms. Exit code 0 with a result, 1 when nothing was measured (the
+analysis is off, unreachable or busy; the reason is on stderr). Run it when the queue is empty or
+paused: otherwise it waits for the scan.
 
-## Hoe goed is het: `analyse-kwaliteit`
+## How good is it: `analyse-kwaliteit`
 
-**De kwaliteit is niet gemeten**, ook niet voor 0.8.1. In de sandbox zijn er geen echte
-gezichten (Vraag 8 is nee, besloten: standaard, Jonas 2026-11-17: geen foto's van NASA in CI), dus de drempels zijn
-voorlopig: **0,50** voor groepen en **0,45** voor een voorstel (strenger dan 0,363 van OpenCV), in
-`app/people/faces/drempels.py`. `/beheer` zegt "niet gemeten" tot dit commando gedraaid heeft.
-Twee poorten van het ontwerp hebben geen gereedschap: "op ≥ 95% van de portretten precies het
-goede gezicht gevonden" en "de gekozen kleurvolgorde ≥ 0,05 hoger dan de andere". Die blijven op
-"niet gemeten, geen gereedschap": met Vraag 8 op nee komt dat gereedschap er niet. Wat wel te meten
-is, meet je hieronder.
+**The quality has not been measured**, not for 0.8.1 either. In the sandbox there are no real faces
+(decided 2026-11-17: no NASA photos in CI), so the thresholds are provisional: **0.50** for groups
+and **0.45** for a suggestion (stricter than OpenCV's 0.363), in `app/people/faces/drempels.py`.
+`/beheer` says "not measured" until this command has run. Two gates of the design have no tooling:
+"exactly the right face found on ≥ 95% of the portraits" and "the chosen colour order ≥ 0.05 higher
+than the other". They stay at "not measured, no tooling": that tooling will not come. What can be
+measured, you measure below.
 
 ```bash
 dc exec -T platform python -m app.cli analyse-kwaliteit
 ```
 
-Meet op de LXC, tegen je eigen ja en nee (niets verlaat de LXC; alleen getallen):
+Measures on the LXC, against your own yes and no (nothing leaves the LXC; only numbers):
 
-- **precisie** van de voorstellen: de gezichten met een ja in vijf delen, elk deel om de beurt
-  als onbekend; een voorstel voor de goede persoon telt als goed. Poort: ≥ 95%.
-- **zuiverheid** en **recall** van de groepen "Wie is dit?" over de gezichten met een ja. Poorten:
-  ≥ 90% en ≥ 80%.
-- met een nee: hoe vaak het model de afgewezen persoon opnieuw zou voorstellen.
+- **precision** of the suggestions: the faces with a yes in five parts, each part in turn as
+  unknown; a suggestion for the right person counts as correct. Gate: ≥ 95%.
+- **purity** and **recall** of the "Who is this?" groups over the faces with a yes. Gates: ≥ 90%
+  and ≥ 80%.
+- with a no: how often the model would suggest the rejected person again.
 
-Er zijn minstens 20 gezichten met een ja nodig (bij één eigenaar); anders zegt hij "te weinig om
-te meten". Exitcode 0: de poorten gehaald; 3: gemeten, maar niet gehaald; 1: niets gemeten. De
-uitkomst komt op `/beheer` (Kwaliteit). Haalt hij de poorten niet, dan horen de drempels anders;
-dat is een wijziging in de code (met een hogere `FACES_VERSION`, en dan zoekt het platform alles
-opnieuw), niet iets voor de LXC.
+At least 20 faces with a yes are needed (for one owner); otherwise it says "too few to measure".
+Exit code 0: the gates are met; 3: measured, but not met; 1: nothing measured. The result shows on
+`/beheer` (Quality). If it does not meet the gates, the thresholds should be different; that is a
+change in the code (with a higher `FACES_VERSION`, after which the platform searches everything
+again), not something for the LXC.
 
-## Een nieuwe versie
+## A new version
 
-Veranderen de modellen of de drempels, dan gaat `FACES_VERSION` omhoog. Na de update zoekt het
-platform alle foto's opnieuw: de open gezichten worden vervangen, een ja komt terug via het kader,
-en "niet tonen" blijft niet tonen. Afwijzingen beginnen opnieuw.
+When the models or the thresholds change, `FACES_VERSION` goes up. After the update the platform
+searches all photos again: the open faces are replaced, a yes comes back via the box, and "do not
+show" stays hidden. Rejections start over.
 
-## Terug naar 0.8.0
+## Back to 0.8.0
 
-Zoals [analyse.md](analyse.md), "Terug naar 0.8.0". `db-downgrade 0010` haalt de tabellen van
-gezichten (0011) en beeld (0012) weg; de sleutels en de modellen blijven op hun plek. Personen en
-wie er op een foto staat (`photo_person`, van 0010) blijven ook, net als de schakelaar gezichten
-per gebruiker. Weer vooruit begint met lege tabellen: wie gezichten aan had, krijgt bij de
-volgende ronde (elk uur) een nieuwe scan.
+As in [analyse.md](analyse.md), "Back to 0.8.0". `db-downgrade 0010` removes the tables of faces
+(0011) and image (0012); the keys and the models stay in place. People and who is on a photo
+(`photo_person`, from 0010) stay too, as does the per-user faces switch. Going forward again starts
+with empty tables: whoever had faces on gets a new scan in the next round (every hour).
 
-## In het cluster
+## In the cluster
 
-Op PostgreSQL in het cluster van ClusterForge (vanaf 0.8.2; de analyse daar:
-[analyse.md](analyse.md#in-het-cluster-postgresql-vanaf-082)):
+On PostgreSQL in the ClusterForge cluster (from 0.8.2; the analysis there:
+[analyse.md](analyse.md#in-the-cluster-postgresql-from-082)):
 
-- **De sleutels staan op elke node** in `/var/lib/cf-platform/sleutels/gezichten`, niet op de
-  gedeelde data. De sync `platform-sleutels` zet ze elke minuut van de node met het VIP op de
-  andere nodes, met wissen, alleen als `platform-ctl.sh sleutels-klaar` slaagt
-  ([cluster.md](cluster.md#de-sleutels-van-gezichten)).
-- **"uit" door een gebruiker** wist eerst de sleutel op de node met het VIP, dan de rijen. Binnen
-  een minuut haalt de sync de sleutel ook van de andere nodes. Faalt `sleutels-klaar` (bijvoorbeeld
-  omdat een andere eigenaar zijn sleutel mist), dan blijft hij daar staan tot dat is opgelost:
-  kijk na "uit" of de sync groen is.
-- **Wissen zonder `secure_delete`.** Alleen "uit", "verbieden" en een gebruiker wissen halen de
-  sleutel weg; elke oude kopie van een vector is dan onleesbaar. Bij "niet tonen" (en terug),
-  "Niet benoemde gezichten wissen", een persoon wissen en een foto definitief wissen blijft de
-  sleutel. De oude versleutelde vector kan dan nog een tijd bestaan: in oude versies van de rij
-  (tot `VACUUM`), in de WAL, op de replica's en in de dumps van ClusterForge. Een besluit daarover
-  is nog open ([w2.md](../fase-6/i3/w2.md), open punt 7).
-- **Back-ups.** De dump van het platform (`platform-ctl.sh db-backup`) maakt de tabellen van
-  gezichten leeg. De dumps van de database-component van ClusterForge doen dat niet: daar staan
-  de vectoren in, versleuteld. De sleutels zitten in geen enkele dump.
+- **The keys are on every node** in `/var/lib/cf-platform/sleutels/gezichten`, not on the shared
+  data. The `platform-sleutels` sync copies them every minute from the node with the VIP to the
+  other nodes, with deletion, only if `platform-ctl.sh sleutels-klaar` succeeds
+  ([cluster.md](cluster.md#the-face-keys)).
+- **"off" by a user** first erases the key on the node with the VIP, then the rows. Within a minute
+  the sync also removes the key from the other nodes. If `sleutels-klaar` fails (for example because
+  another owner misses their key), it stays there until that is solved: after "off" check that the
+  sync is green.
+- **Erasing without `secure_delete`.** Only "off", "forbid" and erasing a user remove the key; every
+  old copy of a vector is then unreadable. With "do not show" (and back), "Erase unnamed faces",
+  erasing a person and permanently erasing a photo, the key stays. The old encrypted vector can then
+  still exist for a while: in old row versions (until `VACUUM`), in the WAL, on the replicas and in
+  ClusterForge's dumps. A decision on that is still open.
+- **Backups.** The platform's dump (`platform-ctl.sh db-backup`) empties the face tables.
+  ClusterForge's database component dumps do not: the vectors are in them, encrypted. The keys are
+  in no dump.
 
-## De wet (AVG)
+## The law (GDPR)
 
-Gezichten zijn biometrische gegevens, ook van mensen op je foto's die zelf niets kozen. Voor
-gebruik in je eigen gezin geldt waarschijnlijk de uitzondering voor huishoudelijk gebruik in de
-AVG. Gebruik je het platform voor anderen (een vereniging, klanten), dan gaat het om bijzondere
-persoonsgegevens (artikel 9): dan heb je uitdrukkelijke toestemming nodig van wie op de foto's
-staat. Dit is niet door een jurist nagekeken.
+Faces are biometric data, also of people on your photos who chose nothing themselves. For use in
+your own household the household exemption of the GDPR probably applies. If you use the platform
+for others (a club, customers), it concerns special categories of personal data (article 9): then
+you need explicit consent from whoever is on the photos. This has not been checked by a lawyer.

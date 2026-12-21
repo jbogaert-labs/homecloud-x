@@ -13,6 +13,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - *Passkeys*: new setting `PASSKEY_RP_ID` (`PLATFORM_PASSKEY_RP_ID`). Set to the public domain,
   passkeys are only created and accepted for that host name, whatever Host header a request
   carries. Empty keeps the old behaviour (the host name of the request).
+- *Site check* (Network testing): for users who are not an admin, every connection now goes
+  through the same address guard as the other fetchers. A redirect (of the page or of
+  `robots.txt`/`sitemap.xml`) or a DNS answer that changes between check and connect could
+  still reach an address in the own network. The TLS check connects to the address that was
+  checked.
 - Secrets at rest: the 2FA secret of every account and the secret plugin settings (tokens,
   passwords, API keys) are now stored encrypted in the database (AES-GCM with a key derived
   from the app secret). Existing values are encrypted at the first start of this version. A
@@ -65,6 +70,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - Uploaded `.js`, `.mjs`, `.css` and `.wasm` files are served as plain text. They were served
   with their real type on the app's own address, so an injected `<script src>` or stylesheet
   link to a download URL would have loaded them under the app's content security policy.
+- *Websites*: a CSS filter with a long run of `[-=` could still make each match attempt scan to
+  the end (polynomial regex, found by CodeQL); an unquoted attribute value no longer holds `[`.
 - *Websites*: a long CSS filter could keep the server busy for minutes (exponential regex
   backtracking, found by CodeQL). Attribute values in a filter are now matched without
   ambiguity, so any filter is checked at once.

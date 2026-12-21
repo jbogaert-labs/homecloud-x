@@ -1,92 +1,95 @@
-# Agenda als plugin
+# Calendar as a plugin
 
-Stand: 1-12-2026, thread "Agenda-app opnemen als plugin". Vraag van Jonas: de losse Agenda-app
-(wger-cluster, `http://192.168.1.172:5269`, met een ICS-feed op `/ics`) opnemen in het platform
-als plugin (docs/plugins.md). Daarna haalt Jonas/ClusterForge de losse app weg.
+As of 1-12-2026, thread "Include the calendar app as a plugin". Request from Jonas: include the
+separate Calendar app (wger cluster, `http://192.168.1.172:5269`, with an ICS feed on `/ics`) in
+the platform as a plugin (docs/plugins.md). Afterwards Jonas/ClusterForge removes the separate
+app.
 
-De losse app heeft geen gebruikers (één agenda), en de feed `/ics` is publiek zonder login. Jonas
-gebruikt hem in de agenda-plugin van zijn homepagina.
+The separate app has no users (one calendar), and the feed `/ics` is public without login. Jonas
+uses it in the calendar plugin of his homepage.
 
-## 1. De plugin `agenda`
+## 1. The plugin `agenda`
 
-Ingebouwd (`app/plugins/catalog.py`), standaard geïnstalleerd en aan: na het bijwerken verandert er
-niets.
+Built in (`app/plugins/catalog.py`), installed and on by default: nothing changes after the
+update.
 
-| Manifest | Wat |
+| Manifest | What |
 |---|---|
-| `routers` | `app.routers.agenda` (de web-app, `/api/v1/agenda`), `app.routers.admin_agenda` (/beheer → Beveiliging → abonnementen), `app.routers.caldav` (CalDAV/CardDAV op `/remote.php/dav/calendars`, `/addressbooks`, `/principals` en `/.well-known/caldav|carddav`) |
-| `tasks` | `app.subscriptions:loop` (abonnementen elk uur), `app.reminders:loop` (herinneringen elke minuut) |
+| `routers` | `app.routers.agenda` (the web app, `/api/v1/agenda`), `app.routers.admin_agenda` (/beheer → Security → subscriptions), `app.routers.caldav` (CalDAV/CardDAV on `/remote.php/dav/calendars`, `/addressbooks`, `/principals` and `/.well-known/caldav|carddav`) |
+| `tasks` | `app.subscriptions:loop` (subscriptions every hour), `app.reminders:loop` (reminders every minute) |
 
-Uit:
+Off:
 
-- geen van die routes (404), geen taken, en `app.main` importeert de modules niet
+- none of those routes (404), no tasks, and `app.main` does not import the modules
   (`tests/test_plugins_kosten.py`);
-- `PROPFIND /remote.php/dav/` (WebDAV-wortel, `app/routers/dav.py`) geeft dan geen
-  `current-user-principal`: bestanden via WebDAV en de Nextcloud-apps blijven werken, agenda-apps
-  vinden niets meer;
-- web: /vandaag toont geen afspraken en taken, /beheer → Beveiliging geen abonnementen, /agenda
-  zegt dat de agenda uit staat. Het menu-item blijft staan: het zit in de eerste lading, en die
-  bleef zo binnen het budget (102,1 KB);
-- de tabellen (`dav_collection`, `dav_object`, `dav_share`, …) blijven staan: weer aanzetten brengt
-  alles terug.
+- `PROPFIND /remote.php/dav/` (WebDAV root, `app/routers/dav.py`) then gives no
+  `current-user-principal`: files via WebDAV and the Nextcloud apps keep working, calendar apps
+  find nothing any more;
+- web: /vandaag shows no appointments and tasks, /beheer → Security no subscriptions, /agenda
+  says the calendar is off. The menu item stays: it is in the first load, and that kept it within
+  budget (102.1 KB);
+- the tables (`dav_collection`, `dav_object`, `dav_share`, …) stay: turning it on again brings
+  everything back.
 
-Tests: `tests/test_agenda_plugin.py`. In de tests koppelt `conftest.py` de routes van ingebouwde
-plugins (zoals de lifespan bij het starten), maar niet hun taken: tests roepen
-`subscriptions.refresh_due` en `reminders.run_once` zelf aan.
+Tests: `tests/test_agenda_plugin.py`. In the tests `conftest.py` mounts the routes of built-in
+plugins (like the lifespan at start), but not their tasks: tests call
+`subscriptions.refresh_due` and `reminders.run_once` themselves.
 
-## 2. Het iCal-adres (feed) van een agenda
+## 2. The iCal address (feed) of a calendar
 
-Vervangt de feed `/ics` van de losse app. In /agenda → Verbinden → "iCal-adres (alleen lezen)"
-maak je per eigen agenda een adres:
+Replaces the feed `/ics` of the separate app. In /agenda → Connect → "iCal address (read only)"
+you create an address per own calendar:
 
 ```
-https://media.example.com/ics/<gebruikersnaam>/<agenda>.ics?key=<sleutel>
+https://media.example.com/ics/<user name>/<calendar>.ics?key=<key>
 ```
 
-- De gebruikersnaam is het deel van het e-mailadres vóór de @ (het hele e-mailadres werkt ook).
-  De sleutel is uniek en zoekt de agenda; naam en agenda moeten erbij passen.
-- Zonder inloggen, alleen lezen: afspraken en taken, met hun herhalingen (`app/routers/agenda_feed.py`).
-- De sleutel (`dav_collection.feed_key`, migratie 0042) is willekeurig (24 bytes). Een verkeerde
-  of ontbrekende sleutel, een onbekende gebruiker of agenda en een geblokkeerde gebruiker geven
-  allemaal dezelfde 404.
-- "Nieuw adres" maakt een nieuwe sleutel (het oude adres werkt meteen niet meer); "Uitzetten" haalt
-  hem weg. Niet voor abonnementen of adresboeken.
-- `ETag` op de teller van de agenda: een homepagina die elke paar minuten kijkt, krijgt `304`
-  zolang er niets veranderde.
-- `?key=` staat al in de lijst die de toegangslog maskeert (`app.main.SECRET_PARAMS`).
-- Hoort bij de plugin: uit = 404.
+- The user name is the part of the e-mail address before the @ (the whole e-mail address works
+  too). The key is unique and finds the calendar; name and calendar must match it.
+- Without login, read only: appointments and tasks, with their recurrences
+  (`app/routers/agenda_feed.py`).
+- The key (`dav_collection.feed_key`, migration 0042) is random (24 bytes). A wrong or missing
+  key, an unknown user or calendar and a blocked user all give the same 404.
+- "New address" creates a new key (the old address stops working right away); "Turn off" removes
+  it. Not for subscriptions or address books.
+- `ETag` on the calendar's counter: a homepage that checks every few minutes gets `304` as long
+  as nothing changed.
+- `?key=` is already in the list the access log masks (`app.main.SECRET_PARAMS`).
+- Belongs to the plugin: off = 404.
 
 Tests: `tests/test_agenda_feed.py`.
 
-## 3. Overnemen van de losse app
+## 3. Taking over from the separate app
 
-/agenda → Verbinden → Importeren en exporteren → **"Overnemen van een andere agenda-app"**, of
-vanaf de console:
+/agenda → Connect → Import and export → **"Take over from another calendar app"**, or from the
+console:
 
 ```
-python -m app.cli agenda-import <e-mailadres> http://192.168.1.172:5269/ics [--agenda NAAM]
+python -m app.cli agenda-import <e-mail address> http://192.168.1.172:5269/ics [--agenda NAME]
 ```
 
 (`POST /api/v1/agenda/takeover`, `app/agenda_takeover.py`.)
 
-- Haalt het adres één keer op (dezelfde veilige ophaler als abonnementen: hooguit 10 MB, 20 s,
-  doorverwijzingen nagekeken). Een adres in het eigen netwerk mag alleen een beheerder, of de
+- Fetches the address once (the same safe fetcher as subscriptions: at most 10 MB, 20 s,
+  redirects checked). An address in the own network is only allowed for an admin, or the
   console.
-- Alles wordt een gewone, bewerkbare afspraak of taak (geen abonnement). Per UID één item: opnieuw
-  overnemen werkt bij wat veranderde en dubbelt niets. Wat in de bron verdween, blijft staan.
-- Zonder agenda gekozen: een eigen agenda met de naam uit de bron (`X-WR-CALNAME`) of "Agenda";
-  bestaat die al, dan komt alles daarin (zo landt een tweede keer in dezelfde agenda). Of kies een
-  bestaande eigen agenda (`calendar_id`).
-- De bestaande import van een .ics-bestand gebruikt dezelfde code (`import_text`). Kan de server
-  de losse app niet bereiken (ander subnet), open dan `/ics` in de browser, bewaar het bestand en
-  importeer het bij de agenda.
+- Everything becomes an ordinary, editable appointment or task (no subscription). One item per
+  UID: taking over again updates what changed and duplicates nothing. What disappeared in the
+  source stays.
+- Without a chosen calendar: an own calendar with the name from the source (`X-WR-CALNAME`) or
+  "Agenda"; if it already exists, everything goes in there (so a second run lands in the same
+  calendar). Or choose an existing own calendar (`calendar_id`).
+- The existing import of an .ics file uses the same code (`import_text`). If the server cannot
+  reach the separate app (other subnet), open `/ics` in the browser, save the file and import it
+  into the calendar.
 
 Tests: `tests/test_agenda_overnemen.py`.
 
-## De overstap (voor Jonas)
+## The switch (for Jonas)
 
-1. Na het bijwerken: /agenda → Verbinden → Overnemen, met `http://192.168.1.172:5269/ics`.
-2. Kijken of alles er staat; eventueel de agenda delen.
-3. Bij die agenda "iCal-adres maken", kopiëren en instellen in de agenda-plugin van de homepagina.
-4. Vlak voor het weghalen nog eens Overnemen (haalt het laatste op, zonder dubbels).
-5. ClusterForge haalt de losse app weg.
+1. After the update: /agenda → Connect → Take over, with `http://192.168.1.172:5269/ics`.
+2. Check that everything is there; share the calendar if needed.
+3. On that calendar "Create iCal address", copy it and set it in the calendar plugin of the
+   homepage.
+4. Right before removing, Take over once more (fetches the latest, without duplicates).
+5. ClusterForge removes the separate app.

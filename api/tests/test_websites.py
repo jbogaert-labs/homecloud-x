@@ -321,6 +321,8 @@ def test_a_long_css_filter_does_not_hang():
     start = time.monotonic()
     with pytest.raises(wt.FilterError):
         wt.compile_filter("a" + '[b=""]' * 200 + "!")
+    with pytest.raises(wt.FilterError):
+        wt.compile_filter("a" + "[-=" * 20000)
     assert time.monotonic() - start < 1
     # Quoted and unquoted values still work
     flt = wt.compile_filter("a[href=\"/x\"][rel='next'][data-k=v]")

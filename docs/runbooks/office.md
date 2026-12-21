@@ -1,278 +1,270 @@
 # Runbook: office
 
-Office is OnlyOffice Docs (de "DS") in de container `platform-office-1`, naast het platform. Wat
-het is en hoe je het aan- en uitzet, staat in `infra/single/README.md` (Office). Dit runbook gaat
-over bijwerken, terugrollen, niet-opgeslagen werk, de belasting en de controle van de LXC.
+Office is OnlyOffice Docs (the "DS") in the container `platform-office-1`, next to the platform.
+What it is and how to switch it on and off is in `infra/single/README.md` (Office). This runbook
+covers updating, rolling back, unsaved work, the load and checking the LXC.
 
-Alles hieronder gebeurt in de Console van de container (de LXC), als root. `dc` is de functie
-uit de README (Handige commando's): `docker compose` met precies de bestanden van het
-installatiescript. Het installatiescript is steeds de nieuwste versie:
+Everything below happens in the container's (the LXC's) Console, as root. `dc` is the function
+from the README (Handy commands): `docker compose` with exactly the files of the install script.
+The install script is always the newest version:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | bash
 ```
 
-Hieronder heet dat kortweg "het script"; een instelling zet je ervoor, zoals
-`curl … | OFFICE=uit bash`. Zolang 0.6.0 nog niet op `main` staat, gebruik je het adres van de
-branch en `PLATFORM_BRANCH`, zoals in `infra/single/README.md` ("Bijwerken naar 0.6.0").
+Below it is called simply "the script"; a setting goes in front, like `curl … | OFFICE=uit bash`.
+As long as 0.6.0 is not yet on `main`, use the branch address and `PLATFORM_BRANCH`, as in
+`infra/single/README.md` ("From 0.5.0: office is added (0.6.0)").
 
-## Achter een reverse proxy (vanaf 0.8.2)
+## Behind a reverse proxy (from 0.8.2)
 
-Doet Nginx Proxy Manager (NPM) of een andere proxy het certificaat, en praat die http met het
-platform, dan moet het platform de proxy vertrouwen. Anders ziet de tunnel van de editor een
-verbinding over http, terwijl de browser `Origin: https://…` stuurt: de WebSocket krijgt dan
-403 en bewerken lukt niet.
+If Nginx Proxy Manager (NPM) or another proxy handles the certificate and talks http to the
+platform, the platform must trust the proxy. Otherwise the editor's tunnel sees a connection over
+http while the browser sends `Origin: https://…`: the WebSocket then gets 403 and editing fails.
 
-- Zet `PLATFORM_TRUSTED_PROXIES` op het adres of netwerk van de proxy (één node:
-  `TRUSTED_PROXIES=` in `/opt/platform/.env`, zie
+- Set `PLATFORM_TRUSTED_PROXIES` to the address or network of the proxy (one node:
+  `TRUSTED_PROXIES=` in `/opt/platform/.env`, see
   [infra/single/README.md](../../infra/single/README.md); cluster:
-  `/etc/clusterforge/platform.env`). Geen `*`: dat weigert de app bij de start.
-- Zet in NPM **Websockets Support** aan voor de Proxy Host.
+  `/etc/clusterforge/platform.env`). No `*`: the app refuses that at start.
+- In NPM switch on **Websockets Support** for the Proxy Host.
 
-De tunnel neemt dan het schema uit `X-Forwarded-Proto` en het IP van de gebruiker uit
-`X-Forwarded-For`, met dezelfde regels als de rest van de app, en geeft ze door aan DS.
+The tunnel then takes the scheme from `X-Forwarded-Proto` and the user's IP from
+`X-Forwarded-For`, with the same rules as the rest of the app, and passes them to DS.
 
-## Vóór het bijwerken naar 0.6.0
+## Before updating to 0.6.0
 
-Eén controle op de LXC, vóór de eerste run met office:
+One check on the LXC, before the first run with office:
 
 ```bash
 docker info --format '{{.Driver}} {{.MemoryLimit}} {{.CPUCfsQuota}}'
 ```
 
-- Het eerste woord is `overlay2` (de klassieke opslag van Docker) of `overlayfs` (Docker 29 met
-  de opslag van containerd): goed.
-- Een ander woord (zoals `vfs`, `btrfs`, `zfs` of `fuse-overlayfs`): het script laat office dan
-  uit en zegt waarom; het platform werkt als 0.5.0. Zet in Proxmox bij deze container
-  **nesting** aan, gebruik een rootdisk op ZFS of ext4, en draai het script daarna opnieuw.
-- Daarna `true true`: de kernel kan grenzen zetten, en DS krijgt er een van 2 GB geheugen en 2
-  cores.
-- Staat er een `false` achter het woord: DS draait zonder die grens (het script laat
-  `compose.office-limits.yaml` weg). Dat werkt; kijk dan af en toe met `docker stats` (zie "De
-  belasting meten").
+- The first word is `overlay2` (Docker's classic storage) or `overlayfs` (Docker 29 with
+  containerd's storage): good.
+- Another word (like `vfs`, `btrfs`, `zfs` or `fuse-overlayfs`): the script then leaves office off
+  and says why; the platform works like 0.5.0. In Proxmox switch on **nesting** for this container,
+  use a root disk on ZFS or ext4, and run the script again.
+- Then `true true`: the kernel can set limits, and DS gets 2 GB of memory and 2 cores.
+- If there is a `false` after the word: DS runs without that limit (the script leaves out
+  `compose.office-limits.yaml`). That works; then check now and then with `docker stats` (see
+  "Measuring the load").
 
-Het script wil verder 8 GB vrij waar Docker zijn images bewaart (`df -h /var/lib/docker`). Is er
-minder, dan blijft office die run uit en zegt het script het. De rest van de controle doe je
-ná het bijwerken ("Controle van de LXC").
+The script also wants 8 GB free where Docker keeps its images (`df -h /var/lib/docker`). With less,
+office stays off for that run and the script says so. You do the rest of the check after updating
+("Checking the LXC").
 
-## Wat het script bij elke run met office doet
+## What the script does on every run with office
 
-1. Het leest `OFFICE` uit de omgeving vóór `/opt/platform/.env` (alleen `aan` of `uit`).
-2. Ontbrekende sleutels komen in `.env` (`OFFICE=aan`, `OFFICE_JWT_SECRET`,
-   `OFFICE_LINK_SECRET`), elk op een eigen regel, ook als je editor de laatste regel zonder
-   regeleinde bewaarde; een bestaande waarde blijft altijd staan.
-3. Het controleert de opslagdriver van Docker (`overlay2` of `overlayfs`) en, als het image van
-   DS nog opgehaald moet worden, of er 8 GB vrij is.
-4. Het image: een pin in `.env` (`OFFICE_IMAGE`) gaat voor. Anders de digest die het script
-   kent, eerst van Docker Hub, dan van `mirror.gcr.io`; daarna zet het de tag van Docker Hub
-   (`onlyoffice/documentserver:10.0.0.1`) er lokaal op, op precies die digest. Compose krijgt die
-   tag. Lukt niets: een draaiende DS blijft op zijn versie, en anders start het platform zonder
-   editor.
-5. Het laat de open documenten tussentijds opslaan (`app.cli office-checkpoint`).
-6. Het vervangt het platform en wacht tot `/health` antwoordt.
-7. Pas dan werkt het DS bij, alleen als het image of de instellingen veranderden. Lukt dat niet,
-   dan staat de melding van Docker erboven en zegt het script aan het eind waarom; het platform
-   werkt door (zonder editor, of met de DS van vorige keer). Draai het script later opnieuw.
-8. Oude images van DS die geen container meer gebruikt, gaan weg, behalve het vorige (om terug
-   te rollen) en de pin.
+1. It reads `OFFICE` from the environment before `/opt/platform/.env` (only `aan` or `uit`).
+2. Missing keys go into `.env` (`OFFICE=aan`, `OFFICE_JWT_SECRET`, `OFFICE_LINK_SECRET`), each on a
+   line of its own, even if your editor saved the last line without a newline; an existing value
+   always stays.
+3. It checks Docker's storage driver (`overlay2` or `overlayfs`) and, if the DS image still has to
+   be pulled, whether 8 GB is free.
+4. The image: a pin in `.env` (`OFFICE_IMAGE`) wins. Otherwise the digest the script knows, first
+   from Docker Hub, then from `mirror.gcr.io`; then it puts the Docker Hub tag
+   (`onlyoffice/documentserver:10.0.0.1`) on it locally, on exactly that digest. Compose gets that
+   tag. If nothing works: a running DS stays on its version, otherwise the platform starts without
+   an editor.
+5. It has the open documents saved in between (`app.cli office-checkpoint`).
+6. It replaces the platform and waits until `/health` answers.
+7. Only then does it update DS, and only if the image or the settings changed. If that fails,
+   Docker's message is above it and the script says why at the end; the platform keeps working
+   (without editor, or with last time's DS). Run the script again later.
+8. Old DS images no container uses any more are removed, except the previous one (to roll back) and
+   the pin.
 
-## DS bijwerken
+## Updating DS
 
-Een nieuwe DS komt met een nieuwe versie van het platform: het script kent de digest. Draai het
-script; meer hoeft niet. Het vorige image blijft staan.
+A new DS comes with a new platform version: the script knows the digest. Run the script; nothing
+more is needed. The previous image stays.
 
-Terwijl DS opnieuw start, wachten de PDF-voorbeelden: een conversie die DS onderbrak, gaat
-verder zodra DS terug is, tot 10 minuten lang, zonder dat er iets mislukt. Is DS langer weg,
-dan staan die documenten op `/beheer` → Office als mislukt (code 2); **Mislukte opnieuw** zet ze
-terug. Stopte het platform midden in een conversie of een upload (een geheugentekort, de stroom
-weg), dan ruimt het bij de volgende start de halve bestanden zelf op
-(`/tank/platform/office/.tmp` en `/tank/platform/blobs/.tmp`).
+While DS restarts, the PDF previews wait: a conversion that DS interrupted continues as soon as DS
+is back, for up to 10 minutes, without anything failing. If DS is away longer, those documents show
+on `/beheer` → Office as failed (code 2); **Retry failed** puts them back. If the platform stopped
+in the middle of a conversion or an upload (out of memory, power loss), it cleans up the half files
+itself at the next start (`/tank/platform/office/.tmp` and `/tank/platform/blobs/.tmp`).
 
-Na elke start bouwt DS zijn fonts en herstart hij daarna docservice en de converter, 2 à 3
-minuten na de start (op een drukke machine tot ±12). Een document dat dan open is, is weg,
-zonder dat DS het opslaat. Daarom zegt het platform zolang "Start op…" op `/beheer`, kan
-bewerken nog niet en wachten de conversies. Het ziet het einde aan de tijden van twee bestanden
-van DS: na de herstart schrijft DS `api.js` opnieuw, later dan `fonts_thumbnail.png` van de
-fontbouw. Zelf kijken:
+After every start DS builds its fonts and then restarts docservice and the converter, 2 to 3
+minutes after the start (on a busy machine up to ±12). A document open at that moment is lost
+without DS saving it. That is why the platform says "Starting…" on `/beheer` during that time,
+editing is not yet possible and conversions wait. It sees the end from the times of two DS files:
+after the restart DS writes `api.js` again, later than `fonts_thumbnail.png` from the font build.
+To look yourself:
 
 ```bash
 dc exec office sh -c 'grep -E "stopped|success" /var/log/supervisor/supervisord.log | tail -6'
 ```
 
-Na `stopped: converter` en daarna `success: converter` is de herstart voorbij. Ziet het platform
-hem na 15 minuten nog niet, dan kan bewerken toch (met een waarschuwing in het log van de app).
+After `stopped: converter` and then `success: converter` the restart is over. If the platform still
+does not see it after 15 minutes, editing is allowed anyway (with a warning in the app's log).
 
-Voor wie het platform ontwikkelt: een nieuwe DS betekent een nieuwe tag en digest, en een
-nieuwe versie, op deze plaatsen, in één commit:
+For platform developers: a new DS means a new tag and digest, and a new version, in these places,
+in one commit:
 
-- `OFFICE_TAG` en `OFFICE_DIGEST` in `infra/single/install.sh`;
-- het standaardimage (de tag) in `infra/single/compose.office.yaml`, en het voorbeeld van de pin
-  in `.env.example`;
-- `OFFICE_TAG` en de digest in `e2e/office_ds.sh` (de job `office` in CI);
-- het `entrypoint` in `infra/single/compose.office.yaml` en `e2e/office_ds.sh`: dat roept na
-  het weghalen van het oude pid-bestand `/app/ds/run-document-server.sh` aan, het entrypoint van
-  10.0.0.1. Kijk of het nieuwe image dat nog heeft: `docker image inspect --format
-  '{{json .Config.Entrypoint}} {{json .Config.Cmd}}' <image>` moet
-  `["/app/ds/run-document-server.sh"] null` geven (`docs/fase-4/o6.md`, afwijking 24);
-- de versie die `command version` van het nieuwe image geeft (bij 10.0.0.1 is dat `10.0.0.169`;
-  `/beheer` → Office toont hem): `PINNED_VERSION` in `api/app/office/monitor.py` en in
-  `web/src/admin/format.ts`, en `PINNED` in `e2e/test_office_o5_real.py`. Vergeet je er een,
-  dan meldt `/beheer` bij elke installatie "andere versie dan vastgepind" (`office_version`), of
-  faalt de job `office`;
-- de nep-DS volgt de echte: `VERSION` en `BUILD_NUMBER` in
-  `api/tests/fake_docserver/protocol.py` (de API-tests vergelijken die met `PINNED_VERSION`) en
-  de versie in `e2e/test_office_o5.py`. Neem bij een nieuwe DS ook de sporen in
-  `api/tests/fake_docserver/recorded/` opnieuw op (`docs/fase-4/spike.md`).
+- `OFFICE_TAG` and `OFFICE_DIGEST` in `infra/single/install.sh`;
+- the default image (the tag) in `infra/single/compose.office.yaml`, and the pin example in
+  `.env.example`;
+- `OFFICE_TAG` and the digest in `e2e/office_ds.sh` (the `office` job in CI);
+- the `entrypoint` in `infra/single/compose.office.yaml` and `e2e/office_ds.sh`: after removing the
+  old pid file it calls `/app/ds/run-document-server.sh`, the entrypoint of 10.0.0.1. Check whether
+  the new image still has it: `docker image inspect --format '{{json .Config.Entrypoint}}
+  {{json .Config.Cmd}}' <image>` must give `["/app/ds/run-document-server.sh"] null`;
+- the version that `command version` of the new image reports (for 10.0.0.1 that is `10.0.0.169`;
+  `/beheer` → Office shows it): `PINNED_VERSION` in `api/app/office/monitor.py` and in
+  `web/src/admin/format.ts`, and `PINNED` in `e2e/test_office_o5_real.py`. Forget one and `/beheer`
+  reports "different version than pinned" (`office_version`) on every installation, or the
+  `office` job fails;
+- the fake DS follows the real one: `VERSION` and `BUILD_NUMBER` in
+  `api/tests/fake_docserver/protocol.py` (the API tests compare those with `PINNED_VERSION`) and
+  the version in `e2e/test_office_o5.py`. With a new DS also re-record the traces in
+  `api/tests/fake_docserver/recorded/`.
 
-Die commit moet door de job `office` (de echte DS, marker `office_real`; die start DS met de
-rechten en grenzen van compose), en vóór een release ook door de installatietest
-(`infra/single/tests/test_install_update.sh`, in de sandbox): alleen die start DS via
-install.sh op het interne netwerk. Kijk bij een nieuwe
-versie ook of `infra/single/office/local-production-linux.json` nog klopt met `default.json` van
-het nieuwe image: dat bestand vervangt hele lijsten (zoals `inputLimits`), dus een soort die
-DS erbij krijgt, valt anders buiten de grenzen. `e2e/test_office_o6_real.py` controleert de
-grenzen.
+That commit must pass the `office` job (the real DS, marker `office_real`; it starts DS with
+compose's permissions and limits), and before a release also the install test
+(`infra/single/tests/test_install_update.sh`, in the sandbox): only that one starts DS via
+install.sh on the internal network. With a new version also check whether
+`infra/single/office/local-production-linux.json` still matches the new image's `default.json`:
+that file replaces whole lists (like `inputLimits`), so a type DS adds would otherwise fall outside
+the limits. `e2e/test_office_o6_real.py` checks the limits.
 
-## DS komt na een herstart niet meer op
+## DS does not come up after a restart
 
-De container draait, maar `dc ps office` wordt niet `healthy` en `/beheer` → Office zegt na 2
-minuten dat DS weg is. Vóór de afronding van 0.6.0 kon dat na elke herstart van dezelfde
-container gebeuren: een gewone herstart van de LXC of van Docker, `dc restart office`, een
-`docker kill`, een geheugentekort of de stroom weg. De oorzaak was een oud pid-bestand van
-supervisord in de container (`docs/fase-4/metingen.md`, bevinding 7). Sinds 0.6.0 haalt de start
-van DS (het `entrypoint` in `compose.office.yaml`) dat bestand eerst weg, dus hoort dit niet meer
-te gebeuren. Zie je het toch (in `dc logs office` staat "Starting supervisor: " zonder
-"supervisord."), dan herstel je het zo:
+The container runs, but `dc ps office` does not become `healthy` and `/beheer` → Office says after 2
+minutes that DS is gone. Before 0.6.0 was finished this could happen after every restart of the same
+container: a normal restart of the LXC or of Docker, `dc restart office`, a `docker kill`, out of
+memory or a power loss. The cause was a stale supervisord pid file in the container. Since 0.6.0
+the DS start (the `entrypoint` in `compose.office.yaml`) removes that file first, so this should no
+longer happen. If you do see it (`dc logs office` shows "Starting supervisor: " without
+"supervisord."), repair it like this:
 
 ```bash
 dc exec office rm -f /var/run/supervisord.pid
 dc restart office
 ```
 
-of `dc up -d --force-recreate office` (alles van DS staat in volumes). Daarna 2 à 3 minuten voor
-de fonts.
+or `dc up -d --force-recreate office` (everything of DS is in volumes). Then 2 to 3 minutes for the
+fonts.
 
-## DS terugrollen
+## Rolling back DS
 
-Zet het image dat je wilt houden als **pin** in `/opt/platform/.env`, op digest. Zoek eerst de
-tag van dat image, en vraag dan zijn namen op digest:
+Set the image you want to keep as a **pin** in `/opt/platform/.env`, by digest. First find that
+image's tag, then ask for its names by digest:
 
 ```bash
 docker images onlyoffice/documentserver
 docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' onlyoffice/documentserver:<tag>
 ```
 
-Neem een van die regels (`…documentserver@sha256:…`) als pin:
+Take one of those lines (`…documentserver@sha256:…`) as the pin:
 
 ```bash
-echo 'OFFICE_IMAGE=<die regel>' >> /opt/platform/.env
+echo 'OFFICE_IMAGE=<that line>' >> /opt/platform/.env
 ```
 
-en draai het script. Neem niet zelf `<tag>@<digest>` of de kolom DIGEST van `docker images`: kwam
-het image van `mirror.gcr.io`, dan vindt Docker zo'n naam op de klassieke opslag (`overlay2`)
-niet, en zou het script hem van Docker Hub willen halen. Het gebruikt de pin zoals hij is, haalt dan geen ander image en gooit de pin
-nooit weg. Het vorige image staat er na een update nog, dus terug kan zonder internet. Terug naar
-de gewone versie: haal de regel `OFFICE_IMAGE=` weer uit `.env` en draai het script.
+and run the script. Do not use `<tag>@<digest>` yourself or the DIGEST column of `docker images`: if
+the image came from `mirror.gcr.io`, Docker does not find such a name on the classic storage
+(`overlay2`), and the script would want to pull it from Docker Hub. It uses the pin as it is, then
+pulls no other image and never removes the pin. The previous image is still there after an update,
+so going back works without internet. Back to the normal version: remove the `OFFICE_IMAGE=` line
+from `.env` again and run the script.
 
-Let op: `/beheer` meldt een DS ouder dan 10.0 of een andere versie dan de vastgepinde (melding
-`office_version`). Een oudere DS kan andere grenzen hebben; houd een pin daarom kort. Onder 10.0
-kan niemand bewerken (de editor zegt dat hij niet goed ingesteld is); voorbeelden en PDF's komen
-er wel.
+Note: `/beheer` reports a DS older than 10.0 or a version other than the pinned one (message
+`office_version`). An older DS may have other limits; so keep a pin short. Below 10.0 nobody can
+edit (the editor says it is not set up correctly); previews and PDFs still work.
 
-## De app terugrollen
+## Rolling back the app
 
-**Liefst niet de code, maar office uit:**
+**Preferably not the code, but office off:**
 
 ```bash
 curl -fsSL …/install.sh | OFFICE=uit bash
 ```
 
-De app blijft dan de nieuwe versie en werkt zoals in fase 3; DS is weg, zijn volumes blijven.
-Weer aan met `OFFICE=aan`.
+The app then stays the new version and works as it did before office; DS is gone, its volumes stay.
+On again with `OFFICE=aan`.
 
-**Moet de code echt terug** naar een versie zonder office (fase 3: versie 0.5.0 is commit
-`3ccee0a`; een tag `v0.5.0` bestaat niet), dan moet
-eerst de database terug naar revisie 0006, want een oudere app start niet op een nieuwer schema.
-Zet office eerst uit met de versie van nu, en pas daarna de app: zo stopt DS terwijl de app nog
-draait, en komt wat er nog open was in de bestanden. (`dc stop platform` stopt alleen de app,
-niet DS. Stopt DS pas daarna, dan vindt zijn laatste opslag geen app meer; dat werk blijft dan
-in het volume van DS, en na het terugzetten van het schema kent het platform het niet meer.)
+**If the code really has to go back** to a version without office (version 0.5.0 is commit
+`3ccee0a`; there is no tag `v0.5.0`), the database must first go back to revision 0006, because an
+older app does not start on a newer schema. Switch office off first with the current version, and
+only then the app: that way DS stops while the app is still running, and whatever was still open
+ends up in the files. (`dc stop platform` stops only the app, not DS. If DS only stops afterwards,
+its last save finds no app any more; that work then stays in the DS volume, and after the schema is
+rolled back the platform no longer knows it.)
 
-1. Kijk eerst of de oude versie er is, vóór je iets stopt:
+1. First check that the old version is there, before you stop anything:
    ```bash
    git -C /opt/platform/src fetch -q origin
    git -C /opt/platform/src cat-file -e '3ccee0a^{commit}' && echo "goed: 3ccee0a is er"
    ```
-   Zegt dit niet "goed", stop dan hier. Met een versie die niet bestaat, faalt stap 5 pas
-   nadat de app gestopt is en het schema terug is, en dan draait het platform niet tot je het
-   script met een goede versie draait. Wil je een andere oude versie, zet dan die commit in
-   beide commando's.
-2. Kijk op `/beheer` → Office: geen open documenten meer (vraag wie nog bewerkt om te sluiten),
-   en **Niet opgeslagen** is leeg (zie hieronder). Die lijst komt van DS: kijk dus terwijl
-   office nog aan staat.
-3. Zet office uit, met de versie van nu:
+   If this does not say "goed", stop here. With a version that does not exist, step 5 only fails
+   after the app has stopped and the schema has been rolled back, and then the platform does not
+   run until you run the script with a good version. For another old version put that commit in
+   both commands.
+2. Check `/beheer` → Office: no open documents any more (ask whoever is still editing to close), and
+   **Unsaved** is empty (see below). That list comes from DS: so look while office is still on.
+3. Switch office off, with the current version:
    ```bash
    curl -fsSL …/install.sh | OFFICE=uit bash
    ```
-   Het script laat eerst alles tussentijds opslaan en stopt dan DS, terwijl de app nog draait.
-4. Stop de app en zet het schema terug (het commando vraagt om "ja"):
+   The script first has everything saved in between and then stops DS, while the app still runs.
+4. Stop the app and roll back the schema (the command asks for "ja"):
    ```bash
    dc stop platform
    dc run --rm --no-deps platform python -m app.cli db-downgrade 0006
    ```
-5. Installeer de oude versie (office blijft uit), met de commit uit stap 1:
+5. Install the old version (office stays off), with the commit from step 1:
    ```bash
    curl -fsSL …/install.sh | PLATFORM_SRC_REF=3ccee0a OFFICE=uit bash
    ```
-   Gebruik hiervoor het script van nu (via curl), niet het oude: alleen het nieuwe kent
-   `PLATFORM_SRC_REF`, en het ziet zelf dat de oude versie geen office heeft.
+   Use the current script for this (via curl), not the old one: only the new one knows
+   `PLATFORM_SRC_REF`, and it sees by itself that the old version has no office.
 
-Daarna zijn de sessies van office en de staat van de PDF's weg (die stonden in de nieuwe
-kolommen en tabellen). De PDF's in `/tank/platform/office/` mogen weg. De volumes van DS blijven
-staan tot je ze zelf weghaalt (hieronder). De bestanden, hun versies, de accounts (ook 2FA) en de
-geheimen van office in `.env` blijven.
+Afterwards the office sessions and the PDF state are gone (they were in the new columns and
+tables). The PDFs in `/tank/platform/office/` may be deleted. The DS volumes stay until you remove
+them yourself (below). The files, their versions, the accounts (2FA too) and the office secrets in
+`.env` stay.
 
-**Weer vooruit:** draai het script zonder `PLATFORM_SRC_REF`, met office weer aan:
+**Forward again:** run the script without `PLATFORM_SRC_REF`, with office on again:
 
 ```bash
 curl -fsSL …/install.sh | OFFICE=aan bash
 ```
 
-De app zet het schema bij zijn start zelf weer op de nieuwe revisie. DS start opnieuw op zijn
-volumes en met dezelfde geheimen; na 2 à 3 minuten (de fonts) kan er weer bewerkt worden.
+The app moves the schema back to the new revision itself at start. DS starts again on its volumes
+and with the same secrets; after 2 to 3 minutes (the fonts) editing works again.
 
-Zo nagelopen in de installatietest (`infra/single/tests/test_install_update.sh`, stappen R en
-V; uitslag in `docs/fase-4/integratie.md`).
+The install test (`infra/single/tests/test_install_update.sh`, steps R and V) walks through exactly
+this.
 
-## Niet-opgeslagen werk
+## Unsaved work
 
-Kan DS een document niet aan het platform teruggeven (de app was even weg, bijvoorbeeld bij een
-update of een herstart van de LXC), dan bewaart DS het als "forgotten file" in het volume
-`platform_office-lib`. Het platform haalt zulke documenten zelf op: bij zijn start, zodra DS
-weer gezond is, en elke 10 minuten. Is het bestand intussen niet veranderd, dan komt het werk in
-het bestand; anders als herstelkopie bij de eigenaar.
+If DS cannot hand a document back to the platform (the app was briefly away, for example during an
+update or an LXC restart), DS keeps it as a "forgotten file" in the volume `platform_office-lib`.
+The platform fetches such documents itself: at its start, as soon as DS is healthy again, and every
+10 minutes. If the file has not changed in the meantime, the work goes into the file; otherwise as a
+recovery copy for the owner.
 
-Wat ook dan niet lukt (quotum vol, document te groot, eigenaar weg), staat op `/beheer` → Office
-onder **Niet opgeslagen**, met de naam en de eigenaar. **Terugzetten** maakt de herstelkopie
-alsnog (als er nu ruimte is); **Verwijderen** gooit het werk weg. Heeft de eigenaar het
-bestand intussen definitief verwijderd (prullenbak geleegd), dan staat er "het bestand bestaat
-niet meer" en is er geen Terugzetten: de eigenaar wilde het weg, en het herstel ruimt het in zijn
-volgende ronde zelf op. Een document dat het platform niet kent (een andere database), staat er
-als "onbekend". Een document dat wel bij het platform
-hoort, blijft daar staan tot het opgeslagen is of tot je het verwijdert, ook na 30 dagen: het
-platform ruimt een oude sessie pas op als DS het werk niet meer heeft.
+What fails even then (quota full, document too large, owner gone) shows on `/beheer` → Office under
+**Unsaved**, with the name and the owner. **Restore** makes the recovery copy after all (if there is
+room now); **Delete** throws the work away. If the owner has permanently deleted the file in the
+meantime (bin emptied), it says "the file no longer exists" and there is no Restore: the owner wanted
+it gone, and the recovery cleans it up itself in its next round. A document the platform does not
+know (another database) shows as "unknown". A document that does belong to the platform stays there
+until it is saved or you delete it, even after 30 days: the platform only cleans up an old session
+once DS no longer has the work.
 
-Haal de volumes van DS pas weg als die lijst leeg is:
+Only remove the DS volumes when that list is empty:
 
 ```bash
 docker volume rm platform_office-lib platform_office-data platform_office-logs platform_office-fonts
 ```
 
-(alleen met office uit; daarna is de volgende start van DS weer een eerste start).
+(only with office off; the next DS start is then a first start again).
 
-## De belasting meten
+## Measuring the load
 
-Op de LXC, terwijl mensen werken:
+On the LXC, while people are working:
 
 ```bash
 docker stats --no-stream platform-office-1 platform-platform-1
@@ -280,51 +272,50 @@ uptime
 free -m
 ```
 
-en op `/beheer` → Office: het aantal verbindingen, mensen en documenten, en de piek sinds de
-start van de app. Elke open editor-tab is één verbinding.
+and on `/beheer` → Office: the number of connections, people and documents, and the peak since the
+app started. Every open editor tab is one connection.
 
-- DS mag hooguit 2 GB geheugen en 2 cores (als de kernel die grenzen kan zetten;
-  `docker info --format '{{.MemoryLimit}} {{.CPUCfsQuota}}'` geeft dan `true true`). Blijft DS
-  vlak onder 2 GB, of staat hij lang op 200 % cpu, dan is het te veel.
-- De grens `max_editors` (standaard 20, op `/beheer` 1 tot 500) geldt per document: zitten er al
-  zoveel mensen in één document, dan kan de volgende het niet openen (`office_too_many`); het
-  PDF-voorbeeld werkt dan gewoon. Zet hem lager als de meting dat zegt.
-- Na elke start van DS is hij 2 à 5 minuten druk met fonts. Meet daarna.
-- Werd DS gestopt door een geheugentekort: `docker inspect --format '{{.State.OOMKilled}}'
-  platform-office-1` geeft dan `true`. Wat sinds het laatste tussentijds opslaan getypt was, is
-  dan weg: hooguit ±5,5 minuten (de app laat elke 5 minuten opslaan, en kijkt daarvoor elke
-  30 s), plus de laatste ±2 s. Een nette stop (`dc stop`, het script) slaat alles op
-  (`docs/fase-4/metingen.md`, Kill van DS).
+- DS may use at most 2 GB of memory and 2 cores (if the kernel can set those limits;
+  `docker info --format '{{.MemoryLimit}} {{.CPUCfsQuota}}'` then gives `true true`). If DS stays
+  just under 2 GB, or sits at 200 % cpu for a long time, it is too much.
+- The `max_editors` limit (default 20, on `/beheer` 1 to 500) applies per document: when that many
+  people are already in one document, the next one cannot open it (`office_too_many`); the PDF
+  preview still works. Set it lower if the measurement says so.
+- After every DS start it is busy with fonts for 2 to 5 minutes. Measure afterwards.
+- If DS was stopped by out of memory: `docker inspect --format '{{.State.OOMKilled}}'
+  platform-office-1` then gives `true`. What was typed since the last intermediate save is lost: at
+  most ±5.5 minutes (the app has it saved every 5 minutes, and checks for that every 30 s), plus the
+  last ±2 s. A clean stop (`dc stop`, the script) saves everything.
 
-## Controle van de LXC
+## Checking the LXC
 
-Eén keer na de eerste installatie met office, en na elke wijziging aan de LXC:
+Once after the first installation with office, and after every change to the LXC:
 
 1. **Docker:**
    ```bash
    docker info --format '{{.Driver}} {{.MemoryLimit}} {{.CPUCfsQuota}}'
    ```
-   De driver is `overlay2` of `overlayfs`. Staan de grenzen op `false`, dan draait DS zonder
-   grens op geheugen en cpu (het script laat `compose.office-limits.yaml` dan weg).
-2. **Het image** staat onder de tag van Docker Hub (zo vindt elke compose het), en die tag wijst
-   naar de digest van het script:
+   The driver is `overlay2` or `overlayfs`. If the limits are `false`, DS runs without a memory and
+   cpu limit (the script then leaves out `compose.office-limits.yaml`).
+2. **The image** is under the Docker Hub tag (that way every compose finds it), and that tag points
+   to the script's digest:
    ```bash
    docker image inspect onlyoffice/documentserver:10.0.0.1 --format '{{.Id}} {{.RepoDigests}}'
    ```
-   Een van de namen in `RepoDigests` eindigt op
+   One of the names in `RepoDigests` ends in
    `@sha256:ca17889f10b11141cc6441836aebdd2835cf3e1b49681b2fd6e155c94b7850b3`.
-3. **Het interne netwerk:** `docker network inspect platform_office --format '{{.Internal}}'`
-   geeft `true`, en `docker port platform-office-1` geeft niets.
-4. **Wat er op de LXC luistert.** DS kan de LXC zelf bereiken via het gateway-adres van zijn
-   netwerk; daarom mag daar niets anders luisteren dan de poorten van het platform en SSH:
+3. **The internal network:** `docker network inspect platform_office --format '{{.Internal}}'`
+   gives `true`, and `docker port platform-office-1` gives nothing.
+4. **What listens on the LXC.** DS can reach the LXC itself through its network's gateway address;
+   so nothing else may listen there except the platform's ports and SSH:
    ```bash
    ss -Hltn | awk '{print $4}' | sort -u
    ```
-   Verwacht: `PORT` en `HTTPS_PORT` uit `.env` (standaard 80 en 443) en, als je SSH gebruikt,
-   22. Een adres op `127.0.0.1` of `[::1]` (bijvoorbeeld een mailserver of DNS-cache van het
-   template) is alleen van de LXC zelf en mag. Iets anders op `0.0.0.0`, `*` of `[::]`: zet het
-   uit, of zorg dat het een eigen login vraagt. SSH alleen met een sleutel.
-5. **DS start:** `dc ps office` toont de container als `healthy` binnen een paar minuten, en
-   `/beheer` → Office zegt dat office werkt.
-6. **Twee mensen tegelijk:** open met twee accounts hetzelfde Word-bestand, typ allebei iets,
-   sluit allebei. In de versies van het bestand staat daarna een nieuwe versie met beide teksten.
+   Expected: `PORT` and `HTTPS_PORT` from `.env` (default 80 and 443) and, if you use SSH, 22. An
+   address on `127.0.0.1` or `[::1]` (for example a mail server or DNS cache of the template) belongs
+   to the LXC itself and is fine. Anything else on `0.0.0.0`, `*` or `[::]`: switch it off, or make
+   sure it asks for its own login. SSH only with a key.
+5. **DS starts:** `dc ps office` shows the container as `healthy` within a few minutes, and
+   `/beheer` → Office says office works.
+6. **Two people at once:** open the same Word file with two accounts, both type something, both
+   close. The file's versions then have a new version with both texts.

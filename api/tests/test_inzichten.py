@@ -533,3 +533,41 @@ async def test_opslag_delen_en_gebruikers(client, admin, settings, mounted):
         f"{API}/query", headers=ev, json={"source": "gebruikers", "measure": "count", "hours": None}
     )
     assert r.status_code == 403
+
+
+async def test_meter_blokkeert_niet_op_een_hangende_schijf(settings, monkeypatch):
+    """Op de FUSE-mount van het cluster kan statfs lang hangen: de meter wacht hoogstens 2 s,
+    start geen tweede meting en laat de event loop vrij (storing 2-12: bestanden en muziek
+    vielen om de paar minuten even weg)."""
+    import asyncio
+    import threading
+    import time
+
+    los = threading.Event()
+    calls = []
+
+    def hangt(path):
+        calls.append(path)
+        los.wait(10)
+        return {"disk_free": 1.0}
+
+    monkeypatch.setattr(meter, "disk_metrics", hangt)
+    m = meter.Meter(settings)
+    tikken = 0
+
+    async def tik():
+        nonlocal tikken
+        while True:
+            await asyncio.sleep(0.05)
+            tikken += 1
+
+    t = asyncio.create_task(tik())
+    start = time.monotonic()
+    assert await m.disk() == {}
+    assert time.monotonic() - start < 3
+    assert tikken >= 20  # de loop draaide door
+    assert await m.disk() == {}
+    assert len(calls) == 1  # geen tweede meting naast de hangende
+    los.set()
+    assert await m.disk() == {"disk_free": 1.0}
+    t.cancel()

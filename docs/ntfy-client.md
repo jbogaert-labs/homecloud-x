@@ -1,40 +1,40 @@
-# Pushmeldingen in de web-app (plugin `ntfy-client`)
+# Push notifications in the web app (plugin `ntfy-client`)
 
-Stand: 7-12-2026 (bijgewerkt 8-12), op vraag van Jonas. Een ntfy-client in het platform, zoals de ntfy-app op de
-telefoon: berichten van een ntfy-server ontvangen, lezen en beheren. Los van plugin `ntfy` (die
-stuurt de meldingen van het platform naar je telefoon). Geen container, geen extra afhankelijkheid.
+State: 7-12-2026 (updated 8-12), on Jonas' request. An ntfy client in the platform, like the ntfy
+app on the phone: receive, read and manage messages from an ntfy server. Separate from plugin
+`ntfy` (which sends the platform's notifications to your phone). No container, no extra
+dependency.
 
-## Gebruik
+## Use
 
-1. /beheer → Plugins: "ntfy-client" aanzetten (standaard aan).
-2. Mail & meldingen → **Pushmeldingen** → Server toevoegen: naam, adres (bv.
-   `http://<ntfy-server>:<poort>`), eventueel gebruiker+wachtwoord of token. Het platform test de
-   server meteen (`/v1/health`).
-3. Topic volgen (bv. `monitoring`, `systemen`, `media`, `clusterforge`). De oude berichten komen
-   meteen binnen, nieuwe binnen 60 s.
-4. Per bericht: gelezen, verwijderen. Per topic: alles gelezen, leegmaken, dempen, ontvolgen,
-   **minimale prioriteit**, zelf een bericht sturen. Meerdere servers kunnen naast elkaar.
-5. Zette je in Account "Meldingen op je telefoon" aan, dan staat de ingebouwde server van het
-   platform ("Media", ingebouwd) er vanzelf, met je eigen onderwerp: alleen lezen.
+1. /beheer → Plugins: turn on "ntfy-client" (on by default).
+2. Mail & notifications → **Push notifications** → Add server: name, address (e.g.
+   `http://<ntfy-server>:<port>`), optionally user+password or token. The platform tests the
+   server at once (`/v1/health`).
+3. Follow a topic (e.g. `monitoring`, `systemen`, `media`, `clusterforge`). The old messages
+   arrive at once, new ones within 60 s.
+4. Per message: read, delete. Per topic: mark all read, clear, mute, unfollow, **minimum
+   priority**, send a message yourself. Several servers can sit side by side.
+5. If you turned on "Notifications on your phone" in Account, the platform's built-in server
+   ("Media", built in) is there by itself, with your own topic: read only.
 
-## Prioriteit
+## Priority
 
-Elk topic heeft een minimale prioriteit (1 = alles, 5 = alleen urgent). Een bericht eronder
-wordt bewaard en getoond (iets lichter), maar telt niet als ongelezen. Zabbix → ntfy zoals in
-Jonas' monitoring: Disaster 5, High 4, Average 3, Warning 2, Information 1.
+Every topic has a minimum priority (1 = everything, 5 = urgent only). A message below it is kept
+and shown (a bit lighter), but does not count as unread. Zabbix → ntfy as in Jonas' monitoring:
+Disaster 5, High 4, Average 3, Warning 2, Information 1.
 
-## Hoe
+## How
 
-- Servers en topics per gebruiker in setting `ntfy_client`; wachtwoord/token versleuteld
-  (`secrets.seal`). Berichten in tabel `ntfy_message` (migratie 0045), uniek per gebruiker +
-  topic + ntfy-id, zodat meerdere nodes tegelijk ophalen geen dubbels geeft. Max 1000 per topic.
-- Achtergrondtaak `app.ntfy_client:loop` doet elke 60 s
-  `GET <server>/<topic>/json?poll=1&since=<laatste id>`; een gedempt topic, of een bericht onder
-  de minimale prioriteit, wordt als gelezen bewaard. Nieuwe berichten → event `ntfy-client`, de
-  pagina herlaadt.
-- De ingebouwde server (`builtin` in de instelling) haalt niets over het netwerk: hij leest de
-  meldingen van het belletje zoals de ntfy-stroom (`app.routers.ntfy:poll_local`). Je kunt hem
-  niet aanpassen of er iets op sturen (409 `ntfy_builtin`).
-- API: `/api/v1/ntfy-client` (servers, subs, messages, read, refresh, send). Gasten: 403.
-- Links in berichten: alleen http(s).
-- Uit = geen routes, geen taak, geen JS; tabel en instellingen blijven bewaard.
+- Servers and topics per user in setting `ntfy_client`; password/token encrypted
+  (`secrets.seal`). Messages in table `ntfy_message` (migration 0045), unique per user + topic +
+  ntfy id, so several nodes fetching at once gives no duplicates. Max 1000 per topic.
+- Background job `app.ntfy_client:loop` does `GET <server>/<topic>/json?poll=1&since=<last id>`
+  every 60 s; a muted topic, or a message below the minimum priority, is stored as read. New
+  messages → event `ntfy-client`, the page reloads.
+- The built-in server (`builtin` in the setting) fetches nothing over the network: it reads the
+  bell's notifications like the ntfy stream (`app.routers.ntfy:poll_local`). You cannot edit it or
+  send anything to it (409 `ntfy_builtin`).
+- API: `/api/v1/ntfy-client` (servers, subs, messages, read, refresh, send). Guests: 403.
+- Links in messages: http(s) only.
+- Off = no routes, no job, no JS; table and settings are kept.

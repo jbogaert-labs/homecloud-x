@@ -23,6 +23,7 @@ import httpx
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import netguard
 from app.models import FoodItem, FoodLog, FoodMeal, FoodMealItem, FoodPlan
 from app.workouts import wger as w
 
@@ -117,12 +118,14 @@ class Ingredients:
 
 
 async def take_over(
-    session: AsyncSession, owner: uuid.UUID, base: str, key: str, tz: ZoneInfo
+    session: AsyncSession, owner: uuid.UUID, base: str, key: str, tz: ZoneInfo, *, allow_lan: bool
 ) -> Summary:
     if not key.strip():
         raise w.WgerError("geen API-sleutel")
     out = Summary()
-    async with httpx.AsyncClient(transport=w.transport()) as client:
+    async with httpx.AsyncClient(
+        transport=w.transport(), event_hooks=netguard.hooks(allow_lan)
+    ) as client:
         api = w.Wger(client, base, key.strip())
         try:
             plans = await api.pages("/api/v2/nutritionplan/")

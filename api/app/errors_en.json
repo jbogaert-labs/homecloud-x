@@ -323,6 +323,7 @@
 "ntfy_auth": "The ntfy server refuses the login",
 "ntfy_builtin": "The platform's built-in notifications can only be read here",
 "ntfy_exists": "You already follow that topic",
+"ntfy_lan": "Only an admin can add an ntfy server in the own network",
 "ntfy_off": "Turn on Notifications on your phone first",
 "ntfy_server": "The ntfy server returned an error",
 "ntfy_too_many": "Too many",

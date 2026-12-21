@@ -40,11 +40,12 @@ async def run(settings: Settings) -> None:
                 )
                 sealed += 1
         await session.commit()
-        options = await plugins.seal_stored_secrets(session)
+        options = await plugins.seal_stored_options(session)
         from app.nas import smb
 
         hashes = await smb.convert_stored(session, to_sealed=True)
     if sealed or options or hashes:
+        # Only counts, never a value
         log.warning(
             "Geheimen versleuteld in de database: %d 2FA-geheim(en), %d plugin-geheim(en), "
             "%d SMB-hash(es)",
@@ -84,7 +85,7 @@ async def unseal_all(settings: Settings) -> int:
                 )
                 count += 1
         await session.commit()
-        count += await plugins.unseal_stored_secrets(session)
+        count += await plugins.unseal_stored_options(session)
         from app.nas import smb
 
         count += await smb.convert_stored(session, to_sealed=False)

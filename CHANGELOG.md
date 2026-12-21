@@ -10,6 +10,14 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- *VaultX snapshots*: the page and its signed download link are now for admins only. Before,
+  every signed-in user could download the encrypted vault snapshot.
+- *NFS shares*: `..` at the top of a mounted share no longer leads into the owner's whole file
+  tree. The file handle now carries the share, and its rules (allowed addresses, read-only) are
+  checked on every request; with *Shares only* on, handles outside a share are refused.
+- *Single sign-on → link account*: the link ticket only works in the browser that confirmed the
+  link. A ticket sent to someone else as a link can no longer tie their provider login to your
+  account.
 - *Crash reporter → Report on GitHub*: the prefilled public bug report no longer contains the
   address of your server, private IP addresses or the node name (they become
   `media.example.com`, `192.168.0.x` and `node`).

@@ -750,6 +750,10 @@ class FtsEngine:
     name = "fts"
 
     async def search(self, db: AsyncSession, user: User, p: SearchParams) -> SearchPage:
+        # The budget of the rounds counts from here, after admit: the checks and the roots below
+        # belong to the request too (Zoek-perf on PostgreSQL, 21-12-2026: p95 201 ms, with the
+        # roots and the overrun of round A on top of 180 ms)
+        start = clock.perf_counter()
         settings = settings_now()
         parsed = parse(p.q)  # QueryTooLong: de router geeft 400 search_query_too_long
         if p.in_ is not None:
@@ -768,7 +772,7 @@ class FtsEngine:
         conn = await db.connection()
         if parsed is None:
             return await self._filters_only(db, conn, scope, settings)
-        return await self._rounds(db, conn, scope, parsed, settings)
+        return await self._rounds(db, conn, scope, parsed, settings, start)
 
     async def _filters_only(
         self, db: AsyncSession, conn: AsyncConnection, scope: Scope, settings: Settings
@@ -794,9 +798,9 @@ class FtsEngine:
         scope: Scope,
         parsed: Parsed,
         settings: Settings,
+        start: float,
     ) -> SearchPage:
         p = scope.p
-        start = clock.perf_counter()
         a_ms = settings.search_deadline_ms
         until = start + total_ms(a_ms) / 1000
 
@@ -855,7 +859,10 @@ class FtsEngine:
             return await self._page(db, scope, [], parsed, partial=True, ranked=False, until=until)
         # Ronde C: alleen de namen
         small = await self._small(conn, scope, parsed)
-        c = await run(conn, names_select(parsed, scope, k, p.offset, small=small), C_MS, "names")
+        # At most C_MS, and never past the end of the whole request: an overrun of round A or B
+        # comes off round C instead of on top of the 180 ms
+        c_ms = max(1.0, min(C_MS, (until - clock.perf_counter()) * 1000))
+        c = await run(conn, names_select(parsed, scope, k, p.offset, small=small), c_ms, "names")
         if c.hit and not stopped():
             perhour.note("deadline_c")  # /beheer (Z7): ook ronde C raakte de grens
         return await self._page(

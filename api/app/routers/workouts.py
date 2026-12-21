@@ -1020,7 +1020,15 @@ async def take_over_wger(
             raise wger.WgerError(f"foto: {exc}") from None
 
     try:
-        s = await wger.take_over(session, user.id, body.url, body.key, _tz(settings), photo)
+        s = await wger.take_over(
+            session,
+            user.id,
+            body.url,
+            body.key,
+            _tz(settings),
+            photo,
+            allow_lan=user.role == "admin",
+        )
     except wger.WgerError as exc:
         await session.rollback()
         raise errors.fail(422, "workouts_wger", f"wger: {exc}") from None

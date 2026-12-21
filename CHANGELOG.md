@@ -21,6 +21,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   `media.example.com`, `192.168.0.x` and `node`).
 - Dependency updates for known vulnerabilities: dnspython 2.9.2 (CVE-2026-128089) and
   opentelemetry-api 1.46.2 (CVE-2026-126360).
+- *Push notifications* (ntfy client) and *import from wger* (Workouts, Nutrition): a user who
+  is not an admin can no longer point the server at an address in the own network (router,
+  hypervisor, another container, cloud metadata). Every request, also each redirect, is
+  checked; an admin can still use a server on the LAN, as for podcasts and calendar
+  subscriptions.
 - *Office*: after signing out on another device, an open document editor of that login could
   reconnect for up to 15 more seconds. A permission check that was still running while the
   sign-out happened stored its stale "allowed" answer in the cache that the sign-out had just

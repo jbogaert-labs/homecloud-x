@@ -1,91 +1,89 @@
 # OPNsense (plugin `opnsense`)
 
-Stand: 7-12-2026. Vraag van Jonas ("andere zaken om over te zetten"): "mogelijkheid om export te
-nemen van config en te importeren opnsense systeem". Gebouwd als plugin: de config van de
-OPNsense-firewall exporteren en bewaren met versies, vergelijken, inlezen en terugzetten.
+As of 7-12-2026. Request from Jonas ("other things to move over"): "ability to export the config
+and import it into the opnsense system". Built as a plugin: export the config of the OPNsense
+firewall and keep it with versions, compare, import and restore.
 
-## Wat het doet
+## What it does
 
-Pagina **/opnsense** (menu **Netwerk → OPNsense**), alleen voor beheerders:
+Page **/opnsense** (menu **Network → OPNsense**), admins only:
 
-- **Verbinding**: adres, de naam van de firewall, de laatste en de volgende back-up, een fout van
-  de laatste poging. Knoppen **Nu back-up nemen**, **Verbinding testen** en **Instellingen**.
-  Nog niet ingesteld: de drie stappen om een API-sleutel te maken.
-- **Versies** (nieuwste eerst): wanneer, hoe (Gepland, Met de hand, Ingelezen), de laatste
-  wijziging in OPNsense (tijd, gebruiker, omschrijving uit `<revision>`), grootte, notitie.
-  Per versie: **Downloaden**, en in het menu **Vergelijken met de vorige**, **Terugzetten…**,
-  **Versleuteld downloaden…**, **Opslaan in Bestanden…** (map OPNsense, met of zonder
-  wachtwoord), **Vastzetten**, **Notitie…** en **Verwijderen…**.
-- **Export inlezen…**: een `config.xml` van je computer of uit Bestanden, ook een versleutelde
-  export (met het wachtwoord). Dezelfde config twee keer = één versie.
+- **Connection**: address, the firewall's name, the last and next backup, an error of the last
+  attempt. Buttons **Back up now**, **Test connection** and **Settings**. Not set up yet: the
+  three steps to create an API key.
+- **Versions** (newest first): when, how (Scheduled, By hand, Imported), the last change in
+  OPNsense (time, user, description from `<revision>`), size, note. Per version: **Download**, and
+  in the menu **Compare with the previous**, **Restore…**, **Download encrypted…**, **Save in
+  Files…** (folder OPNsense, with or without password), **Pin**, **Note…** and **Delete…**.
+- **Import export…**: a `config.xml` from your computer or from Files, also an encrypted export
+  (with the password). The same config twice = one version.
 
-Een ongewijzigde config geeft geen nieuwe versie: OPNsense zet bij elke wijziging een nieuwe
-`<revision><time>`, dus dezelfde sha256 is echt dezelfde config.
+An unchanged config gives no new version: OPNsense sets a new `<revision><time>` on every change,
+so the same sha256 really is the same config.
 
-## Instellen (Beheer → Plugins → OPNsense)
+## Setup (Admin → Plugins → OPNsense)
 
-| Optie | Standaard | Wat |
+| Option | Default | What |
 |---|---|---|
-| `url` | | het adres zoals je de webinterface opent, bv. `https://192.168.1.1` |
-| `api_key`, `api_secret` | | de API-sleutel van een gebruiker in OPNsense |
-| `verify_tls` | uit | het certificaat controleren (uit: ook met het zelfondertekende van OPNsense) |
-| `interval_hours` | 24 | om de zoveel uur een back-up; 0 = alleen met de hand |
-| `keep` | 60 | zoveel versies bewaren; vastgezette tellen niet mee en blijven altijd |
+| `url` | | the address as you open the web interface, e.g. `https://192.168.1.1` |
+| `api_key`, `api_secret` | | the API key of a user in OPNsense |
+| `verify_tls` | off | verify the certificate (off: also with OPNsense's self-signed one) |
+| `interval_hours` | 24 | a backup every so many hours; 0 = by hand only |
+| `keep` | 60 | keep this many versions; pinned ones do not count and always stay |
 
-De API-sleutel in OPNsense: **System → Access → Users → (gebruiker) → API keys → +**. OPNsense
-geeft een bestand met `key` en `secret`. De gebruiker heeft het recht **Diagnostics:
-Configuration History** nodig (`api/core/backup/*`), en **Diagnostics: Reboot System** om na het
-terugzetten via de API te herstarten. Wie de gebruiker het recht "System: Deny config write"
-geeft, kan wel back-ups nemen maar niet terugzetten.
+The API key in OPNsense: **System → Access → Users → (user) → API keys → +**. OPNsense gives a
+file with `key` and `secret`. The user needs the privilege **Diagnostics: Configuration History**
+(`api/core/backup/*`), and **Diagnostics: Reboot System** to reboot via the API after restoring.
+Whoever gives the user the privilege "System: Deny config write" can take backups but not
+restore.
 
-## Hoe
+## How
 
-De API van OPNsense (Basic auth met key en secret):
+The OPNsense API (Basic auth with key and secret):
 
-| Wat | Verzoek |
+| What | Request |
 |---|---|
-| verbinding testen | `GET /api/core/backup/providers` |
-| de config nu | `GET /api/core/backup/download/this` (oudere OPNsense: `GET /api/backup/backup/download` van de plugin os-api-backup) |
-| de eigen geschiedenis van OPNsense | `GET /api/core/backup/backups/this` |
-| terug naar een versie uit die geschiedenis | `POST /api/core/backup/revert_backup/<config-…xml>` |
-| herstarten | `POST /api/core/system/reboot` |
+| test connection | `GET /api/core/backup/providers` |
+| the config now | `GET /api/core/backup/download/this` (older OPNsense: `GET /api/backup/backup/download` of the plugin os-api-backup) |
+| OPNsense's own history | `GET /api/core/backup/backups/this` |
+| back to a version from that history | `POST /api/core/backup/revert_backup/<config-…xml>` |
+| reboot | `POST /api/core/system/reboot` |
 
-**Terugzetten** kan op twee manieren:
+**Restoring** works in two ways:
 
-1. **Via de API**: als OPNsense de versie nog in zijn eigen geschiedenis (`/conf/backup`) heeft.
-   Het platform zoekt ze op de tijd uit `<revision><time>` (OPNsense noemt het bestand
-   `config-<tijd>.xml`). Daarna herstart OPNsense (vinkje, standaard aan), zodat alles de
-   teruggezette instellingen gebruikt.
-2. **Volledig, met gebruikersnaam en wachtwoord**: OPNsense heeft geen API om een hele config te
-   uploaden. Dit doet wat **System → Configuration → Backups → Restore configuration** in de
-   webinterface doet: inloggen (met het CSRF-token uit de pagina), dan het formulier van
-   `diag_backup.php` met het bestand. Werkt voor elke versie, ook op een nieuw geïnstalleerde
-   OPNsense (adres en login vul je bij het terugzetten in, bv. `https://192.168.1.1`, `root`).
-   Het wachtwoord wordt niet bewaard. De eigen geschiedenis van OPNsense blijft staan (het
-   vinkje "Flush local configuration history" gaat niet mee); "Console-instellingen behouden" en
-   "herstarten" zoals in OPNsense zelf. Met TOTP voor die gebruiker: code en wachtwoord zoals je
-   ze in OPNsense typt.
+1. **Via the API**: when OPNsense still has the version in its own history (`/conf/backup`). The
+   platform finds it by the time from `<revision><time>` (OPNsense names the file
+   `config-<time>.xml`). Then OPNsense reboots (checkbox, on by default), so everything uses the
+   restored settings.
+2. **Full, with user name and password**: OPNsense has no API to upload a whole config. This does
+   what **System → Configuration → Backups → Restore configuration** in the web interface does:
+   log in (with the CSRF token from the page), then the form of `diag_backup.php` with the file.
+   Works for every version, also on a freshly installed OPNsense (address and login are filled in
+   when restoring, e.g. `https://192.168.1.1`, `root`). The password is not stored. OPNsense's own
+   history stays (the checkbox "Flush local configuration history" is not sent); "Keep console
+   settings" and "reboot" as in OPNsense itself. With TOTP for that user: code and password as you
+   type them in OPNsense.
 
-**Versleuteling.** In de database (`opnsense_backup.content`, migratie 0055) staat de XML
-gecomprimeerd en versleuteld (AES-GCM, sleutel uit het app-geheim via HKDF): in de config staan
-wachtwoord-hashes, VPN-sleutels en certificaten. Een versleutelde export (download of in
-Bestanden) heeft het formaat van OPNsense zelf (`---- BEGIN config.xml ----`, AES-256-CBC,
-PBKDF2-SHA512 100000): OPNsense zet die terug met het vinkje **Decrypt** en het wachtwoord.
-Inlezen kent ook het oudere formaat van vóór 21.7 (md5, zonder PBKDF2).
+**Encryption.** In the database (`opnsense_backup.content`, migration 0055) the XML is compressed
+and encrypted (AES-GCM, key from the app secret via HKDF): the config contains password hashes,
+VPN keys and certificates. An encrypted export (download or in Files) has OPNsense's own format
+(`---- BEGIN config.xml ----`, AES-256-CBC, PBKDF2-SHA512 100000): OPNsense restores it with the
+checkbox **Decrypt** and the password. Import also knows the older format from before 21.7 (md5,
+without PBKDF2).
 
-**Gepland.** De taak kijkt elke 5 minuten of het tijd is (één node tegelijk in het cluster). Na
-een fout opnieuw na een uur; bij de eerste fout van een reeks krijgen de beheerders een melding
-"Reservekopie mislukt (OPNsense: …)" met een link naar /opnsense.
+**Scheduled.** The task checks every 5 minutes whether it is time (one node at a time in the
+cluster). After an error again after an hour; on the first error of a series the admins get a
+notification "Reservekopie mislukt (OPNsense: …)" with a link to /opnsense.
 
 ## Code
 
-- `api/app/opnsense/config.py`: nakijken (`<opnsense>`, DOCTYPE en entiteiten geweigerd),
-  versleutelen zoals OPNsense, versleuteld bewaren, vergelijken (unified diff).
-- `api/app/opnsense/client.py`: de API van OPNsense en het terugzetten via de webinterface.
-- `api/app/opnsense/backup.py`: bewaren, opruimen, de stand (setting `opnsense_state`), de taak.
-- `api/app/routers/opnsense.py`: `/api/v1/opnsense/*` (alleen beheerders).
-- `web/src/opnsense/`: de pagina.
-- Tests: `api/tests/test_opnsense.py` (tegen een nagemaakte OPNsense, ook de webinterface, en
-  hetzelfde formaat als `openssl enc`), `e2e/test_opnsense.py`.
+- `api/app/opnsense/config.py`: validation (`<opnsense>`, DOCTYPE and entities refused),
+  encrypting like OPNsense, storing encrypted, comparing (unified diff).
+- `api/app/opnsense/client.py`: the OPNsense API and restoring via the web interface.
+- `api/app/opnsense/backup.py`: storing, cleanup, the state (setting `opnsense_state`), the task.
+- `api/app/routers/opnsense.py`: `/api/v1/opnsense/*` (admins only).
+- `web/src/opnsense/`: the page.
+- Tests: `api/tests/test_opnsense.py` (against a fake OPNsense, also the web interface, and the
+  same format as `openssl enc`), `e2e/test_opnsense.py`.
 
-Niet getest tegen een echte OPNsense (de sandbox heeft er geen): Jonas test.
+Not tested against a real OPNsense (the sandbox has none): Jonas tests.

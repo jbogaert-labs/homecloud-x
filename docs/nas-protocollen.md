@@ -1,150 +1,147 @@
-# Het platform als NAS: SFTP, FTP, SMB en NFS
+# The platform as NAS: SFTP, FTP, SMB and NFS
 
-Stand: 1-12-2026, thread "Pluginsysteem bouwen". Wens van Jonas: het platform zelf als NAS kunnen
-gebruiken via SMB, NFS en (S)FTP, met gebruikers en rechten in /beheer, **elk protocol een eigen
+As of 1-12-2026, thread "Build the plugin system". Wish from Jonas: use the platform itself as a
+NAS via SMB, NFS and (S)FTP, with users and permissions in /beheer, **each protocol its own
 plugin** (docs/plugins.md).
 
-## Uitgangspunten
+## Principles
 
-- **Dezelfde bestanden als in de app.** Geen tweede opslag: elk protocol werkt op de boom van de
-  gebruiker, via dezelfde functies als /api/v1/files en WebDAV (`app/routers/files.py`). Quotum,
-  versies (overschrijven houdt de oude als versie), prullenbak (verwijderen gaat erheen), zoeken,
-  previews en live updates werken dus vanzelf.
-- **Inloggen** met het e-mailadres en een **app-wachtwoord** (Account → App-wachtwoorden), zoals
-  WebDAV. Het gewone wachtwoord werkt niet: met 2FA zou dat een achterdeur zijn.
-- **Rechten per gebruiker en per protocol**: uit, lezen, of lezen en schrijven, in
-  **Beheer → NAS**. Standaard heeft niemand toegang: aanzetten opent een poort, toegang geef je
-  bewust.
-- **Plugin uit = nul kost**: geen poort open, geen code geladen (richtlijn 1). De protocollen staan
-  standaard **uit**; de gedeelde plugin **NAS-toegang** (rechten, de pagina in /beheer) is klein.
-- **Alleen in het LAN.** Nginx Proxy Manager stuurt alleen HTTP door; deze poorten zet je niet open
-  naar internet.
+- **The same files as in the app.** No second storage: every protocol works on the user's tree,
+  via the same functions as /api/v1/files and WebDAV (`app/routers/files.py`). Quota, versions
+  (overwriting keeps the old one as a version), trash (deleting goes there), search, previews and
+  live updates thus work by themselves.
+- **Login** with the e-mail address and an **app password** (Account → App passwords), like
+  WebDAV. The normal password does not work: with 2FA that would be a back door.
+- **Permissions per user and per protocol**: off, read, or read and write, in **Admin → NAS**. By
+  default nobody has access: turning it on opens a port, access you give deliberately.
+- **Plugin off = zero cost**: no port open, no code loaded (guideline 1). The protocols are
+  **off** by default; the shared plugin **NAS access** (permissions, the page in /beheer) is small.
+- **LAN only.** Nginx Proxy Manager only forwards HTTP; you do not open these ports to the
+  internet.
 
-## De plugins
+## The plugins
 
-| Plugin | Poort (in de container) | Hoe | Werk | Wat ClusterForge moet doen |
+| Plugin | Port (in the container) | How | Work | What ClusterForge must do |
 |---|---|---|---|---|
-| `nas` NAS-toegang | – | rechten (setting `nas_access`), Beheer → NAS, het gedeelde bestandslaagje `app/nas/vfs.py` | klein | niets |
-| `nas-sftp` SFTP | 2222 | asyncssh (bibliotheek, pure Python) in het API-proces; hostsleutel in DATA_ROOT/nas | ±1 dag | poort 2222 publiceren |
-| `nas-ftp` FTP en FTPS | 2121 + passief 30000-30009 | eigen asyncio-server; FTPS (AUTH TLS) met het certificaat van het platform | ±1 dag | 2121 en 30000-30009 publiceren |
-| `nas-nfs` NFS | 2049 (MOUNT en NFS samen, TCP) | **eigen** NFSv3-server in user space (de nfsd van de kernel kan niet in een unprivileged LXC) | ±3-4 dagen | 2049/tcp publiceren |
-| `nas-smb` SMB (Windows-shares) | 445 | **eigen** SMB2-server (dialect 2.1, ondertekend) in het API-proces; geen Samba, geen FUSE | ±1-2 dagen | 445/tcp publiceren |
+| `nas` NAS access | – | permissions (setting `nas_access`), Admin → NAS, the shared file layer `app/nas/vfs.py` | small | nothing |
+| `nas-sftp` SFTP | 2222 | asyncssh (library, pure Python) in the API process; host key in DATA_ROOT/nas | ±1 day | publish port 2222 |
+| `nas-ftp` FTP and FTPS | 2121 + passive 30000-30009 | own asyncio server; FTPS (AUTH TLS) with the platform's certificate | ±1 day | publish 2121 and 30000-30009 |
+| `nas-nfs` NFS | 2049 (MOUNT and NFS together, TCP) | **own** NFSv3 server in user space (the kernel's nfsd cannot run in an unprivileged LXC) | ±3-4 days | publish 2049/tcp |
+| `nas-smb` SMB (Windows shares) | 445 | **own** SMB2 server (dialect 2.1, signed) in the API process; no Samba, no FUSE | ±1-2 days | publish 445/tcp |
 
-### SFTP (eerst)
+### SFTP (first)
 
-Het nuttigste en veiligste: één poort, versleuteld, werkt met WinSCP, FileZilla, Cyberduck,
-`sftp`/`sshfs` op Linux en macOS, en de bestandsbeheerders van Android. Alleen SFTP: geen shell,
-geen port forwarding, geen scp.
+The most useful and safest: one port, encrypted, works with WinSCP, FileZilla, Cyberduck,
+`sftp`/`sshfs` on Linux and macOS, and Android file managers. SFTP only: no shell, no port
+forwarding, no scp.
 
-### FTP en FTPS
+### FTP and FTPS
 
-Voor oude apparaten (scanners, camera's, mediaspelers). FTPS met expliciete TLS; gewoon FTP alleen
-als je het aanzet (wachtwoorden onversleuteld). Passieve modus met een vaste, kleine poortreeks.
+For old devices (scanners, cameras, media players). FTPS with explicit TLS; plain FTP only when
+you turn it on (passwords unencrypted). Passive mode with a fixed, small port range.
 
 ### NFS
 
-De NFS-server van de kernel heeft rechten nodig die een unprivileged LXC niet heeft. Daarom een
-eigen NFSv3-server (`app/nas/nfs.py`: RPC/XDR, MOUNT en NFS op **dezelfde** TCP-poort) die op
-dezelfde bestandslaag werkt. NFS kent geen wachtwoorden: toegang gaat per **IP-adres of subnet →
-platformgebruiker** (instelling **Clients** van de plugin, één regel per client:
-`192.168.1.0/24 jonas@…`), met het recht uit Beheer → NAS-toegang (lezen, of lezen en schrijven).
-Koppelen zonder portmapper en zonder lockd:
+The kernel's NFS server needs privileges an unprivileged LXC does not have. Therefore an own NFSv3
+server (`app/nas/nfs.py`: RPC/XDR, MOUNT and NFS on the **same** TCP port) working on the same
+file layer. NFS has no passwords: access goes per **IP address or subnet → platform user** (the
+plugin setting **Clients**, one line per client: `192.168.1.0/24 jonas@…`), with the permission
+from Admin → NAS access (read, or read and write). Mounting without portmapper and without lockd:
 
     mount -t nfs -o vers=3,proto=tcp,port=2049,mountport=2049,mountproto=tcp,nolock \
         <server>:/ /mnt/platform
 
-`<server>:/` is de enige gebruiker van die client; anders `<server>:/<e-mailadres>`. Schrijven komt
-eerst in een tijdelijk bestand en staat in Bestanden na COMMIT (of `sync`), of na 3 s zonder
-schrijven; overschrijven houdt de oude inhoud als versie, verwijderen gaat naar de prullenbak.
-**Proxmox en gewone `mount` (bug 6 van 6/12).** Proxmox controleert een NFS-opslag met
-`showmount -e` en koppelt zonder opties: de client probeert eerst NFSv4 (de server antwoordt
-PROG_MISMATCH 3..3) en zoekt dan via de **portmapper** (poort 111, TCP en UDP) MOUNT en NFS v3.
-De server heeft daarom een eigen portmapper (PMAP v2 GETPORT/DUMP, RPCBIND v3/v4 GETADDR/DUMP)
-en **NLM** (lockd, programma 100021) dat elk slot toestaat, zodat koppelen zonder `nolock` werkt.
-Instellingen van de plugin: **Poort van de portmapper** (111, 0 = uit) en **Extern adres** (het IP
-dat clients gebruiken, bv. de VIP; achter Docker ziet de app alleen zijn eigen adres). Een client
-met één gebruiker kan `/platform` koppelen. In Proxmox: Datacenter → Opslag → Toevoegen → NFS,
-server = de VIP, export `/platform` (of `/<e-mailadres>`), NFS-versie 3. Auth is AUTH_SYS (root
-van Proxmox); toegang gaat per IP in **Clients**.
+`<server>:/` is that client's only user; otherwise `<server>:/<e-mail address>`. Writes go to a
+temporary file first and appear in Files after COMMIT (or `sync`), or after 3 s without writing;
+overwriting keeps the old content as a version, deleting goes to the trash.
+**Proxmox and plain `mount` (bug 6 of 6/12).** Proxmox checks an NFS storage with `showmount -e`
+and mounts without options: the client first tries NFSv4 (the server answers PROG_MISMATCH 3..3)
+and then looks up MOUNT and NFS v3 via the **portmapper** (port 111, TCP and UDP). The server
+therefore has its own portmapper (PMAP v2 GETPORT/DUMP, RPCBIND v3/v4 GETADDR/DUMP) and **NLM**
+(lockd, program 100021) that allows every lock, so mounting without `nolock` works. Plugin
+settings: **Portmapper port** (111, 0 = off) and **External address** (the IP clients use, e.g. the
+VIP; behind Docker the app only sees its own address). A client with one user can mount
+`/platform`. In Proxmox: Datacenter → Storage → Add → NFS, server = the VIP, export `/platform` (or
+`/<e-mail address>`), NFS version 3. Auth is AUTH_SYS (Proxmox's root); access goes per IP in
+**Clients**.
 
-Symlinks en hard links bestaan niet. Windows: de NFS-client van Windows werkt ook, maar SMB is daar
-handiger.
+Symlinks and hard links do not exist. Windows: Windows' NFS client works too, but SMB is handier
+there.
 
 ### SMB
 
-Eerst gedacht: Samba in een eigen container op een FUSE-weergave (met `/dev/fuse` in de LXC).
-Gebouwd is een **eigen SMB2-server** (`app/nas/smb.py`, dialect 2.1), net als bij NFS: niets extra
-in de LXC, alleen poort 445. Windows 10/11, macOS en Linux spreken 2.1. Elk bericht is
-**ondertekend** (HMAC-SHA256; Windows 11 eist dat); versleuteld (SMB 3) is het niet, dus alleen
-in het LAN.
+First idea: Samba in an own container on a FUSE view (with `/dev/fuse` in the LXC). Built is an
+**own SMB2 server** (`app/nas/smb.py`, dialect 2.1), like NFS: nothing extra in the LXC, only port
+445. Windows 10/11, macOS and Linux speak 2.1. Every message is **signed** (HMAC-SHA256; Windows 11
+requires it); it is not encrypted (SMB 3), so LAN only.
 
-- **Inloggen (bug 5 van 6/12)**: als gebruikersnaam het e-mailadres, de naam (display name, bv.
-  `Jonas`) of het deel vóór de @ (alleen als dat bij precies één account past). Als wachtwoord het
-  **gewone wachtwoord**: bij elke geslaagde aanmelding op de website (en bij een wachtwoordwijziging)
-  bewaart de haak `password_verified` de NT-hash, gebonden aan de huidige wachtwoordhash; een nieuw
-  wachtwoord of een reset maakt de oude ongeldig. Een app-wachtwoord werkt ook (hieronder).
-- **Inloggen**: NTLMv2 (`app/nas/ntlm.py`) met het e-mailadres en een **app-wachtwoord**. SMB
-  stuurt het wachtwoord zelf niet mee; daarom bewaart de server bij het maken van een
-  app-wachtwoord ook de NT-hash (haak `app_password_created`, setting `nas_smb`), maar alleen als
-  de plugin aan staat. Een app-wachtwoord van vóór het aanzetten werkt dus niet voor SMB: maak een
-  nieuw. Geen apart SMB-wachtwoord nodig.
-- **Share**: `\\<server>\platform` (Windows: Verkenner → Netwerkverbinding maken), macOS
+- **Login (bug 5 of 6/12)**: as user name the e-mail address, the name (display name, e.g.
+  `Jonas`) or the part before the @ (only when that matches exactly one account). As password the
+  **normal password**: on every successful login on the website (and on a password change) the
+  hook `password_verified` stores the NT hash, bound to the current password hash; a new password
+  or a reset invalidates the old one. An app password works too (below).
+- **Login**: NTLMv2 (`app/nas/ntlm.py`) with the e-mail address and an **app password**. SMB does
+  not send the password itself; therefore the server also stores the NT hash when an app password
+  is created (hook `app_password_created`, setting `nas_smb`), but only when the plugin is on. An
+  app password from before turning it on thus does not work for SMB: create a new one. No separate
+  SMB password needed.
+- **Share**: `\\<server>\platform` (Windows: Explorer → Map network drive), macOS
   `smb://<server>/platform`, Linux
   `mount -t cifs //<server>/platform /mnt/platform -o username=<e-mail>,vers=2.1`.
-- Hoofdletters maken niet uit (zoals in Windows). Geen named streams, geen oplocks;
-  CHANGE_NOTIFY meldt niets (Verkenner ververst bij F5). De lijst van shares (`\\<server>`
-  zonder share) werkt niet: gebruik het volledige pad.
-- Schrijven gaat naar een tijdelijk bestand en staat in Bestanden bij het sluiten; overschrijven
-  houdt de oude inhoud als versie, verwijderen gaat naar de prullenbak.
-- **Printers** (plugin `printserver`, 13-12): een printer met SMB aan is ook een print-share
-  `\\<server>\<naam>` (haak `smb_printer`); wat erin geschreven wordt, gaat bij het sluiten als
-  opdracht naar CUPS. Wie mag printen, zegt de printer, niet NAS-toegang. Zie `docs/printserver.md`.
-- In Docker luistert de server als gewone gebruiker op 445: dat mag in een container met een
-  eigen netwerk (Docker zet `ip_unprivileged_port_start=0`). Met `network_mode: host` niet; kies
-  dan een andere poort in de plugin en zet 445 erop door.
+- Case does not matter (like in Windows). No named streams, no oplocks; CHANGE_NOTIFY reports
+  nothing (Explorer refreshes on F5). The share list (`\\<server>` without share) does not work:
+  use the full path.
+- Writes go to a temporary file and appear in Files on close; overwriting keeps the old content
+  as a version, deleting goes to the trash.
+- **Printers** (plugin `printserver`, 13-12): a printer with SMB on is also a print share
+  `\\<server>\<name>` (hook `smb_printer`); what is written into it goes to CUPS as a job on close.
+  The printer says who may print, not NAS access. See `docs/printserver.md`.
+- In Docker the server listens as an ordinary user on 445: that is allowed in a container with its
+  own network (Docker sets `ip_unprivileged_port_start=0`). With `network_mode: host` it is not;
+  then choose another port in the plugin and forward 445 to it.
 
 ## Shares (plugin nas-shares)
 
-Plugin **Delen via NAS** (`nas-shares`, vereist `nas`) maakt van één eigen map een losse share met
-een eigen naam, zodat je niet de hele boom hoeft te koppelen.
+Plugin **Share via NAS** (`nas-shares`, requires `nas`) turns one own folder into a separate share
+with its own name, so you do not have to mount the whole tree.
 
-- Aanmaken: rechtsklik op een eigen map in Bestanden → *Delen via NAS…*, of de knop *Delen via
-  NAS* bij een eigen bibliotheek in Media of Games. De naam wordt voorgesteld uit de mapnaam
-  (`Mijn films` → `Mijn-films`), uniek gemaakt en mag gewijzigd worden.
-- Opslag: setting `nas_shares` (geen migratie). API `/api/v1/nas/shares` (lijst, `/for/{map}`,
-  aanmaken, verwijderen); de beheerder ziet alle shares.
-- SMB: `\\<host>\<naam>` geeft een tree met die map als wortel; `..` kan er niet uit.
-- NFS: `mount <host>:/<naam>`; `showmount -e` toont de shares. Rechten blijven die van de
-  gebruiker (NFS-login + toegang tot de map).
-- SFTP/FTP kennen geen shares: de dialoog toont het pad van de map in de gewone boom.
-- Optie *Alleen shares*: SMB en NFS bieden dan alleen nog de shares aan, niet meer de hele boom.
-- Host in de paden: de optie *Extern adres* van NFS, anders de hostnaam van de webpagina.
-- Meer opties (13-12, `PATCH /api/v1/nas/shares/{id}`): **vervaldatum** (daarna geven SMB en
-  NFS de share niet meer; een bestaande NFS-koppeling blijft tot ze opnieuw koppelt), **alleen
-  lezen** (ook voor wie schrijfrecht heeft; via NFS kan een handle het niet per share afdwingen,
-  dus alleen te koppelen door wie alleen leesrecht heeft) en **IP-adressen of netwerken** die
-  mogen koppelen (CIDR, één per regel).
-- Een maximum aantal downloads via de NAS gaat met een overdracht (*Ook via SFTP, SMB, FTP en
-  NFS*, docs/overdracht.md): een eigen login `o-xxxxxx` die alleen die map ziet en elke download
-  telt.
-- WebDAV-sync van een map zit al in de plugin *Nextcloud-apps en WebDAV*.
+- Create: right-click an own folder in Files → *Share via NAS…*, or the button *Share via NAS* on
+  an own library in Media or Games. The name is suggested from the folder name (`Mijn films` →
+  `Mijn-films`), made unique and may be changed.
+- Storage: setting `nas_shares` (no migration). API `/api/v1/nas/shares` (list, `/for/{map}`,
+  create, delete); the admin sees all shares.
+- SMB: `\\<host>\<name>` gives a tree with that folder as root; `..` cannot get out.
+- NFS: `mount <host>:/<name>`; `showmount -e` shows the shares. Permissions stay the user's (NFS
+  login + access to the folder).
+- SFTP/FTP know no shares: the dialog shows the folder's path in the ordinary tree.
+- Option *Shares only*: SMB and NFS then only offer the shares, no longer the whole tree.
+- Host in the paths: NFS's option *External address*, otherwise the web page's host name.
+- More options (13-12, `PATCH /api/v1/nas/shares/{id}`): **expiry date** (after that SMB and NFS no
+  longer give the share; an existing NFS mount stays until it mounts again), **read only** (also
+  for whoever has write permission; via NFS a handle cannot enforce it per share, so only mountable
+  by whoever has read permission only) and **IP addresses or networks** that may mount (CIDR, one
+  per line).
+- A maximum number of downloads via the NAS goes with a transfer (*Also via SFTP, SMB, FTP and
+  NFS*, docs/overdracht.md): an own login `o-xxxxxx` that only sees that folder and counts every
+  download.
+- WebDAV sync of a folder is already in the plugin *Nextcloud apps and WebDAV*.
 
-## ClusterForge en de firewall
+## ClusterForge and the firewall
 
-- De platform-stack moet de poorten van de plugins die je gebruikt publiceren; de VIP van
-  keepalived dekt ze vanzelf (de app luistert op alle adressen). Een poort publiceren zonder dat de
-  plugin aan staat, kost niets: er luistert dan niets.
-- De firewall (thread "Firewall stapsgewijs dichtzetten"): deze poorten alleen vanuit het LAN.
-- Single install: `infra/single/compose.yaml` publiceert 2222 (SFTP; `SFTP_PORT` in `.env` kiest de
-  poort op de host), 2121 (FTP; `FTP_PORT`), 30000-30009 (passief FTP), 2049 (NFS; `NFS_PORT`) en 445 (SMB; `SMB_PORT`).
-  Bij NFS moet de poort op de host gelijk zijn aan die in de mount-opties; SMB moet op de host 445
-  zijn (Windows kent geen andere poort).
-- FTP achter Docker-NAT: vul bij de plugin het **Extern adres** in (het IP van de server of de VIP),
-  anders geeft PASV een intern adres. EPSV (de meeste moderne clients) heeft dat niet nodig.
+- The platform stack must publish the ports of the plugins you use; the keepalived VIP covers them
+  by itself (the app listens on all addresses). Publishing a port without the plugin being on
+  costs nothing: nothing listens then.
+- The firewall: these ports only from the LAN.
+- Single install: `infra/single/compose.yaml` publishes 2222 (SFTP; `SFTP_PORT` in `.env` chooses
+  the host port), 2121 (FTP; `FTP_PORT`), 30000-30009 (passive FTP), 2049 (NFS; `NFS_PORT`) and
+  445 (SMB; `SMB_PORT`). For NFS the host port must equal the one in the mount options; SMB must be
+  445 on the host (Windows knows no other port).
+- FTP behind Docker NAT: fill in the **External address** at the plugin (the server's IP or the
+  VIP), otherwise PASV gives an internal address. EPSV (most modern clients) does not need it.
 
-## Volgorde
+## Order
 
-1. `nas` + `nas-sftp` (één PR).
+1. `nas` + `nas-sftp` (one PR).
 2. `nas-ftp`.
 3. `nas-nfs`.
 4. `nas-smb`.

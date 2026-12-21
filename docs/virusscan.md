@@ -1,31 +1,31 @@
-# Virusscan (plugin `virusscan`)
+# Virus scan (plugin `virusscan`)
 
-Kijkt nieuwe bestanden op de achtergrond na met ClamAV. Standaard **uit**.
+Checks new files in the background with ClamAV. **Off** by default.
 
-## Hoe het werkt
+## How it works
 
-- Een lus (`app/virusscan.py`, alleen als de plugin aan staat, één node tegelijk via
-  `app.singleton`) neemt elke 30 s de volgende blobs op volgorde van `created_at` en stuurt de
-  inhoud via het INSTREAM-protocol naar clamd. Niets zit in het uploadpad.
-- Dezelfde inhoud (blob) wordt maar één keer gescand. De cursor en tellingen staan in de setting
-  `virusscan`; geen migratie.
-- Gevonden: elk bestand met die inhoud gaat naar de prullenbak van de eigenaar (optie
-  "Besmet naar de prullenbak", standaard aan) en de eigenaar en alle beheerders krijgen een
-  melding (soort `virus`). Terugzetten kan vanuit de prullenbak.
-- clamd onbereikbaar: de cursor blijft staan, niets wordt overgeslagen. Weigert clamd één
-  bestand (bv. te groot voor zijn StreamMaxLength), dan wordt dat geteld en overgeslagen.
-- Groter dan "Grootste bestand (MB)" (standaard 100): niet gescand, geteld als `too_big`.
-- Eerste keer aan: alleen nieuwe bestanden, tenzij "Ook bestaande bestanden" aan staat.
-- Stand voor beheerders: `GET /api/v1/admin/virusscan`.
+- A loop (`app/virusscan.py`, only when the plugin is on, one node at a time through
+  `app.singleton`) takes the next blobs in order of `created_at` every 30 s and sends the content
+  to clamd with the INSTREAM protocol. Nothing is in the upload path.
+- The same content (blob) is scanned only once. The cursor and counts are in the setting
+  `virusscan`; no migration.
+- Found: every file with that content goes to the owner's trash (option "Infected to the trash",
+  on by default) and the owner and all admins get a notification (kind `virus`). Restoring is
+  possible from the trash.
+- clamd unreachable: the cursor stays where it is, nothing is skipped. If clamd refuses one file
+  (e.g. too large for its StreamMaxLength), that is counted and skipped.
+- Larger than "Largest file (MB)" (default 100): not scanned, counted as `too_big`.
+- First time on: only new files, unless "Existing files too" is on.
+- Status for admins: `GET /api/v1/admin/virusscan`.
 
 ## ClamAV
 
-- Single node: `VIRUSSCAN=aan` in `/opt/platform/.env`, dan het update-commando. install.sh
-  neemt `infra/single/compose.virusscan.yaml` mee (image `clamav/clamav-debian:1.4`, amd64 en arm64, 1,5 GB
-  geheugengrens, definities in volume `clamav-db`, poort 3310 alleen intern). Daarna de plugin
-  aanzetten in Beheer → Plugins.
-- Cluster (ClusterForge): clamav-daemon 1.4 per node via apt, met `MemoryMax=1536M` in de
-  systemd-unit, luisterend op een TCP-poort die de app bereikt; zet dan de optie "ClamAV-adres"
-  op dat adres (bv. `127.0.0.1` of het node-IP). Dat regelt de thread "Clustertemplate stabiel
-  maken".
-- clamd gebruikt ±1 GB geheugen voor de definities.
+- Single node: `VIRUSSCAN=aan` in `/opt/platform/.env`, then the update command. install.sh
+  includes `infra/single/compose.virusscan.yaml` (image `clamav/clamav-debian:1.4`, amd64 and
+  arm64, 1.5 GB memory limit, definitions in volume `clamav-db`, port 3310 internal only). Then
+  turn the plugin on in Admin → Plugins.
+- Cluster (ClusterForge): clamav-daemon 1.4 per node via apt, with `MemoryMax=1536M` in the
+  systemd unit, listening on a TCP port the app can reach; then set the option "ClamAV address"
+  to that address (e.g. `127.0.0.1` or the node IP). The thread "Clustertemplate stabiel maken"
+  takes care of that.
+- clamd uses ±1 GB of memory for the definitions.

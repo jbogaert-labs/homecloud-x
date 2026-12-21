@@ -1,52 +1,52 @@
-# VaultX-snapshots ontvangen (plugin `vaultx`)
+# Receiving VaultX snapshots (plugin `vaultx`)
 
-Vraag van Jonas (6-12): "Ontvangstkant voor de versleutelde read-only sync van Vault-X (notities +
-kluis), afstemmen met het Vault-X-project." Het protocol komt uit VaultX zelf
-(`vaultx/docs/media-sync.md`, client `backend/app/services/media_sync.py`); media volgt het.
+Request from Jonas (6-12): "Receiving side for the encrypted read-only sync of Vault-X (notes +
+vault), aligned with the Vault-X project." The protocol comes from VaultX itself
+(`vaultx/docs/media-sync.md`, client `backend/app/services/media_sync.py`); media follows it.
 
-Plugin `vaultx` (integratie, standaard **uit**: zonder token kan niemand sturen). Geen migratie,
-geen taak; bestanden in `data_dir/vaultx` (`<id>.vxsnap`, `<id>.json`, `viewer.html`). Kan het
-platform die map niet maken (in het cluster is `/data` van root), dan gebruikt het
-`data_dir/plugins/_data/vaultx` en zegt het dat één keer in het log; `platform-bijwerken.sh`
-maakt de map vooraf aan met de juiste eigenaar.
+Plugin `vaultx` (integration, **off** by default: without a token nobody can send). No migration,
+no task; files in `data_dir/vaultx` (`<id>.vxsnap`, `<id>.json`, `viewer.html`). If the platform
+cannot create that folder (in the cluster `/data` belongs to root), it uses
+`data_dir/plugins/_data/vaultx` and says so once in the log; `platform-bijwerken.sh` creates the
+folder beforehand with the right owner.
 
-## Instellen
+## Setup
 
-1. Beheer → Plugins → VaultX-snapshots: aan, *Token voor VaultX* = een lang willekeurig token
-   (`openssl rand -hex 32`), eventueel *Grootste snapshot (MB)* (standaard 1024).
-2. VaultX → Integraties → Sync met media: URL `https://media.example.com`, hetzelfde token en
-   een wachtzin. *Nu naar media sturen*.
-3. Media → Meer → VaultX: de snapshots (tijdstip, instantie, versie, aantallen, grootte),
-   **Viewer openen** en **Nieuwste downloaden**.
+1. Admin → Plugins → VaultX snapshots: on, *Token for VaultX* = a long random token
+   (`openssl rand -hex 32`), optionally *Largest snapshot (MB)* (default 1024).
+2. VaultX → Integrations → Sync with media: URL `https://media.example.com`, the same token and a
+   passphrase. *Send to media now*.
+3. Media → More → VaultX: the snapshots (time, instance, version, counts, size), **Open viewer**
+   and **Download newest**.
 
 ## Protocol (`/api/vaultx-sync/v1`, `Authorization: Bearer <token>`)
 
-| Methode | Pad | Antwoord |
+| Method | Path | Answer |
 |---------|-----|----------|
-| `PUT` | `/snapshots/{id}` (`JJJJMMDDTHHMMSSZ`, octet-stream) | `201 {id, size, sha256}`; 422 zonder `VXSNAP1`-kop of als `X-VaultX-Sha256` niet klopt; 413 boven de grens |
-| `GET` | `/snapshots` | `{snapshots: [{id, size, sha256, created_at, instance, head}]}`, nieuwste eerst |
-| `GET` | `/snapshots/{id}` of `/latest` | de blob |
-| `DELETE` | `/snapshots/{id}` | 204; 404 als hij weg is; 409 voor de nieuwste |
+| `PUT` | `/snapshots/{id}` (`YYYYMMDDTHHMMSSZ`, octet-stream) | `201 {id, size, sha256}`; 422 without `VXSNAP1` header or when `X-VaultX-Sha256` does not match; 413 above the limit |
+| `GET` | `/snapshots` | `{snapshots: [{id, size, sha256, created_at, instance, head}]}`, newest first |
+| `GET` | `/snapshots/{id}` or `/latest` | the blob |
+| `DELETE` | `/snapshots/{id}` | 204; 404 if it is gone; 409 for the newest |
 | `PUT` | `/viewer` (text/html, ≤ 20 MB) | 200 |
 
-Elke poging staat in het log van het platform (`platform.vaultx`): `VaultX-snapshot ontvangen:
-snapshot <id> (<n> bytes) (van <ip>)` of `VaultX-snapshot geweigerd: ongeldig token (… van <ip>)`,
-ook `geen token`, de reden van een 413/422 en `opslaan mislukt: <fout>` bij een 500. Het token
-zelf komt nooit in het log. Dezelfde mislukking binnen een minuut staat er maar één keer in.
-De pagina VaultX toont de laatste poging (tijdstip, gelukt of de fout; setting `vaultx_last`).
+Every attempt is in the platform log (`platform.vaultx`): `VaultX-snapshot ontvangen: snapshot
+<id> (<n> bytes) (van <ip>)` or `VaultX-snapshot geweigerd: ongeldig token (… van <ip>)`, also
+`geen token`, the reason of a 413/422 and `opslaan mislukt: <fout>` on a 500. The token itself
+never goes into the log. The same failure within a minute is logged only once. The VaultX page
+shows the last attempt (time, success or the error; setting `vaultx_last`).
 
-Media leest alleen de onversleutelde kop (`format`, `created_at`, `instance`, `version`,
-`schema`, `counts`); de rest is AES-256-GCM met een sleutel uit de wachtzin van VaultX.
+Media only reads the unencrypted header (`format`, `created_at`, `instance`, `version`, `schema`,
+`counts`); the rest is AES-256-GCM with a key from the VaultX passphrase.
 
-## De viewer
+## The viewer
 
-- `GET /api/v1/vaultx` (ingelogd, niet de gast) geeft getekende adressen (10 minuten) voor de
-  viewer en de nieuwste snapshot.
-- De viewer is HTML van VaultX. Media serveert hem met `Content-Security-Policy: sandbox
-  allow-scripts allow-downloads …`: hij draait in een eigen (opaque) oorsprong en kan niet bij
-  de sessie van het platform. In zijn meta-tag `vaultx-snapshot-url` zet media een getekend
-  adres van de nieuwste snapshot (met `Access-Control-Allow-Origin: *`).
-- Ontsleutelen gebeurt in de browser (wachtzin, account, master password); media ziet niets.
+- `GET /api/v1/vaultx` (logged in, not the guest) gives signed addresses (10 minutes) for the
+  viewer and the newest snapshot.
+- The viewer is HTML from VaultX. Media serves it with `Content-Security-Policy: sandbox
+  allow-scripts allow-downloads …`: it runs in its own (opaque) origin and cannot reach the
+  platform session. In its meta tag `vaultx-snapshot-url` media puts a signed address of the
+  newest snapshot (with `Access-Control-Allow-Origin: *`).
+- Decryption happens in the browser (passphrase, account, master password); media sees nothing.
 
-Niet gebouwd: `/vaultx/` als vast adres zonder login (VaultX' doc noemt het); de pagina `/vaultx`
-in de app opent de viewer na het inloggen.
+Not built: `/vaultx/` as a fixed address without login (VaultX' doc mentions it); the page
+`/vaultx` in the app opens the viewer after logging in.

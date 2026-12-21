@@ -8,7 +8,7 @@
   gemeten met de nepklok (de nep telt met dezelfde klok en weigert boven 1 per seconde).
 - CAA: de voorkant via de omleiding naar de tweede host; zonder voorkant NotFound.
 - Een fuzztest met een vaste seed op alles wat JSON of bytes van buiten leest (regel 10).
-- De vorm: met `docs/fase-5/provider-shapes.json` (Jonas neemt hem op met
+- De vorm: met `docs/metingen/provider-shapes.json` (Jonas neemt hem op met
   `app.cli media-provider-check --opnemen`) moet de nep dezelfde sleutels en soorten geven;
   zonder dat bestand wordt die test overgeslagen.
 - `providers.check` (de cli) tegen de nep, ook `--opnemen` naar een tijdelijk bestand.

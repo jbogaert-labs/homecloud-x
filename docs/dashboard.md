@@ -1,31 +1,31 @@
-# Dashboard met widgets (plugin `dashboard`)
+# Dashboard with widgets (plugin `dashboard`)
 
-Vraag van Jonas (6-12): een dashboard met widgets. Tab **Dashboard** vooraan in het menu
-(`/dashboard`), per gebruiker een eigen indeling.
+Request from Jonas (6-12): a dashboard with widgets. Tab **Dashboard** at the front of the menu
+(`/dashboard`), with its own layout per user.
 
 ## Widgets
 
-| Soort | Wat | Voorwaarde |
-|-------|-----|------------|
-| `clock` | klok en datum | |
-| `continue` | verder kijken en volgende aflevering | media |
-| `newmedia` | nieuw in media | media |
-| `recent` | recente bestanden | geen gast |
-| `agenda` | vandaag in de agenda | plugin agenda, geen gast |
-| `tasks` | taken van vandaag | plugin agenda, geen gast |
-| `notices` | meldingen (elke minuut ververst) | |
-| `storage` | mijn opslag en limiet | geen gast |
-| `links` | snelkoppelingen: één per regel `Naam \| adres` (http(s) of een pad in de app) | |
-| `note` | notitie (vrije tekst) | |
-| `system` | systeemstatus (elke minuut) | beheerder |
+| Kind | What | Condition |
+|------|------|-----------|
+| `clock` | clock and date | |
+| `continue` | continue watching and next episode | media |
+| `newmedia` | new in media | media |
+| `recent` | recent files | not a guest |
+| `agenda` | today in the calendar | plugin agenda, not a guest |
+| `tasks` | today's tasks | plugin agenda, not a guest |
+| `notices` | notifications (refreshed every minute) | |
+| `storage` | my storage and quota | not a guest |
+| `links` | shortcuts: one per line `Name \| address` (http(s) or a path in the app) | |
+| `note` | note (free text) | |
+| `system` | system status (every minute) | admin |
 
-**Aanpassen**: widgets toevoegen, naar voren/achteren, grootte (klein, middel, volle breedte),
-titel en opties, weghalen. **Standaard terugzetten** wist de eigen indeling.
+**Customise**: add widgets, move them forward/back, size (small, medium, full width), title and
+options, remove. **Reset to default** clears your own layout.
 
-## Opslag
+## Storage
 
-Setting `dashboards` = `{user_id: {"widgets": [{id, type, size, options}]}}`, geen migratie.
-`GET/PUT /api/v1/dashboard`. De server kent de soorten niet (alleen vorm en grenzen: hooguit 40
-widgets, 10 opties van 4.000 tekens); een onbekende soort slaat de web-app over. Een nieuwe widget
-is dus alleen web: een regel in `KINDS` (`web/src/dashboard/layout.ts`), een tak in `body()` en
-de teksten.
+Setting `dashboards` = `{user_id: {"widgets": [{id, type, size, options}]}}`, no migration.
+`GET/PUT /api/v1/dashboard`. The server does not know the kinds (only shape and limits: at most 40
+widgets, 10 options of 4,000 characters); the web app skips an unknown kind. A new widget is
+therefore web only: a line in `KINDS` (`web/src/dashboard/layout.ts`), a branch in `body()` and
+the texts.

@@ -1,39 +1,39 @@
-# Film- en serie-info (plugin `filminfo`)
+# Movie and series info (plugin `filminfo`)
 
-Vraag van Jonas (6-12): film- en serie-info professioneler: poster, beschrijving, acteurs (gratis
-API met maandquotum of eigen AI-container). Poster, samenvatting, genres en kijkwijzer kwamen al
-van TMDB bij het koppelen; deze plugin voegt de rest toe, ook met TMDB (gratis, de sleutel die
-Media al gebruikt). Een eigen AI-container is niet nodig.
+Request from Jonas (6-12): more professional movie and series info: poster, description, actors
+(free API with a monthly quota or an own AI container). Poster, summary, genres and age rating
+already came from TMDB when matching; this plugin adds the rest, also from TMDB (free, the key
+Media already uses). An own AI container is not needed.
 
-## Wat je ziet
+## What you see
 
-Op de pagina van een gekoppelde film en van een serie, onder de kop, een blok **Over deze
-film/serie**:
+On the page of a matched movie and of a series, below the header, a block **About this
+movie/series**:
 
-- tagline, knop **Trailer bekijken** (YouTube, nieuw tabblad) en een link naar IMDb;
-- regie, scenario (film) of bedacht door en zender (serie), genres, datum, duur, seizoenen en
-  afleveringen, studio, land, originele taal, status, budget en opbrengst, score met stemmen;
-- **Acteurs**: tot 20, met rol; de eerste 12 met foto.
+- tagline, a **Watch trailer** button (YouTube, new tab) and a link to IMDb;
+- director, writers (movie) or created by and network (series), genres, date, runtime, seasons
+  and episodes, studio, country, original language, status, budget and revenue, score with votes;
+- **Cast**: up to 20, with role; the first 12 with a photo.
 
-## Hoe het werkt
+## How it works
 
-1. De pagina vraagt `GET /api/v1/filminfo/items/{node}` (film) of `/shows/{id}` (serie).
-2. De app gebruikt het TMDB-id van de koppeling. Niet gekoppeld, bibliotheek niet online
-   opzoeken, geen werkende TMDB-sleutel of TMDB onbereikbaar: `null`, en de pagina toont niets.
-3. Eén vraag naar TMDB (`/movie/{id}` of `/tv/{id}` met `credits`/`aggregate_credits`,
-   `videos`, `external_ids`), verdedigend gelezen in `tmdb.extras_of`.
-4. Foto's van acteurs gaan via `http.py` en `art.store` (opnieuw gecodeerd als WebP) naar de
-   tijdelijke map `art-tmp` (24 uur), met een ondertekend adres dat 12 uur geldt. De browser praat
-   nooit rechtstreeks met TMDB.
-5. Het antwoord blijft 6 uur in het geheugen van de API (hooguit 500 films/series).
+1. The page requests `GET /api/v1/filminfo/items/{node}` (movie) or `/shows/{id}` (series).
+2. The app uses the TMDB id of the match. Not matched, library not looked up online, no working
+   TMDB key or TMDB unreachable: `null`, and the page shows nothing.
+3. One request to TMDB (`/movie/{id}` or `/tv/{id}` with `credits`/`aggregate_credits`, `videos`,
+   `external_ids`), read defensively in `tmdb.extras_of`.
+4. Actor photos go through `http.py` and `art.store` (re-encoded as WebP) to the temporary folder
+   `art-tmp` (24 hours), with a signed address valid for 12 hours. The browser never talks to
+   TMDB directly.
+5. The answer stays in the API's memory for 6 hours (at most 500 movies/series).
 
-Geen migratie, geen taak. Uit: geen routes, geen blok, geen verkeer naar TMDB.
+No migration, no job. Off: no routes, no block, no traffic to TMDB.
 
 ## Code
 
-| Waar | Wat |
-|------|-----|
+| Where | What |
+|-------|------|
 | `api/app/media/providers/tmdb.py` | `extras_of`, `Tmdb.extras` |
-| `api/app/filminfo.py` | rechten, cache, foto's |
-| `api/app/routers/filminfo.py` | de twee routes |
-| `web/src/filminfo/FilmInfo.tsx` | het blok (eigen chunk, woordenboek `filminfo`) |
+| `api/app/filminfo.py` | permissions, cache, photos |
+| `api/app/routers/filminfo.py` | the two routes |
+| `web/src/filminfo/FilmInfo.tsx` | the block (own chunk, dictionary `filminfo`) |

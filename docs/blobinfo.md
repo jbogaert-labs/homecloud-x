@@ -1,64 +1,63 @@
-# Opslag per bestand (plugin `blobinfo`)
+# Storage per file (plugin `blobinfo`)
 
-Jonas 7-12: "aparte blobs duidelijk weergeven en onderscheiden, hoe groot ze zijn en hoeveel
-kopieën, bij Bestanden zelf".
+Jonas 7-12: "show the separate blobs clearly and tell them apart, how big they are and how many
+copies, in Files itself".
 
-- Rechtsklik op een bestand of map in Bestanden → **Opslag (blobs)…**.
-- Bestand: de blob van nu en die van elke eerdere versie. Map: de blobs van alle bestanden
-  eronder (elke inhoud één keer, de 200 grootste), met hoeveel bestanden ernaar wijzen.
-- Per blob: een eigen kleur uit de hash (dezelfde inhoud = dezelfde kleur), het begin van de
-  SHA-256, de grootte, het aantal kopieën en de map op de schijf (`blobs`, `blobs-r1`..`r3`,
-  `blobs-media`). Een pijl (2× → 3×) = blobsplit verhuist hem bij de volgende ronde.
-- Bovenaan: samen (logisch), op de schijf (elke inhoud één keer) en met kopieën.
-- Het aantal kopieën kent het platform alleen met `PLATFORM_BLOB_SPLIT=true`
-  (docs/runbooks/replicatie.md): `blobs/` = `PLATFORM_BLOB_DEFAULT_COPIES`. Zonder split staat er
-  "onbekend". Een blob van een NAS-map (symlink) is 1× (op de NAS).
-- Verwijzingen over het hele platform (ref_count) ziet alleen een beheerder: anders verraadt het
-  dat iemand anders dezelfde inhoud heeft.
+- Right-click a file or folder in Files → **Storage (blobs)…**.
+- File: the current blob and that of every earlier version. Folder: the blobs of all files under
+  it (each content once, the 200 largest), with how many files point to it.
+- Per blob: its own colour from the hash (same content = same colour), the start of the SHA-256,
+  the size, the number of copies and the folder on disk (`blobs`, `blobs-r1`..`r3`,
+  `blobs-media`). An arrow (2× → 3×) = blob split moves it in the next round.
+- At the top: together (logical), on disk (each content once) and with copies.
+- The platform only knows the number of copies with `PLATFORM_BLOB_SPLIT=true`
+  (docs/runbooks/replicatie.md): `blobs/` = `PLATFORM_BLOB_DEFAULT_COPIES`. Without split it says
+  "unknown". A blob of a NAS folder (symlink) is 1× (on the NAS).
+- References across the whole platform (ref_count) are only visible to an admin: otherwise it
+  would reveal that someone else has the same content.
 
-API: `GET /api/v1/blobinfo/{node_id}` (leesrecht nodig). Code: `api/app/blobinfo.py`,
-`api/app/routers/blobinfo.py`, `web/src/blobinfo/`. Uit = geen route en geen menu-item.
+API: `GET /api/v1/blobinfo/{node_id}` (read permission needed). Code: `api/app/blobinfo.py`,
+`api/app/routers/blobinfo.py`, `web/src/blobinfo/`. Off = no route and no menu item.
 
-## Per bibliotheek (bugfixronde 1 van 8/12, punt 4)
+## Per library (bugfix round 1 of 8/12, point 4)
 
-Jonas 8-12: "bij bestanden iedere aparte bibliotheek duidelijk weergeven de grootte en hoeveel
-kopieën". Code: `api/app/libstorage.py` (kern, gedeeld door beide plekken).
+Jonas 8-12: "in Files show each separate library clearly with the size and how many copies".
+Code: `api/app/libstorage.py` (core, shared by both places).
 
-- **Mijn bestanden per bibliotheek** (deze plugin). Eerst stond er bovenaan een totaalregel en
-  een blok per bibliotheek met haar mappen (#381), met de gewone lijst eronder. Jonas 8-12
-  daarna: "iedere bibliotheek apart zoals onderaan mijn bestanden maar met grote hoeveelheid
-  files enzo bij, die ik bibliotheek per bibliotheek kan open en dichtvouwen en
-  herrangschikken. lijsten moeten blijven zoals ze vroeger waren allemaal onder elkaar". Nu:
-  - geen blokken bovenaan. Onder de werkbalk staat een **sectie** per bibliotheek van jezelf en
-    de sectie **Bestanden** (je hoofdmap zonder de hoofdmappen van je bibliotheken): elk de
-    gewone lijst van Bestanden (`web/src/Files.tsx`, FolderView met `section`), met alles erop
-    en eraan (openen, selecteren, rechtsklik, slepen, de viewer), onder één kopregel met
-    grootte, aantal bestanden en kopieën. Een bibliotheek toont de inhoud van haar hoofdmap;
-    Openen opent die hoofdmap als gewone pagina. Weergave (lijst/raster), sortering en filter
-    gelden voor alle secties; selecteren in de ene sectie maakt de andere leeg, en de
-    sneltoetsen werken in de lijst waar de focus staat;
-  - elke sectie klapt in en uit (de pijl in de kopregel) en verschuift met het handvat (slepen)
-    of met omhoog en omlaag. Volgorde en dichtgeklapte secties bewaart de server per gebruiker
-    (tabel setting, `blobinfo_layout:<id>`, weg met de gebruiker), dus op elk apparaat
-    hetzelfde. Een sectie is een bibliotheek-id of `outside` (Bestanden);
-  - onderaan één regel met het totaal: hoeveel je opslaat, hoeveel bestanden en wat er nog vrij
-    is (je quotum min wat je gebruikt als de beheerder een quotum zette, hoogstens wat de opslag
-    vrij heeft);
-  - `GET /api/v1/blobinfo/sections` (snel, zonder tellen: je bibliotheken met hun hoofdmap en je
-    volgorde; de lijst wacht daar hooguit 1,5 s op, zodat de hoofdmappen van je bibliotheken
-    niet eerst in Bestanden staan), `GET /api/v1/blobinfo/libraries` (de cijfers; telt met een
-    cache van 5 minuten, de lijsten wachten er niet op) en `PUT /api/v1/blobinfo/layout {order,
-    closed}`. De velden folders, more_folders en loose_files van /libraries gebruikt de web-app
-    niet meer.
-- **Overal in Bestanden** (kern, Jonas 8-12): sorteren op naam gaat zoals een mens leest, zonder
-  hoofdletters en met getallen ("mfa codes" vóór "Nieuwe map", "foto 2" vóór "foto 10") zodra de
-  hele map binnen is; één klik op de naamkolom (naam, icoon of de ruimte ernaast) opent een map
-  of bestand, grootte en datum selecteren; de tweede klik van een dubbelklik doet niets meer in
-  de map die net openging (`web/src/browser/rowEvents.ts`).
-- **/beheer → Opslag** (kern): de tabel **Bestanden per bibliotheek** met alle bibliotheken en
-  hun eigenaar, en de rij Buiten de bibliotheken. `GET /api/v1/admin/storage/libraries?fresh=`.
-- Kopieën per bibliotheek: op de NAS (NAS-map aan) = 1, op de NAS; met `PLATFORM_BLOB_SPLIT` de
-  eigen keuze (Media → Bibliotheken) of de standaard van het cluster; één server = 1; een cluster
-  zonder split: "zoals de opslag van het cluster" (het platform weet het aantal niet).
-- Zonder de prullenbak. De telling (twee query's per bibliotheek over de boom) blijft vijf
-  minuten in het geheugen; Opnieuw tellen telt meteen.
+- **My files per library** (this plugin). First there was a total line at the top and a block per
+  library with its folders (#381), with the normal list under it. Jonas 8-12 afterwards: "each
+  library separately like at the bottom of my files but with the large number of files and so on,
+  which I can expand and collapse and reorder library by library. lists must stay as they used to
+  be, all below each other". Now:
+  - no blocks at the top. Under the toolbar there is a **section** per library of your own and the
+    section **Files** (your home folder without the root folders of your libraries): each the
+    normal Files list (`web/src/Files.tsx`, FolderView with `section`), with everything that goes
+    with it (open, select, right-click, drag, the viewer), under one header line with size,
+    number of files and copies. A library shows the content of its root folder; Open opens that
+    root folder as a normal page. View (list/grid), sorting and filter apply to all sections;
+    selecting in one section clears the other, and the shortcuts work in the list that has focus;
+  - each section collapses and expands (the arrow in the header line) and moves with the handle
+    (drag) or with up and down. The server stores order and collapsed sections per user (table
+    setting, `blobinfo_layout:<id>`, gone with the user), so the same on every device. A section
+    is a library id or `outside` (Files);
+  - at the bottom one line with the total: how much you store, how many files and what is still
+    free (your quota minus what you use if the admin set a quota, at most what the storage has
+    free);
+  - `GET /api/v1/blobinfo/sections` (fast, without counting: your libraries with their root folder
+    and your order; the list waits at most 1.5 s for it, so the root folders of your libraries do
+    not show up in Files first), `GET /api/v1/blobinfo/libraries` (the numbers; counts with a
+    5-minute cache, the lists do not wait for it) and `PUT /api/v1/blobinfo/layout {order,
+    closed}`. The fields folders, more_folders and loose_files of /libraries are no longer used by
+    the web app.
+- **Everywhere in Files** (core, Jonas 8-12): sorting by name goes as a human reads, ignoring
+  case and with numbers ("mfa codes" before "Nieuwe map", "foto 2" before "foto 10") once the
+  whole folder is in; one click on the name column (name, icon or the space next to it) opens a
+  folder or file, size and date select; the second click of a double-click no longer does
+  anything in the folder that just opened (`web/src/browser/rowEvents.ts`).
+- **/beheer → Storage** (core): the table **Files per library** with all libraries and their
+  owner, and the row Outside the libraries. `GET /api/v1/admin/storage/libraries?fresh=`.
+- Copies per library: on the NAS (NAS folder on) = 1, on the NAS; with `PLATFORM_BLOB_SPLIT` the
+  own choice (Media → Libraries) or the cluster default; one server = 1; a cluster without split:
+  "as the cluster's storage" (the platform does not know the number).
+- Without the trash. The count (two queries per library over the tree) stays in memory for five
+  minutes; Count again counts right away.

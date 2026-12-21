@@ -81,6 +81,10 @@ class Settings(BaseSettings):
     # niet de app; twee HSTS-headers zijn ongeldig. Alleen standalone zonder proxy, met het eigen
     # certificaat uit /beheer → Beveiliging → HTTPS: true zet hem aan (alleen over https)
     hsts: bool = False
+    # Passkeys (WebAuthn): the domain passkeys belong to, e.g. media.example.com. Empty: the host
+    # name of the request (fine behind one proxy). Set, every passkey ceremony uses this domain
+    # and a request for another host name is refused, so a forged Host header cannot pick it
+    passkey_rp_id: str = ""
 
     # Tokens
     jwt_secret: str = ""

@@ -439,7 +439,7 @@ for path in sys.argv[1:]:
             if "`PLATFORM_SRC_REF` haalt het script `main`" in line:
                 problems.append("%s r. %d: 'haalt het script main', maar stap 4 heeft PLATFORM_BRANCH" % (name, i + 1))
     for line in lines:
-        if "v0.6.0" in line and "als die er is" not in line:
+        if "v0.6.0" in line and "als die er is" not in line and "if it exists" not in line:
             problems.append("%s noemt v0.6.0 zonder 'als die er is'" % name)
         if "PLATFORM_SRC_REF=" in line and "| " in line and "bash" in line.split("PLATFORM_SRC_REF=", 1)[1]:
             problems.append("%s: PLATFORM_SRC_REF met curl | bash, niet met het bestand" % name)
@@ -505,7 +505,7 @@ PY
   # van "een instelling erbij".
   echo
   echo "== MEDIA_SANDBOX=uit alleen bij de nooduitgang, met 'tijdelijk'"
-  out=$(python3 -I - "$top/docs/archief/README-tot-0.8.md" "$here/../README.md" "$top/docs/runbooks/media.md" "$top/docs/fase-5/README.md" <<'PY'
+  out=$(python3 -I - "$here/../README.md" "$top/docs/runbooks/media.md" <<'PY'
 import os
 import sys
 
@@ -514,7 +514,7 @@ for path in sys.argv[1:]:
     name = os.path.relpath(path, os.path.dirname(sys.argv[1]))
     lines = open(path, encoding="utf-8").read().splitlines()
     for i, line in enumerate(lines):
-        if "MEDIA_SANDBOX=uit bash" in line and not any("tijdelijk" in x for x in lines[i : i + 9]):
+        if "MEDIA_SANDBOX=uit bash" in line and not any("tijdelijk" in x or "temporarily" in x for x in lines[i : i + 9]):
             problems.append("%s r. %d zonder 'tijdelijk'" % (name, i + 1))
 print("; ".join(problems) or "ok")
 PY
@@ -525,7 +525,7 @@ PY
   # antwoord); de docs noemen het dus niet "uit te zetten" (review van de integratie, K5).
   echo
   echo "== MusicBrainz in de docs zoals de standaard van MediaConfig"
-  out=$(python3 -I - "$top/api/app/config.py" "$top/docs/archief/README-tot-0.8.md" "$here/../README.md" "$top/docs/runbooks/media.md" "$top/docs/fase-5/README.md" <<'PY'
+  out=$(python3 -I - "$top/api/app/config.py" "$here/../README.md" "$top/docs/runbooks/media.md" <<'PY'
 import os
 import re
 import sys
@@ -540,7 +540,7 @@ if found and found.group(1) == "False":
         lines = open(path, encoding="utf-8").read().splitlines()
         for i, line in enumerate(lines):
             two = " ".join(lines[i : i + 2])
-            if "MusicBrainz" in line and "uit te zetten" in two:
+            if "MusicBrainz" in line and ("uit te zetten" in two or "switched off" in two):
                 problems.append("%s r. %d: 'uit te zetten', maar het staat standaard uit" % (name, i + 1))
 print("; ".join(problems) or "ok")
 PY

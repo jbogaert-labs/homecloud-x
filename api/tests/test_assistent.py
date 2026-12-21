@@ -944,7 +944,7 @@ async def test_kennisbank_met_eigen_notities(client, admin, settings, rt, ollama
     # De handleiding en de documentatie (beheerder)
     r = await client.get(f"{API}/kennis", params={"q": "map delen link"}, headers=headers)
     assert "Handleiding: Aan de slag" in r.text
-    q = {"q": "poorten clusterforge smb publiceren"}
+    q = {"q": "clusterforge smb ports publish"}
     assert "Documentatie:" in (await client.get(f"{API}/kennis", params=q, headers=headers)).text
 
     # Een gewone gebruiker: geen documentatie en niet de notities van een ander

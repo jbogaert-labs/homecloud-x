@@ -1,179 +1,166 @@
-# Boeken (plugin `boeken`, vervangt Readarr)
+# Books (plugin `boeken`, replaces Readarr)
 
-Stand: 7-12-2026, vraag van Jonas: "readarr + mogelijkheid te downloaden en hoeveelheid kopieën in
-te stellen". Ingebouwd en standaard aan, vereist niets (zonder qBittorrent en Prowlarr werkt alles
-behalve vanzelf downloaden). Migratie 0056 (`book_author`, `book`, `book_grab`), achtergrondtaak
-`app.boeken.engine:loop` (elke minuut, in het cluster op één node).
+As of 7-12-2026, requested as "Readarr plus the option to download and to set the number of
+copies". Built in and on by default, needs nothing (without qBittorrent and Prowlarr everything
+works except automatic downloading). Migration 0056 (`book_author`, `book`, `book_grab`),
+background task `app.boeken.engine:loop` (every minute, on one node in the cluster).
 
-13-12-2026, Jonas: "top volgende om te decommen is readarr kan je checken wat ontbreekt + extras
-toevoegen?" Alles wat Readarr nog had en Boeken niet, staat hieronder bij **Alles van Readarr**
-(geen migratie: alles in `setting`-rijen en in `ids` van schrijvers en boeken). De vergelijking:
-`/mnt/project-files/boeken/vergelijking-readarr.md`.
+13-12-2026: next to decommission is Readarr, so everything Readarr still had and Books did not is
+listed below under **Everything from Readarr** (no migration: all in `setting` rows and in the
+`ids` of authors and books).
 
-## Gebruik
+## Use
 
-1. **Bibliotheek maken.** Media → Nieuwe bibliotheek (of rechtsklik op een map) → soort **Boeken**.
-   De map heeft dezelfde vorm als bij Readarr: `Schrijver/Titel (Jaar)/bestanden`; ook
-   `Schrijver/Reeks/01 - Titel`, losse bestanden (`Schrijver - Titel.epub`) en luisterboeken met
-   CD-mappen worden herkend. Elke 10 minuten (of met **Scannen**) wordt de map gelezen: nieuwe
-   bestanden worden schrijvers en boeken (bron "op schijf", niet gevolgd), bekende boeken krijgen
-   hun bestanden. `Titel.epub` en `Titel.mobi` zijn één boek.
-2. **Kopieën in het cluster.** Boeken → Instellingen → Bibliotheken (of
-   /beheer → Media → Bibliotheken): 1, 2 of 3 per bibliotheek, dezelfde replicatie per bibliotheek
-   als films en Games (`app/blobsplit.py`, alleen met `PLATFORM_BLOB_SPLIT=true`). Bij het maken
-   via de API kan `copies` meteen mee.
-3. **Toevoegen.** Boeken → Toevoegen → een schrijver of een boek zoeken bij Open Library (naam,
-   titel of ISBN). Een schrijver: volgen (alle boeken, alleen nieuwe, niets), formaat (e-book,
-   luisterboek of allebei) en meteen zoeken. Welke boeken van een schrijver erbij komen, regelt het
-   profiel (Instellingen → Welke boeken).
-4. **Vanzelf downloaden.** Een gevolgd boek van een gevolgde schrijver dat een formaat mist en al
-   verschenen is, wordt eens per 12 uur gezocht (Nu zoeken zet het vooraan): bij Prowlarr in
-   Torznab 7000 (boeken) of 3030 (luisterboeken) en bij de zoekbronnen van plugins (The Pirate Bay
-   601/602 en 102). De keuze volgt de instellingen: talen (de eerste gaat voor), formaten (in
-   volgorde), minimum seeders, grootte, titel en geen verzamelingen. De beste gaat naar
-   qBittorrent; na het downloaden staan de bestanden in `Schrijver/Titel (Jaar)/` in de bibliotheek
-   (e-books eventueel hernoemd naar "Titel - Schrijver"), de torrent gaat weg (niet seeden).
-   Mislukt of 6 uur vast: weg, op de zwarte lijst van het boek, en meteen een andere.
-5. **Zelf kiezen.** Op de pagina van een boek: *Zelf een release kiezen* toont alle releases met
-   waarom ze (niet) passen; *Toch downloaden* kan ook. Activiteit toont wat loopt (voortgang,
-   snelheid, seeders, Stoppen) en de geschiedenis (Vergeten).
-6. **Downloaden naar je apparaat.** Op de pagina van een boek elk bestand apart of alles als zip;
-   *Map openen* gaat naar Bestanden. Ook voor iemand met wie de bibliotheek gedeeld is (alleen
-   lezen; toevoegen, zoeken en instellingen zijn voor een beheerder).
-7. **Overnemen uit Readarr.** Boeken → Meer → Overnemen uit Readarr: adres en API-sleutel (wordt
-   niet bewaard). Neemt schrijvers en boeken over (gevolgd, reeks, taal, ISBN, hoes, beschrijving,
-   formaat uit het kwaliteitsprofiel) en waar de bestanden stonden. Kopieer daarna de map van
-   Readarr naar de map van de bibliotheek; de scan koppelt de bestanden. Opnieuw overnemen maakt
-   niets dubbel; een tweede Readarr (luisterboeken) maakt van dezelfde boeken "E-book en
-   luisterboek". Daarna kan Readarr uit.
+1. **Create a library.** Media → New library (or right-click a folder) → kind **Books**. The folder
+   has the same shape as with Readarr: `Author/Title (Year)/files`; `Author/Series/01 - Title`,
+   loose files (`Author - Title.epub`) and audiobooks with CD folders are recognised too. Every 10
+   minutes (or with **Scan**) the folder is read: new files become authors and books (source "on
+   disk", not monitored), known books get their files. `Title.epub` and `Title.mobi` are one book.
+2. **Copies in the cluster.** Books → Settings → Libraries (or /beheer → Media → Libraries): 1, 2 or
+   3 per library, the same per-library replication as films and Games (`app/blobsplit.py`, only with
+   `PLATFORM_BLOB_SPLIT=true`). When creating via the API, `copies` can be passed right away.
+3. **Add.** Books → Add → search an author or a book at Open Library (name, title or ISBN). An
+   author: monitor (all books, only new, none), format (e-book, audiobook or both) and search right
+   away. Which books of an author are added is governed by the profile (Settings → Which books).
+4. **Automatic download.** A monitored book of a monitored author that misses a format and has
+   already been released is searched once every 12 hours (Search now moves it to the front): at
+   Prowlarr in Torznab 7000 (books) or 3030 (audiobooks) and at the search sources of plugins (The
+   Pirate Bay 601/602 and 102). The choice follows the settings: languages (the first wins), formats
+   (in order), minimum seeders, size, title and no collections. The best goes to qBittorrent; after
+   downloading the files land in `Author/Title (Year)/` in the library (e-books optionally renamed
+   to "Title - Author"), the torrent is removed (no seeding). Failed or stuck for 6 hours: removed,
+   put on the book's blocklist, and another one is tried right away.
+5. **Pick yourself.** On a book's page: *Pick a release yourself* shows all releases with why they
+   do (not) fit; *Download anyway* works too. Activity shows what is running (progress, speed,
+   seeders, Stop) and the history (Forget).
+6. **Download to your device.** On a book's page each file separately or everything as a zip;
+   *Open folder* goes to Files. Also for someone the library is shared with (read only; adding,
+   searching and settings are for an administrator).
+7. **Import from Readarr.** Books → More → Import from Readarr: address and API key (not stored).
+   Imports authors and books (monitored, series, language, ISBN, cover, description, format from
+   the quality profile) and where the files were. Then copy Readarr's folder to the library folder;
+   the scan links the files. Importing again creates no duplicates; a second Readarr (audiobooks)
+   turns the same books into "E-book and audiobook". Readarr can then be switched off.
 
-Verder zoals Readarr: Gewenst (wat ontbreekt), Kalender (wat de laatste maand verscheen en wat
-komt), per schrijver Vernieuwen (nieuwe boeken van Open Library), Ontbrekende zoeken, alle
-boeken (niet) volgen, naam wijzigen; per boek bewerken (titel, andere titels, reeks, jaar, datum,
-taal, ISBN) en een editie van Open Library kiezen (hoes, ISBN, taal, de titel als andere titel:
-zo vindt het zoeken ook de Nederlandse uitgave).
+Otherwise like Readarr: Wanted (what is missing), Calendar (what came out in the last month and
+what is coming), per author Refresh (new books from Open Library), Search missing, (un)monitor all
+books, rename; per book edit (title, other titles, series, year, date, language, ISBN) and pick an
+Open Library edition (cover, ISBN, language, the title as an other title: that way search also
+finds the Dutch edition).
 
-## Alles van Readarr (13-12)
+## Everything from Readarr (13-12)
 
-- **Instellingen** zijn een eigen pagina (Boeken → Instellingen, `/boeken/instellingen/<onderdeel>`):
-  - *Kwaliteit*: talen, formaten in volgorde, **verbeteren tot** per soort (cutoff) met
-    "een beter formaat zoeken" (upgrades: het slechtere bestand gaat na het importeren naar de
-    prullenbak), grootste e-book en luisterboek (MB), minimum seeders.
-  - *Welke boeken* (metadataprofiel): minimum edities en pagina's, zonder jaar of ISBN
-    overslaan, verzamelingen en tussendelen (1.5) overslaan, onbekende taal ja/nee, titels met
-    bepaalde woorden overslaan.
-  - *Releases* (releaseprofiel): moet bevatten, mag niet bevatten, voorkeur (één per regel,
-    `/regex/` mag); **RSS** (elk kwartier de nieuwste boeken en luisterboeken bij Prowlarr,
-    vergeleken met alles wat ontbreekt of beter kan); usenet voorrang geven.
-  - *Naamgeving*: sjablonen voor de map van een schrijver, van een boek en de bestandsnaam
-    (`{Schrijver}`, `{Titel}`, `{Jaar}`, `{Reeks}`, `{Deel}`, `{Taal}`, `{ISBN}`, ook in het
-    Engels) met voorbeeld, en **Hele bibliotheek ordenen** (eerst een voorbeeld, dan verplaatsen
-    en hernoemen; lege mappen gaan naar de prullenbak).
-  - *Usenet*: SABnzbd (API-sleutel) of NZBGet (gebruiker en wachtwoord), categorie en de map bij
-    de downloader; de sleutel en het wachtwoord worden versleuteld bewaard en nooit teruggegeven.
-    Prowlarr zoekt dan ook bij de Newznab-indexers; klare downloads leest het platform uit
-    `<data>/import/usenet` (deel die map met de downloader).
-  - *Lijsten* (Import lists): een Goodreads-plank (RSS-adres), een Open Library-leeslijst
-    (`gebruiker/want-to-read`) of -lijst, of een CSV-export van Goodreads of The StoryGraph.
-    Elke 12 uur bijgewerkt; nieuwe boeken komen erbij (volgen, formaat en meteen zoeken per
-    lijst).
-  - *Uitsluitingen*: schrijvers en boeken die niet terugkomen; Terugzetten kan hier.
-  - *Status* (Health): qBittorrent, usenet, Prowlarr, RSS, Open Library, lijsten en de mappen,
-    met het laatste resultaat; **RSS nu**.
-  - *Bibliotheken*: kopieën in het cluster.
-- **Weghalen** (schrijver of boek, ook een selectie): *ook de bestanden* (naar de prullenbak) en
-  *uitsluiten* (komt niet terug bij vernieuwen of door een lijst; zelf toevoegen haalt de
-  uitsluiting weg).
-- **Toevoegen** volgt zoals Readarr: alle, alleen nieuwe, wat ontbreekt, wat binnen is, het
-  eerste, het nieuwste of niets; en apart "nieuwe boeken volgen".
-- **Selecteren** (Mass Editor) bij Schrijvers en Boeken: volgen, niet volgen, formaat, zoeken,
-  vernieuwen, nieuwe boeken (niet) volgen, ordenen en weghalen in één keer.
-- **Samenvoegen** (op de pagina van een boek of schrijver): een ander boek of een andere
-  schrijver gaat erin op (titels, bestanden, downloads, de map; bv. "op schijf" + Open Library).
-- **Bestanden ordenen** per boek, schrijver, selectie of bibliotheek.
-- **Reeksen** (Bibliotheek → Reeksen) met volledig/onvolledig, boeken als **kaften**, extra
-  filters (niet gevolgd, kan beter, met e-book, met luisterboek, in een reeks, taal).
-- **Gewenst → Beter formaat** (cutoff unmet) met *Alles verbeteren*.
-- **Kalender → In je eigen agenda**: een iCal-link met geheime sleutel per gebruiker (nieuwe
-  link maakt de oude ongeldig; `&ongevolgd=1` voor ook niet-gevolgde boeken).
-- **Overnemen uit Readarr** neemt ook de instellingen over (metadata-, kwaliteits- en
-  releaseprofiel, naamgeving) en de titels van de edities als andere titels; **Vergelijken**
-  telt schrijvers, boeken, gevolgde boeken, boeken met bestanden en bestanden in Readarr en hier,
-  met de eerste 50 die ontbreken. Verandert niets: de stap vóór Readarr uitzetten.
+- **Settings** are a page of their own (Books → Settings, `/boeken/instellingen/<section>`):
+  - *Quality*: languages, formats in order, **upgrade until** per kind (cutoff) with "search for a
+    better format" (upgrades: the worse file goes to the bin after import), largest e-book and
+    audiobook (MB), minimum seeders.
+  - *Which books* (metadata profile): minimum editions and pages, skip without year or ISBN, skip
+    collections and in-between parts (1.5), unknown language yes/no, skip titles with certain words.
+  - *Releases* (release profile): must contain, must not contain, preferred (one per line,
+    `/regex/` allowed); **RSS** (every quarter of an hour the newest books and audiobooks at
+    Prowlarr, compared with everything missing or upgradable); prefer usenet.
+  - *Naming*: templates for an author folder, a book folder and the file name (`{Schrijver}`,
+    `{Titel}`, `{Jaar}`, `{Reeks}`, `{Deel}`, `{Taal}`, `{ISBN}`, also in English) with a preview,
+    and **Organise whole library** (first a preview, then move and rename; empty folders go to the
+    bin).
+  - *Usenet*: SABnzbd (API key) or NZBGet (user and password), category and the folder at the
+    downloader; key and password are stored encrypted and never returned. Prowlarr then also
+    searches the Newznab indexers; the platform reads finished downloads from
+    `<data>/import/usenet` (share that folder with the downloader).
+  - *Lists* (Import lists): a Goodreads shelf (RSS address), an Open Library reading log
+    (`user/want-to-read`) or list, or a CSV export from Goodreads or The StoryGraph. Updated every
+    12 hours; new books are added (monitor, format and search right away per list).
+  - *Exclusions*: authors and books that do not come back; Restore is here.
+  - *Status* (Health): qBittorrent, usenet, Prowlarr, RSS, Open Library, lists and the folders, with
+    the latest result; **RSS now**.
+  - *Libraries*: copies in the cluster.
+- **Remove** (author or book, also a selection): *also the files* (to the bin) and *exclude* (does
+  not come back on refresh or through a list; adding it yourself lifts the exclusion).
+- **Add** monitors like Readarr: all, only new, missing, existing, first, latest or none; and
+  separately "monitor new books".
+- **Select** (Mass Editor) for Authors and Books: monitor, unmonitor, format, search, refresh,
+  (un)monitor new books, organise and remove in one go.
+- **Merge** (on a book or author page): another book or author is absorbed (titles, files,
+  downloads, the folder; e.g. "on disk" + Open Library).
+- **Organise files** per book, author, selection or library.
+- **Series** (Library → Series) with complete/incomplete, books as **covers**, extra filters (not
+  monitored, upgradable, with e-book, with audiobook, in a series, language).
+- **Wanted → Better format** (cutoff unmet) with *Upgrade all*.
+- **Calendar → In your own calendar**: an iCal link with a secret key per user (a new link
+  invalidates the old one; `&ongevolgd=1` also includes unmonitored books).
+- **Import from Readarr** also imports the settings (metadata, quality and release profile, naming)
+  and the edition titles as other titles; **Compare** counts authors, books, monitored books, books
+  with files and files in Readarr and here, with the first 50 that are missing. Changes nothing: the
+  step before switching Readarr off.
 
-## Lezen, luisteren en Mijn boeken (13-12, deel 2)
+## Reading, listening and My books (13-12, part 2)
 
-- **Lezen** (pagina van een boek → *Lezen* of *Verder lezen*, `/boeken/lezen/<boek>?bestand=<id>`):
-  een EPUB in de browser, met de inhoudsopgave, vorige/volgende hoofdstuk (ook met de pijltjes),
-  lettergrootte, licht/sepia/donker, met of zonder schreef en volledig scherm. Waar je bent gaat
-  naar de server, dus je leest op een ander apparaat verder. Aan het eind: *Gelezen*. Een PDF
-  opent in de viewer van Bestanden (*Openen*); andere formaten (MOBI, AZW3) download je of stuur
-  je naar je e-reader.
-- **Luisteren**: een luisterboek speelt in de muziekspeler, alle delen op volgorde (natuurlijk
-  gesorteerd: deel 2 vóór deel 10), verder waar je was (de voortgang van Media per bestand) en op
-  je eigen snelheid (0,75× tot 2×, alleen voor gesproken woord).
-- **Mijn boeken** (tabblad, per gebruiker): wil lezen, aan het lezen, gelezen, gestopt; sterren,
-  begonnen/gelezen op, hoe ver, een notitie; *Gelezen per jaar* (boeken en pagina's). *Overnemen
-  uit Goodreads of StoryGraph*: de CSV-export; status, sterren, data en recensies komen over voor
-  boeken die al in een bibliotheek staan (op ISBN, anders titel en schrijver).
-- **Naar e-reader**: mailt het e-book (EPUB, anders PDF, hooguit 50 MB) via je eigen account van
-  de plugin Mail naar het adres van je e-reader (Mijn boeken → *Op je e-reader*; bij Kindle je
-  eigen adres eerst als goedgekeurde afzender zetten).
-- **OPDS-catalogus** (`/api/v1/boeken/opds`) voor KOReader, Moon+ Reader, Thorium, …: inloggen
-  met je e-mailadres en een **app-wachtwoord** (Account → Apps en synchronisatie), nooit je
-  gewone wachtwoord.
-  Bibliotheken, Nieuw, Alles, Schrijvers, Mijn boeken per status en zoeken (OpenSearch); alleen
-  boeken met een e-book, alleen wat je mag zien.
-- **Melding** (meldingscentrum) als een gevolgde schrijver bij het vernieuwen een nieuw boek
-  krijgt (van dit of vorig jaar, of zonder jaar), voor de eigenaar van de bibliotheek, wie de
-  schrijver toevoegde en wie een boek van die schrijver in Mijn boeken heeft.
+- **Read** (book page → *Read* or *Continue reading*, `/boeken/lezen/<book>?bestand=<id>`): an EPUB
+  in the browser, with the table of contents, previous/next chapter (also with the arrow keys), font
+  size, light/sepia/dark, serif or sans serif and full screen. Your position goes to the server, so
+  you continue on another device. At the end: *Read*. A PDF opens in the Files viewer (*Open*);
+  other formats (MOBI, AZW3) you download or send to your e-reader.
+- **Listen**: an audiobook plays in the music player, all parts in order (natural sort: part 2
+  before part 10), continuing where you were (Media's per-file progress) and at your own speed
+  (0.75× to 2×, only for spoken word).
+- **My books** (tab, per user): want to read, reading, read, stopped; stars, started/finished on,
+  how far, a note; *Read per year* (books and pages). *Import from Goodreads or StoryGraph*: the CSV
+  export; status, stars, dates and reviews carry over for books already in a library (by ISBN,
+  otherwise title and author).
+- **To e-reader**: mails the e-book (EPUB, otherwise PDF, at most 50 MB) via your own account in the
+  Mail plugin to your e-reader's address (My books → *On your e-reader*; for Kindle first add your
+  own address as an approved sender).
+- **OPDS catalogue** (`/api/v1/boeken/opds`) for KOReader, Moon+ Reader, Thorium, …: log in with
+  your e-mail address and an **app password** (Account → Apps and sync), never your normal password.
+  Libraries, New, All, Authors, My books per status and search (OpenSearch); only books with an
+  e-book, only what you may see.
+- **Notification** (notification centre) when a monitored author gets a new book on refresh (from
+  this or last year, or without a year), for the library owner, whoever added the author and whoever
+  has a book by that author in My books.
 
-## Hoe
+## How
 
-- Een bibliotheek Boeken is een `MediaLibrary` met `kind = "books"` (`NO_SCAN`: de mediascanner
-  doet er niets mee). Delen, rechten, kopieën en Torrents werken zoals bij media; Media →
-  Torrents kent de soorten Boek en Luisterboek.
-- `app/boeken/library.py` leest de map (één recursieve query) en koppelt mappen en bestanden aan
-  boeken; `openlibrary.py` (zoeken, werken, edities, schrijvers; eigen User-Agent zonder
-  persoonsgegevens), `covers.py` (hoezen als webp in de data-map, ondertekende adressen),
-  `formats.py` (releases beoordelen), `engine.py` (de ronde), `readarr.py` (overnemen),
-  `settings.py` (setting `boeken`). API: `app/routers/boeken.py` onder `/api/v1/boeken`.
-- 13-12: `manage.py` (weghalen, uitsluiten, samenvoegen, selecteren, ordenen), `lists.py`
-  (setting `boeken_lijsten`), `usenet.py` (setting `boeken_usenet`), `naming.py` (sjablonen);
-  de status van de ronde staat in setting `boeken_status` (zo ziet elke node hetzelfde), de
-  iCal-sleutels in `boeken_kalender` (sha256 + versleuteld). Uitsluitingen: `ids["skip"]` van
-  een schrijver en `skip_authors` in de lijsten; samengevoegde mappen: `ids["paths"]`. API erbij:
-  `app/routers/boeken_meer.py`. Een usenet-download heeft een guid die met `nzb:` begint.
-- Deel 2: tabel `book_read` (migratie 0065; status, sterren, data, hoe ver, notitie en de plek
-  in een EPUB per gebruiker en boek; samenvoegen neemt de rijen mee), `reading.py` (regels,
-  per jaar, CSV van Goodreads/StoryGraph), API `app/routers/boeken_lezen.py` (Mijn boeken,
-  plek, overnemen, luisteren, e-reader) en `app/routers/boeken_opds.py` (OPDS 1.2, eigen XML;
-  Basic met een app-wachtwoord). De melding: soort `book` in `notify.py`, gemaakt in
-  `engine.announce`. Luisteren gebruikt de voortgang van Media (`PUT /api/v1/media/progress`)
-  met het mediaprofiel; de muziekspeler meldt alleen voor gesproken woord (`spoken` in de rij).
-- De lezer: `web/src/boeken/epub.ts` (zip, pakket, inhoudsopgave, CSS herschrijven, percentage)
-  en `epubDom.ts` (elk hoofdstuk opnieuw opgebouwd zonder scripts, formulieren, frames of
-  adressen van buiten; links via de lezer). Het boek staat in een iframe met
-  `sandbox="allow-same-origin"` (geen scripts); de CSP van de app blijft gelden, daarom komt de
-  CSS als opgebouwd stylesheet (adoptedStyleSheets) en een style-attribuut via element.style.
-  Lettertypen uit het boek (@font-face) laadt de CSP niet: het boek krijgt de gekozen letter.
+- A Books library is a `MediaLibrary` with `kind = "books"` (`NO_SCAN`: the media scanner ignores
+  it). Sharing, permissions, copies and Torrents work as for media; Media → Torrents knows the kinds
+  Book and Audiobook.
+- `app/boeken/library.py` reads the folder (one recursive query) and links folders and files to
+  books; `openlibrary.py` (search, works, editions, authors; own User-Agent without personal data),
+  `covers.py` (covers as webp in the data folder, signed addresses), `formats.py` (judging
+  releases), `engine.py` (the round), `readarr.py` (import), `settings.py` (setting `boeken`). API:
+  `app/routers/boeken.py` under `/api/v1/boeken`.
+- 13-12: `manage.py` (remove, exclude, merge, select, organise), `lists.py` (setting
+  `boeken_lijsten`), `usenet.py` (setting `boeken_usenet`), `naming.py` (templates); the round's
+  status is in setting `boeken_status` (so every node sees the same), the iCal keys in
+  `boeken_kalender` (sha256 + encrypted). Exclusions: an author's `ids["skip"]` and `skip_authors`
+  in the lists; merged folders: `ids["paths"]`. Extra API: `app/routers/boeken_meer.py`. A usenet
+  download has a guid starting with `nzb:`.
+- Part 2: table `book_read` (migration 0065; status, stars, dates, how far, note and the position in
+  an EPUB per user and book; merging takes the rows along), `reading.py` (rules, per year, CSV from
+  Goodreads/StoryGraph), API `app/routers/boeken_lezen.py` (My books, position, import, listen,
+  e-reader) and `app/routers/boeken_opds.py` (OPDS 1.2, own XML; Basic with an app password). The
+  notification: kind `book` in `notify.py`, created in `engine.announce`. Listening uses Media's
+  progress (`PUT /api/v1/media/progress`) with the media profile; the music player reports only for
+  spoken word (`spoken` in the row).
+- The reader: `web/src/boeken/epub.ts` (zip, package, table of contents, rewriting CSS, percentage)
+  and `epubDom.ts` (each chapter rebuilt without scripts, forms, frames or outside addresses; links
+  through the reader). The book sits in an iframe with `sandbox="allow-same-origin"` (no scripts);
+  the app's CSP still applies, so the CSS comes as a constructed stylesheet (adoptedStyleSheets) and
+  a style attribute via element.style. The CSP does not load fonts from the book (@font-face): the
+  book gets the chosen font.
 - Web: `web/src/boeken/` (BoekenPage, Lists, Detail, Activity, Dialogs, Settings, Manage, Mine,
-  Reader), woordenboek `boeken.nl/en.ts`, foutcodes `i18n/errors/boeken.ts`.
-- Tests: `api/tests/test_boeken.py`, `test_boeken_bibliotheek.py`, `test_boeken_meer.py` (met
-  nep-Open Library, -Prowlarr, -qBittorrent, -SABnzbd, -Goodreads en -Readarr) en
-  `test_boeken_lezen.py`, `web/src/boeken/model.test.ts`, `epub.test.ts`, `reader.test.ts`,
-  `e2e/test_boeken_web.py`.
+  Reader), dictionary `boeken.nl/en.ts`, error codes `i18n/errors/boeken.ts`.
+- Tests: `api/tests/test_boeken.py`, `test_boeken_bibliotheek.py`, `test_boeken_meer.py` (with fake
+  Open Library, Prowlarr, qBittorrent, SABnzbd, Goodreads and Readarr) and `test_boeken_lezen.py`,
+  `web/src/boeken/model.test.ts`, `epub.test.ts`, `reader.test.ts`, `e2e/test_boeken_web.py`.
 
-## Niet getest tegen het echte
+## Not tested against the real thing
 
-Open Library, Prowlarr, qBittorrent, Readarr, SABnzbd, NZBGet en Goodreads waren vanuit de
-bouwomgeving niet bereikbaar; de tests gebruiken nepdiensten die hun API nadoen. Eerste keer echt
-gebruiken: kijk bij Activiteit of een download klaargezet wordt, bij Instellingen → Status of RSS
-werkt (Prowlarr geeft met een lege zoekvraag de nieuwste releases), en gebruik na het overnemen
-**Vergelijken**.
+Open Library, Prowlarr, qBittorrent, Readarr, SABnzbd, NZBGet and Goodreads were not reachable from
+the build environment; the tests use fake services that mimic their API. First real use: check in
+Activity whether a download is queued, in Settings → Status whether RSS works (Prowlarr returns the
+newest releases for an empty query), and use **Compare** after importing.
 
-## Uit
+## Off
 
-Geen route, geen menu-item, geen soort Boeken bij Nieuwe bibliotheek (409 `media_books_off`) of
-Torrents, geen ronde. Bestaande bibliotheken, hun bestanden en de lijsten blijven; weer aan en
-alles is terug.
+No route, no menu item, no kind Books in New library (409 `media_books_off`) or Torrents, no round.
+Existing libraries, their files and the lists stay; switch it on again and everything is back.

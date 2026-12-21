@@ -205,6 +205,11 @@ MENU = {
 }
 
 
+def _nl(name: str) -> str:
+    """The Dutch twin of a manual page: aan-de-slag.md -> aan-de-slag.nl.md."""
+    return name[: -len(".md")] + ".nl.md"
+
+
 def docs_dir() -> Path | None:
     """docs/ naast de app (het image: /srv/docs, Dockerfile) of in de repository."""
     here = Path(__file__).resolve()
@@ -225,13 +230,17 @@ def doc_passages(root: Path | None) -> list[Passage]:
     if root is None:
         return []
     out: list[Passage] = []
-    manual = [root / m for m in MANUAL] + sorted((root / "handleiding").glob("*.md"))
+    # The manual exists in English (<name>.md) and Dutch (<name>.nl.md): both go in, so a
+    # question in either language finds its passages
+    manual = [root / m for m in MANUAL] + [root / _nl(m) for m in MANUAL]
+    manual += sorted((root / "handleiding").glob("*.md"))
     for path in manual:
         if path.is_file():
             out += markdown(_read(path), path.stem, "Handleiding", "all")
+    skip = set(MANUAL) | {_nl(m) for m in MANUAL} | set(SKIP_DOCS)
     for path in sorted(root.glob("*.md")) + sorted((root / "runbooks").glob("*.md")):
         rel = path.relative_to(root).as_posix()
-        if rel in MANUAL or rel in SKIP_DOCS or path.name == "README.md":
+        if rel in skip or path.name == "README.md":
             continue
         out += markdown(_read(path), path.stem, "Documentatie", "admin")
     return out

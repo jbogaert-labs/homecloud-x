@@ -1,82 +1,82 @@
-# Gesprekken (plugin `gesprekken`)
+# Conversations (plugin `gesprekken`)
 
-Stand: 7-12-2026. Vraag van Jonas: "een chat/video-app zoals Nextcloud Talk, WhatsApp, Messenger +
-integratie Android-app". Eigen code, geen Nextcloud Talk, Matrix of coturn.
+As of 7-12-2026. Request from Jonas: "a chat/video app like Nextcloud Talk, WhatsApp, Messenger +
+integration Android app". Own code, no Nextcloud Talk, Matrix or coturn.
 
-## Wat het kan
+## What it can do
 
-- **Gesprekken** met één persoon (1-op-1, per paar maar één) of een **groep** (naam, beheerder die
-  mensen toevoegt of eruit zet, zelf weggaan; er is altijd een beheerder).
-- **Berichten**: tekst (Enter verstuurt, Shift+Enter een nieuwe regel), eigen bericht bewerken of
-  weghalen ("Dit bericht is verwijderd"), "… typt…", oudere berichten laden.
-- **Gelezen-status** zoals WhatsApp: ✓ verzonden, ✓✓ ontvangen (een toestel kreeg het binnen),
-  blauwe ✓✓ gelezen (in een groep: door iedereen; de tooltip zegt door wie). Het aantal ongelezen
-  staat in de lijst.
-- **Bestanden delen**: een bestand of map uit Bestanden, of van het toestel (dat komt in de map
-  *Gesprekken* in je Bestanden). Elk ander lid krijgt een gewone deling om te bekijken, zoals
-  Nextcloud Talk: het staat ook bij Gedeeld met mij en opent in de gewone viewer. Een foto of video
-  toont een miniatuur. Delen intrekken = bij Delen in Bestanden.
-- **Bellen** met geluid of video, 1-op-1 en in een groep (iedereen met iedereen, goed tot een
-  handvol mensen), microfoon en camera uit/aan, scherm delen. Het belscherm staat in de schil: een
-  oproep komt op elke pagina binnen (met beltoon) en loopt door als je verder klikt. Niemand neemt
-  op binnen 45 s: *gemiste oproep*. In het gesprek staat een regel met de duur.
-- **Meldingen**: een nieuw bericht geeft een melding (belletje, en via de plugins ntfy en mail een
-  pushmelding) voor wie nergens live verbonden is; een oproep altijd (prioriteit 5 in ntfy: de
-  telefoon gaat over), een gemiste oproep ook. *Meldingen dempen* per gesprek.
-- **Android-app** (0.3.0): tabblad *Gesprekken*, zie hieronder.
+- **Conversations** with one person (1-on-1, only one per pair) or a **group** (name, admin who
+  adds or removes people, leave yourself; there is always an admin).
+- **Messages**: text (Enter sends, Shift+Enter a new line), edit or remove your own message ("This
+  message was deleted"), "… is typing…", load older messages.
+- **Read status** like WhatsApp: ✓ sent, ✓✓ delivered (a device received it), blue ✓✓ read (in a
+  group: by everyone; the tooltip says by whom). The unread count is in the list.
+- **Sharing files**: a file or folder from Files, or from the device (that goes into the folder
+  *Gesprekken* in your Files). Every other member gets an ordinary share to view, like Nextcloud
+  Talk: it is also under Shared with me and opens in the normal viewer. A photo or video shows a
+  thumbnail. Revoke sharing = under Share in Files.
+- **Calling** with audio or video, 1-on-1 and in a group (everyone with everyone, fine up to a
+  handful of people), microphone and camera off/on, screen sharing. The call screen lives in the
+  shell: a call comes in on every page (with ringtone) and continues when you click on. Nobody
+  answers within 45 s: *missed call*. The conversation gets a line with the duration.
+- **Notifications**: a new message gives a notification (bell, and via the plugins ntfy and mail
+  a push notification) for whoever is not connected live anywhere; a call always (priority 5 in
+  ntfy: the phone rings), a missed call too. *Mute notifications* per conversation.
+- **Android app** (0.3.0): tab *Gesprekken*, see below.
 
-Gasten (rol guest) kunnen niet chatten.
+Guests (role guest) cannot chat.
 
-## Hoe het werkt
+## How it works
 
-- API: `api/app/routers/gesprekken.py` (lijst van routes bovenaan), oproepen en opruimtaak:
-  `api/app/gesprekken.py`. Tabellen `chat_room`, `chat_member` (gelezen tot, ontvangen tot,
-  gedempt, rol), `chat_message` (oplopend nummer) — migratie 0050.
-- **Live** via de bestaande stroom `/api/v1/events` (Server-Sent Events): `chat.message`,
-  `chat.changed`, `chat.read`, `chat.typing`, `chat.room`, en voor bellen `call.ring`,
-  `call.joined`, `call.left`, `call.declined`, `call.signal`, `call.ended`. Geen WebSocket nodig:
-  serve.py laat alleen de office-tunnel als WebSocket toe, en de signalen van WebRTC (offer, answer,
-  ICE-kandidaten) zijn een handvol kleine berichten per oproep: de browser stuurt ze met
-  `POST …/oproep/signaal`, het platform zet ze op de stroom van die ene ontvanger.
-- **Oproepen** staan in het geheugen van het proces (zoals de stroom zelf): het platform draait als
-  één actief proces (single, of op de VIP-node van het cluster). Een deelnemer zonder hartslag
-  (10 s) valt na 35 s uit de oproep.
-- **WebRTC**: `web/src/gesprekken/callStore.ts`. Wie opneemt of later meedoet, stuurt een offer naar
-  elke deelnemer die er al is; wie er al zat, antwoordt alleen (geen "glare").
-- Camera en microfoon: de kop `Permissions-Policy` staat `camera=(self), microphone=(self),
-  display-capture=(self)` toe zolang de plugin aan staat (anders alles dicht, zoals vroeger).
-  Bellen vraagt https (of localhost): de browser geeft anders geen microfoon.
-- Uit: geen routes, geen taak, geen tab, geen belscherm (eigen chunks); de berichten blijven.
+- API: `api/app/routers/gesprekken.py` (list of routes at the top), calls and cleanup task:
+  `api/app/gesprekken.py`. Tables `chat_room`, `chat_member` (read up to, delivered up to, muted,
+  role), `chat_message` (increasing number) — migration 0050.
+- **Live** via the existing stream `/api/v1/events` (Server-Sent Events): `chat.message`,
+  `chat.changed`, `chat.read`, `chat.typing`, `chat.room`, and for calls `call.ring`,
+  `call.joined`, `call.left`, `call.declined`, `call.signal`, `call.ended`. No WebSocket needed:
+  serve.py only allows the office tunnel as WebSocket, and the WebRTC signals (offer, answer, ICE
+  candidates) are a handful of small messages per call: the browser sends them with
+  `POST …/oproep/signaal`, the platform puts them on the stream of that one recipient.
+- **Calls** live in the process memory (like the stream itself): the platform runs as one active
+  process (single, or on the VIP node of the cluster). A participant without heartbeat (10 s)
+  drops out of the call after 35 s.
+- **WebRTC**: `web/src/gesprekken/callStore.ts`. Whoever answers or joins later sends an offer to
+  every participant already there; whoever was already there only answers (no "glare").
+- Camera and microphone: the header `Permissions-Policy` allows `camera=(self),
+  microphone=(self), display-capture=(self)` as long as the plugin is on (otherwise everything
+  closed, as before). Calling needs https (or localhost): otherwise the browser gives no
+  microphone.
+- Off: no routes, no task, no tab, no call screen (own chunks); the messages stay.
 
-## Bellen buiten je eigen netwerk (TURN)
+## Calling outside your own network (TURN)
 
-Thuis (zelfde LAN) vinden de toestellen elkaar rechtstreeks. Van buitenaf (4G, ergens anders) is
-een **TURN-server** nodig die het beeld en geluid doorgeeft. Die is van ons: `infra/turn/turn.py`
-(alleen de standaardbibliotheek van Python; STUN, TURN over UDP en TCP, tijdelijke gegevens volgens
-de "TURN REST API"). Getest met Chromium in `e2e/test_turn_relay.py`.
+At home (same LAN) the devices find each other directly. From outside (4G, somewhere else) a
+**TURN server** is needed that relays video and audio. It is our own: `infra/turn/turn.py` (only
+the Python standard library; STUN, TURN over UDP and TCP, temporary credentials according to the
+"TURN REST API"). Tested with Chromium in `e2e/test_turn_relay.py`.
 
-1. Op een machine in het LAN (bv. de VIP-node of een eigen LXC): `infra/turn`, `.env` invullen
-   (`TURN_SECRET`, `TURN_RELAY_IP` = LAN-IP, `TURN_EXTERNAL_IP` = publiek IP), `docker compose up -d`.
-2. Router: **3478 UDP + TCP** en **49160–49200 UDP** doorsturen naar die machine. (Nginx Proxy
-   Manager kan dit niet: het is geen http.)
-3. Beheer → Plugins → Gesprekken → Instellingen: *TURN-server(s)*
-   `turn:<publiek adres>:3478?transport=udp,turn:<publiek adres>:3478?transport=tcp`, *Geheim* =
-   `TURN_SECRET`, optioneel *STUN-server(s)* `stun:<publiek adres>:3478`.
+1. On a machine in the LAN (e.g. the VIP node or an own LXC): `infra/turn`, fill in `.env`
+   (`TURN_SECRET`, `TURN_RELAY_IP` = LAN IP, `TURN_EXTERNAL_IP` = public IP), `docker compose up
+   -d`.
+2. Router: forward **3478 UDP + TCP** and **49160–49200 UDP** to that machine. (Nginx Proxy
+   Manager cannot do this: it is not http.)
+3. Admin → Plugins → Conversations → Settings: *TURN server(s)*
+   `turn:<public address>:3478?transport=udp,turn:<public address>:3478?transport=tcp`, *Secret*
+   = `TURN_SECRET`, optionally *STUN server(s)* `stun:<public address>:3478`.
 
-In het cluster (ClusterForge): een eigen stack `turn` op één node met `network_mode: host`, poorten
-3478/udp+tcp en 49160-49200/udp publiceren, `TURN_RELAY_IP` = IP van die node.
+In the cluster (ClusterForge): an own stack `turn` on one node with `network_mode: host`, publish
+ports 3478/udp+tcp and 49160-49200/udp, `TURN_RELAY_IP` = IP of that node.
 
-## Android-app
+## Android app
 
-Tabblad *Gesprekken* (`apps/android/.../ui/Chat.kt`): de pagina `/gesprekken` in een WebView, zodat
-bellen precies werkt als in de browser. Het access-token komt van de app via
-`addWebMessageListener` met alleen de origin van het platform (niet `addJavascriptInterface`, dat
-ook een ingesloten frame zou zien); de web-app gebruikt die brug in `api.ts` (`appBridge`) in plaats
-van het refresh-cookie. De WebView blijft bestaan bij een ander tabblad (een oproep loopt door);
-een binnenkomende oproep laat de app naar Gesprekken springen. Met de app dicht komt de melding via
-de ntfy-app (plugin ntfy).
+Tab *Gesprekken* (`apps/android/.../ui/Chat.kt`): the page `/gesprekken` in a WebView, so calling
+works exactly as in the browser. The access token comes from the app via `addWebMessageListener`
+with only the platform's origin (not `addJavascriptInterface`, which an embedded frame would see
+too); the web app uses that bridge in `api.ts` (`appBridge`) instead of the refresh cookie. The
+WebView stays alive on another tab (a call continues); an incoming call makes the app jump to
+Gesprekken. With the app closed the notification comes via the ntfy app (plugin ntfy).
 
-## Niet gebouwd (nog)
+## Not built (yet)
 
-Eind-tot-eind-versleuteling (de berichten staan zoals bestanden op het platform), spraakberichten,
-reacties met emoji, berichten doorsturen, een SFU voor grote groepsgesprekken.
+End-to-end encryption (the messages are on the platform like files), voice messages, emoji
+reactions, forwarding messages, an SFU for large group calls.

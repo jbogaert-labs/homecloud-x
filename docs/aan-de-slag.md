@@ -1,98 +1,99 @@
-# Aan de slag
+# Getting started
 
-Een korte uitleg voor wie een account op het platform krijgt (familie, vrienden). Geen technische
-kennis nodig. Het adres is **https://media.example.com**.
+A short explanation for whoever gets an account on the platform (family, friends). No technical
+knowledge needed. The address is **https://media.example.com**.
 
-## 1. Inloggen
+## 1. Logging in
 
-1. Open https://media.example.com in je browser.
-2. Log in met het e-mailadres en het wachtwoord dat je van de beheerder kreeg.
-3. Kies daarna meteen een eigen wachtwoord: **Account → Wachtwoord wijzigen**.
-4. Extra veilig (aanrader): zet **tweestapsverificatie** aan bij **Account**. Je scant een
-   QR-code met een app zoals Google Authenticator, Microsoft Authenticator of Aegis.
+1. Open https://media.example.com in your browser.
+2. Log in with the e-mail address and the password you got from the admin.
+3. Choose your own password right away: **Account → Change password**.
+4. Extra safe (recommended): turn on **two-step verification** under **Account**. You scan a QR
+   code with an app such as Google Authenticator, Microsoft Authenticator or Aegis.
 
-Kun je niet meer inloggen? Klik op de inlogpagina op **Wachtwoord vergeten of kan niet
-inloggen?** Je krijgt een code; geef die aan de beheerder, die zet je account dan terug.
+Can't log in any more? On the login page click **Forgot password or can't log in?** You get a
+code; give it to the admin, who then resets your account.
 
-## 2. Inloggen met je vingerafdruk (passkey)
+## 2. Logging in with your fingerprint (passkey)
 
-Liever geen wachtwoord typen? Ga naar **Account → Passkeys → Passkey toevoegen** op je telefoon
-of laptop. Daarna kies je op de inlogpagina **Inloggen met een passkey** en is je vingerafdruk,
-gezicht of pincode genoeg. Meer uitleg: [passkeys.md](passkeys.md).
+Rather not type a password? Go to **Account → Passkeys → Add passkey** on your phone or laptop.
+Then choose **Log in with a passkey** on the login page and your fingerprint, face or PIN is
+enough. More explanation: [passkeys.md](passkeys.md).
 
-## 3. De app op je telefoon of computer
+## 3. The app on your phone or computer
 
-Op de pagina **Apps** (https://media.example.com/apps) staan de apps om te downloaden:
+The page **Apps** (https://media.example.com/apps) has the apps to download:
 
-| Toestel | Wat |
+| Device | What |
 |---------|-----|
-| Android | De app van het platform: films en series kijken, bestanden, en foto's automatisch uploaden |
-| iPhone en iPad | Open het adres in Safari → deelknop → **Zet op beginscherm** |
-| Windows, Mac, Linux | De app voor op de computer, of gewoon de browser |
-| Tv (LG webOS) | De tv-app; vraag de beheerder om hulp bij het installeren |
+| Android | The platform app: watch movies and series, files, and upload photos automatically |
+| iPhone and iPad | Open the address in Safari → share button → **Add to Home Screen** |
+| Windows, Mac, Linux | The desktop app, or just the browser |
+| TV (LG webOS) | The TV app; ask the admin for help installing it |
 
-Liever de **Nextcloud-app** (Android, iPhone, computer)? Die werkt ook: kies als server
-`https://media.example.com`, de app opent zelf een inlogpagina.
+Prefer the **Nextcloud app** (Android, iPhone, computer)? That works too: choose
+`https://media.example.com` as server, the app opens a login page itself.
 
-## 4. Foto's automatisch bewaren
+## 4. Keeping photos automatically
 
-- **Android-app:** zet bij **Synchroniseren** de schakelaar **Foto's en video's van de camera
-  automatisch uploaden** aan. Nieuwe foto's en video's komen
-  elk uur in de map **Camera-uploads** (standaard alleen via wifi).
-- **Nextcloud-app (Android of iPhone):** zet **Automatisch uploaden** aan voor je camera.
+- **Android app:** under **Sync** turn on the switch **Upload photos and videos from the camera
+  automatically**. New photos and videos arrive every hour in the folder **Camera uploads** (by
+  default only over Wi-Fi).
+- **Nextcloud app (Android or iPhone):** turn on **Auto upload** for your camera.
 
-Je foto's zie je daarna onder **Foto's**, op datum, op de kaart en in albums.
+You then see your photos under **Photos**, by date, on the map and in albums.
 
-## 5. Iets delen
+## 5. Sharing something
 
-Klik met de rechtermuisknop op een map of bestand (of op de drie puntjes) en kies **Delen…**:
+Right-click a folder or file (or the three dots) and choose **Share…**:
 
-- **Met iemand van het platform:** kies de naam en of die persoon alleen mag kijken of ook mag
-  wijzigen. Het verschijnt bij die persoon onder **Gedeeld met mij**.
-- **Met iemand zonder account:** maak een **openbare link**. Geef die eventueel een wachtwoord en
-  een einddatum. Met **Alleen uploaden** kan iemand je bestanden sturen zonder iets te zien (handig
-  voor foto's van een feest).
+- **With someone on the platform:** choose the name and whether that person may only view or also
+  edit. It appears for that person under **Shared with me**.
+- **With someone without an account:** create a **public link**. Optionally give it a password
+  and an end date. With **Upload only** someone can send you files without seeing anything (handy
+  for photos of a party).
 
-Een link stopt meteen met werken als je hem weghaalt in hetzelfde venster.
+A link stops working right away when you remove it in the same window.
 
-## 6. Agenda en contacten op je telefoon
+## 6. Calendar and contacts on your phone
 
-Je agenda en contacten staan op het platform en synchroniseren met je telefoon:
+Your calendar and contacts are on the platform and sync with your phone:
 
-1. Maak een **app-wachtwoord**: **Account → Apps en synchronisatie**. Je gewone wachtwoord werkt
-   hier niet.
-2. **Android:** installeer DAVx⁵, kies "Aanmelden met URL en gebruikersnaam", vul
-   `https://media.example.com`, je e-mailadres en het app-wachtwoord in.
-3. **iPhone:** Instellingen → Agenda → Accounts → Andere → CalDAV-account, server
-   `media.example.com`, je e-mailadres en het app-wachtwoord. Voor contacten hetzelfde met
+1. Create an **app password**: **Account → Apps and sync**. Your normal password does not work
+   here.
+2. **Android:** install DAVx⁵, choose "Login with URL and user name", fill in
+   `https://media.example.com`, your e-mail address and the app password.
+3. **iPhone:** Settings → Calendar → Accounts → Other → CalDAV account, server
+   `media.example.com`, your e-mail address and the app password. For contacts the same with
    CardDAV.
 
-In de browser vind je ze onder **Agenda**. Meer uitleg: [agenda-contacten.md](agenda-contacten.md).
+In the browser you find them under **Calendar**. More explanation:
+[agenda-contacten.md](agenda-contacten.md).
 
-Onder **Verbinden** kun je ook je agenda delen met je gezin (lezen of bewerken) en abonneren op
-een agenda van buiten, zoals de feestdagen of de schoolkalender.
+Under **Connect** you can also share your calendar with your family (read or edit) and subscribe
+to an outside calendar, such as public holidays or the school calendar.
 
-## 7. Handig om te weten
+## 7. Good to know
 
-- **Recent** (boven de lijst van je bestanden) toont wat je het laatst hebt gewijzigd.
-- Geef een map of bestand een ster met **Aan favorieten toevoegen** in zijn menu; je vindt ze
-  terug onder **Favorieten**, naast Recent.
-- **Nieuw** maakt een map, document, werkblad, presentatie, tekstbestand of notitie.
-- **Vandaag** (bovenaan in het menu) zet je afspraken en taken van vandaag, je laatste bestanden
-  en nieuwe opmerkingen op één pagina. Met het vinkje onderaan is dat je eerste pagina na het
-  inloggen (in die browser).
-- **Activiteit** (ook naast Recent, en bovenaan elke map) toont wie wat toevoegde, wijzigde,
-  verplaatste, weggooide of deelde, ook in mappen die je met anderen deelt. Filter op wie (alleen
-  anderen, alleen jij) en wat (toegevoegd, gewijzigd, verwijderd, gedeeld).
-- **Opmerkingen** in het menu van een map of bestand: een gesprekje voor iedereen die het ziet.
-  De anderen krijgen een melding. Een ballonnetje met het aantal staat naast de naam; een klik
-  erop opent het gesprek. Typ **@** en een naam om iemand die het ziet te vermelden: die krijgt
-  een eigen melding ("… noemde je bij …"). Met het toetsenbord: **C** opent de opmerkingen van
-  wat je gekozen hebt, **A** de activiteit van de map (**?** toont alle sneltoetsen).
-- Op **Vandaag** vink je een taak meteen af.
-- **Versies…** van een tekstbestand: **Vergelijken** zet een eerdere versie naast de huidige,
-  met wat weg ging en wat erbij kwam.
-- Weggegooid? Het staat nog in de **Prullenbak** en je kunt het daar terugzetten, tot de
-  bewaartermijn voorbij is (die stelt de beheerder in) of tot je de prullenbak leegmaakt.
-- Het belletje rechtsboven meldt als iemand iets met je deelt, een opmerking schrijft, of als
-  je opslag bijna vol is.
+- **Recent** (above the list of your files) shows what you changed last.
+- Give a folder or file a star with **Add to favourites** in its menu; you find them again under
+  **Favourites**, next to Recent.
+- **New** creates a folder, document, spreadsheet, presentation, text file or note.
+- **Today** (at the top of the menu) puts your appointments and tasks of today, your latest files
+  and new comments on one page. With the checkbox at the bottom it is your first page after
+  logging in (in that browser).
+- **Activity** (also next to Recent, and at the top of every folder) shows who added, changed,
+  moved, deleted or shared what, also in folders you share with others. Filter on who (only
+  others, only you) and what (added, changed, deleted, shared).
+- **Comments** in the menu of a folder or file: a little conversation for everyone who sees it.
+  The others get a notification. A balloon with the count is next to the name; a click on it
+  opens the conversation. Type **@** and a name to mention someone who sees it: they get their own
+  notification ("… mentioned you in …"). With the keyboard: **C** opens the comments of what you
+  selected, **A** the activity of the folder (**?** shows all shortcuts).
+- On **Today** you tick off a task right away.
+- **Versions…** of a text file: **Compare** puts an earlier version next to the current one, with
+  what was removed and what was added.
+- Deleted? It is still in the **Trash** and you can restore it there, until the retention period
+  is over (the admin sets it) or until you empty the trash.
+- The bell at the top right tells you when someone shares something with you, writes a comment,
+  or when your storage is almost full.

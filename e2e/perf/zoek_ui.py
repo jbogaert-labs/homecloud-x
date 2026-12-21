@@ -40,7 +40,7 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))  # e2e/
@@ -155,7 +155,15 @@ class Meter:
         """Typ een vraag in het lege veld bovenaan (de focus staat erin); tot de lijst er is."""
         q = self.vraag("typen")
         self.wis(page)
-        with page.expect_response(lambda r: "/api/v1/search/suggest?" in r.url) as antwoord:
+        # The answer for the whole query: the app cancels the request for the first letters
+        # when the next ones come (typing slower than the debounce), and a cancelled response
+        # has no body
+        with page.expect_response(
+            lambda r: (
+                "/api/v1/search/suggest?" in r.url
+                and parse_qs(urlsplit(r.url).query).get("q") == [q.strip()]
+            )
+        ) as antwoord:
             page.keyboard.type(q)
         s = antwoord.value.json()
         namen = sum(len(s[k]) for k in ("names", "people", "places", "tags", "albums"))

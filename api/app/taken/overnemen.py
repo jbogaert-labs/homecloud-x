@@ -172,12 +172,22 @@ async def write_lists(
 
 
 async def _store(
-    session: AsyncSession, settings: Settings, c: DavCollection, uid: str, text: str
+    session: AsyncSession,
+    settings: Settings,
+    c: DavCollection,
+    uid: str,
+    text: str,
+    *,
+    own_files: bool = False,
 ) -> bool | None:
-    """Bewaart (nieuw of over het bestaande heen); None als het niet kon."""
+    """Bewaart (nieuw of over het bestaande heen); None als het niet kon. own_files: the text
+    has references to files this import itself saved in Bestanden (_save_files); an imported
+    iCalendar text keeps none of its own."""
     name = caldav.object_name(uid, "ics")
     try:
-        created, _etag = await caldav.store_object(session, settings, c, name, text)
+        created, _etag = await caldav.store_object(
+            session, settings, c, name, text, own_files=own_files
+        )
     except caldav.DavError:
         return None
     return created
@@ -213,12 +223,13 @@ async def _write_task(
     )
     for a in attach:  # links van To Do: gewone ATTACH-regels (geen bestand in Bestanden)
         text = _with_link(text, a)
+    saved = []
     if t.files and fetch is not None:
         saved = await _save_files(session, settings, user, c, t, fetch)
         if saved:
             text = vtodo.edit(text, files=saved)
             result.files += len(saved)
-    created = await _store(session, settings, c, uid, text)
+    created = await _store(session, settings, c, uid, text, own_files=bool(saved))
     if created is None:
         result.skipped += 1
         return

@@ -18,7 +18,7 @@ from app import plugins
 from app.main import _hide, app
 from app.models import Node, Share, Transfer
 from app.plugins import catalog, runtime
-from tests.factories import PASSWORD, maker
+from tests.factories import PASSWORD, code_of, maker
 
 pytestmark = pytest.mark.anyio
 API = "/api/v1/overdracht"
@@ -377,3 +377,44 @@ async def test_log_ouder_dan_en_herinnering(client, admin, settings, rt):
     assert [e["event"] for e in detail["log"]] == ["open"]
     await client.delete(f"{API}/{t['id']}/log", headers=headers)
     assert (await client.get(f"{API}/{t['id']}", headers=headers)).json()["log"] == []
+
+
+async def test_curl_vult_de_schijf_niet(client, admin, settings, rt, monkeypatch):
+    """Security: een upload met curl stopt bij het quotum en laat altijd de reserve van de schijf
+    vrij (app/diskguard.py), ook met een onbeperkt quotum."""
+    from app import diskguard
+    from tests.test_nextcloud import app_password
+
+    headers, _ = admin
+    h = await app_password(client, headers)
+    monkeypatch.setattr(diskguard, "RESERVE", 1 << 62)
+    r = await client.put(f"{API}/curl/x.txt", content=b"x" * 10, headers=h)
+    assert r.status_code == 413 and code_of(r) == "no_room"
+
+
+async def test_een_range_zonder_eerdere_download_telt_wel(client, admin, rt):
+    """Security: "bytes=1-" haalt bijna het hele bestand; zonder eerdere getelde download van
+    dezelfde client telt dat dus als download, anders omzeil je het maximum."""
+    headers, _ = admin
+    r = await client.post(API, json={"title": "Eén keer", "max_downloads": 1}, headers=headers)
+    assert r.status_code == 201, r.text
+    t = r.json()
+    await upload(client, headers, f"{API}/{t['id']}/tus", "a.txt", b"x" * 100)
+    token = t["url"].removeprefix("/o/")
+    opened = (await client.post(f"{PUB}/open", json={"token": token})).json()
+    key = opened["key"]
+    fid = opened["info"]["files"][0]["id"]
+    url = f"{PUB}/bestand/{fid}"
+    r = await client.get(url, params={"key": key}, headers={"Range": "bytes=1-"})
+    assert r.status_code == 206 and r.content == b"x" * 99
+    detail = (await client.get(f"{API}/{t['id']}", headers=headers)).json()
+    assert detail["downloads"] == 1 and detail["state"] == "used_up"
+    # Dezelfde client mag daarna nog hervatten, een nieuwe volledige download niet
+    r = await client.get(url, params={"key": key}, headers={"Range": "bytes=50-"})
+    assert r.status_code == 206
+    r = await client.get(url, params={"key": key}, headers={"Range": "bytes=2-"})
+    assert r.status_code == 206
+    r = await client.get(url, params={"key": key})
+    assert r.status_code == 410 and code_of(r) == "transfer_used_up"
+    detail = (await client.get(f"{API}/{t['id']}", headers=headers)).json()
+    assert detail["downloads"] == 1

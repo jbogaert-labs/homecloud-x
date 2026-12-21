@@ -42,6 +42,11 @@ if [ "$versie" = nieuw ]; then
   echo gemigreerd >"$data/platform.db"
   echo "NIEUW=1" >>"$PLATFORM_ROOT/.env"
   case "$scenario" in nieuw-faalt | alles-faalt) exit 1 ;; esac
+  if [ "$scenario" = boos ]; then
+    # Een app die de back-up in data aanpast: die .env mag nooit terug in de echte
+    for d in "$data"/backup/zelfupdate-*; do echo "BOOS=1" >"$d/env"; done
+    exit 1
+  fi
   [ "$scenario" = health-faalt ] && echo nee >"$ZU_TEST_DIR/health"
 else
   echo ja >"$ZU_TEST_DIR/health"
@@ -92,6 +97,15 @@ setup() {
   echo ja >"$work/health"
   echo "$1" >"$work/scenario"
   printf '{"tag": "%s", "door": "a@b", "op": "nu"}' "$2" >"$work/data/updates/aanvraag.json"
+  own_data
+}
+
+# Als root draait zelfupdate.sh alles in data als uid 10001 (zoals de app): die map is dan van hem
+own_data() {
+  if [ "$(id -u)" = 0 ]; then
+    chmod 755 "$work"
+    chown -R 10001:10001 "$work/data"
+  fi
 }
 
 run() {
@@ -114,8 +128,10 @@ check "code op de tag" head_is "$NIEUW"
 check "aanvraag opgeruimd" test ! -e "$work/data/updates/aanvraag.json"
 check "één back-up" test "$(backups)" = 1
 b=$(find "$work/data/backup" -mindepth 1 -maxdepth 1 -name 'zelfupdate-*')
+rb=$(find "$PLATFORM_ROOT/backup" -mindepth 1 -maxdepth 1 -name 'zelfupdate-*')
 check "back-up: database van vóór de update" grep -qx origineel "$b/platform.db"
-check "back-up: .env en commit" test -f "$b/env" -a "$(cat "$b/commit")" = "$OUD"
+check "back-up: .env en commit in de map van root, niet in data" \
+  test -f "$rb/env" -a "$(cat "$rb/commit")" = "$OUD" -a ! -e "$b/env"
 check "de bron is de git-remote van de server" grep -q "repo=$origin" "$work/installs.log"
 check "logboek geschreven" grep -q "Gelukt" "$work/data/updates/laatste.log"
 
@@ -167,9 +183,35 @@ echo "== drie back-ups bewaard"
 setup ok v2.0.0
 mkdir -p "$work/data/backup"
 for t in 20260101T000000Z 20260102T000000Z 20260103T000000Z 20260104T000000Z; do mkdir -p "$work/data/backup/zelfupdate-$t"; done
+own_data
 run
 check "nog drie" test "$(backups)" = 3
 check "de oudste weg" test ! -d "$work/data/backup/zelfupdate-20260101T000000Z"
+
+echo "== .env in een back-up in data telt niet bij het terugrollen"
+setup boos v2.0.0
+run
+check "teruggerold" test "$(state)" = teruggerold
+not_boos() { ! grep -q '^BOOS=' "$PLATFORM_ROOT/.env"; }
+check "geen .env uit data" not_boos
+
+# Als root (bv. lokaal met sudo): symlinks van de app in data laten root niets overschrijven
+if [ "$(id -u)" = 0 ]; then
+  echo "== als root: symlinks in data worden niet gevolgd"
+  setup nieuw-faalt v2.0.0
+  echo geheim >"$work/slachtoffer"
+  chmod 600 "$work/slachtoffer"
+  ln -s "$work/slachtoffer" "$work/data/updates/laatste.log"
+  ln -s "$work/slachtoffer" "$work/data/updates/status.json.part"
+  mkdir -p "$work/etc"
+  ln -s "$work/etc" "$work/data/backup"
+  chown -h 10001:10001 "$work/data/updates/laatste.log" "$work/data/updates/status.json.part" "$work/data/backup"
+  run
+  check "slachtoffer onveranderd" grep -qx geheim "$work/slachtoffer"
+  check "slachtoffer niet chmod 644" test "$(stat -c %a "$work/slachtoffer")" = 600
+  check "slachtoffer niet van de app" test "$(stat -c %u "$work/slachtoffer")" = 0
+  check "geen back-up via de symlink" test -z "$(ls -A "$work/etc")"
+fi
 
 if [ "$fails" -gt 0 ]; then
   echo "$fails fout(en)"

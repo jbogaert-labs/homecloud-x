@@ -12,7 +12,8 @@ from app import websites_text as wt
 from app.main import app
 from app.models import Notification, WebSnapshot, WebWatch
 from app.plugins import catalog, runtime
-from tests.factories import maker
+from tests.factories import create_user, maker
+from tests.test_photos import login
 
 pytestmark = pytest.mark.anyio
 API = "/api/v1/websites"
@@ -261,3 +262,67 @@ async def test_uit_is_weg(client, admin, rt):
     assert r.status_code == 200 and r.json()["active"] is False
     assert (await client.get(API, headers=headers)).status_code == 404
     assert "websites" not in rt.tasks
+
+
+# --- the own network (security review MP-03) -----------------------------------------------------
+
+
+async def test_alleen_beheerder_en_optie_uit_bereikt_het_eigen_netwerk(client, admin, settings, rt):
+    """Any user could fetch a page from the own network and read it back (the option
+    alleen_internet was off by default). Now it is on by default, and off it only lets an
+    admin through; the check is in the transport, so it also holds for a redirect."""
+    import http.server
+    import threading
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            body = b"<html><body>router admin</body></html>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_address[1]}/admin"
+    try:
+        headers, _ = admin
+        async with maker(settings)() as session:
+            await create_user(session, "bob@example.nl", display_name="Bob")
+            await session.commit()
+        bob = await login(client, "bob@example.nl")
+        assert ws.internet_only()  # the default
+        for who in (headers, bob):
+            r = await client.post(f"{API}/test", json={"url": url}, headers=who)
+            assert r.status_code == 200 and r.json()["error"] == "private", r.text
+        r = await client.put(
+            "/api/v1/admin/plugins/websites/options",
+            json={"values": {"alleen_internet": False}},
+            headers=headers,
+        )
+        assert r.status_code == 200, r.text
+        r = await client.post(f"{API}/test", json={"url": url}, headers=bob)
+        assert r.json()["error"] == "private"
+        r = await client.post(f"{API}/test", json={"url": url}, headers=headers)
+        assert r.json()["error"] is None and "router admin" in r.json()["text"]
+    finally:
+        server.shutdown()
+
+
+def test_a_long_css_filter_does_not_hang():
+    """Quoted attribute values could also match as unquoted ones: a long selector backtracked
+    exponentially (about a minute for 28 parts). The filter is user input."""
+    import time
+
+    start = time.monotonic()
+    with pytest.raises(wt.FilterError):
+        wt.compile_filter("a" + '[b=""]' * 200 + "!")
+    assert time.monotonic() - start < 1
+    # Quoted and unquoted values still work
+    flt = wt.compile_filter("a[href=\"/x\"][rel='next'][data-k=v]")
+    root = wt.parse_html('<p><a href="/x" rel="next" data-k="v">ok</a><a href="/y">no</a></p>')
+    assert [wt.element_text([el]) for el in wt.select(root, flt)] == ["ok"]

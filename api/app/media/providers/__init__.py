@@ -22,7 +22,7 @@ from typing import Any
 
 PROVIDERS = ("tmdb", "musicbrainz", "caa")
 FAILING_AFTER = dt.timedelta(hours=24)
-SHAPES = Path(__file__).resolve().parents[4] / "docs" / "fase-5" / "provider-shapes.json"
+SHAPES = Path(__file__).resolve().parents[4] / "docs" / "metingen" / "provider-shapes.json"
 
 
 def _health(name: str) -> dict[str, Any]:
@@ -217,7 +217,7 @@ async def check(
 ) -> dict[str, str]:
     """Voor app.cli media-provider-check: per provider ok, off (geen sleutel of uit), auth of
     unavailable. record (--opnemen, alleen met een echte sleutel): de vorm van elk antwoord
-    naar docs/fase-5/provider-shapes.json (§4.4); nooit een waarde, nooit de sleutel.
+    naar docs/metingen/provider-shapes.json (§4.4); nooit een waarde, nooit de sleutel.
     outbound: alleen voor tests (de client tegen de nep-providers); anders een eigen client."""
     from app import __version__
     from app.media.providers import caa, http, musicbrainz, tmdb

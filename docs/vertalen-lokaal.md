@@ -1,34 +1,34 @@
-# Vertalen met de eigen motor (plugin `vertalen-lokaal`)
+# Translating with the built-in engine (plugin `vertalen-lokaal`)
 
-Vertalen (Tools → Vertalen, en rechtsklik → Vertalen in Bestanden voor .txt, .md, .srt en .vtt)
-kan zonder LibreTranslate-server: de plugin "Vertalen (eigen motor)" draait open vertaalmodellen
-(OPUS-MT) op de processor van de server zelf.
+Translating (Tools → Translate, and right-click → Translate in Files for .txt, .md, .srt and .vtt)
+works without a LibreTranslate server: the plugin "Translate (own engine)" runs open translation
+models (OPUS-MT) on the server's own processor.
 
-## Aanzetten
+## Turning it on
 
-1. Beheer → Plugins → "Vertalen (eigen motor)" aanzetten (staat standaard uit).
-2. Bij de instelling **Talen** de codes invullen, bv. `nl, fr, de` (standaard `nl`). Engels zit
-   er altijd bij; andere paren gaan via het Engels (nl → fr = nl → en → fr).
-3. De plugin haalt binnen een paar minuten op (en daarna elk uur wat er nog ontbreekt):
-   - de rekenkern (ctranslate2 4.9.1, sentencepiece 0.2.3, numpy 2.2.6, PyYAML 6.0.2): vaste
-     wheels van PyPI, elk gecontroleerd met sha256 (`app/translate/local.py`), samen ~50 MB;
-   - per taal twee modellen (taal → en en en → taal) uit de index van Argos Translate
-     (`argospm-index`, OPUS-MT al omgezet), elk ~100 tot 300 MB.
+1. Admin → Plugins → turn on "Translate (own engine)" (off by default).
+2. Under the setting **Languages** fill in the codes, e.g. `nl, fr, de` (default `nl`). English
+   is always included; other pairs go through English (nl → fr = nl → en → fr).
+3. Within a few minutes the plugin fetches (and after that every hour whatever is still missing):
+   - the compute core (ctranslate2 4.9.1, sentencepiece 0.2.3, numpy 2.2.6, PyYAML 6.0.2): fixed
+     wheels from PyPI, each checked with sha256 (`app/translate/local.py`), ~50 MB together;
+   - per language two models (language → en and en → language) from the Argos Translate index
+     (`argospm-index`, OPUS-MT already converted), each ~100 to 300 MB.
 
-Alles staat in `<DATA_ROOT>/plugins/vertalen-lokaal/`. De stand ("klaar", "bezig" of de fout)
-ziet een beheerder op de pagina Vertalen en in het venster Instellingen.
+Everything is in `<DATA_ROOT>/plugins/vertalen-lokaal/`. An admin sees the state ("ready",
+"busy" or the error) on the Translate page and in the Settings window.
 
-## Hoe het werkt
+## How it works
 
-- Staat de plugin aan en is er minstens één model, dan gebruikt Vertalen de eigen motor;
-  anders (of als de plugin uit staat) de LibreTranslate-server uit Instellingen, als die er is.
-- Het vertalen gebeurt in een apart proces (`app/translate/local_worker.py`, `python -I`), één
-  tegelijk, per zin; de rekenkern komt nooit in het proces van de API.
-- "Automatisch herkennen" kijkt naar veelgebruikte woordjes van de geïnstalleerde talen.
-- Alleen x86_64-servers (de wheels zijn voor Linux x86_64).
+- With the plugin on and at least one model, Translate uses the own engine; otherwise (or with
+  the plugin off) the LibreTranslate server from Settings, if there is one.
+- Translating happens in a separate process (`app/translate/local_worker.py`, `python -I`), one at
+  a time, per sentence; the compute core never enters the API process.
+- "Detect automatically" looks at common small words of the installed languages.
+- x86_64 servers only (the wheels are for Linux x86_64).
 
-## Problemen
+## Problems
 
-- "Downloaden lukte niet": de server kan `files.pythonhosted.org`, `raw.githubusercontent.com`
-  of `argos-net.com` niet bereiken. Na tien minuten probeert de plugin opnieuw.
-- "Geen model voor xx→en": die taal staat niet in de index van Argos.
+- "Download failed": the server cannot reach `files.pythonhosted.org`,
+  `raw.githubusercontent.com` or `argos-net.com`. The plugin tries again after ten minutes.
+- "No model for xx→en": that language is not in the Argos index.

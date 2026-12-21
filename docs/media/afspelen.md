@@ -1,128 +1,130 @@
-# Afspelen: hoe de server direct, remux of transcode kiest
+# Playback: how the server chooses direct, remux or transcode
 
-Dit document legt uit wat er gebeurt tussen "Afspelen" in de browser en het eerste beeld, en
-waarom een toestel direct, remux of transcode krijgt. Voor het oplossen van een video die op één
-toestel niet speelt: zie [het runbook](../runbooks/media.md#een-video-speelt-niet-op-één-toestel-afspeeldiagnose).
+This document explains what happens between "Play" in the browser and the first frame, and why a
+device gets direct, remux or transcode. For fixing a video that does not play on one device: see
+[the runbook](../runbooks/media.md#a-video-does-not-play-on-one-device-playback-diagnosis).
 
-## In het kort
+## In short
 
-1. De speler meet wat de browser kan: het **clientprofiel** (`web/src/player/caps.ts`).
-2. Hij stuurt dat met `POST /api/v1/media/{node}/play` naar de server.
-3. De server legt het profiel naast de **probe** van het bestand (container, codecs, keyframes) en
-   kiest met vaste regels: **direct**, **remux** of **transcode** (`api/app/media/decide.py`).
-4. De speler kiest de **engine** die bij het antwoord past: het bestand, MSE/MMS of native HLS
+1. The player measures what the browser can do: the **client profile**
+   (`web/src/player/caps.ts`).
+2. It sends that with `POST /api/v1/media/{node}/play` to the server.
+3. The server puts the profile next to the **probe** of the file (container, codecs, keyframes)
+   and chooses with fixed rules: **direct**, **remux** or **transcode**
+   (`api/app/media/decide.py`).
+4. The player picks the **engine** that matches the answer: the file, MSE/MMS or native HLS
    (`web/src/player/engine.ts`).
-5. Speelt het toch niet, dan valt de speler één keer terug op MSE en meldt dat aan de server.
+5. If it still does not play, the player falls back to MSE once and reports that to the server.
 
-## 1. Het clientprofiel
+## 1. The client profile
 
-Het profiel zegt per codec-string (bv. `avc1.640028`, `mp4a.40.2`, `ac-3`) of de browser hem kan:
+The profile says per codec string (e.g. `avc1.640028`, `mp4a.40.2`, `ac-3`) whether the browser
+can do it:
 
-| Veld | Betekenis | Gemeten met |
+| Field | Meaning | Measured with |
 |------|-----------|-------------|
-| `mse` | in segmenten via MediaSource (of ManagedMediaSource) | `MediaSource.isTypeSupported` |
-| `file` | als gewoon bestand in `<video src>` | `canPlayType` |
-| `smooth`, `power` | vloeiend en zuinig | `navigator.mediaCapabilities.decodingInfo` |
+| `mse` | in segments via MediaSource (or ManagedMediaSource) | `MediaSource.isTypeSupported` |
+| `file` | as an ordinary file in `<video src>` | `canPlayType` |
+| `smooth`, `power` | smooth and power-efficient | `navigator.mediaCapabilities.decodingInfo` |
 
-Daarnaast: `engines` (`mse`, `mms`, `native_hls`), de containers die als bestand spelen (`file`),
-`track_switch` (kan de browser zelf van audiospoor wisselen) en de grootste maat (`max`).
+Next to that: `engines` (`mse`, `mms`, `native_hls`), the containers that play as a file
+(`file`), `track_switch` (can the browser switch audio track itself) and the largest size (`max`).
 
-De server vult het aan met een **basisprofiel** per soort client (`web`, `ios-safari`, `webos-5`,
-`android-exo`, `windows-webview2`) in `api/app/media/profile.py`: wat de meting niet ziet, komt
-daar vandaan; wat de meting wel zegt, wint.
+The server completes it with a **base profile** per kind of client (`web`, `ios-safari`,
+`webos-5`, `android-exo`, `windows-webview2`) in `api/app/media/profile.py`: what the measurement
+does not see comes from there; what the measurement does say wins.
 
-### De regel voor native HLS
+### The rule for native HLS
 
-`native_hls` staat alleen aan als de browser **geen** MSE of MMS heeft (`caps.ts`), en de server
-telt native HLS ook alleen mee zonder MSE/MMS (`decide.plays`).
+`native_hls` is only on when the browser has **no** MSE or MMS (`caps.ts`), and the server also
+only counts native HLS without MSE/MMS (`decide.plays`).
 
-Waarom: Chrome op Android zegt `"maybe"` op `canPlayType("application/vnd.apple.mpegurl")` en
-`"probably"` op AC-3/E-AC-3 als bestand, maar MSE speelt die audio niet. Vroeger rekende de
-server dan "AC-3 kan via native HLS" en kopieerde het geluid in de remux. De speler kreeg een
-mime die MSE weigerde, viel terug op native HLS, en dat speelde niet (2026-11-29, PR #17). Met
-de regel krijgt Android-Chrome een remux met AAC via MSE.
+Why: Chrome on Android says `"maybe"` to `canPlayType("application/vnd.apple.mpegurl")` and
+`"probably"` to AC-3/E-AC-3 as a file, but MSE does not play that audio. The server used to
+reason "AC-3 can go via native HLS" and copied the audio in the remux. The player got a mime that
+MSE refused, fell back to native HLS, and that did not play (2026-11-29, PR #17 of the archive
+repo). With the rule Android Chrome gets a remux with AAC via MSE.
 
-Alleen een oude iPhone (iOS vóór 17.1, geen MMS) gebruikt nog native HLS.
+Only an old iPhone (iOS before 17.1, no MMS) still uses native HLS.
 
-## 2. De beslissing (Keuze 19)
+## 2. The decision (Choice 19)
 
-`decide(probe, profiel, keuze, policy, budget)` loopt de regels in deze volgorde af. Zodra een
-regel lukt, is dat het plan; de **reasons** zeggen waarom het niet beter kon.
+`decide(probe, profile, choice, policy, budget)` walks the rules in this order. As soon as a rule
+succeeds, that is the plan; the **reasons** say why it could not be better.
 
-1. **Geen video** (muziek): MP3 direct, anders `audio` (FLAC of AAC in fMP4) via MSE, anders
-   direct als de browser het bestand speelt.
-2. **Direct**, als alles klopt:
-   - container mp4/mov/m4v of webm, en die staat in `file` van het profiel;
-   - de videocodec speelt als bestand (en vloeiend, binnen `max`, niet interlaced, bitrate ok);
-   - de audiocodec speelt als bestand;
-   - geen ondertitel die ingebrand moet worden;
-   - het gekozen audiospoor is het eerste, of de browser kan zelf wisselen (`track_switch`).
-3. **Remux** (alleen de verpakking verandert naar fMP4-segmenten, het beeld blijft):
-   - de videocodec past in fMP4 (H.264, HEVC, AV1, VP9) en speelt via MSE/MMS;
-   - de keyframe-index is klaar en de sprongen zijn niet te lang (≤ 20 s);
-   - geen ondertitel om in te branden;
-   - het geluid wordt **gekopieerd** als het in fMP4 past (AAC, Opus, FLAC, AC-3, E-AC-3) én via
-     MSE speelt; anders **omgezet** naar AAC 160k (of Opus 128k). Dan staat `audio_codec` in de
+1. **No video** (music): MP3 direct, otherwise `audio` (FLAC or AAC in fMP4) via MSE, otherwise
+   direct when the browser plays the file.
+2. **Direct**, when everything matches:
+   - container mp4/mov/m4v or webm, and it is in `file` of the profile;
+   - the video codec plays as a file (and smoothly, within `max`, not interlaced, bitrate ok);
+   - the audio codec plays as a file;
+   - no subtitle that must be burned in;
+   - the chosen audio track is the first, or the browser can switch itself (`track_switch`).
+3. **Remux** (only the packaging changes to fMP4 segments, the picture stays):
+   - the video codec fits in fMP4 (H.264, HEVC, AV1, VP9) and plays via MSE/MMS;
+   - the keyframe index is ready and the jumps are not too long (≤ 20 s);
+   - no subtitle to burn in;
+   - the audio is **copied** when it fits in fMP4 (AAC, Opus, FLAC, AC-3, E-AC-3) and plays via
+     MSE; otherwise **converted** to AAC 160k (or Opus 128k). Then `audio_codec` is in the
      reasons.
-4. **Transcode** (beeld opnieuw coderen), als de policy het toelaat en er budget is. Te veel
-   tegelijk: een lagere trede (`budget`) of 503 `media_busy`.
+4. **Transcode** (re-encode the picture), when the policy allows it and there is budget. Too many
+   at once: a lower step (`budget`) or 503 `media_busy`.
 
-Een weigering is een fout met een code: 415 `media_unsupported`, 422 `media_hdr`,
+A refusal is an error with a code: 415 `media_unsupported`, 422 `media_hdr`,
 403 `media_public_transcode`, 409 `media_probe_pending`, 503 `media_busy`.
 
-### Veelvoorkomende reasons
+### Common reasons
 
-| Reason | Betekenis |
+| Reason | Meaning |
 |--------|-----------|
-| `container` | de browser speelt deze container niet als bestand (bv. MKV) |
-| `video_codec` | de videocodec speelt niet (of past niet in fMP4) |
-| `audio_codec` | het geluid speelt niet zoals het is: het wordt omgezet |
-| `audio_track` | een ander audiospoor en de browser kan zelf niet wisselen |
-| `subtitle_burn` | een beeldondertitel (PGS, VobSub) moet ingebrand worden |
-| `quality` | de kijker koos een lagere kwaliteit |
-| `not_smooth`, `bitrate`, `too_large` | de browser kan het niet vloeiend aan |
-| `keyframes_missing`, `gop_too_long` | de sprongpunten zijn (nog) niet bekend of te ver uit elkaar |
+| `container` | the browser does not play this container as a file (e.g. MKV) |
+| `video_codec` | the video codec does not play (or does not fit in fMP4) |
+| `audio_codec` | the audio does not play as is: it is converted |
+| `audio_track` | another audio track and the browser cannot switch itself |
+| `subtitle_burn` | a picture subtitle (PGS, VobSub) must be burned in |
+| `quality` | the viewer chose a lower quality |
+| `not_smooth`, `bitrate`, `too_large` | the browser cannot handle it smoothly |
+| `keyframes_missing`, `gop_too_long` | the seek points are not known (yet) or too far apart |
 
-## 3. De engine in de browser
+## 3. The engine in the browser
 
-`engineKind` (`web/src/player/engine.ts`) kiest uit het antwoord van de server:
+`engineKind` (`web/src/player/engine.ts`) chooses from the server's answer:
 
-1. een adres `file` of `audio`: **het bestand** (`<video src>`);
-2. een `map.json` en MSE speelt het mime: **MSE** (of MMS op Safari);
-3. een `master.m3u8` en de browser kent HLS: **native HLS**;
-4. anders: niet af te spelen (de speler toont de fout en de diagnose).
+1. an address `file` or `audio`: **the file** (`<video src>`);
+2. a `map.json` and MSE plays the mime: **MSE** (or MMS on Safari);
+3. a `master.m3u8` and the browser knows HLS: **native HLS**;
+4. otherwise: not playable (the player shows the error and the diagnosis).
 
-MSE gaat altijd voor native HLS. De tests per browser staan in `engine.test.ts`.
+MSE always goes before native HLS. The tests per browser are in `engine.test.ts`.
 
-## 4. Terugvallen
+## 4. Falling back
 
-- **Fout bij het bestand of native HLS** (`media_decode`): heeft de browser MSE, dan vraagt de
-  speler één keer opnieuw, nu zonder bestand en zonder native HLS (`withoutFile`), en speelt de
-  remux via MSE (PR #17).
-- **Stil of zonder beeld** bij direct afspelen: na 3 s geen gedecodeerd geluid
-  (`webkitAudioDecodedByteCount`) of geen beeld (`videoWidth` 0) telt als `media_decode`, met
-  dezelfde terugval (PR #26). Zo speelt een .mp4 met AC-3 op Android toch, met AAC.
+- **Error with the file or native HLS** (`media_decode`): if the browser has MSE, the player asks
+  once more, now without file and without native HLS (`withoutFile`), and plays the remux via MSE.
+- **Silent or without picture** with direct play: after 3 s no decoded audio
+  (`webkitAudioDecodedByteCount`) or no picture (`videoWidth` 0) counts as `media_decode`, with
+  the same fallback. This way an .mp4 with AC-3 does play on Android, with AAC.
 
-## 5. Wat je ziet bij een probleem
+## 5. What you see on a problem
 
-- **De i-knop** in de speler (ook bij een fout: "Info (diagnose)") toont engine, modus,
-  reasons, container, codecs, mime, wat MSE en `canPlayType` zeggen, terugval en foutcode. De
-  regels zijn te kopiëren.
-- **De log van de server**, logger `uvicorn.error.afspelen`:
-  - bij elke play: `afspelen node=… client="Chrome 142" base=web engines=mse,hls … -> remux (container)`;
-  - bij een terugval of mislukte start meldt de speler zelf: `afspeelmelding node=… fallback
+- **The i button** in the player (also on an error: "Info (diagnosis)") shows engine, mode,
+  reasons, container, codecs, mime, what MSE and `canPlayType` say, fallback and error code. The
+  lines can be copied.
+- **The server log**, logger `uvicorn.error.afspelen`:
+  - on every play: `afspelen node=… client="Chrome 142" base=web engines=mse,hls … -> remux (container)`;
+  - on a fallback or failed start the player reports itself: `afspeelmelding node=… fallback
     engine=file mode=direct fout=media_decode videofout=4 ontbrak=audio op=3.2s`
-    (`POST …/play-report`, alleen vaste woorden, hooguit 10 per minuut per gebruiker).
-  - zodra het eerste beeld er is: `afspeelmelding node=… started engine=mse mode=remux … eerste_beeld=1234ms`
-    (de tijd van Afspelen tot het eerste beeld; ook in de i-knop).
-- **/beheer → Media → Afspeellog** toont dezelfde regels (de laatste 100).
+    (`POST …/play-report`, only fixed words, at most 10 per minute per user).
+  - as soon as the first frame is there: `afspeelmelding node=… started engine=mse mode=remux …
+    eerste_beeld=1234ms` (the time from Play to the first frame; also in the i button).
+- **/beheer → Media → Playback log** shows the same lines (the last 100).
 
-Geen sid, token of bestandsnaam in de log.
+No sid, token or file name in the log.
 
-## 6. Op de gsm
+## 6. On the phone
 
-- Het scherm blijft aan zolang er gespeeld wordt (Screen Wake Lock).
-- Volledig scherm met een liggende video draait naar liggend.
-- Vergrendelscherm en melding van Android: titel, hoes, knoppen en een tijdbalk (Media Session).
-- Dubbeltik links/rechts = 10 s terug/vooruit, in het midden = volledig scherm.
-- Afspeelsnelheid 0,5× tot 2× via de knop `1×`.
+- The screen stays on while playing (Screen Wake Lock).
+- Full screen with a landscape video rotates to landscape.
+- Lock screen and Android notification: title, cover, buttons and a time bar (Media Session).
+- Double-tap left/right = 10 s back/forward, in the middle = full screen.
+- Playback speed 0.5× to 2× via the `1×` button.

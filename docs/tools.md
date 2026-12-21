@@ -1,736 +1,728 @@
 # Tools (/tools)
 
-Een tab **Tools** in de balk bovenaan, voor iedereen die is ingelogd (ook een gast). Doel: de
-functies van IT-Tools, Stirling PDF en LibreTranslate zelf in het platform, zodat die containers
-weg kunnen. Alles is zelf gebouwd, zonder extra bibliotheken.
+A **Tools** tab in the top bar, for everyone who is logged in (guests too). Goal: the functions of
+IT-Tools, Stirling PDF and LibreTranslate built into the platform, so those containers can go.
+Everything is built in-house, without extra libraries.
 
-Voor gebruikers: [handleiding/tools.md](handleiding/tools.md).
+For users: [handleiding/tools.md](handleiding/tools.md).
 
-**Tabbladen (7-12):** `/tools/converteren` (ConvertX-achtig), `/tools/it-tools` (IT-Tools-achtig) en
-`/tools/pdf-tools` (Stirling-achtig); `/tools` opent het laatste tabblad. Welke tool waar staat:
-`tabOf()` in `web/src/tools/registry.ts`. De editors (Studio) zijn tools van een eigen plugin
-(`isEditor()`); de tools van plugin `tools` staan gewoon op `/tools`.
+**Tabs:** `/tools/converteren` (ConvertX-like), `/tools/it-tools` (IT-Tools-like) and
+`/tools/pdf-tools` (Stirling-like); `/tools` opens the last tab used. Which tool lives where:
+`tabOf()` in `web/src/tools/registry.ts`. The editors (Studio) are tools of their own plugin
+(`isEditor()`); the tools of plugin `tools` are simply on `/tools`.
 
-**Audio en video omzetten (7-12, ConvertX-achtig):** `/tools/media`, route
-`app/routers/media_convert.py` (opdrachten op de achtergrond, in het geheugen; hooguit 2 tegelijk),
-werk in de mediaworker als `Op.CONVERT` (`worker/ops/convert.py`, uitvoer = een bestand van de
-app op fd 4, zoals synth). Doelen mp4/mov/mkv/webm/gif en mp3/m4a/aac/ogg/opus/flac/wav; resolutie,
-kwaliteit (CRF), knippen, snelheid, mono, luidheid. Rechtsklik in Bestanden: "Audio of video
-omzetten…" (resultaat naast het origineel).
+**Converting audio and video (ConvertX-like):** `/tools/media`, route
+`app/routers/media_convert.py` (jobs in the background, in memory; at most 2 at a time), work in
+the media worker as `Op.CONVERT` (`worker/ops/convert.py`, output = a file of the app on fd 4,
+like synth). Targets mp4/mov/mkv/webm/gif and mp3/m4a/aac/ogg/opus/flac/wav; resolution, quality
+(CRF), trimming, speed, mono, loudness. Right-click in Files: "Audio of video omzetten…" (the
+result goes next to the original).
 
-**PDF met pikepdf (7-12, Stirling-achtig):** `app/pdftools/pike.py` (in het werkproces van
-work.py): wachtwoord erop + rechten, metadata wijzigen, herstellen, opschonen (JavaScript,
-bijlagen, links, XMP), opmerkingen weg, overlay/underlay, één lange pagina, splitsen op grootte
-(split mode "size" in de web-app = op `split_size`).
+**PDF with pikepdf (Stirling-like):** `app/pdftools/pike.py` (in the work process of work.py): set
+a password + permissions, change metadata, repair, sanitize (JavaScript, attachments, links,
+XMP), remove annotations, overlay/underlay, one long page, split by size (split mode "size" in the
+web app = by `split_size`).
 
-## Inhoud
+## Contents
 
-- [Deel 1: hulpjes in de browser en snelkoppelingen](#deel-1-hulpjes-in-de-browser-en-snelkoppelingen)
-- [Deel 2: PDF-tools (Stirling-achtig)](#deel-2-pdf-tools-stirling-achtig)
-- [Deel 3: Vertalen (LibreTranslate-achtig)](#deel-3-vertalen-libretranslate-achtig)
-- [Deel 4: Afbeeldingen omzetten (fase 10, eerste stuk)](#deel-4-afbeeldingen-omzetten-fase-10-eerste-stuk)
-- [Deel 5: Archieven (fase 10)](#deel-5-archieven-fase-10)
-- [Deel 6: Documenten omzetten (fase 10)](#deel-6-documenten-omzetten-fase-10)
-- [Deel 7: meer uit IT-Tools](#deel-7-meer-uit-it-tools)
-- [Deel 8: meer PDF-bewerkingen (wat Stirling PDF nog meer kon)](#deel-8-meer-pdf-bewerkingen-wat-stirling-pdf-nog-meer-kon)
-- [Handtekening zetten (backlog-tools punt 14)](#handtekening-zetten-backlog-tools-punt-14)
-- [Tekst uit een afbeelding (backlog-tools punt 15)](#tekst-uit-een-afbeelding-backlog-tools-punt-15)
-- [Pagina's invoegen (backlog-tools punt 16)](#paginas-invoegen-backlog-tools-punt-16)
-- [Nog vier hulpjes uit IT-Tools (backlog-tools punt 17)](#nog-vier-hulpjes-uit-it-tools-backlog-tools-punt-17)
-- [Rekenhulpjes (backlog-tools punt 24)](#rekenhulpjes-backlog-tools-punt-24)
-- [Markdown naar HTML (backlog-tools punt 25)](#markdown-naar-html-backlog-tools-punt-25)
-- [Foto-informatie (backlog-tools punt 27)](#foto-informatie-backlog-tools-punt-27)
-- [Afbeelding bijsnijden (backlog-tools punt 26)](#afbeelding-bijsnijden-backlog-tools-punt-26)
-- [Kleuren uit een afbeelding (backlog-tools punt 28)](#kleuren-uit-een-afbeelding-backlog-tools-punt-28)
-- [Foto's bewerken (backlog-tools punt 33)](#fotos-bewerken-backlog-tools-punt-33)
-- [Exact formaat (backlog-tools punt 34)](#exact-formaat-backlog-tools-punt-34)
-- [Zoeken met een tikfout (backlog-tools punt 40)](#zoeken-met-een-tikfout-backlog-tools-punt-40)
-- [Groottegrens vóór het uploaden (backlog-tools punt 41)](#groottegrens-vóór-het-uploaden-backlog-tools-punt-41)
-- [TOML en tekst-hulpjes (backlog-tools punten 37 en 38)](#toml-en-tekst-hulpjes-backlog-tools-punten-37-en-38)
-- [Tekst op foto's (backlog-tools punt 36)](#tekst-op-fotos-backlog-tools-punt-36)
-- [PDF weglakken (backlog-tools punt 42)](#pdf-weglakken-backlog-tools-punt-42)
-- [PDF-metadata wissen (backlog-tools punt 43)](#pdf-metadata-wissen-backlog-tools-punt-43)
-- [Bijsnijden met het toetsenbord (backlog-tools punt 48)](#bijsnijden-met-het-toetsenbord-backlog-tools-punt-48)
-- [Kleuren uit afbeelding: verkleind inlezen (backlog-tools punt 49)](#kleuren-uit-afbeelding-verkleind-inlezen-backlog-tools-punt-49)
-- [Streepjescode (backlog-tools punt 47)](#streepjescode-backlog-tools-punt-47)
-- [Favicon-pakket (backlog-tools punt 45)](#favicon-pakket-backlog-tools-punt-45)
-- [Collage (backlog-tools punt 46)](#collage-backlog-tools-punt-46)
-- [Dubbelzijdig samenvoegen (backlog-tools punt 83)](#dubbelzijdig-samenvoegen-backlog-tools-punt-83)
-- [Animatie (backlog-tools punt 77)](#animatie-backlog-tools-punt-77)
-- [Weglakken met vakken (backlog-tools punt 44)](#weglakken-met-vakken-backlog-tools-punt-44)
-- [Video monteren](#video-monteren)
-- [Tekenen](#tekenen)
-- [De andere editors (plugins)](#de-andere-editors-plugins)
-- [Alle tools](#alle-tools)
+- [Part 1: helpers in the browser and shortcuts](#part-1-helpers-in-the-browser-and-shortcuts)
+- [Part 2: PDF tools (Stirling-like)](#part-2-pdf-tools-stirling-like)
+- [Part 3: Translate (LibreTranslate-like)](#part-3-translate-libretranslate-like)
+- [Part 4: Converting images](#part-4-converting-images)
+- [Part 5: Archives](#part-5-archives)
+- [Part 6: Converting documents](#part-6-converting-documents)
+- [Part 7: more from IT-Tools](#part-7-more-from-it-tools)
+- [Part 8: more PDF operations (what else Stirling PDF could do)](#part-8-more-pdf-operations-what-else-stirling-pdf-could-do)
+- [Sign](#sign)
+- [Text from an image](#text-from-an-image)
+- [Insert pages](#insert-pages)
+- [Four more helpers from IT-Tools](#four-more-helpers-from-it-tools)
+- [Calculation helpers](#calculation-helpers)
+- [Markdown to HTML](#markdown-to-html)
+- [Photo info](#photo-info)
+- [Crop an image](#crop-an-image)
+- [Colours from an image](#colours-from-an-image)
+- [Editing photos](#editing-photos)
+- [Exact size](#exact-size)
+- [Search with a typo](#search-with-a-typo)
+- [Size limit before upload](#size-limit-before-upload)
+- [TOML and text helpers](#toml-and-text-helpers)
+- [Text on photos](#text-on-photos)
+- [PDF redaction](#pdf-redaction)
+- [Strip PDF metadata](#strip-pdf-metadata)
+- [Cropping with the keyboard](#cropping-with-the-keyboard)
+- [Colours from an image: reading reduced](#colours-from-an-image-reading-reduced)
+- [Barcode](#barcode)
+- [Favicon package](#favicon-package)
+- [Collage](#collage)
+- [Duplex merge](#duplex-merge)
+- [Animation](#animation)
+- [Redacting with boxes](#redacting-with-boxes)
+- [Video editing](#video-editing)
+- [Drawing](#drawing)
+- [The other editors (plugins)](#the-other-editors-plugins)
+- [All tools](#all-tools)
 
-## Deel 1: hulpjes in de browser en snelkoppelingen
+## Part 1: helpers in the browser and shortcuts
 
-Alles draait in de browser: wat je invult, gaat niet naar de server. Uitzondering: de QR-code
-(de server maakt de SVG met `segno`, dat er al was voor 2FA).
+Everything runs in the browser: what you enter does not go to the server. Exception: the QR code
+(the server makes the SVG with `segno`, which was already there for 2FA).
 
-| Groep | Tools |
+| Group | Tools |
 |-------|-------|
-| Tekst | regex, schrijfwijze (camelCase, slug, …), regels bewerken, tekst tellen, tekstverschil, lorem ipsum |
-| Data en formaten | Base64 (ook bestanden), URL coderen en in stukken, HTML-entities, JSON, CSV ↔ JSON |
-| Beveiliging | JWT lezen, hashes (MD5, SHA-1, SHA-256, SHA-512, HMAC), UUID v4/v7 en ULID, wachtwoord, QR-code (ook wifi), streepjescode (Code 128, EAN-13) |
-| Getallen, tijd en kleur | tijdstempel, talstelsels, kleur (hex/rgb/hsl en contrast), rekenmachine, eenheden, datums (verschil, werkdagen, weeknummer), cron, Romeinse cijfers |
-| Netwerk en systeem | IPv4-subnet, chmod, docker run → compose, IPv6 (kort/lang, soort, ULA-prefix), MAC-adressen, HTTP-statuscodes |
+| Text | regex, case (camelCase, slug, …), edit lines, text statistics, text diff, lorem ipsum |
+| Data and formats | Base64 (also files), URL encode and parse, HTML entities, JSON, CSV ↔ JSON |
+| Security | read JWT, hashes (MD5, SHA-1, SHA-256, SHA-512, HMAC), UUID v4/v7 and ULID, password, QR code (also Wi-Fi), barcode (Code 128, EAN-13) |
+| Numbers, time and colour | timestamp, number bases, colour (hex/rgb/hsl and contrast), calculator, units, dates (difference, working days, week number), cron, Roman numerals |
+| Network and system | IPv4 subnet, chmod, docker run → compose, IPv6 (short/long, type, ULA prefix), MAC addresses, HTTP status codes |
 
-Met de ster op een kaart (of naast de titel van een tool) zet je een tool bij **Favorieten**,
-bovenaan het overzicht; daaronder **Recent gebruikt** (de laatste zes). Dat bewaart de browser
-(localStorage), niet de server: in een privévenster of op een ander toestel is de lijst leeg.
+The star on a card (or next to a tool's title) adds a tool to **Favourites**, at the top of the
+overview; below that **Recently used** (the last six). The browser keeps that (localStorage), not
+the server: in a private window or on another device the list is empty.
 
-Daarbij (deel 7): TOTP-codes en Basic-auth (Beveiliging), tekst als bits, JSON → YAML, XML en
-MIME-types (Data), NATO-alfabet (Tekst).
+Plus (part 7): TOTP codes and Basic auth (Security), text as bits, JSON → YAML, XML and MIME types
+(Data), NATO alphabet (Text).
 
-De hashes zijn eigen code (`web/src/tools/lib/hash.ts`), niet `crypto.subtle`: die bestaat alleen
-op https, en het platform draait in het LAN ook op gewoon http. Kopiëren werkt om dezelfde reden
-ook zonder `navigator.clipboard`.
+The hashes are our own code (`web/src/tools/lib/hash.ts`), not `crypto.subtle`: that only exists
+on https, and on the LAN the platform also runs on plain http. Copying works without
+`navigator.clipboard` for the same reason.
 
-**Snelkoppelingen**: bovenaan /tools, naar diensten die nog niet in het platform zitten (een
-andere container). Een beheerder past ze aan met **Snelkoppelingen bewerken**; ze staan in de
-tabel `setting`, rij `tools_shortcuts` (geen migratie).
+**Shortcuts**: at the top of /tools, to services that are not in the platform yet (another
+container). An admin edits them with **Snelkoppelingen bewerken** (Edit shortcuts); they live in
+the `setting` table, row `tools_shortcuts` (no migration).
 
 API (`api/app/routers/tools.py`):
 
 - `GET /api/v1/tools/shortcuts` → `{items, can_edit}`
-- `PUT /api/v1/tools/shortcuts` `{items}` (beheerder; hooguit 50, alleen http(s))
+- `PUT /api/v1/tools/shortcuts` `{items}` (admin; at most 50, only http(s))
 - `POST /api/v1/tools/qr` `{text, ecc}` → `image/svg+xml`
 
-Een nieuwe tool: een regel in `web/src/tools/registry.ts`, een component, en
-`tools.items.<id>` in `web/src/i18n/areas/tools.{nl,en}.ts`.
+A new tool: a line in `web/src/tools/registry.ts`, a component, and `tools.items.<id>` in
+`web/src/i18n/areas/tools.{nl,en}.ts`.
 
-## Deel 2: PDF-tools (Stirling-achtig)
+## Part 2: PDF tools (Stirling-like)
 
-Twaalf bewerkingen in de groep **PDF** op /tools (en nog acht in deel 8): samenvoegen (ook met
-afbeeldingen ertussen), splitsen (per pagina, per aantal, per bereik, per bladwijzer met `level` 1 tot 3), pagina's kiezen of
-herschikken, pagina's weghalen, draaien, kleiner maken, afbeeldingen naar PDF (A4, Letter of zo
-groot als de foto), PDF naar afbeeldingen (PNG/JPG), paginanummers, watermerk, wachtwoord eraf en
-de tekst eruit.
+Twelve operations in the **PDF** group on /tools (and eight more in part 8): merge (also with
+images in between), split (per page, per count, per range, per bookmark with `level` 1 to 3), pick
+or reorder pages, remove pages, rotate, compress, images to PDF (A4, Letter or the size of the
+photo), PDF to images (PNG/JPG), page numbers, watermark, remove password and extract the text.
 
-- Bronnen: van je computer (uploaden) of uit Bestanden: kies PDF's of foto's en dan
-  **PDF-tools…** in het actiemenu (`/tools/pdf-…?ids=`).
-- Resultaat: downloaden, of (met bestanden uit Bestanden) **Opslaan in Bestanden**: naast het
-  eerste bestand, met de bewerking in de naam ("rapport (gedraaid).pdf"); het origineel blijft.
-- Het werk doet `api/app/pdftools/work.py` in een eigen proces (geheugen hooguit 2 GB, 10 min),
-  met alleen pypdfium2 en Pillow die er al waren. Hooguit 2 tegelijk, 1 per gebruiker (anders 429), samen 500 MB.
-- Kleiner maken zet elke pagina opnieuw als JPEG (sterk bij scans en foto's; tekst wordt beeld).
-  Wordt het niet kleiner, dan komt het origineel terug.
+- Sources: from your computer (upload) or from Files: pick PDFs or photos and then **PDF-tools…**
+  in the action menu (`/tools/pdf-…?ids=`).
+- Result: download, or (with files from Files) **Opslaan in Bestanden** (save to Files): next to
+  the first file, with the operation in the name ("rapport (gedraaid).pdf"); the original stays.
+- The work is done by `api/app/pdftools/work.py` in its own process (at most 2 GB memory, 10 min),
+  with only pypdfium2 and Pillow, which were already there. At most 2 at a time, 1 per user
+  (otherwise 429), 500 MB in total.
+- Compress re-encodes every page as JPEG (strong for scans and photos; text becomes image). If it
+  does not get smaller, the original comes back.
 
-API: `POST /api/v1/tools/pdf/{op}` (multipart: `files`, `ids`, `opts` als JSON, `save`) en
-`POST /api/v1/tools/pdf/info` (aantal pagina's).
+API: `POST /api/v1/tools/pdf/{op}` (multipart: `files`, `ids`, `opts` as JSON, `save`) and
+`POST /api/v1/tools/pdf/info` (number of pages).
 
-## Deel 3: Vertalen (LibreTranslate-achtig)
+## Part 3: Translate (LibreTranslate-like)
 
-Tool **Vertalen** (groep Tekst): tekst vertalen met taalherkenning en omwisselen, en bestanden
-vertalen met behoud van de vorm: `.txt`, `.md` (codeblokken blijven), `.srt` en `.vtt` (nummers en
-tijden blijven; alleen de ondertitels zelf). In Bestanden: een tekst of ondertitel kiezen →
-**Vertalen…**; het resultaat kan naast het origineel ("film.en.srt").
+Tool **Vertalen** (Translate, Text group): translate text with language detection and swapping,
+and translate files keeping their structure: `.txt`, `.md` (code blocks stay), `.srt` and `.vtt`
+(numbers and times stay; only the subtitles themselves). In Files: pick a text or subtitle →
+**Vertalen…**; the result can go next to the original ("film.en.srt").
 
-Het platform doet de pagina en de bestanden zelf (`api/app/translate/`). Het vertalen zelf gaat
-voorlopig via een server met de API van LibreTranslate (de container die er al is): een
-beheerder zet het adres (en eventueel de API-sleutel, versleuteld bewaard) via **Instellingen**
-op de pagina; setting `tools_translate`, geen migratie.
+The platform does the page and the files itself (`api/app/translate/`). The translating itself
+goes, for now, through a server with the LibreTranslate API (the container that is already
+there): an admin sets the address (and optionally the API key, stored encrypted) via
+**Instellingen** on the page; setting `tools_translate`, no migration.
 
-**Eigen motor (later):** OPUS-MT-modellen (Marian, ±300 MB per taalpaar, ONNX) in de container
-analyse, met een eigen tokenizer zoals die van SigLIP. Dat vraagt nieuwe modellen in
-`models.lock` en analyse aan in het cluster, dus eerst een akkoord van Jonas. `engine.py` heeft
-er de plaats voor: een tweede klasse naast `Libre` met `languages()` en `translate()`.
+**Own engine (later):** OPUS-MT models (Marian, ±300 MB per language pair, ONNX) in the analysis
+container, with its own tokenizer like SigLIP's. That needs new models in `models.lock` and
+analysis switched on in the cluster, so Jonas has to agree first. `engine.py` has room for it: a
+second class next to `Libre` with `languages()` and `translate()`.
+
+Not built yet: translating documents (.docx/.odt via office to text and back).
 
 API: `GET/PUT /api/v1/tools/translate/config`, `POST /api/v1/tools/translate`,
 `POST /api/v1/tools/translate/file`.
 
-## Deel 4: Afbeeldingen omzetten (fase 10, eerste stuk)
+## Part 4: Converting images
 
-Tool **Afbeeldingen omzetten** (groep Omzetten): formaat (JPG, PNG, WebP, AVIF, GIF, BMP, TIFF,
-ICO, PDF of hetzelfde), kwaliteit, langste zijde (alleen verkleinen), draaien, spiegelen, en
-metadata laten staan, alleen de locatie weg of alles weg. HEIC wordt JPG. De richting uit EXIF
-wordt altijd toegepast; het kleurprofiel blijft. Snelkeuzes: HEIC naar JPG, kleiner voor
-WhatsApp, zonder locatie, zonder metadata, voor een website (WebP).
+Tool **Afbeeldingen omzetten** (Convert images, Convert group): format (JPG, PNG, WebP, AVIF, GIF,
+BMP, TIFF, ICO, PDF or the same), quality, longest side (only shrinking), rotate, mirror, and keep
+metadata, remove only the location or remove everything. HEIC becomes JPG. The EXIF orientation is
+always applied; the colour profile stays. Presets: HEIC to JPG, smaller for WhatsApp, without
+location, without metadata, for a website (WebP).
 
-- Bronnen: van je computer (resultaat als download) of uit Bestanden: foto's kiezen →
-  **Omzetten…** (`/tools/image?ids=`, hooguit 500). Per bestand, met voortgang.
-- Met bestanden uit Bestanden: **naast het origineel** (nieuwe naam) of **als nieuwe versie**
-  (alleen in hetzelfde formaat; het oude blijft in de versies).
-- Het werk doet `api/app/convert/work.py` in een eigen proces, zoals de PDF-tools (zelfde
-  plaatsen: hooguit 2 tegelijk).
+- Sources: from your computer (result as a download) or from Files: pick photos → **Omzetten…**
+  (`/tools/image?ids=`, at most 500). Per file, with progress.
+- With files from Files: **next to the original** (new name) or **as a new version** (only in the
+  same format; the old one stays in the versions).
+- The work is done by `api/app/convert/work.py` in its own process, like the PDF tools (same
+  slots: at most 2 at a time).
 
-API: `POST /api/v1/tools/convert/image` (multipart: `file` of `id`, `opts` als JSON, `mode`
+API: `POST /api/v1/tools/convert/image` (multipart: `file` or `id`, `opts` as JSON, `mode`
 download | copy | replace).
 
-Audio en video omzetten (rest van fase 10) vraagt een nieuwe opdracht in de mediaworker; nog niet
-gebouwd.
+Audio and video conversion: see "Converting audio and video" at the top.
 
-## Deel 5: Archieven (fase 10)
+## Part 5: Archives
 
-In Bestanden, in het actiemenu:
+In Files, in the action menu:
 
-- **Uitpakken** (op één zip, 7z, rar, tar, tar.gz, tgz, tar.bz2, tar.xz of tar.zst): in een
-  nieuwe map naast het archief, met de naam van het archief ("vakantie.zip" → map "vakantie";
-  bestaat die al, dan "vakantie (1)"). Alleen gewone bestanden en mappen; links en paden met ".."
-  vallen weg. Hooguit 10.000 items en 20 GB uitgepakt (en het quotum); een archief met een
-  wachtwoord of een kapot archief geeft een melding.
-- **Uitpakken naar…**: hetzelfde, in een map die je kiest (waar je mag schrijven). Staat er in het
-  archief bovenaan maar één map of bestand, dan komt dat er rechtstreeks in; anders een map met
-  de naam van het archief.
-- **Inpakken als zip** (op een selectie, naast **Downloaden als zip**): een zip-bestand in
-  Bestanden, naast het eerste gekozen item. Tekst en documenten worden gecomprimeerd; foto's,
-  video en andere archieven gaan er zo in.
-- **Inpakken als…**: met een eigen naam; de extensie kiest zip, 7z, tar of tar.gz. Een 7z met
-  vooral foto's en video gaat zonder compressie (veel sneller), anders LZMA2 op een lage stand.
+- **Uitpakken** (Extract; on one zip, 7z, rar, tar, tar.gz, tgz, tar.bz2, tar.xz or tar.zst): into
+  a new folder next to the archive, named after the archive ("vakantie.zip" → folder "vakantie";
+  if that exists, "vakantie (1)"). Only regular files and folders; links and paths with ".." are
+  dropped. At most 10,000 items and 20 GB extracted (and the quota); an archive with a password or
+  a broken archive gives a message.
+- **Uitpakken naar…** (Extract to…): the same, into a folder you pick (where you may write). If the
+  archive has only one folder or file at the top, that goes straight in; otherwise a folder named
+  after the archive.
+- **Inpakken als zip** (Pack as zip; on a selection, next to **Downloaden als zip**): a zip file in
+  Files, next to the first selected item. Text and documents are compressed; photos, video and
+  other archives go in as they are.
+- **Inpakken als…** (Pack as…): with your own name; the extension picks zip, 7z, tar or tar.gz. A
+  7z with mostly photos and video goes without compression (much faster), otherwise LZMA2 at a low
+  level.
 
-Zip en tar leest de app met zipfile en tarfile uit Python; 7z, rar (ook rar 5) en tar.zst met
-libarchive, rechtstreeks via ctypes (`api/app/libarchive.py`, geen extra Python-pakket; in het
-image via het Debian-pakket `libarchive-tools`). Alleen die formaten staan aan: nooit alle
-formaten van libarchive, want sommige (mtree) lezen bestanden van de server zelf. Alles gaat naar
-eigen tijdelijke namen: een naam uit het archief komt nooit op de schijf van de server.
+The app reads zip and tar with Python's zipfile and tarfile; 7z, rar (also rar 5) and tar.zst with
+libarchive, directly via ctypes (`api/app/libarchive.py`, no extra Python package; in the image via
+the Debian package `libarchive-tools`). Only those formats are enabled: never all libarchive
+formats, because some (mtree) read files from the server itself. Everything goes to temporary
+names of our own: a name from the archive never lands on the server's disk.
 
 API (`api/app/routers/archive_tools.py`): `POST /api/v1/tools/archive/extract {id, folder_id?}`,
 `POST /api/v1/tools/archive/pack {ids, name, format: zip|7z|tar|tar.gz}`.
 
-## Deel 6: Documenten omzetten (fase 10)
+## Part 6: Converting documents
 
-Tool **Documenten omzetten** (groep Omzetten) en **Documenten omzetten…** in het actiemenu van
-Bestanden (documenten, werkbladen, presentaties; hooguit 200 tegelijk). Per bestand, met
-voortgang; de kopie komt naast het origineel. Wat kan (de office-conversie van fase 4,
-`POST /api/v1/office/files/{id}/convert-to`, geen nieuwe API):
+Tool **Documenten omzetten** (Convert documents, Convert group) and **Documenten omzetten…** in the
+Files action menu (documents, spreadsheets, presentations; at most 200 at a time). Per file, with
+progress; the copy goes next to the original. What is possible (the office conversion,
+`POST /api/v1/office/files/{id}/convert-to`, no new API):
 
-| Bron | Naar |
+| From | To |
 |------|------|
 | docx, doc, odt, rtf, docm, txt | pdf, docx, odt, rtf, txt |
 | xlsx, xls, ods, xlsm, csv | pdf, xlsx, ods, csv |
 | pptx, ppt, odp, pptm | pdf, pptx, odp |
 
-Wat niet naar het gekozen formaat kan (of het al is), wordt overgeslagen. De office-server
-moet aan staan; de grens van de conversie (10 per 10 minuten per gebruiker) geldt ook hier.
-Markdown en HTML naar PDF kan de office-server niet: dat blijft open.
+Whatever cannot go to the chosen format (or already is in it) is skipped. The office server must be
+on; the conversion limit (10 per 10 minutes per user) applies here too. Markdown and HTML to PDF is
+something the office server cannot do: that stays open.
 
-## Deel 7: meer uit IT-Tools
+## Part 7: more from IT-Tools
 
-Zestien hulpjes erbij, zodat de container IT-Tools weg kan (welke tool waar zit:
-[tools-containers.md](tools-containers.md)). Ook in de browser, zonder bibliotheken; het
-rekenwerk staat in `web/src/tools/lib/more.ts` (getest in `more.test.ts`), de schermen in
+Sixteen more helpers, so the IT-Tools container can go (which tool is where:
+[tools-containers.md](tools-containers.md)). Also in the browser, without libraries; the logic is
+in `web/src/tools/lib/more.ts` (tested in `more.test.ts`), the screens in
 `web/src/tools/dev/MoreTools.tsx`.
 
-- **TOTP-codes**: een geheim maken, de code van nu, de vorige en de volgende (RFC 6238, SHA-1,
-  6 cijfers, 30 s), en de `otpauth://`-link. Met de eigen HMAC (geen `crypto.subtle`, dus ook op
+- **TOTP codes**: create a secret, the current code, the previous and the next (RFC 6238, SHA-1,
+  6 digits, 30 s), and the `otpauth://` link. With our own HMAC (no `crypto.subtle`, so also on
   http).
-- **Basic-auth**: de kop `Authorization: Basic …`.
-- **Cron**: de volgende acht keren dat een regel afgaat (ook `@daily` en namen als `mon-fri`).
-- **Datums**: verschil in jaren/maanden/dagen en in totalen, werkdagen, ISO-weeknummer, dagen
-  optellen.
-- **Eenheden**: lengte, gewicht, temperatuur, data (kB en KiB), tijd, snelheid, oppervlakte,
-  inhoud.
-- **Rekenmachine**: `+ − × ÷ % ^`, haakjes, procenten (21%), functies en pi/e; zonder `eval`.
-- **docker run → compose**: de bekende opties (poorten, volumes, omgeving, netwerk, herstart,
-  GPU, …); wat niet lukt, staat als commentaar onderaan.
-- **IPv6**, **MAC-adressen**, **tekst als bits**, **JSON → YAML**, **XML**, **Romeinse cijfers**,
-  **NATO-alfabet**, **HTTP-statuscodes** en **MIME-types**.
-
-## Deel 8: meer PDF-bewerkingen (wat Stirling PDF nog meer kon)
-
-Acht bewerkingen erbij in de groep **PDF**, op dezelfde manier als deel 2 (uploaden of uit
-Bestanden, downloaden of opslaan naast het origineel). Het werk staat in
-`api/app/pdftools/work.py`, getest in `api/tests/tools/test_pdf_work.py`.
-
-- **Tekstherkenning (OCR)**: de herkenning doet de **mediaworker** (Op.OCR, dezelfde als voor de
-  zoekindex: 300 dpi, rechtzetten, Nederlands en Engels); alleen de worker start de OCR-machine
-  (Keuze 22). De router vraagt hem per pagina en geeft de woorden met hun vakken aan het werk,
-  dat over elk vak een onzichtbaar tekstobject legt. Het beeld blijft precies zoals het was (geen
-  her-compressie), ook bij een gedraaide pagina. Hooguit 100 pagina's per keer; een PDF met
-  wachtwoord eerst via "Wachtwoord eraf". Staat de mediaworker uit, dan pdf_ocr.
-- **Bijsnijden**: marges in mm per kant, zoals je de pagina ziet (ook als hij gedraaid is).
-- **Per vel of boekje**: 2, 4, 6 of 9 per vel op A4 of Letter (2 en 6 per vel = liggend vel), of bij 2 per vel als boekje (vouwvolgorde, aangevuld tot een viervoud).
-- **Schalen naar A4/Letter**: elke pagina passend en gecentreerd, als vector (niets wordt beeld);
-  zonder keuze houdt elk vel de stand van zijn pagina.
-- **Lege pagina's weg**: klein renderen en het deel donkere pixels tellen (standaard ≤ 0,5 %).
-- **Afbeeldingen eruit**: JPEG en JPEG 2000 zoals ze in de PDF staan, de rest als PNG; bij meer
-  dan één een zip.
-- **Logo of handtekening erop**: een afbeelding (ook PNG met transparantie) op een plaats, met
-  breedte, marge en zichtbaarheid. De afbeelding komt van je computer, de PDF mag uit Bestanden.
-- **Formulier vastzetten**: ingevulde velden en opmerkingen worden deel van de pagina.
-- **PDF-info**: metadata (titel, auteur, programma, datums), PDF-versie, formaten, lettertypen
-  (ingesloten of niet, van de eerste 50 pagina's), beveiliging en wat niet mag, formulier,
-  handtekeningen, bijlagen, tags en de inhoudsopgave. Alleen lezen; geen bestand
-  (`POST /api/v1/tools/pdf/inspect`).
-- **PDF's vergelijken**: de tekst van twee PDF's (van `/api/v1/tools/pdf/text`) per pagina naast
-  elkaar, in de browser vergeleken (`web/src/tools/lib/pdfdiff.ts`); je ziet alleen de stukken die
-  anders zijn. Opmaak en afbeeldingen tellen niet mee.
-
-Niet gebouwd: een wachtwoord **zetten**, digitaal **ondertekenen**, **metadata** schrijven en
-**herstellen** (pypdfium2 kan dat niet; daarvoor zou een extra bibliotheek nodig zijn, zoals
-pikepdf). Zie [tools-containers.md](tools-containers.md).
-
-Overal waar je een bestand kiest, kun je het ook op de knop **slepen**; bij de PDF-tools en Afbeeldingen omzetten ook **plakken** (Ctrl+V, bijv. een schermafbeelding). Wat niet bij de tool past, valt weg.
-
-Beheer en problemen: [runbooks/tools.md](runbooks/tools.md).
-
-## Handtekening zetten (backlog-tools punt 14)
-
-Tool **Handtekening zetten** (`/tools/pdf-sign`): teken je handtekening in het vak (muis, pen of
-vinger) of kies een afbeelding. De web-app snijdt de tekening bij en stuurt hem als PNG met een
-doorzichtige achtergrond naar dezelfde bewerking als "Logo of afbeelding erop" (`add_image`);
-standaard rechtsonder op de laatste pagina, 50 mm breed. Geen nieuwe API. Dit is een getekende
-handtekening (een afbeelding), geen digitale handtekening met een certificaat.
-
-## Tekst uit een afbeelding (backlog-tools punt 15)
-
-Tool **Tekst uit afbeelding** (`/tools/ocr-image`): kies, sleep of plak een foto, scan of
-schermafdruk; de server laat de mediaworker de tekst herkennen (`POST /api/v1/tools/ocr`, Op.OCR
-met kind image, zoals de OCR van foto's in de zoekindex) en geeft hem terug om te kopiëren. Ook
-uit Bestanden met `?ids=<id>`. Hooguit 50 MB; telt mee bij de zware tools (1 per gebruiker, 2 op
-de server). Niets wordt bewaard. Zonder mediaworker of zonder OCR: 422 pdf_ocr.
-
-## Pagina's invoegen (backlog-tools punt 16)
-
-Tool **Pagina's invoegen** (`/tools/pdf-insert`, bewerking `insert`): twee PDF's, in volgorde. De
-pagina's van de tweede (`spec`, leeg = alle) komen in de eerste na pagina `after` (0 = vooraan,
-groter dan het document = achteraan). Een wachtwoord geldt voor de eerste PDF. Resultaat:
-"<naam> (aangevuld).pdf".
-
-## Nog vier hulpjes uit IT-Tools (backlog-tools punt 17)
-
-In de browser, zonder bibliotheken (`web/src/tools/lib/more2.ts`, `dev/MoreTools3.tsx`):
-**JSON vergelijken** (paden als `$.a.b[2]`, erbij/weg/anders; volgorde van sleutels telt niet),
-**SQL opmaken** (clausules op een eigen regel, sleutelwoorden in hoofdletters; strings en
-commentaar blijven), **User-agent lezen** (browser, engine, systeem, toestel) en **Toetscodes**
-(`key`, `code`, `keyCode`, `location`, modifiers).
-
-## Rekenhulpjes (backlog-tools punt 24)
-
-In de browser (`lib/more2.ts`, `dev/MoreTools3.tsx`): **Wachtwoordsterkte** (ruwe schatting in
-bits uit de soorten tekens en de lengte, min herhaling, reeksen en bekende woorden; de tijd bij 10
-miljard pogingen per seconde), **Percentage** (X% van Y, X als % van Y, verandering van X naar
-Y), **IBAN controleren** (lengte per land, mod 97) en **Lijsten vergelijken** (alleen in A, alleen
-in B, in beide, samen). QR-codes lezen (punt 23) is niet gebouwd: zie `backlog-tools.md`.
-
-## Markdown naar HTML (backlog-tools punt 25)
-
-Tool **Markdown naar HTML** (`/tools/markdown`): de HTML komt uit een eigen kleine omzetter
-(`lib/markdown.ts`: koppen, nadruk, code, codeblokken, geneste lijsten, citaten, links,
-afbeeldingen, lijnen en tabellen; alle tekst ge-escaped, links alleen http(s), mailto of
-relatief), om te kopiëren of als .html te downloaden. Het voorbeeld tekent de viewer van
-Bestanden (`viewer/markdown.ts`, React-elementen): nergens innerHTML.
-
-## Foto-informatie (backlog-tools punt 27)
-
-Tool **Foto-informatie** (`/tools/image-info`): `POST /api/v1/tools/convert/info` (upload of
-`id` uit Bestanden) leest met Pillow in de werker het formaat, de afmetingen, de kleurmodus,
-het aantal frames, of er een kleurprofiel is, de EXIF-velden (camera, lens, datum, belichting)
-en de GPS-plek. De werker draait met 512 MB en telt als zware tool (`SLOTS`, soort `info`).
-De browser kan HEIC niet lezen, daarom gebeurt het op de server. De plek staat als breedte en
-lengte (te kopiëren); met **Locatie eruit** bij Afbeeldingen omzetten haal je ze
-weg.
-
-## Afbeelding bijsnijden (backlog-tools punt 26)
-
-Bij **Afbeeldingen omzetten** kies je **Bijsnijden**: een verhouding in het midden (1:1, 4:3,
-3:2, 16:9 en staand), voor één of veel beelden tegelijk, of **Vrij**: sleep een vak over het
-voorbeeld of vul links, boven, breedte en hoogte in procenten in (alleen bij één beeld; HEIC
-heeft geen voorbeeld, de percentages werken wel). De werker krijgt `aspect` of `crop`
-(`{x, y, w, h}` in delen van 0 tot 1) en snijdt na het rechtzetten (EXIF), vóór draaien en
-kleiner maken, zoals de browser het voorbeeld toont.
-
-## Kleuren uit een afbeelding (backlog-tools punt 28)
-
-Tool **Kleuren uit afbeelding** (`/tools/image-colors`): helemaal in de browser. Het beeld gaat
-verkleind (hooguit 200 px) op een canvas; `lib/palette.ts` telt de pixels in emmers van 4 bits
-per kanaal, neemt de grootste emmers die minstens 48 uit elkaar liggen (een tint telt mee bij
-de kleur waar ze op lijkt) en laat tinten onder 1% weg. Uitvoer: hex, rgb, aandeel en een
-blok CSS-variabelen. HEIC kan de browser niet lezen: eerst omzetten.
-
-## Foto's bewerken (backlog-tools punt 33)
-
-Bij **Afbeeldingen omzetten**: **Zwart-wit** en **Helderheid**, **Contrast** en **Scherpte** in
-procenten (0 tot 300, 100 = zoals het is). De werker gebruikt `ImageEnhance` van Pillow na het
-bijsnijden en kleiner maken; de doorzichtigheid (alfa) blijft zoals ze was. Opties `gray`,
-`brightness`, `contrast`, `sharpness`; ook als snelkeuze "Zwart-wit".
-
-## Exact formaat (backlog-tools punt 34)
-
-Bij **Afbeeldingen omzetten** kies je bij **Formaat** naast "Langste zijde" ook een exacte
-breedte en hoogte: passend bijsnijden (het midden blijft, `ImageOps.fit`), opvullen met wit of
-doorzichtig (`ImageOps.pad`) of uitrekken. Optie `size: {w, h, fit}`; dan telt `max_side` niet.
-
-## Zoeken met een tikfout (backlog-tools punt 40)
-
-Het zoekveld op /tools gebruikt `lib/fuzzy.ts`: elk woord moet in de naam, beschrijving,
-trefwoorden of id staan; een woord van 4 letters of meer mag één fout hebben (letter anders, te
-veel, te weinig of twee omgewisseld), tegen een woord of het begin ervan. Exacte treffers eerst.
-Ook Foto-informatie staat nu in het menu van een afbeelding in Bestanden (punt 39).
-
-## Groottegrens vóór het uploaden (backlog-tools punt 41)
-
-FastAPI (python-multipart) schrijft een upload eerst helemaal weg en roept pas daarna de route
-aan, dus de grenzen in de routes (PDF 500 MB, omzetten 200 MB, OCR 50 MB, vertalen 50 MB) hielden
-een upload van 50 GB niet tegen: de schijf liep eerst vol. `app/bodylimit.py` weigert nu meteen
-met 413 `too_large` onder `/api/v1/tools/`: op Content-Length, en zonder die kop (chunked) door
-mee te tellen. Grens per route = die van de route + 1 MB; de rest (QR, snelkoppelingen,
-archieven) 1 MB.
-
-## TOML en tekst-hulpjes (backlog-tools punten 37 en 38)
-
-- **TOML** (`/tools/toml`): TOML naar JSON en terug met een eigen lezer en schrijver
-  (`lib/toml.ts`, TOML 1.0: tabellen, `[[arrays van tabellen]]`, inline tabellen, alle soorten
-  tekst en getallen). Datums blijven tekst; null kan niet in TOML. Fouten noemen de regel.
-- **Numeronym** (`/tools/numeronym`), **Tekst verbergen** (`/tools/obfuscate`) en **Tekens
-  bekijken** (`/tools/chars`: per teken de U+-code, UTF-8-bytes en soort, ook onzichtbare
-  tekens zoals U+200B), uit `lib/text2.ts`.
-
-## Tekst op foto's (backlog-tools punt 36)
-
-Bij **Afbeeldingen omzetten**: **Tekst erop** zet een watermerk (bijv. "© 2026") op elke
-gekozen foto: plaats, lettergrootte in % van de korte zijde en dekking. Wit met een donkere rand,
-zodat het op elke achtergrond leesbaar is; de letter is de ingebouwde van Pillow
-(`ImageFont.load_default(size)`), dus geen lettertypebestand nodig. Optie `mark`.
-
-## PDF weglakken (backlog-tools punt 42)
-
-Tool **Weglakken** (`/tools/pdf-redact`, Stirling: "Redact"): je typt woorden of zinnen (één per
-regel, hooguit 20); de werker (`op_redact`) zoekt ze met pdfium, en elke pagina met een treffer
-wordt opnieuw opgebouwd als beeld (150 dpi) met zwarte vakken. Zo is de tekst eronder echt weg,
-niet alleen bedekt; de andere pagina's blijven ongewijzigd. Het nieuwe document neemt geen
-metadata over. De API kent ook `boxes` ([{page, x, y, w, h}] in delen van de pagina zoals je
-die ziet, ook bij gedraaide pagina's). Gescande PDF's zonder tekstlaag: eerst OCR.
-Fouten: `pdf_redact_none` (niets gevonden), `pdf_redact_many` (meer dan 500 treffers).
-
-## PDF-metadata wissen (backlog-tools punt 43)
-
-Tool **Metadata wissen** (`/tools/pdf-strip_meta`): de werker (`op_strip_meta`) zet de pagina's in
-een nieuw, leeg document. Titel, auteur, programma, datums en XMP staan in /Info en de catalogus,
-niet op de pagina's, dus die gaan niet mee; inhoudsopgave en bijlagen ook niet. Controle met
-**PDF-info** (`inspect`).
-
-## Bijsnijden met het toetsenbord (backlog-tools punt 48)
-
-Het voorbeeld bij **Vrij** bijsnijden is te focussen (Tab): de pijltjes verschuiven het vak 1%
-(met Shift 10%), met Alt maken ze het groter of kleiner. `nudge()` in `convert/CropBox.tsx`.
-
-## Kleuren uit afbeelding: verkleind inlezen (backlog-tools punt 49)
-
-`createImageBitmap(file, { resizeWidth: 200 })` laat de browser de foto meteen klein decoderen,
-in plaats van eerst alle pixels van bijv. 48 MP (bijna 200 MB RGBA) en dan te verkleinen. Kent
-de browser die optie niet, dan valt hij terug op gewoon inlezen.
-
-## Streepjescode (backlog-tools punt 47)
-
-Tools → Beveiliging → **Streepjescode** maakt een Code 128 (letters, cijfers en leestekens,
-ASCII) of een EAN-13 als SVG, helemaal in de browser (`web/src/tools/lib/barcode.ts`, geen
-bibliotheek). Code 128 gebruikt set B en schakelt voor reeksen van minstens 4 cijfers naar set C
-(twee cijfers per symbool). Bij EAN-13 geef je 12 cijfers en komt het controlecijfer erbij, of 13
-en dan wordt het nagekeken. Hoogte, streepdikte en tekst eronder zijn in te stellen; de stille
-zone (10 modules) zit er altijd bij. De uitvoer is vergeleken met python-barcode: 50 vaste
-teksten en 10 EAN-13's in `barcode.fixture.json` (backlog-tools punt 78). De test leest beide codes
-terug; onze code geeft de tekst en is nooit langer. Bij een paar "99" in set C is de code van
-python-barcode 0.16 zelf onleesbaar, die teksten staan apart in de test.
-
-## Favicon-pakket (backlog-tools punt 45)
-
-Tools → Omzetten → **Favicon-pakket** maakt van één afbeelding een zip voor een website:
-`favicon.ico` (16, 32 en 48 px in één bestand), PNG's van 16, 32, 48, 192 en 512 px,
-`apple-touch-icon.png` (180 px, zonder doorzichtigheid, op de gekozen achtergrond),
-`maskable-512x512.png` (voor Android: het logo klein in de veilige zone op de achtergrond, zodat een
-ronde of druppelvormige uitsnede niets wegknipt),
-`site.webmanifest` en `favicon.html` met de regels voor de `<head>` (die staan na het maken ook
-in beeld). Een niet-vierkante afbeelding wordt aangevuld (doorzichtig) of in het midden
-bijgesneden. Het werk doet de omzetwerker (`favicon()` in `app/convert/work.py`) in een eigen
-proces, met dezelfde grenzen als omzetten; route `POST /api/v1/tools/convert/favicon`.
-
-## Collage (backlog-tools punt 46)
-
-Tools → Omzetten → **Collage** zet 2 tot 20 afbeeldingen naast elkaar (zelfde hoogte), onder
-elkaar (zelfde breedte) of in een raster (elke afbeelding past in een vierkant vakje, het aantal
-kolommen vanzelf of zelf gekozen), met tussenruimte en achtergrondkleur, als JPG of PNG. Van je
-computer of uit Bestanden (`?ids=`). Het werk doet de omzetwerker (`collage()` in
-`app/convert/work.py`); het geheel blijft onder 40 megapixel. Route
-`POST /api/v1/tools/convert/collage`.
-
-## Dubbelzijdig samenvoegen (backlog-tools punt 83)
-
-Een scanner zonder dubbelzijdig scannen geeft twee PDF's: eerst alle voorkanten, dan (de stapel
-omgedraaid) alle achterkanten, vaak van achter naar voor. Bij **PDF samenvoegen** met precies twee
-PDF's staat **Om en om (dubbelzijdig gescand)**: het resultaat is voorkant 1, achterkant 1,
-voorkant 2, ... Standaard worden de achterkanten omgekeerd; vink dat uit als de scanner ze al in
-de goede volgorde gaf. Wat over is (meer voorkanten dan achterkanten) komt achteraan. In de werker:
-`merge` met `interleave` (`_interleave()` in `app/pdftools/work.py`).
-
-## Animatie (backlog-tools punt 77)
-
-Tools → Omzetten → **Animatie (GIF)** maakt van 2 tot 100 afbeeldingen een bewegende GIF of
-WebP, in de volgorde van de lijst (dezelfde lijst met pijltjes als bij Collage). Je kiest de tijd
-per beeld (20 ms tot 10 s), de grootte van het vak (50 tot 1000 px; kleinere beelden komen in het
-midden op de achtergrondkleur) en of hij blijft herhalen. Het werk doet de omzetwerker
-(`animate()` in `app/convert/work.py`); collage en animatie delen in de router `_combine()`
-(uploads en ids, volgorde, opslaan naast de eerste). Route `POST /api/v1/tools/convert/animate`.
-
-## Weglakken met vakken (backlog-tools punt 44)
-
-Bij **PDF weglakken** kun je naast zoekwoorden ook vakken tekenen: kies een pagina, sleep met de
-muis een vak over het voorbeeld, en het vak komt in de lijst eronder (daar verwijder je het ook).
-Het voorbeeld tekent de server met `to_images` (60 dpi, JPG); de vakken gaan als `boxes`
-(`{page, x, y, w, h}`, delen van 0 tot 1 van de pagina zoals je ze ziet) naar `redact`. Zoekwoorden
-en vakken mogen samen; één van beide is genoeg.
-
-Uit Bestanden gekozen (`?ids=`) kunnen collage en favicon-pakket ook **Opslaan in Bestanden**:
-het resultaat komt naast het (eerste) origineel, als `collage.jpg` of `<naam> favicon.zip`
-(backlog-tools punt 56).
-
-QR-code en streepjescode kun je ook als **PNG** downloaden (backlog-tools punt 57): de browser
-tekent de SVG op een canvas, vier keer zo groot (QR twee keer), zonder vervaging.
-
-Zonder muis: onder het voorbeeld vul je links, boven, breedte en hoogte in (procent van de pagina)
-en klik je **Vak toevoegen** (backlog-tools punt 59).
-
-Bij **Pagina's kiezen of herschikken** en **Pagina's weghalen** staan kleine voorbeelden van de pagina's
-(bewerking `thumbs`, tot 300 pagina's); klik erop om het nummer achteraan in het bereik te zetten
-(backlog-tools punt 60).
-
-Met **Herschikken door te slepen** (bij Pagina's kiezen, PDF tot 300 pagina's) staan alle pagina's
-in een genummerde lijst: sleep een pagina naar haar nieuwe plaats, of gebruik de pijltjes (zonder
-muis), en het kruisje laat een pagina weg. Het bereik volgt vanzelf, opeenvolgende pagina's als
-`a-b` (ook achteruit, `5-3`): `orderToSpec()` in `PageThumbs.tsx`. Zelf in het bereik typen zet
-het slepen uit (backlog-tools punt 79).
-
-De voorbeelden blijven in de browser bewaard zolang de pagina openstaat (de laatste 4 bestanden,
-per bestand, grootte en wachtwoord): wie met een PDF uit Bestanden van Pagina's kiezen naar
-weghalen of draaien gaat, krijgt ze meteen, zonder nieuwe vraag aan de server (backlog-tools
-punt 82).
-
-**Logo erop** bij Afbeeldingen omzetten (backlog-tools punt 86): kies een PNG, WebP of JPG
-(hooguit 20 MB; een PNG met doorzichtige achtergrond werkt het best), de plaats zoals bij de tekst,
-de breedte in procent van de foto en de zichtbaarheid. Voor een reeks foto's gaat hetzelfde logo
-mee met elke foto. In de werker `_logo()`, na de tekst en vóór het kader; een logo dat niet te
-lezen is geeft `convert_logo`.
-
-**Opnamedatum verschuiven** bij Afbeeldingen omzetten (backlog-tools punt 80): dagen, uren en
-minuten, ook negatief, voor een camera die op de verkeerde tijd stond. De werker verschuift
-`DateTime`, `DateTimeOriginal` en `DateTimeDigitized` (`_shift_dates()` in
-`app/convert/work.py`); een datum die niet te lezen is blijft staan. Met "Alles weg" bij metadata
-valt de keuze weg, er is dan geen datum meer.
-
-**Hooguit (KB)** bij Afbeeldingen omzetten (backlog-tools punt 64): voor JPG, WebP en AVIF zoekt de
-server de hoogste kwaliteit (tot de gekozen) die onder de grens blijft; past het op kwaliteit 20
-nog niet, dan wordt het beeld telkens 80% en opnieuw geprobeerd.
-
-**Kleurcontrast** (Tools → Getallen, backlog-tools punt 70): tekstkleur op achtergrond, met de
-verhouding en het oordeel van WCAG 2.2 (AA en AAA, gewone en grote tekst, knoppen en randen). Het
-oordeel gebruikt het niet-afgeronde getal.
-
-**Kader** bij Afbeeldingen omzetten (backlog-tools punt 75): een effen rand in procent van de korte
-kant (zo oogt een reeks foto's van verschillende grootte gelijk), in een kleur naar keuze.
-
-**Rond (profielfoto)** bij Afbeeldingen omzetten (backlog-tools punt 76): het midden als cirkel,
-erbuiten doorzichtig bij PNG, WebP of AVIF (wit bij JPG), met een zachte rand.
-
-## Video monteren
-
-Tools → Omzetten → **Video monteren** (`/tools/video-edit`), of in Bestanden rechtsklik op een
-video (mp4, m4v, mov, webm, mkv) of een project (`.fcproj`) → **Video monteren**. Een
-video-editor met tijdlijn (knippen, sporen, titels, ondertitels, exporteren naar mp4 en meer)
-die helemaal in de browser draait: de server en zijn videokaart doen niets.
-
-- Een **plugin** (`video-edit`, docs/plugins.md): eerst installeren in Beheer → Plugins. De
-  server haalt dan de web-build van FilmCraft (github.com/storytold/filmcraft, MIT of Apache-2.0)
-  op, een vaste versie met haar sha256 (`api/app/plugins/catalog.py`), en serveert ze onder
-  `/editors/video/` met een eigen CSP (`api/app/routers/editors.py`). Een nieuwe versie is een
-  bewuste wijziging: versie en sha256 samen. Uit: geen kaart in Tools, geen rechtsklik, geen route.
-- De pagina praat met de editor via `postMessage` (`web/src/tools/video/bridge.ts`): wat je
-  opent, gaat uit Bestanden naar de editor: tot 512 MB als bericht, groter (tot 4 GB) als
-  bestand zoals van je pc (`hostless.injectFile`; de browser houdt een grote Blob op schijf, de
-  editor leest video met WebCodecs in stukken); opslaan en exporteren komt in
-  Bestanden, naast wat je opende of in je hoofdmap. Het project zelf opslaan maakt een nieuwe
-  versie van het `.fcproj`-bestand.
-- Nodig: een recente browser op een computer met WebGPU of WebGL2. Op de tv of telefoon is het
-  niet zinvol.
-
-## Tekenen
-
-Tools → Omzetten → **Tekenen** (`/tools/vector-edit`), of in Bestanden rechtsklik op een svg,
-svgz, eps, ai of `.vectorcraft` → **Tekenen**. Een vector-editor (pen, vormen, tekst, lagen,
-tekengebieden; exporteren naar svg, pdf, png en meer) die helemaal in de browser draait.
-
-- Een **plugin** (`vector-edit`): de web-build van VectorCraft (github.com/storytold/vectorcraft,
-  MIT of Apache-2.0), een vaste versie met haar sha256, die Beheer → Plugins ophaalt (±69 MB
-  download, ±200 MB uitgepakt; niet meer in het image), onder `/editors/vector/`.
-- Hij heeft geen berichten zoals de video-editor, maar `window.vectorcraft`: de pagina zet
-  `captureDownloads(true)`, zodat opslaan en exporteren in de pagina blijft, en kijkt elke 2
-  seconden wat er nieuw of veranderd is (`web/src/tools/vector/kept.ts`). Een naam die al bekend
-  is (wat je opende of al eens opsloeg) wordt overschreven met een nieuwe versie; een nieuwe naam
-  wordt een nieuw bestand naast wat je opende, of in je hoofdmap.
-- De eerste keer laden is groot (±60 MB gecomprimeerd); daarna uit de cache van de browser.
-
-## De andere editors (plugins)
-
-Naast Video monteren en Tekenen zijn er dertien editors uit dezelfde familie (github.com/storytold,
-MIT of Apache-2.0), elk een **plugin met download** (docs/plugins.md): eerst installeren in
-Beheer → Plugins. Alles draait in de browser; de server serveert alleen de bestanden onder
-`/editors/<soort>/` (`api/app/routers/editors.py`). De pagina is één component voor allemaal
-(`web/src/tools/craft/`), de lijst staat in `web/src/tools/editors.ts`.
-
-- **Met de bridge** (`?host=parent`, zelfde berichten als Video monteren, met hun eigen voorvoegsel):
-  Tekstverwerker (WordCraft: docx, doc, odt, rtf), Rekenblad (GridCraft: xlsx, xls, ods, csv),
-  Presentaties (DeckCraft: pptx, ppt) en PDF-editor (PdfCraft). In Bestanden rechtsklik → **Bewerken
-  in …**; opslaan geeft een nieuwe versie van dat bestand, exports komen als nieuw bestand ernaast.
-- **Los** (geen bridge upstream): Foto bewerken (PhotoCraft), Opmaak (DesignCraft), Effecten
-  (EffectCraft), RAW ontwikkelen (LightCraft), Audio monteren (SoundCraft), CAD-tekenen (CADCraft),
-  UI-ontwerp (FigCraft), Materialen (MaterialCraft) en Texturen schilderen (TextureCraft). De pagina kijkt mee in het venster van de editor
-  (`web/src/tools/craft/hostless.ts`): opent de editor de bestandskiezer, dan kies je tussen je pc en
-  Bestanden; biedt hij een download aan (opslaan, exporteren), dan kies je tussen Bestanden (een map naar
-  keuze, onder dezelfde naam in dezelfde map een nieuwe versie) en downloaden naar je pc.
-- Office (OnlyOffice) blijft de standaard voor docx, xlsx en pptx; de editors zijn een keuze ernaast.
-
-## Alle tools
-
-Elke tool met zijn adres (`/tools/<id>`) en naam, in de volgorde van de app. Een test in de web-app
-(`src/tools/docs.test.ts`) controleert dat deze lijst `TOOLS` in `registry.ts` volgt.
-
-| Id | Naam | Groep |
+- **Basic auth**: the header `Authorization: Basic …`.
+- **Cron**: the next eight times a line fires (also `@daily` and names like `mon-fri`).
+- **Dates**: difference in years/months/days and in totals, working days, ISO week number, adding
+  days.
+- **Units**: length, weight, temperature, data (kB and KiB), time, speed, area, volume.
+- **Calculator**: `+ − × ÷ % ^`, parentheses, percentages (21%), functions and pi/e; without
+  `eval`.
+- **docker run → compose**: the common options (ports, volumes, environment, network, restart,
+  GPU, …); whatever does not convert is listed as a comment at the bottom.
+- **IPv6**, **MAC addresses**, **text as bits**, **JSON → YAML**, **XML**, **Roman numerals**,
+  **NATO alphabet**, **HTTP status codes** and **MIME types**.
+
+## Part 8: more PDF operations (what else Stirling PDF could do)
+
+Eight more operations in the **PDF** group, the same way as part 2 (upload or from Files, download
+or save next to the original). The work is in `api/app/pdftools/work.py`, tested in
+`api/tests/tools/test_pdf_work.py`.
+
+- **Text recognition (OCR)**: the recognition is done by the **media worker** (Op.OCR, the same as
+  for the search index: 300 dpi, deskew, Dutch and English); only the worker starts the OCR engine.
+  The router asks it per page and passes the words with their boxes to the work process, which
+  puts an invisible text object over each box. The image stays exactly as it was (no
+  re-compression), also on a rotated page. At most 100 pages at a time; a PDF with a password
+  first via "Wachtwoord eraf". If the media worker is off, pdf_ocr.
+- **Crop**: margins in mm per side, as you see the page (also when it is rotated).
+- **N-up or booklet**: 2, 4, 6 or 9 per sheet on A4 or Letter (2 and 6 per sheet = landscape
+  sheet), or with 2 per sheet as a booklet (folding order, padded to a multiple of four).
+- **Scale to A4/Letter**: every page fitted and centred, as vector (nothing becomes image); without
+  a choice each sheet keeps the orientation of its page.
+- **Remove blank pages**: render small and count the share of dark pixels (default ≤ 0.5 %).
+- **Extract images**: JPEG and JPEG 2000 as they are in the PDF, the rest as PNG; a zip when there
+  is more than one.
+- **Add logo or signature**: an image (also PNG with transparency) at a position, with width,
+  margin and opacity. The image comes from your computer, the PDF may come from Files.
+- **Flatten form**: filled-in fields and annotations become part of the page.
+- **PDF info**: metadata (title, author, producer, dates), PDF version, page sizes, fonts (embedded
+  or not, of the first 50 pages), security and what is not allowed, form, signatures,
+  attachments, tags and the outline. Read only; no file (`POST /api/v1/tools/pdf/inspect`).
+- **Compare PDFs**: the text of two PDFs (from `/api/v1/tools/pdf/text`) per page side by side,
+  compared in the browser (`web/src/tools/lib/pdfdiff.ts`); you only see the parts that differ.
+  Formatting and images don't count.
+
+Wherever you pick a file, you can also **drag** it onto the button; with the PDF tools and Convert
+images also **paste** (Ctrl+V, e.g. a screenshot). Whatever does not fit the tool is dropped.
+
+Administration and problems: [runbooks/tools.md](runbooks/tools.md).
+
+## Sign
+
+Tool **Handtekening zetten** (Sign, `/tools/pdf-sign`): draw your signature in the box (mouse, pen
+or finger) or pick an image. The web app crops the drawing and sends it as a PNG with a
+transparent background to the same operation as "Logo of afbeelding erop" (`add_image`); by
+default bottom right on the last page, 50 mm wide. No new API. This is a drawn signature (an
+image), not a digital signature with a certificate.
+
+## Text from an image
+
+Tool **Tekst uit afbeelding** (`/tools/ocr-image`): pick, drag or paste a photo, scan or
+screenshot; the server has the media worker recognise the text (`POST /api/v1/tools/ocr`, Op.OCR
+with kind image, like the OCR of photos in the search index) and returns it to copy. Also from
+Files with `?ids=<id>`. At most 50 MB; counts as a heavy tool (1 per user, 2 on the server).
+Nothing is stored. Without media worker or without OCR: 422 pdf_ocr.
+
+## Insert pages
+
+Tool **Pagina's invoegen** (`/tools/pdf-insert`, operation `insert`): two PDFs, in order. The
+pages of the second (`spec`, empty = all) go into the first after page `after` (0 = at the start,
+larger than the document = at the end). A password applies to the first PDF. Result:
+"<name> (aangevuld).pdf".
+
+## Four more helpers from IT-Tools
+
+In the browser, without libraries (`web/src/tools/lib/more2.ts`, `dev/MoreTools3.tsx`):
+**JSON vergelijken** (compare JSON; paths like `$.a.b[2]`, added/removed/changed; key order does
+not count), **SQL opmaken** (format SQL; clauses on their own line, keywords in upper case; strings
+and comments stay), **User-agent lezen** (browser, engine, system, device) and **Toetscodes** (key
+codes: `key`, `code`, `keyCode`, `location`, modifiers).
+
+## Calculation helpers
+
+In the browser (`lib/more2.ts`, `dev/MoreTools3.tsx`): **Wachtwoordsterkte** (password strength;
+rough estimate in bits from the kinds of characters and the length, minus repetition, sequences
+and known words; the time at 10 billion guesses per second), **Percentage** (X% of Y, X as % of Y,
+change from X to Y), **IBAN controleren** (check IBAN; length per country, mod 97) and **Lijsten
+vergelijken** (compare lists; only in A, only in B, in both, combined). Reading QR codes is not
+built: the browser can only do it on Android and macOS (BarcodeDetector), and our own QR reader
+would be too large.
+
+## Markdown to HTML
+
+Tool **Markdown naar HTML** (`/tools/markdown`): the HTML comes from our own small converter
+(`lib/markdown.ts`: headings, emphasis, code, code blocks, nested lists, quotes, links, images,
+rules and tables; all text escaped, links only http(s), mailto or relative), to copy or download as
+.html. The preview is drawn by the Files viewer (`viewer/markdown.ts`, React elements): no
+innerHTML anywhere.
+
+## Photo info
+
+Tool **Foto-informatie** (`/tools/image-info`): `POST /api/v1/tools/convert/info` (upload or `id`
+from Files) reads, with Pillow in the worker, the format, dimensions, colour mode, number of
+frames, whether there is a colour profile, the EXIF fields (camera, lens, date, exposure) and the
+GPS location. The worker runs with 512 MB and counts as a heavy tool (`SLOTS`, kind `info`). The
+browser cannot read HEIC, which is why it happens on the server. The location is shown as latitude
+and longitude (to copy); **Locatie eruit** in Convert images removes it.
+
+## Crop an image
+
+In **Afbeeldingen omzetten** you pick **Bijsnijden** (crop): an aspect ratio in the centre (1:1,
+4:3, 3:2, 16:9 and portrait), for one or many images at once, or **Vrij** (free): drag a box over
+the preview or fill in left, top, width and height in percent (only for one image; HEIC has no
+preview, the percentages do work). The worker gets `aspect` or `crop` (`{x, y, w, h}` as fractions
+from 0 to 1) and crops after applying EXIF orientation, before rotating and shrinking, as the
+browser shows the preview.
+
+## Colours from an image
+
+Tool **Kleuren uit afbeelding** (`/tools/image-colors`): entirely in the browser. The image is put
+on a canvas reduced (at most 200 px); `lib/palette.ts` counts the pixels in buckets of 4 bits per
+channel, takes the largest buckets that are at least 48 apart (a shade counts towards the colour it
+resembles) and drops shades under 1%. Output: hex, rgb, share and a block of CSS variables. The
+browser cannot read HEIC: convert first.
+
+## Editing photos
+
+In **Afbeeldingen omzetten**: **Zwart-wit** (black and white) and **Helderheid**, **Contrast** and
+**Scherpte** (brightness, contrast, sharpness) in percent (0 to 300, 100 = as is). The worker uses
+Pillow's `ImageEnhance` after cropping and shrinking; transparency (alpha) stays as it was.
+Options `gray`, `brightness`, `contrast`, `sharpness`; also as the preset "Zwart-wit".
+
+## Exact size
+
+In **Afbeeldingen omzetten**, under **Formaat** you can pick, besides "Langste zijde", an exact
+width and height: crop to fit (the centre stays, `ImageOps.fit`), pad with white or transparent
+(`ImageOps.pad`) or stretch. Option `size: {w, h, fit}`; `max_side` then does not count.
+
+## Search with a typo
+
+The search field on /tools uses `lib/fuzzy.ts`: every word must appear in the name, description,
+keywords or id; a word of 4 letters or more may have one error (a different letter, one too many,
+one too few or two swapped), against a word or its start. Exact hits first. Photo info is also in
+the menu of an image in Files.
+
+## Size limit before upload
+
+FastAPI (python-multipart) first writes an upload completely and only then calls the route, so the
+limits in the routes (PDF 500 MB, convert 200 MB, OCR 50 MB, translate 50 MB) did not stop a 50 GB
+upload: the disk filled up first. `app/bodylimit.py` now refuses right away with 413 `too_large`
+under `/api/v1/tools/`: on Content-Length, and without that header (chunked) by counting along.
+Limit per route = the route's own + 1 MB; the rest (QR, shortcuts, archives) 1 MB.
+
+## TOML and text helpers
+
+- **TOML** (`/tools/toml`): TOML to JSON and back with our own reader and writer (`lib/toml.ts`,
+  TOML 1.0: tables, `[[arrays of tables]]`, inline tables, all kinds of strings and numbers). Dates
+  stay text; null is not possible in TOML. Errors name the line.
+- **Numeronym** (`/tools/numeronym`), **Tekst verbergen** (obfuscate text, `/tools/obfuscate`) and
+  **Tekens bekijken** (inspect characters, `/tools/chars`: per character the U+ code, UTF-8 bytes
+  and category, also invisible characters such as U+200B), from `lib/text2.ts`.
+
+## Text on photos
+
+In **Afbeeldingen omzetten**: **Tekst erop** puts a watermark (e.g. "© 2026") on every selected
+photo: position, font size in % of the short side and opacity. White with a dark outline, so it is
+readable on any background; the font is Pillow's built-in one (`ImageFont.load_default(size)`), so
+no font file is needed. Option `mark`.
+
+## PDF redaction
+
+Tool **Weglakken** (`/tools/pdf-redact`, Stirling: "Redact"): you type words or phrases (one per
+line, at most 20); the worker (`op_redact`) finds them with pdfium, and every page with a hit is
+rebuilt as an image (150 dpi) with black boxes. That way the text underneath is really gone, not
+just covered; the other pages stay unchanged. The new document carries over no metadata. The API
+also accepts `boxes` ([{page, x, y, w, h}] as fractions of the page as you see it, also on rotated
+pages). Scanned PDFs without a text layer: OCR first. Errors: `pdf_redact_none` (nothing found),
+`pdf_redact_many` (more than 500 hits).
+
+## Strip PDF metadata
+
+Tool **Metadata wissen** (`/tools/pdf-strip_meta`): the worker (`op_strip_meta`) puts the pages in
+a new, empty document. Title, author, producer, dates and XMP live in /Info and the catalog, not on
+the pages, so they don't come along; the outline and attachments don't either. Check with **PDF
+info** (`inspect`).
+
+## Cropping with the keyboard
+
+The preview in **Vrij** cropping can be focused (Tab): the arrow keys move the box by 1% (with
+Shift 10%), with Alt they make it larger or smaller. `nudge()` in `convert/CropBox.tsx`.
+
+## Colours from an image: reading reduced
+
+`createImageBitmap(file, { resizeWidth: 200 })` lets the browser decode the photo small right away,
+instead of first all pixels of e.g. 48 MP (almost 200 MB RGBA) and then shrinking. If the browser
+does not know that option, it falls back to a normal read.
+
+## Barcode
+
+Tools → Security → **Streepjescode** makes a Code 128 (letters, digits and punctuation, ASCII) or
+an EAN-13 as SVG, entirely in the browser (`web/src/tools/lib/barcode.ts`, no library). Code 128
+uses set B and switches to set C for runs of at least 4 digits (two digits per symbol). For EAN-13
+you give 12 digits and the check digit is added, or 13 and it is verified. Height, bar width and
+text below are adjustable; the quiet zone (10 modules) is always included. The output was compared
+with python-barcode: 50 fixed texts and 10 EAN-13s in `barcode.fixture.json`. The test reads both
+codes back; ours gives the text and is never longer. For a few "99" pairs in set C the code of
+python-barcode 0.16 itself is unreadable; those texts are separate in the test.
+
+## Favicon package
+
+Tools → Convert → **Favicon-pakket** turns one image into a zip for a website: `favicon.ico` (16,
+32 and 48 px in one file), PNGs of 16, 32, 48, 192 and 512 px, `apple-touch-icon.png` (180 px,
+without transparency, on the chosen background), `maskable-512x512.png` (for Android: the logo
+small in the safe zone on the background, so a round or drop-shaped mask cuts nothing off),
+`site.webmanifest` and `favicon.html` with the lines for the `<head>` (also shown on screen after
+creating). A non-square image is padded (transparent) or cropped in the centre. The work is done by
+the convert worker (`favicon()` in `app/convert/work.py`) in its own process, with the same limits
+as converting; route `POST /api/v1/tools/convert/favicon`.
+
+## Collage
+
+Tools → Convert → **Collage** puts 2 to 20 images side by side (same height), stacked (same width)
+or in a grid (each image fits in a square cell, the number of columns automatic or chosen), with
+spacing and background colour, as JPG or PNG. From your computer or from Files (`?ids=`). The work
+is done by the convert worker (`collage()` in `app/convert/work.py`); the whole stays under 40
+megapixels. Route `POST /api/v1/tools/convert/collage`.
+
+## Duplex merge
+
+A scanner without duplex scanning gives two PDFs: first all front sides, then (the stack turned
+over) all back sides, often back to front. With **PDF samenvoegen** (merge) and exactly two PDFs
+there is **Om en om (dubbelzijdig gescand)** (interleave): the result is front 1, back 1, front 2,
+... By default the back sides are reversed; untick that if the scanner already gave them in the
+right order. Whatever is left over (more fronts than backs) goes at the end. In the worker: `merge`
+with `interleave` (`_interleave()` in `app/pdftools/work.py`).
+
+## Animation
+
+Tools → Convert → **Animatie (GIF)** turns 2 to 100 images into an animated GIF or WebP, in the
+order of the list (the same list with arrows as for Collage). You pick the time per frame (20 ms
+to 10 s), the size of the frame (50 to 1000 px; smaller images are centred on the background
+colour) and whether it loops. The work is done by the convert worker (`animate()` in
+`app/convert/work.py`); collage and animation share `_combine()` in the router (uploads and ids,
+order, saving next to the first). Route `POST /api/v1/tools/convert/animate`.
+
+## Redacting with boxes
+
+In **PDF weglakken** you can draw boxes besides search words: pick a page, drag a box over the
+preview with the mouse, and the box goes into the list below (where you also remove it). The
+server draws the preview with `to_images` (60 dpi, JPG); the boxes go as `boxes` (`{page, x, y, w,
+h}`, fractions from 0 to 1 of the page as you see it) to `redact`. Search words and boxes may be
+combined; either one is enough.
+
+Picked from Files (`?ids=`), collage and favicon package can also **Opslaan in Bestanden**: the
+result goes next to the (first) original, as `collage.jpg` or `<name> favicon.zip`.
+
+QR code and barcode can also be downloaded as **PNG**: the browser draws the SVG on a canvas, four
+times as large (QR twice), without blurring.
+
+Without a mouse: below the preview you fill in left, top, width and height (percent of the page)
+and click **Vak toevoegen** (add box).
+
+**Pagina's kiezen of herschikken** and **Pagina's weghalen** show small page previews (operation
+`thumbs`, up to 300 pages); click one to append its number to the range.
+
+With **Herschikken door te slepen** (reorder by dragging; in Pick pages, PDF up to 300 pages) all
+pages are in a numbered list: drag a page to its new place, or use the arrows (without a mouse),
+and the cross leaves a page out. The range follows automatically, consecutive pages as `a-b` (also
+backwards, `5-3`): `orderToSpec()` in `PageThumbs.tsx`. Typing in the range yourself switches
+dragging off.
+
+The previews stay cached in the browser while the page is open (the last 4 files, per file, size
+and password): going with a PDF from Files from Pick pages to remove or rotate shows them right
+away, without a new request to the server.
+
+**Logo erop** (add logo) in Convert images: pick a PNG, WebP or JPG (at most 20 MB; a PNG with a
+transparent background works best), the position as for text, the width in percent of the photo
+and the opacity. For a series of photos the same logo goes with every photo. In the worker
+`_logo()`, after the text and before the border; a logo that cannot be read gives `convert_logo`.
+
+**Opnamedatum verschuiven** (shift capture date) in Convert images: days, hours and minutes, also
+negative, for a camera that was set to the wrong time. The worker shifts `DateTime`,
+`DateTimeOriginal` and `DateTimeDigitized` (`_shift_dates()` in `app/convert/work.py`); a date that
+cannot be read stays. With "Alles weg" for metadata the choice drops out, as there is no date any
+more.
+
+**Hooguit (KB)** (at most, KB) in Convert images: for JPG, WebP and AVIF the server looks for the
+highest quality (up to the chosen one) that stays under the limit; if it does not fit at quality
+20, the image is scaled to 80% and tried again, repeatedly.
+
+**Kleurcontrast** (colour contrast; Tools → Numbers): text colour on background, with the ratio and
+the WCAG 2.2 verdict (AA and AAA, normal and large text, buttons and borders). The verdict uses the
+unrounded number.
+
+**Kader** (border) in Convert images: a plain border in percent of the short side (so a series of
+photos of different sizes looks the same), in a colour of your choice.
+
+**Rond (profielfoto)** (round, profile photo) in Convert images: the centre as a circle, outside
+transparent for PNG, WebP or AVIF (white for JPG), with a soft edge.
+
+## Video editing
+
+Tools → Convert → **Video monteren** (`/tools/video-edit`), or in Files right-click on a video
+(mp4, m4v, mov, webm, mkv) or a project (`.fcproj`) → **Video monteren**. A video editor with a
+timeline (cutting, tracks, titles, subtitles, exporting to mp4 and more) that runs entirely in the
+browser: the server and its GPU do nothing.
+
+- A **plugin** (`video-edit`, docs/plugins.md): install it first in Beheer → Plugins. The server
+  then fetches the web build of FilmCraft (github.com/storytold/filmcraft, MIT or Apache-2.0), a
+  pinned version with its sha256 (`api/app/plugins/catalog.py`), and serves it under
+  `/editors/video/` with its own CSP (`api/app/routers/editors.py`). A new version is a deliberate
+  change: version and sha256 together. Off: no card in Tools, no right-click, no route.
+- The page talks to the editor via `postMessage` (`web/src/tools/video/bridge.ts`): what you open
+  goes from Files to the editor: up to 512 MB as a message, larger (up to 4 GB) as a file as if
+  from your PC (`hostless.injectFile`; the browser keeps a large Blob on disk, the editor reads
+  video with WebCodecs in chunks); saving and exporting goes to Files, next to what you opened or
+  in your home folder. Saving the project itself makes a new version of the `.fcproj` file.
+- Needed: a recent browser on a computer with WebGPU or WebGL2. On the TV or a phone it makes no
+  sense.
+
+## Drawing
+
+Tools → Convert → **Tekenen** (`/tools/vector-edit`), or in Files right-click on an svg, svgz,
+eps, ai or `.vectorcraft` → **Tekenen**. A vector editor (pen, shapes, text, layers, artboards;
+exporting to svg, pdf, png and more) that runs entirely in the browser.
+
+- A **plugin** (`vector-edit`): the web build of VectorCraft (github.com/storytold/vectorcraft, MIT
+  or Apache-2.0), a pinned version with its sha256, fetched by Beheer → Plugins (±69 MB download,
+  ±200 MB unpacked; no longer in the image), under `/editors/vector/`.
+- It has no messages like the video editor, but `window.vectorcraft`: the page sets
+  `captureDownloads(true)`, so saving and exporting stay in the page, and checks every 2 seconds
+  what is new or changed (`web/src/tools/vector/kept.ts`). A name that is already known (what you
+  opened or saved before) is overwritten with a new version; a new name becomes a new file next to
+  what you opened, or in your home folder.
+- Loading the first time is large (±60 MB compressed); after that from the browser cache.
+
+## The other editors (plugins)
+
+Besides Video editing and Drawing there are thirteen editors from the same family
+(github.com/storytold, MIT or Apache-2.0), each a **plugin with a download** (docs/plugins.md):
+install it first in Beheer → Plugins. Everything runs in the browser; the server only serves the
+files under `/editors/<kind>/` (`api/app/routers/editors.py`). The page is one component for all of
+them (`web/src/tools/craft/`), the list is in `web/src/tools/editors.ts`.
+
+- **With the bridge** (`?host=parent`, same messages as Video editing, with their own prefix):
+  Word processor (WordCraft: docx, doc, odt, rtf), Spreadsheet (GridCraft: xlsx, xls, ods, csv),
+  Presentations (DeckCraft: pptx, ppt) and PDF editor (PdfCraft). In Files right-click →
+  **Bewerken in …**; saving gives a new version of that file, exports go as a new file next to it.
+- **Standalone** (no bridge upstream): Photo editing (PhotoCraft), Layout (DesignCraft), Effects
+  (EffectCraft), RAW development (LightCraft), Audio editing (SoundCraft), CAD drawing (CADCraft),
+  UI design (FigCraft), Materials (MaterialCraft) and Texture painting (TextureCraft). The page
+  watches the editor's window (`web/src/tools/craft/hostless.ts`): if the editor opens the file
+  picker, you choose between your PC and Files; if it offers a download (save, export), you choose
+  between Files (a folder of your choice; the same name in the same folder becomes a new version)
+  and downloading to your PC.
+- Office (OnlyOffice) stays the default for docx, xlsx and pptx; the editors are an alternative.
+
+## All tools
+
+Every tool with its address (`/tools/<id>`) and its English name, in the app's order. A test in the
+web app (`src/tools/docs.test.ts`) checks that this list follows `TOOLS` in `registry.ts`.
+
+| Id | Name | Group |
 |----|------|-------|
-| `image` | Afbeeldingen omzetten | Omzetten |
-| `media` | Audio en video omzetten | Omzetten |
-| `document` | Documenten omzetten | Omzetten |
-| `image-info` | Foto-informatie | Omzetten |
-| `favicon` | Favicon-pakket | Omzetten |
-| `video-edit` | Video monteren | Omzetten |
-| `vector-edit` | Tekenen | Omzetten |
-| `doc-edit` | Tekstverwerker | Omzetten |
-| `sheet-edit` | Rekenblad | Omzetten |
-| `slides-edit` | Presentaties | Omzetten |
-| `diagram-edit` | Diagrammen | Omzetten |
-| `pdf-edit` | PDF-editor | PDF |
-| `photo-edit` | Foto bewerken | Omzetten |
-| `layout-edit` | Opmaak | Omzetten |
-| `effects-edit` | Effecten | Omzetten |
-| `raw-edit` | RAW ontwikkelen | Omzetten |
-| `audio-edit` | Audio monteren | Omzetten |
-| `cad-edit` | CAD-tekenen | Omzetten |
-| `ui-design` | UI-ontwerp | Omzetten |
-| `material-edit` | Materialen | Omzetten |
-| `texture-paint` | Texturen schilderen | Omzetten |
-| `animation` | Animatie (GIF) | Omzetten |
-| `collage` | Collage | Omzetten |
-| `pdf-merge` | PDF's samenvoegen | PDF |
-| `pdf-insert` | Pagina’s invoegen | PDF |
-| `pdf-split` | PDF splitsen | PDF |
-| `pdf-pages` | Pagina's kiezen of herschikken | PDF |
-| `pdf-remove` | Pagina's weghalen | PDF |
-| `pdf-rotate` | PDF draaien | PDF |
-| `pdf-compress` | PDF kleiner maken | PDF |
-| `pdf-images` | Afbeeldingen naar PDF | PDF |
-| `pdf-to_images` | PDF naar afbeeldingen | PDF |
-| `pdf-numbers` | Paginanummers | PDF |
-| `pdf-watermark` | Watermerk | PDF |
-| `pdf-unlock` | Wachtwoord eraf | PDF |
-| `pdf-text` | Tekst uit PDF | PDF |
-| `pdf-ocr` | Tekstherkenning (OCR) | PDF |
-| `pdf-crop` | Bijsnijden | PDF |
-| `pdf-nup` | Per vel of boekje | PDF |
-| `pdf-scale` | Schalen naar A4 | PDF |
-| `pdf-blank` | Lege pagina’s weg | PDF |
-| `pdf-add_blank` | Lege pagina’s invoegen | PDF |
-| `pdf-extract_images` | Afbeeldingen eruit | PDF |
-| `pdf-add_image` | Logo of afbeelding erop | PDF |
-| `pdf-sign` | Handtekening zetten | PDF |
-| `pdf-flatten` | Formulier vastzetten | PDF |
-| `pdf-redact` | Weglakken | PDF |
-| `pdf-strip_meta` | Metadata wissen | PDF |
-| `pdf-protect` | Wachtwoord erop | PDF |
-| `pdf-metadata` | Metadata wijzigen | PDF |
-| `pdf-repair` | PDF herstellen | PDF |
-| `pdf-sanitize` | PDF opschonen | PDF |
-| `pdf-remove_annots` | Opmerkingen verwijderen | PDF |
-| `pdf-overlay` | PDF's over elkaar | PDF |
-| `pdf-single_page` | Eén lange pagina | PDF |
-| `pdf-export` | PDF naar Word of Excel | PDF |
-| `pdf-recolor` | Kleuren aanpassen | PDF |
-| `pdf-scan` | Scan-effect | PDF |
-| `pdf-remove_images` | Afbeeldingen verwijderen | PDF |
-| `pdf-javascript` | JavaScript tonen | PDF |
-| `pdf-bookmarks` | Bladwijzers bewerken | PDF |
-| `pdf-attach` | Bijlagen toevoegen | PDF |
-| `pdf-attachments` | Bijlagen eruit halen | PDF |
-| `pdf-inspect` | PDF-info | PDF |
-| `pdf-compare` | PDF’s vergelijken | PDF |
-| `translate` | Vertalen | Tekst |
-| `ocr-image` | Tekst uit afbeelding | Tekst |
-| `base64` | Base64 | Data en formaten |
-| `url` | URL coderen | Data en formaten |
-| `entities` | HTML-entities | Data en formaten |
-| `json` | JSON | Data en formaten |
-| `csv` | CSV ↔ JSON | Data en formaten |
-| `jwt` | JWT lezen | Beveiliging |
-| `regex` | Reguliere expressie | Tekst |
-| `case` | Hoofdletters en schrijfwijze | Tekst |
-| `lines` | Regels bewerken | Tekst |
-| `stats` | Tekst tellen | Tekst |
-| `diff` | Tekstverschil | Tekst |
-| `lorem` | Lorem ipsum | Tekst |
-| `hash` | Hash | Beveiliging |
-| `uuid` | UUID en ULID | Beveiliging |
-| `password` | Wachtwoord | Beveiliging |
-| `qr` | QR-code | Beveiliging |
-| `barcode` | Streepjescode | Beveiliging |
-| `time` | Tijdstempel | Getallen, tijd en kleur |
-| `base` | Talstelsels | Getallen, tijd en kleur |
-| `color` | Kleur | Getallen, tijd en kleur |
-| `contrast` | Kleurcontrast | Getallen, tijd en kleur |
-| `image-colors` | Kleuren uit afbeelding | Getallen, tijd en kleur |
-| `subnet` | IPv4-subnet | Netwerk en systeem |
-| `chmod` | chmod | Netwerk en systeem |
-| `totp` | TOTP-codes | Beveiliging |
-| `basicauth` | Basic-auth | Beveiliging |
-| `bits` | Tekst als bits | Data en formaten |
-| `yaml` | JSON naar YAML | Data en formaten |
-| `toml` | TOML | Data en formaten |
-| `markdown` | Markdown naar HTML | Data en formaten |
-| `xml` | XML | Data en formaten |
-| `mime` | MIME-types | Data en formaten |
-| `nato` | NATO-alfabet | Tekst |
-| `numeronym` | Numeronym | Tekst |
-| `obfuscate` | Tekst verbergen | Tekst |
-| `chars` | Tekens bekijken | Tekst |
-| `calc` | Rekenmachine | Getallen, tijd en kleur |
-| `units` | Eenheden omrekenen | Getallen, tijd en kleur |
-| `dates` | Datums | Getallen, tijd en kleur |
-| `cron` | Cron | Getallen, tijd en kleur |
-| `roman` | Romeinse cijfers | Getallen, tijd en kleur |
-| `docker` | docker run naar compose | Netwerk en systeem |
-| `ipv6` | IPv6 | Netwerk en systeem |
-| `mac` | MAC-adressen | Netwerk en systeem |
-| `http` | HTTP-statuscodes | Netwerk en systeem |
-| `jsondiff` | JSON vergelijken | Data en formaten |
-| `sql` | SQL opmaken | Data en formaten |
-| `useragent` | User-agent lezen | Netwerk en systeem |
-| `keycode` | Toetscodes | Netwerk en systeem |
-| `pwstrength` | Wachtwoordsterkte | Beveiliging |
-| `percent` | Percentage | Getallen, tijd en kleur |
-| `iban` | IBAN controleren | Getallen, tijd en kleur |
-| `lists` | Lijsten vergelijken | Tekst |
-| `bcrypt` | Bcrypt | Beveiliging |
-| `encrypt` | Tekst versleutelen | Beveiliging |
-| `rsa` | RSA-sleutelpaar | Beveiliging |
-| `bip39` | BIP39-geheugenzin | Beveiliging |
-| `data-convert` | Dataformaten omzetten | Data en formaten |
-| `base64-file` | Base64 en bestanden | Data en formaten |
-| `list-convert` | Lijst omzetten | Tekst |
-| `url-parse` | URL ontleden | Netwerk en systeem |
-| `device` | Apparaatinfo | Netwerk en systeem |
-| `meta-tags` | Metatags maken | Netwerk en systeem |
-| `svg-placeholder` | SVG-placeholder | Getallen, tijd en kleur |
-| `camera` | Camera-opname | Omzetten |
-| `git` | Git-spiekbrief | Netwerk en systeem |
-| `regex-cheat` | Regex-spiekbrief | Tekst |
-| `random-port` | Willekeurige poort | Netwerk en systeem |
-| `email-normalize` | E-mail gelijkmaken | Tekst |
-| `ipv4-convert` | IPv4 omzetten | Netwerk en systeem |
-| `ipv4-range` | IPv4-bereik naar CIDR | Netwerk en systeem |
-| `eta` | Resterende tijd (ETA) | Getallen, tijd en kleur |
-| `stopwatch` | Stopwatch | Getallen, tijd en kleur |
-| `emoji` | Emoji zoeken | Tekst |
-| `ascii-art` | ASCII-art | Tekst |
-| `phone` | Telefoonnummer | Getallen, tijd en kleur |
-| `html-editor` | HTML-editor | Tekst |
-| `benchmark` | Benchmark vergelijken | Getallen, tijd en kleur |
-| `vcard-csv` | Contacten naar CSV | Omzetten |
-| `raster-svg` | Foto naar SVG | Omzetten |
-| `ebook` | E-books en documenten | Omzetten |
+| `image` | Convert images | Convert |
+| `media` | Convert audio and video | Convert |
+| `document` | Convert documents | Convert |
+| `image-info` | Photo info | Convert |
+| `favicon` | Favicon pack | Convert |
+| `video-edit` | Edit video | Convert |
+| `vector-edit` | Draw | Convert |
+| `doc-edit` | Word processor | Convert |
+| `sheet-edit` | Spreadsheet | Convert |
+| `slides-edit` | Presentations | Convert |
+| `diagram-edit` | Diagrams | Convert |
+| `pdf-edit` | PDF editor | PDF |
+| `photo-edit` | Photo editing | Convert |
+| `layout-edit` | Layout | Convert |
+| `effects-edit` | Effects | Convert |
+| `raw-edit` | RAW development | Convert |
+| `audio-edit` | Audio editing | Convert |
+| `cad-edit` | CAD drawing | Convert |
+| `ui-design` | UI design | Convert |
+| `material-edit` | Materials | Convert |
+| `texture-paint` | Texture painting | Convert |
+| `animation` | Animation (GIF) | Convert |
+| `collage` | Collage | Convert |
+| `pdf-merge` | Merge PDFs | PDF |
+| `pdf-insert` | Insert pages | PDF |
+| `pdf-split` | Split a PDF | PDF |
+| `pdf-pages` | Pick or reorder pages | PDF |
+| `pdf-remove` | Remove pages | PDF |
+| `pdf-rotate` | Rotate a PDF | PDF |
+| `pdf-compress` | Make a PDF smaller | PDF |
+| `pdf-images` | Images to PDF | PDF |
+| `pdf-to_images` | PDF to images | PDF |
+| `pdf-numbers` | Page numbers | PDF |
+| `pdf-watermark` | Watermark | PDF |
+| `pdf-unlock` | Remove password | PDF |
+| `pdf-text` | Text from PDF | PDF |
+| `pdf-ocr` | Text recognition (OCR) | PDF |
+| `pdf-crop` | Crop | PDF |
+| `pdf-nup` | Per sheet or booklet | PDF |
+| `pdf-scale` | Scale to A4 | PDF |
+| `pdf-blank` | Remove blank pages | PDF |
+| `pdf-add_blank` | Insert blank pages | PDF |
+| `pdf-extract_images` | Extract images | PDF |
+| `pdf-add_image` | Add logo or image | PDF |
+| `pdf-sign` | Sign | PDF |
+| `pdf-flatten` | Flatten form | PDF |
+| `pdf-redact` | Redact | PDF |
+| `pdf-strip_meta` | Remove metadata | PDF |
+| `pdf-protect` | Add password | PDF |
+| `pdf-metadata` | Change metadata | PDF |
+| `pdf-repair` | Repair PDF | PDF |
+| `pdf-sanitize` | Sanitize PDF | PDF |
+| `pdf-remove_annots` | Remove annotations | PDF |
+| `pdf-overlay` | Overlay PDFs | PDF |
+| `pdf-single_page` | One long page | PDF |
+| `pdf-export` | PDF to Word or Excel | PDF |
+| `pdf-recolor` | Adjust colours | PDF |
+| `pdf-scan` | Scan effect | PDF |
+| `pdf-remove_images` | Remove images | PDF |
+| `pdf-javascript` | Show JavaScript | PDF |
+| `pdf-bookmarks` | Edit bookmarks | PDF |
+| `pdf-attach` | Add attachments | PDF |
+| `pdf-attachments` | Extract attachments | PDF |
+| `pdf-inspect` | PDF info | PDF |
+| `pdf-compare` | Compare PDFs | PDF |
+| `translate` | Translate | Text |
+| `ocr-image` | Text from image | Text |
+| `base64` | Base64 | Data and formats |
+| `url` | URL encoding | Data and formats |
+| `entities` | HTML entities | Data and formats |
+| `json` | JSON | Data and formats |
+| `csv` | CSV ↔ JSON | Data and formats |
+| `jwt` | Read a JWT | Security |
+| `regex` | Regular expression | Text |
+| `case` | Letter case | Text |
+| `lines` | Edit lines | Text |
+| `stats` | Count text | Text |
+| `diff` | Text diff | Text |
+| `lorem` | Lorem ipsum | Text |
+| `hash` | Hash | Security |
+| `uuid` | UUID and ULID | Security |
+| `password` | Password | Security |
+| `qr` | QR code | Security |
+| `barcode` | Barcode | Security |
+| `time` | Timestamp | Numbers, time and colour |
+| `base` | Number bases | Numbers, time and colour |
+| `color` | Colour | Numbers, time and colour |
+| `contrast` | Colour contrast | Numbers, time and colour |
+| `image-colors` | Colours from image | Numbers, time and colour |
+| `subnet` | IPv4 subnet | Network and system |
+| `chmod` | chmod | Network and system |
+| `totp` | TOTP codes | Security |
+| `basicauth` | Basic auth | Security |
+| `bits` | Text as bits | Data and formats |
+| `yaml` | JSON to YAML | Data and formats |
+| `toml` | TOML | Data and formats |
+| `markdown` | Markdown to HTML | Data and formats |
+| `xml` | XML | Data and formats |
+| `mime` | MIME types | Data and formats |
+| `nato` | NATO alphabet | Text |
+| `numeronym` | Numeronym | Text |
+| `obfuscate` | Hide text | Text |
+| `chars` | Inspect characters | Text |
+| `calc` | Calculator | Numbers, time and colour |
+| `units` | Unit converter | Numbers, time and colour |
+| `dates` | Dates | Numbers, time and colour |
+| `cron` | Cron | Numbers, time and colour |
+| `roman` | Roman numerals | Numbers, time and colour |
+| `docker` | docker run to compose | Network and system |
+| `ipv6` | IPv6 | Network and system |
+| `mac` | MAC addresses | Network and system |
+| `http` | HTTP status codes | Network and system |
+| `jsondiff` | Compare JSON | Data and formats |
+| `sql` | Format SQL | Data and formats |
+| `useragent` | Read user agent | Network and system |
+| `keycode` | Key codes | Network and system |
+| `pwstrength` | Password strength | Security |
+| `percent` | Percentage | Numbers, time and colour |
+| `iban` | Check IBAN | Numbers, time and colour |
+| `lists` | Compare lists | Text |
+| `bcrypt` | Bcrypt | Security |
+| `encrypt` | Encrypt text | Security |
+| `rsa` | RSA key pair | Security |
+| `bip39` | BIP39 mnemonic | Security |
+| `data-convert` | Convert data formats | Data and formats |
+| `base64-file` | Base64 and files | Data and formats |
+| `list-convert` | List converter | Text |
+| `url-parse` | URL parser | Network and system |
+| `device` | Device info | Network and system |
+| `meta-tags` | Meta tag generator | Network and system |
+| `svg-placeholder` | SVG placeholder | Numbers, time and colour |
+| `camera` | Camera recorder | Convert |
+| `git` | Git cheat sheet | Network and system |
+| `regex-cheat` | Regex cheat sheet | Text |
+| `random-port` | Random port | Network and system |
+| `email-normalize` | Email normalizer | Text |
+| `ipv4-convert` | IPv4 converter | Network and system |
+| `ipv4-range` | IPv4 range to CIDR | Network and system |
+| `eta` | Time left (ETA) | Numbers, time and colour |
+| `stopwatch` | Stopwatch | Numbers, time and colour |
+| `emoji` | Emoji search | Text |
+| `ascii-art` | ASCII art | Text |
+| `phone` | Phone number | Numbers, time and colour |
+| `html-editor` | HTML editor | Text |
+| `benchmark` | Benchmark comparison | Numbers, time and colour |
+| `vcard-csv` | Contacts to CSV | Convert |
+| `raster-svg` | Image to SVG | Convert |
+| `ebook` | E-books and documents | Convert |

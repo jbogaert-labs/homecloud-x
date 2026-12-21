@@ -1,170 +1,168 @@
-# De API voor scripts
+# The API for scripts
 
-Alles wat de web-app doet, gaat via dezelfde HTTP-API: wat je in de browser kunt, kun je ook
-met een script. Deze pagina is een korte rondleiding; de volledige lijst met elk veld staat in
-de ingebouwde documentatie:
+Everything the web app does goes via the same HTTP API: what you can do in the browser you can
+also do with a script. This page is a short tour; the complete list with every field is in the
+built-in documentation:
 
-- **https://media.example.com/api/docs**: alle endpoints, om te bekijken en uit te proberen;
-- **https://media.example.com/api/openapi.json**: dezelfde beschrijving als OpenAPI 3, voor
-  een generator of Postman.
+- **https://media.example.com/api/docs**: all endpoints, to view and try out;
+- **https://media.example.com/api/openapi.json**: the same description as OpenAPI 3, for a
+  generator or Postman.
 
-Bovenaan elk bestand in `api/app/routers/` staat ook een korte lijst van wat dat bestand doet.
+At the top of each file in `api/app/routers/` there is also a short list of what that file does.
 
-In de voorbeelden staat `$P` voor het adres (`https://media.example.com`, of `http://<ip>` in
-het LAN) en `$T` voor je token. Ze gebruiken `curl` en `jq`.
+In the examples `$P` stands for the address (`https://media.example.com`, or `http://<ip>` in the
+LAN) and `$T` for your token. They use `curl` and `jq`.
 
-## Inloggen
+## Logging in
 
-De API werkt met een **token** (Bearer). Je krijgt er een met je e-mailadres en wachtwoord:
+The API works with a **token** (Bearer). You get one with your e-mail address and password:
 
 ```sh
 P=https://media.example.com
 T=$(curl -s "$P/api/v1/auth/login" -H 'Content-Type: application/json' \
-  -d '{"email": "jij@example.org", "password": "...", "device": "mijn script"}' | jq -r .access_token)
+  -d '{"email": "you@example.org", "password": "...", "device": "my script"}' | jq -r .access_token)
 curl -s "$P/api/v1/auth/me" -H "Authorization: Bearer $T" | jq .
 ```
 
-- Staat **tweestapsverificatie** aan, zet dan ook `"code": "123456"` (uit je
-  authenticator-app) in de JSON; zonder code krijg je `401 totp_required`.
-- Het token werkt een kwartier (`expires_in`, in seconden). Het antwoord bevat ook een
-  `refresh_token`: daarmee krijg je een nieuw paar zonder wachtwoord, en elk refresh-token werkt
-  maar één keer:
+- When **two-step verification** is on, also put `"code": "123456"` (from your authenticator
+  app) in the JSON; without code you get `401 totp_required`.
+- The token works for a quarter of an hour (`expires_in`, in seconds). The answer also contains a
+  `refresh_token`: with it you get a new pair without password, and each refresh token works only
+  once:
 
   ```sh
   curl -s "$P/api/v1/auth/refresh" -H 'Content-Type: application/json' \
     -d "{\"refresh_token\": \"$R\"}"
   ```
 
-- De login verschijnt onder **Account → Sessies** met de naam uit `device`; daar trek je hem
-  ook weer in. Een beheerder die je account blokkeert, maakt elk token meteen ongeldig.
+- The login appears under **Account → Sessions** with the name from `device`; that is also where
+  you revoke it. An admin who blocks your account invalidates every token right away.
 
-**App-wachtwoorden** (Account → Apps en synchronisatie) zijn voor WebDAV, CalDAV en CardDAV,
-niet voor deze API. Voor een script dat alleen bestanden heen en weer zet, is WebDAV vaak het
-eenvoudigst (zie onderaan).
+**App passwords** (Account → Apps and sync) are for WebDAV, CalDAV and CardDAV, not for this API.
+For a script that only moves files back and forth, WebDAV is often the simplest (see the bottom).
 
-## Fouten
+## Errors
 
-Een fout heeft altijd dezelfde vorm, met een vaste `code` om in je script op te testen en een
-Nederlandse `message` voor mensen:
+An error always has the same shape, with a fixed `code` to test on in your script and a `message`
+for humans (in the user's language):
 
 ```json
 {"detail": {"code": "name_taken", "message": "Er staat al iets met die naam", "params": {"name": "plan.txt"}}}
 ```
 
-Veelvoorkomend: `401` (token verlopen: vernieuwen), `403 not_yours` / `forbidden`, `404
-not_found` (ook als je iets niet mag zien), `409` (iets veranderde intussen, of de naam bestaat
-al), `422 invalid_input` (met `params.field`), `429 rate_limited` (wacht `Retry-After`
-seconden).
+Common: `401` (token expired: refresh), `403 not_yours` / `forbidden`, `404 not_found` (also when
+you may not see something), `409` (something changed meanwhile, or the name already exists),
+`422 invalid_input` (with `params.field`), `429 rate_limited` (wait `Retry-After` seconds).
 
-## Bestanden
+## Files
 
-Elke map en elk bestand heeft een id (een UUID). Je begint bij je hoofdmap:
+Every folder and file has an id (a UUID). You start at your home folder:
 
 ```sh
 H="Authorization: Bearer $T"
 ROOT=$(curl -s "$P/api/v1/files/root" -H "$H" | jq -r .id)
 
-# Wat erin staat (per pagina; ?after=<next> voor de volgende)
+# What is in it (per page; ?after=<next> for the next one)
 curl -s "$P/api/v1/files/$ROOT/children" -H "$H" | jq '.children[] | {id, name, kind}'
 
-# Een map maken
+# Create a folder
 MAP=$(curl -s "$P/api/v1/files/$ROOT/folders" -H "$H" -H 'Content-Type: application/json' \
   -d '{"name": "Scans"}' | jq -r .id)
 
-# Uploaden (conflict=rename, replace of fail als de naam al bestaat)
-curl -s -X PUT "$P/api/v1/files/$MAP/upload?name=factuur.pdf&conflict=replace" -H "$H" \
-  --data-binary @factuur.pdf | jq .id
+# Upload (conflict=rename, replace or fail when the name already exists)
+curl -s -X PUT "$P/api/v1/files/$MAP/upload?name=invoice.pdf&conflict=replace" -H "$H" \
+  --data-binary @invoice.pdf | jq .id
 
-# Downloaden
-curl -s "$P/api/v1/files/<id>/content" -H "$H" -o factuur.pdf
+# Download
+curl -s "$P/api/v1/files/<id>/content" -H "$H" -o invoice.pdf
 
-# Hernoemen of verplaatsen, en weggooien (naar de prullenbak)
+# Rename or move, and delete (to the trash)
 curl -s -X PATCH "$P/api/v1/files/<id>" -H "$H" -H 'Content-Type: application/json' \
-  -d '{"name": "factuur-2026.pdf", "parent_id": "<andere map>"}'
+  -d '{"name": "invoice-2026.pdf", "parent_id": "<other folder>"}'
 curl -s -X DELETE "$P/api/v1/files/<id>" -H "$H"
 ```
 
-Zoeken (naam, inhoud, foto's): `GET /api/v1/search?q=factuur&limit=30`.
+Search (name, content, photos): `GET /api/v1/search?q=invoice&limit=30`.
 
-## Delen
+## Sharing
 
 ```sh
-# Met iemand van het platform (permission read of write); het id van die persoon vind je
-# met GET /api/v1/directory?q=eva (users[].id)
+# With someone on the platform (permission read or write); that person's id you find
+# with GET /api/v1/directory?q=eva (users[].id)
 curl -s "$P/api/v1/files/$MAP/shares" -H "$H" -H 'Content-Type: application/json' \
-  -d '{"user_id": "<id van Eva>", "permission": "read"}'
+  -d '{"user_id": "<id of Eva>", "permission": "read"}'
 
-# Een openbare link, eventueel met wachtwoord en einddatum
+# A public link, optionally with password and end date
 curl -s "$P/api/v1/files/$MAP/links" -H "$H" -H 'Content-Type: application/json' \
-  -d '{"permission": "read"}' | jq -r '.link.url'   # /s/<token>, achter $P
+  -d '{"permission": "read"}' | jq -r '.link.url'   # /s/<token>, after $P
 
-# Alles wat jij deelt, en wat met jou gedeeld is
+# Everything you share, and what is shared with you
 curl -s "$P/api/v1/shares" -H "$H" | jq .
 curl -s "$P/api/v1/shared-with-me" -H "$H" | jq .
 ```
 
-## Activiteit en opmerkingen
+## Activity and comments
 
 ```sh
-# Wie wat deed, de nieuwste eerst; ?folder=<id> voor één map, ?who=others, ?action=created
+# Who did what, newest first; ?folder=<id> for one folder, ?who=others, ?action=created
 curl -s "$P/api/v1/activity?who=others&limit=20" -H "$H" | jq '.items[] | {at, actor_name, action, name}'
 
-# Opmerkingen bij een map of bestand lezen en schrijven; @Naam vermeldt iemand die het ziet
+# Read and write comments on a folder or file; @Name mentions someone who sees it
 curl -s "$P/api/v1/files/$MAP/comments" -H "$H" | jq '.comments[] | {author_name, text}'
 curl -s "$P/api/v1/files/$MAP/comments" -H "$H" -H 'Content-Type: application/json' \
-  -d '{"text": "Nieuwe scans staan erin, @Eva"}'
+  -d '{"text": "New scans are in, @Eva"}'
 ```
 
-Hooguit 30 opmerkingen per minuut per gebruiker (`429 rate_limited`).
+At most 30 comments per minute per user (`429 rate_limited`).
 
-## Agenda en taken
+## Calendar and tasks
 
 ```sh
-# Afspraken in een periode (hoogstens 62 dagen, met tijdzone); herhalingen staan er per keer
-# in, &birthdays=true voegt de verjaardagen uit je contacten toe
+# Appointments in a period (at most 62 days, with time zone); recurrences are listed per
+# occurrence, &birthdays=true adds the birthdays from your contacts
 curl -s -G "$P/api/v1/agenda/events" -H "$H" \
   --data-urlencode start=2026-12-01T00:00:00+01:00 --data-urlencode end=2027-01-01T00:00:00+01:00 \
   | jq '.[] | {summary, starts_at, all_day}'
 
-# Je agenda's en adresboeken (met hun id)
+# Your calendars and address books (with their id)
 curl -s "$P/api/v1/agenda" -H "$H" | jq '.calendars[] | {id, name}'
 
-# Een afspraak maken
+# Create an appointment
 curl -s "$P/api/v1/agenda/events" -H "$H" -H 'Content-Type: application/json' -d '{
-  "calendar_id": "<id>", "summary": "Tandarts",
+  "calendar_id": "<id>", "summary": "Dentist",
   "start": "2026-12-14T09:00:00+01:00", "end": "2026-12-14T09:30:00+01:00"}'
 
-# Taken: lijst, nieuwe, afvinken (If-Match: de etag uit de lijst)
+# Tasks: list, new, tick off (If-Match: the etag from the list)
 curl -s "$P/api/v1/agenda/tasks" -H "$H" | jq .
 curl -s "$P/api/v1/agenda/tasks" -H "$H" -H 'Content-Type: application/json' \
-  -d '{"calendar_id": "<id>", "summary": "Vuilnis buiten", "due": "2026-12-02"}'
+  -d '{"calendar_id": "<id>", "summary": "Bins outside", "due": "2026-12-02"}'
 curl -s -X PUT "$P/api/v1/agenda/tasks/<id>/done" -H "$H" -H 'If-Match: <etag>' \
   -H 'Content-Type: application/json' -d '{"done": true}'
 ```
 
-## WebDAV, CalDAV en CardDAV (met een app-wachtwoord)
+## WebDAV, CalDAV and CardDAV (with an app password)
 
-Voor rclone, een back-upscript of een agenda-app werkt het platform als een Nextcloud-server:
+For rclone, a backup script or a calendar app the platform works like a Nextcloud server:
 
-| Wat | Adres |
+| What | Address |
 |-----|-------|
-| Bestanden (WebDAV) | `$P/remote.php/dav/files/<je e-mailadres>/` |
-| Agenda's (CalDAV) | `$P/remote.php/dav/calendars/<je e-mailadres>/` |
-| Contacten (CardDAV) | `$P/remote.php/dav/addressbooks/users/<je e-mailadres>/` |
+| Files (WebDAV) | `$P/remote.php/dav/files/<your e-mail address>/` |
+| Calendars (CalDAV) | `$P/remote.php/dav/calendars/<your e-mail address>/` |
+| Contacts (CardDAV) | `$P/remote.php/dav/addressbooks/users/<your e-mail address>/` |
 
 ```sh
-curl -s -u "jij@example.org:<app-wachtwoord>" -T factuur.pdf \
-  "$P/remote.php/dav/files/jij@example.org/Scans/factuur.pdf"
+curl -s -u "you@example.org:<app password>" -T invoice.pdf \
+  "$P/remote.php/dav/files/you@example.org/Scans/invoice.pdf"
 ```
 
-Meer over rclone, TrueNAS en de Nextcloud-apps: [fase-7/nextcloud-en-truenas.md](fase-7/nextcloud-en-truenas.md).
+rclone (type `nextcloud`) and the Nextcloud apps work with the same addresses.
 
-## Goed om te weten
+## Good to know
 
-- Alle tijden zijn ISO 8601; wat de server teruggeeft, staat in UTC (`...Z`).
-- Een lijst met veel items heeft een cursor (`next`, `after`, `before`); vraag de volgende
-  pagina tot die `null` is.
-- Live gebeurtenissen (nieuwe bestanden, meldingen) komen als Server-Sent Events op
-  `GET /api/v1/events`; de web-app gebruikt dat voor het belletje.
-- Een beheerder ziet onder `/api/docs` ook de endpoints van `/beheer` (tag `beheer`); voor een
-  gewone gebruiker geven die `403`.
+- All times are ISO 8601; what the server returns is in UTC (`...Z`).
+- A list with many items has a cursor (`next`, `after`, `before`); ask for the next page until it
+  is `null`.
+- Live events (new files, notifications) come as Server-Sent Events on `GET /api/v1/events`; the
+  web app uses that for the bell.
+- An admin also sees the `/beheer` endpoints under `/api/docs` (tag `beheer`); for an ordinary
+  user they give `403`.

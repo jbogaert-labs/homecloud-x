@@ -42,7 +42,7 @@ import scroll  # noqa: E402
 from conftest import prepare_perf, report_only, standalone, write_result  # noqa: E402
 
 ROOT = HERE.parents[1]
-DOCS = ROOT / "docs" / "fase-3"
+DOCS = ROOT / "docs" / "metingen" / "fase-3"
 TOOLS = ("first_view", "scroll", "lighthouse_like")
 MANUAL = re.compile(r"<!-- handmatig -->.*?<!-- /handmatig -->", re.S)
 MANUAL_DEFAULT = """<!-- handmatig -->

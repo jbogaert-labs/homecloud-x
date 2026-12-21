@@ -1,79 +1,77 @@
-# Runbook: het platform in het cluster bijwerken en terugzetten
+# Runbook: updating and rolling back the platform in the cluster
 
-Dit runbook hoort bij de template **media-platform 1.0.0** van ClusterForge zoals die nu is.
-Het platform draait daar als de dienst `cf-platform`, alleen op de node met het VIP van het
-platform. Elke node heeft een eigen image `cf-platform:local`, gebouwd uit de commit die in
-ClusterForge bij **Versie** staat.
+This runbook belongs to the ClusterForge template **media-platform 1.0.0** as it is now. The
+platform runs there as the service `cf-platform`, only on the node with the platform's VIP. Every node
+has its own image `cf-platform:local`, built from the commit that is set under **Version** in
+ClusterForge.
 
-ClusterForge bouwt en herstart bij een nieuwe Versie zelf niets. De hulptekst bij Versie zegt
-van wel, maar dat klopt niet: Toepassen zet alleen de nieuwe versie in twee scripts op de
-nodes. Daarom zijn er twee eigen commando's:
+ClusterForge itself builds and restarts nothing on a new Version. The help text at Version says it
+does, but that is wrong: Apply only puts the new version into two scripts on the nodes. That is why
+there are two commands of our own:
 
-- **Platform bijwerken** ([infra/cluster/platform-bijwerken.sh](../../infra/cluster/platform-bijwerken.sh))
-- **Platform terug** ([infra/cluster/platform-terug.sh](../../infra/cluster/platform-terug.sh))
+- **Platform bijwerken** (update) ([infra/cluster/platform-bijwerken.sh](../../infra/cluster/platform-bijwerken.sh))
+- **Platform terug** (roll back) ([infra/cluster/platform-terug.sh](../../infra/cluster/platform-terug.sh))
 
-Ze zijn getest op een nagebootst cluster van drie nodes
-([infra/cluster/tests/test_cluster_scripts.sh](../../infra/cluster/tests/test_cluster_scripts.sh),
-in CI in de job `infra`). Op echte nodes met keepalived, systemd en Docker zijn ze nog niet
-gedraaid.
+They are tested on a simulated cluster of three nodes
+([infra/cluster/tests/test_cluster_scripts.sh](../../infra/cluster/tests/test_cluster_scripts.sh), in
+CI in the `infra` job). They have not run on real nodes with keepalived, systemd and Docker yet.
 
-In 0.8.2 komen er twee dingen bij: een weg terug die de database met het nieuwe image
-terugzet (`db-downgrade`), zodat er geen gegevens verloren gaan, en de analyse (gezichten en
-zoeken op beeld) in het cluster. De stappen van 0.8.1 naar 0.8.2 en terug staan in
-[Van 0.8.1 naar 0.8.2](#van-081-naar-082). De sleutels van gezichten:
-[De sleutels van gezichten](#de-sleutels-van-gezichten).
+0.8.2 adds two things: a way back that rolls the database back with the new image (`db-downgrade`), so
+no data is lost, and the analysis (faces and search by image) in the cluster. The steps from 0.8.1 to
+0.8.2 and back are in [From 0.8.1 to 0.8.2](#from-081-to-082). The face keys:
+[The face keys](#the-face-keys).
 
-Het aantal kopieën per bibliotheek (bv. Films x2, Series x3) en wat daarvoor in SeaweedFS en de
-template moet: [replicatie.md](replicatie.md).
+The number of copies per library (e.g. Films x2, Series x3) and what that needs in SeaweedFS and the
+template: [replicatie.md](replicatie.md).
 
-ClusterForge zelf open je op http://192.168.0.154:8080 (het VIP van ClusterForge, ook
-`clusterforge.example.com`). `platform-ctl.sh` hieronder is
-`/usr/local/lib/clusterforge/platform-ctl.sh` op een node.
+ClusterForge itself opens at http://192.168.0.154:8080 (ClusterForge's VIP, also
+`clusterforge.example.com`). `platform-ctl.sh` below is `/usr/local/lib/clusterforge/platform-ctl.sh`
+on a node.
 
-## Eenmalig: de twee commando's in ClusterForge
+## Once: the two commands in ClusterForge
 
-Doe dit twee keer, één keer per script:
+Do this twice, once per script:
 
-1. **Commando's** (onder Uitrollen en onderhoud) → **Nieuw commando**.
-2. **Naam**: `Platform bijwerken` (de tweede keer `Platform terug`).
-3. **Als gebruiker**: `root`.
-4. **Limiet (min)**: `60` (3600 s per node). Een `docker build` van het platform duurt lang.
-5. Plak in het scriptveld de hele inhoud van `infra/cluster/platform-bijwerken.sh` (de tweede
-   keer `platform-terug.sh`), van de commit waar je naartoe gaat. Neem de eerste regel
-   `#!/bin/sh` mee.
-6. **Bewaren**.
+1. **Commands** (under Rollout and maintenance) → **New command**.
+2. **Name**: `Platform bijwerken` (the second time `Platform terug`).
+3. **As user**: `root`.
+4. **Limit (min)**: `60` (3600 s per node). A `docker build` of the platform takes long.
+5. Paste the whole content of `infra/cluster/platform-bijwerken.sh` (the second time
+   `platform-terug.sh`) into the script field, from the commit you are going to. Include the first
+   line `#!/bin/sh`.
+6. **Save**.
 
-Komt er later een nieuwe versie van een script: open het commando, plak de nieuwe tekst en
-**Bewaren**. ClusterForge bewaart de oude als revisie.
+If a new version of a script comes later: open the command, paste the new text and **Save**.
+ClusterForge keeps the old one as a revision.
 
-Zo draai je een commando, elke keer:
+This is how you run a command, every time:
 
-1. Open het commando → **Uitvoeren…** → **Heel cluster** → kies het cluster.
-2. Laat **"Verder op de volgende nodes als het op een node mislukt"** uit. Dat vinkje wordt
-   niet bewaard: kijk er elke keer naar.
-3. **Uitvoeren op … nodes** (alle nodes van het cluster). Bij een prodcluster vraagt
-   ClusterForge eerst de naam.
-4. Volg de uitvoer via de link naar de taak.
+1. Open the command → **Run…** → **Whole cluster** → pick the cluster.
+2. Leave **"Continue on the next nodes if it fails on a node"** off. That tick is not saved: check it
+   every time.
+3. **Run on … nodes** (all nodes of the cluster). For a production cluster ClusterForge first asks for
+   the name.
+4. Follow the output through the link to the task.
 
-ClusterForge draait het commando node voor node: eerst de nodes zonder VIP, de nodes met een VIP
-(ook dat van de database) als laatste. Weigert of faalt het op een node, dan stopt de run daar.
-De volgende nodes worden dan niet geraakt.
+ClusterForge runs the command node by node: first the nodes without VIP, the nodes with a VIP (also
+the database's) last. If it refuses or fails on a node, the run stops there. The following nodes are
+then not touched.
 
-Hebben het VIP van het platform en het VIP van de database elk een andere node, dan komt de
-node met het VIP van de database soms ná die van het platform. Daarom meldt elke node in
-`/srv/platform-data/.cf-platform-bijwerken` welke versie hij heeft. De node met het VIP van het
-platform raakt de database pas als elke andere node zover is. Zie
-[Twee runs](#twee-runs-nog-niet-en-nog-niet-klaar).
+If the platform's VIP and the database's VIP each sit on a different node, the node with the
+database VIP sometimes comes after the platform's. That is why every node reports in
+`/srv/platform-data/.cf-platform-bijwerken` which version it has. The node with the platform's VIP
+only touches the database once every other node is that far. See
+[Two runs](#two-runs-nog-niet-and-nog-niet-klaar).
 
-De scripts lezen het VIP en de versie op de node zelf, en de database uit
-`/etc/clusterforge/platform.env`. Er staat geen wachtwoord in het commando en ze drukken er
-geen af. Zet er ook zelf geen in.
+The scripts read the VIP and the version on the node itself, and the database from
+`/etc/clusterforge/platform.env`. There is no password in the command and they print none. Do not put
+one in yourself either.
 
-## Vooraf, elke keer (alleen kijken)
+## Beforehand, every time (only looking)
 
-1. **`pg_dump`, `pg_restore` en `psql` op elke node**, in de hoofdversie van de PostgreSQL-server
-   of nieuwer. De template installeert ze niet. Kijken kan met een los commando op het hele
-   cluster (bijvoorbeeld een derde opgeslagen commando `Platform vooraf`, als root):
+1. **`pg_dump`, `pg_restore` and `psql` on every node**, in the PostgreSQL server's major version or
+   newer. The template does not install them. Checking works with a separate command on the whole
+   cluster (for example a third saved command `Platform vooraf`, as root):
 
    ```sh
    #!/bin/sh
@@ -83,410 +81,388 @@ geen af. Zet er ook zelf geen in.
    exit 0
    ```
 
-   Ontbreekt er een, werk dan niet bij. Dan moet `postgresql-client` in de template (een nieuw
-   pakket: eerst overleggen). Elke node, want het VIP kan verhuizen.
-2. **Vrije ruimte**: minstens 5 GiB vrij op `/var/lib/docker` van elke node. Het nieuwe image
-   komt naast het vorige te staan.
-3. **Extra vangnet**: **Databases** → de database van het platform → **Dumps** → **Dump nu**.
-   Platform bijwerken maakt zelf ook een dump; deze staat daar los van in ClusterForge.
-4. **Nooit images opruimen op een node van het platform.** **Docker** → **Opruimen** →
-   "Images zonder container", **Docker** → **Images** → **Ongebruikte weg**, bij **Updates**
-   "ongebruikte images opruimen" en bij het opruimen van een schijf "Ongebruikte Docker-images
-   en bouwcache" halen elk image weg dat geen container gebruikt. Dat is `cf-platform:vorige`
-   (dan kan Platform terug niet meer) en op de nodes zonder VIP zelfs `cf-platform:local` (dan
-   moet die node eerst bouwen voordat het platform er kan starten).
+   If one is missing, do not update. Then `postgresql-client` must go into the template (a new
+   package: discuss first). Every node, because the VIP can move.
+2. **Free space**: at least 5 GiB free on `/var/lib/docker` of every node. The new image goes next to
+   the previous one.
+3. **Extra safety net**: **Databases** → the platform's database → **Dumps** → **Dump now**. Platform
+   bijwerken makes a dump itself too; this one is separate, in ClusterForge.
+4. **Never prune images on a platform node.** **Docker** → **Prune** → "Images without container",
+   **Docker** → **Images** → **Remove unused**, under **Updates** "prune unused images" and when
+   cleaning a disk "Unused Docker images and build cache" each remove every image no container uses.
+   That is `cf-platform:vorige` (then Platform terug no longer works) and on the nodes without VIP even
+   `cf-platform:local` (then that node must build first before the platform can start there).
 
-## Bijwerken
+## Updating
 
-1. **Clusters** → het cluster → **Specificatie** → **Wijzigen…** → **Versie**: de volledige
-   commit-hash van de nieuwe versie (40 tekens). Een branchnaam kan ook, maar dan bouwt elke
-   node wat er op dat moment op de branch staat. → **Toepassen**. Er wordt nog niets gebouwd
-   of herstart.
+1. **Clusters** → the cluster → **Specification** → **Change…** → **Version**: the full commit hash
+   of the new version (40 characters). A branch name works too, but then every node builds whatever is
+   on the branch at that moment. → **Apply**. Nothing is built or restarted yet.
 
-   Zie je bij Toepassen de melding "Een eerdere revisie staat nog niet op alle nodes. Toepassen
-   past daarom op elke node alle stappen van de template opnieuw toe.", ga dan niet door. Dan
-   bouwt en herstart ClusterForge zelf, met hoogstens 10 minuten per stap, zonder
-   `cf-platform:vorige` en zonder dump voor Platform terug. Zorg eerst dat de huidige revisie op
-   alle nodes staat.
-2. **Commando's** → **Platform bijwerken** → uitvoeren op het hele cluster (zie boven).
-3. Controle: open het platform in de browser en log in. `https://<domein>/api/v1/info` toont
-   de nieuwe versie.
+   If on Apply you see the message "An earlier revision is not yet on all nodes. Apply will therefore
+   reapply all template steps on every node.", do not continue. Then ClusterForge builds and restarts
+   itself, with at most 10 minutes per step, without `cf-platform:vorige` and without a dump for
+   Platform terug. First make sure the current revision is on all nodes.
+2. **Commands** → **Platform bijwerken** → run on the whole cluster (see above).
+3. Check: open the platform in the browser and log in. `https://<domain>/api/v1/info` shows the new
+   version.
 
-Wat Platform bijwerken op elke node doet:
+What Platform bijwerken does on every node:
 
-- de controles uit de tabel [Als een commando weigert](#als-een-commando-weigert);
-- het drukt de versies af: de Versie uit ClusterForge, het image van nu, wat er draait;
-- het bouwt alleen als code of image niet bij de Versie horen. Het image van daarvoor blijft
-  bewaard als `cf-platform:vorige`;
-- een node zonder VIP is dan klaar;
-- de node met het VIP van het platform kijkt eerst of elke andere node de Versie al heeft.
-  Zo niet, dan doet hij niets (zie [Twee runs](#twee-runs-nog-niet-en-nog-niet-klaar));
-- de node met het VIP maakt eerst een dump van de database, en pas daarna bouwt hij. Dat geldt
-  ook als `cf-platform` daar op dat moment niet draait: keepalived start het daarna met het
-  nieuwe image, en de app migreert de database bij de start;
-- daarna herstart de node met het VIP het platform, als er iets veranderd is (met nog een dump,
-  vlak voor de herstart), en wacht tot de app antwoordt (hoogstens 15 minuten). Het platform is
-  tijdens de herstart even weg.
+- the checks from the table [When a command refuses](#when-a-command-refuses);
+- it prints the versions: the Version from ClusterForge, the current image, what is running;
+- it only builds if code or image do not match the Version. The image from before is kept as
+  `cf-platform:vorige`;
+- a node without VIP is then done;
+- the node with the platform's VIP first checks whether every other node already has the Version. If
+  not, it does nothing (see [Two runs](#two-runs-nog-niet-and-nog-niet-klaar));
+- the node with the VIP first makes a dump of the database, and only then builds. That also applies if
+  `cf-platform` is not running there at that moment: keepalived then starts it with the new image,
+  and the app migrates the database at start;
+- then the node with the VIP restarts the platform, if something changed (with another dump, just
+  before the restart), and waits until the app answers (at most 15 minutes). The platform is briefly
+  away during the restart.
 
-De dumps komen in `/var/backups/cf-platform` (daar blijven de 5 nieuwste). Bij een nieuw image
-blijft de laatste van die dumps daarnaast bewaard als
-`/var/lib/cf-platform/bijwerken/voor-update.dump`, met in `voor-update.info` van welke naar
-welke versie. Platform terug gebruikt die. Een herstart zonder nieuw image (bijvoorbeeld na een
-andere instelling in ClusterForge) laat `voor-update.dump` staan.
+The dumps go to `/var/backups/cf-platform` (the 5 newest stay there). With a new image the last of
+those dumps is also kept as `/var/lib/cf-platform/bijwerken/voor-update.dump`, with in
+`voor-update.info` from which to which version. Platform terug uses it. A restart without a new image
+(for example after another setting in ClusterForge) leaves `voor-update.dump` alone.
 
-Nog een keer draaien is veilig: staat alles al op de Versie, dan doet het niets.
+Running it again is safe: if everything is already on the Version, it does nothing.
 
-Mislukt het bouwen, dan is het platform niet geraakt en houdt de node het oude image. Los de
-oorzaak op (vaak: de Versie bestaat niet, geen netwerk, schijf vol) en draai opnieuw. Antwoordt
-de app na de herstart niet: zie hieronder.
+If the build fails, the platform is not touched and the node keeps the old image. Fix the cause
+(often: the Version does not exist, no network, disk full) and run again. If the app does not answer
+after the restart: see below.
 
-## Van 0.8.1 naar 0.8.2
+## From 0.8.1 to 0.8.2
 
-In twee stappen, zodat elke stap apart terug kan: eerst het platform, dan de template.
+In two steps, so each step can be rolled back separately: first the platform, then the template.
 
-**Eerst dit, over de analyse.** ClusterForge `main` zet `PLATFORM_ANALYSE_POSTGRES=true` al sinds
-`26879dd` (PR #162 van ClusterForge), in `/etc/clusterforge/platform-analyse.yaml`. Dat geldt
-zodra de parameter **Gezichten en zoeken op beeld** aan staat, en dat is de standaard. De sync
-van de sleutels met wissen (achter `sleutels-klaar`) komt pas met PR #163. Start 0.8.2 met de
-analyse aan en de oude sync, dan blijft na "uit" de sleutel van een gebruiker op de andere nodes
-staan: zijn gezichten zijn dan niet echt weg. Daarom staat de parameter uit van stap 2 tot
-stap 3. Met een ClusterForge van vóór `26879dd` is dat niet nodig, maar ook niet verkeerd.
+**First this, about the analysis.** ClusterForge `main` already sets `PLATFORM_ANALYSE_POSTGRES=true`
+since `26879dd` (ClusterForge PR #162), in `/etc/clusterforge/platform-analyse.yaml`. That applies as
+soon as the parameter **Gezichten en zoeken op beeld** (faces and search by image) is on, and that is
+the default. The key sync with deletion (behind `sleutels-klaar`) only comes with PR #163. If 0.8.2
+starts with the analysis on and the old sync, a user's key stays on the other nodes after "off": their
+faces are then not really gone. That is why the parameter is off from step 2 to step 3. With a
+ClusterForge from before `26879dd` that is not needed, but not wrong either.
 
-ClusterForge herstart het platform niet als alleen een parameter verandert (alleen de gewijzigde
-bestanden gaan naar de nodes). Daarvoor is `platform-ctl.sh restart-if-changed`: draai het als
-los commando op het hele cluster. Het doet alleen iets op de node waar het platform draait, en
-alleen als er iets veranderde: eerst een dump, dan de herstart.
+ClusterForge does not restart the platform when only a parameter changes (only the changed files go to
+the nodes). That is what `platform-ctl.sh restart-if-changed` is for: run it as a separate command on
+the whole cluster. It only does something on the node where the platform runs, and only if something
+changed: first a dump, then the restart.
 
-1. **Vooraf** zoals hierboven. Gaat de analyse aan: 12 GB RAM of meer per node (16 is beter).
-2. **Het platform**: **Wijzigen…** → Versie = de commit van 0.8.2 en **Gezichten en zoeken op
-   beeld** uit → **Toepassen**. Dan **Platform bijwerken** (zie [Bijwerken](#bijwerken)). Dat
-   herstart het platform met 0.8.2 en de analyse uit. De app migreert 0012 → 0013 → 0014. 0013
-   duurt seconden; 0014 vult de zoekindex, bij een grote bibliotheek enkele minuten. Controle:
-   de browser, `platform-ctl.sh status`, en `/beheer` → Zoeken toont de index van PostgreSQL.
-   Bij Gezichten zegt `/beheer` "Analyse: uit (ANALYSE=uit)". Zo hoort het. Er gaat niets
-   verloren: 0.8.1 draaide de analyse op PostgreSQL nog niet.
-   Staat PR #163 al op het cluster, dan mag de parameter aan blijven. Kijken kan met een los
-   commando: `grep -c sleutels-klaar /usr/local/lib/clusterforge/platform-ctl.sh` geeft dan op
-   elke node meer dan 0.
-3. **De template**: ClusterForge bijwerken naar de versie met PR #163 (Jonas voegt hem samen).
-   Neem eerst een dump (**Dump nu**, zoals in "Vooraf"): het **Toepassen** hierna herstart het
-   platform op de node met het VIP zonder dump (de unit van de mount verandert). Dan het cluster
-   → **Toepassen**, met de parameter nog uit. Dat brengt de sync van de sleutels met wissen
-   achter `sleutels-klaar`, de grenzen van de containers en `BindsTo=keepalived`. Daarna
-   **Wijzigen…** → **Gezichten en zoeken op beeld** aan → **Toepassen**, en
-   `platform-ctl.sh restart-if-changed` (zie boven). Nu staat de analyse aan, met
-   `PLATFORM_ANALYSE_POSTGRES=true` en de sync die wist.
-4. **Controle**: op de node met het VIP `platform-ctl.sh compose exec -T platform python -m
-   app.cli analyse-status` (eerste regel `Analyse: ok`, met de grenzen). Een gebruiker zet
-   gezichten aan (Account → Foto's). De app maakt zijn sleutel bij het eerste gezicht dat de scan
-   vindt; een minuut later staat die op elke node en is de sync `platform-sleutels` groen (zie
-   [De sleutels van gezichten](#de-sleutels-van-gezichten)).
-5. **Eén keer de [failover-handtest](#de-failover-handtest).**
+1. **Beforehand** as above. If the analysis goes on: 12 GB RAM or more per node (16 is better).
+2. **The platform**: **Change…** → Version = the commit of 0.8.2 and **Gezichten en zoeken op beeld**
+   off → **Apply**. Then **Platform bijwerken** (see [Updating](#updating)). That restarts the
+   platform with 0.8.2 and the analysis off. The app migrates 0012 → 0013 → 0014. 0013 takes seconds;
+   0014 fills the search index, a few minutes for a large library. Check: the browser,
+   `platform-ctl.sh status`, and `/beheer` → Search shows the PostgreSQL index. Under Faces `/beheer`
+   says "Analyse: uit (ANALYSE=uit)". That is how it should be. Nothing is lost: 0.8.1 did not run the
+   analysis on PostgreSQL yet. If PR #163 is already on the cluster, the parameter may stay on. Check
+   with a separate command: `grep -c sleutels-klaar /usr/local/lib/clusterforge/platform-ctl.sh` then
+   gives more than 0 on every node.
+3. **The template**: update ClusterForge to the version with PR #163. Make a dump first (**Dump now**,
+   as in "Beforehand"): the **Apply** that follows restarts the platform on the node with the VIP
+   without a dump (the mount unit changes). Then the cluster → **Apply**, with the parameter still off.
+   That brings the key sync with deletion behind `sleutels-klaar`, the container limits and
+   `BindsTo=keepalived`. Then **Change…** → **Gezichten en zoeken op beeld** on → **Apply**, and
+   `platform-ctl.sh restart-if-changed` (see above). Now the analysis is on, with
+   `PLATFORM_ANALYSE_POSTGRES=true` and the sync that deletes.
+4. **Check**: on the node with the VIP `platform-ctl.sh compose exec -T platform python -m app.cli
+   analyse-status` (first line `Analyse: ok`, with the limits). A user switches faces on (Account →
+   Photos). The app creates their key at the first face the scan finds; a minute later it is on every
+   node and the `platform-sleutels` sync is green (see [The face keys](#the-face-keys)).
+5. **Once the [manual failover test](#the-manual-failover-test).**
 
-Terug, van de laatste stap naar de eerste:
+Back, from the last step to the first:
 
-- **Alleen de template slecht** (stap 3): eerst **Wijzigen…** → **Gezichten en zoeken op beeld**
-  uit → **Toepassen**, en `platform-ctl.sh restart-if-changed`: het platform herstart met de
-  analyse uit. Pas daarna ClusterForge terug naar de vorige versie en het cluster →
-  **Toepassen**. In die volgorde: ClusterForge `main` zet `PLATFORM_ANALYSE_POSTGRES` zelf
-  (`26879dd`), met de sync die niet wist. Er gaat niets verloren: de gezichten, de vectoren en
-  de sleutels blijven.
-- **0.8.2 zelf slecht**: **Platform terug** met `MET_DATABASE=downgrade` (eerste keus; zie
-  [Terugzetten](#terugzetten)). Het image van 0.8.2 zet de database eerst terug naar 0012; wat
-  sinds de update in de database kwam, blijft. Weg zijn de zoekindex (0014) en de plaatsen van
-  foto's (0013). Daarna Versie = de commit van 0.8.1 en **Toepassen**. Staat de template van
-  stap 3 er al, zet die dan ook terug: 0.8.1 kent `sleutels-check` niet, dus de sync van de
-  sleutels meldt elke minuut een fout (hij kopieert en wist dan niets: veilig, maar luid).
-- **Lukt de downgrade niet**: Platform terug met `MET_DATABASE=ja`. Dat zet
-  `voor-update.dump` terug: wat sinds de update in de database kwam, is dan weg
-  (`voor-terug.dump` bewaart die stand).
-- **Laatste vangnet**: de dump uit "Vooraf" (zie
-  [Laatste vangnet](#laatste-vangnet-de-dump-van-clusterforge)).
+- **Only the template bad** (step 3): first **Change…** → **Gezichten en zoeken op beeld** off →
+  **Apply**, and `platform-ctl.sh restart-if-changed`: the platform restarts with the analysis off.
+  Only then ClusterForge back to the previous version and the cluster → **Apply**. In that order:
+  ClusterForge `main` sets `PLATFORM_ANALYSE_POSTGRES` itself (`26879dd`), with the sync that does not
+  delete. Nothing is lost: the faces, the vectors and the keys stay.
+- **0.8.2 itself bad**: **Platform terug** with `MET_DATABASE=downgrade` (first choice; see
+  [Rolling back](#rolling-back)). The 0.8.2 image first rolls the database back to 0012; what entered
+  the database since the update stays. Gone are the search index (0014) and the photo places (0013).
+  Then Version = the commit of 0.8.1 and **Apply**. If the template from step 3 is already there, roll
+  it back too: 0.8.1 does not know `sleutels-check`, so the key sync reports an error every minute (it
+  then copies and deletes nothing: safe, but loud).
+- **If the downgrade fails**: Platform terug with `MET_DATABASE=ja`. That restores `voor-update.dump`:
+  what entered the database since the update is then gone (`voor-terug.dump` keeps that state).
+- **Last safety net**: the dump from "Beforehand" (see
+  [Last safety net](#last-safety-net-the-clusterforge-dump)).
 
-## De sleutels van gezichten
+## The face keys
 
-Vanaf de template van 0.8.2. Elke eigenaar met gezichten aan heeft een sleutel: één bestand in
-`/var/lib/cf-platform/sleutels/gezichten` op de node zelf. Niet op de gedeelde data en niet in
-de database. Alleen de node met het VIP schrijft er (daar draait de app).
+From the 0.8.2 template. Every owner with faces on has a key: one file in
+`/var/lib/cf-platform/sleutels/gezichten` on the node itself. Not on the shared data and not in the
+database. Only the node with the VIP writes there (the app runs there).
 
-- **De sync `platform-sleutels`** kopieert die map elke minuut van de node met het VIP naar de
-  andere nodes, met wissen: een sleutel die op de node met het VIP weg is ("uit"), gaat ook
-  elders weg.
-- **Alleen achter `platform-ctl.sh sleutels-klaar`.** Dat draait eerst, op de node die stuurt.
-  Het slaagt alleen als die node het VIP heeft, `cf-platform` er draait, de map een echte map
-  is van uid 10001 (geen symlink), en `python -m app.cli sleutels-check` 0 geeft. Anders
-  kopieert en wist de sync niets. Op een node zonder het VIP van het platform (zoals die met
-  alleen het VIP van de database) en vlak na een failover telt ClusterForge de run als
-  overgeslagen, niet als mislukt.
-- **Nooit een nieuwe sleutel als er nog versleutelde gezichten zijn.** Mist een sleutel, dan
-  wacht de scan van die eigenaar en zegt `/beheer` "sleutel ontbreekt".
-- **Nakijken** op de node met het VIP: `platform-ctl.sh compose exec -T platform python -m
-  app.cli sleutels-check`. Exitcode 0: elke eigenaar met versleutelde gezichten heeft een
-  sleutel die ze opent. 1: er is iets mis; de uitvoer zegt wat (alleen aantallen). Op elke node
-  hetzelfde aantal sleutels: een los commando op het hele cluster met
-  `ls /var/lib/cf-platform/sleutels/gezichten | wc -l`.
-- **Een sleutel die alleen op een andere node staat** (een failover vlak na het eerste gezicht
-  van een eigenaar, vóór de sync): `sleutels-check` geeft 1 en de sync meldt een fout, zonder iets
-  te wissen. Kopieer het bestand `<id>.key` van die node naar dezelfde map op de node met het
-  VIP (rechten 0600, eigenaar 10001). Daarna is de sync weer groen.
-- **De dumps.** De dump van het platform (`platform-ctl.sh db-backup`, ook die van Platform
-  bijwerken) maakt de tabellen van gezichten leeg (`app.cli backup-wipe-tables`). De dumps van
-  de database-component van ClusterForge kunnen dat niet: daar staan de vectoren in, versleuteld.
-  De sleutels zitten in geen enkele dump.
+- **The `platform-sleutels` sync** copies that folder every minute from the node with the VIP to the
+  other nodes, with deletion: a key that is gone on the node with the VIP ("off") also goes elsewhere.
+- **Only behind `platform-ctl.sh sleutels-klaar`.** That runs first, on the sending node. It only
+  succeeds if that node has the VIP, `cf-platform` runs there, the folder is a real folder owned by uid
+  10001 (no symlink), and `python -m app.cli sleutels-check` gives 0. Otherwise the sync copies and
+  deletes nothing. On a node without the platform's VIP (like the one with only the database VIP) and
+  right after a failover, ClusterForge counts the run as skipped, not as failed.
+- **Never a new key while there are still encrypted faces.** If a key is missing, that owner's scan
+  waits and `/beheer` says "key missing".
+- **Checking** on the node with the VIP: `platform-ctl.sh compose exec -T platform python -m app.cli
+  sleutels-check`. Exit code 0: every owner with encrypted faces has a key that opens them. 1:
+  something is wrong; the output says what (counts only). The same number of keys on every node: a
+  separate command on the whole cluster with `ls /var/lib/cf-platform/sleutels/gezichten | wc -l`.
+- **A key that is only on another node** (a failover right after an owner's first face, before the
+  sync): `sleutels-check` gives 1 and the sync reports an error, without deleting anything. Copy the
+  file `<id>.key` from that node to the same folder on the node with the VIP (permissions 0600, owner
+  10001). Then the sync is green again.
+- **The dumps.** The platform's dump (`platform-ctl.sh db-backup`, also the one from Platform
+  bijwerken) empties the face tables (`app.cli backup-wipe-tables`). ClusterForge's database component
+  dumps cannot: the vectors are in them, encrypted. The keys are in no dump.
 
-Wat "uit" en wissen op PostgreSQL wel en niet weghalen: [gezichten.md](gezichten.md#in-het-cluster).
-De analyse in het cluster: [analyse.md](analyse.md#in-het-cluster-postgresql-vanaf-082).
+What "off" and erasing on PostgreSQL do and do not remove: [gezichten.md](gezichten.md#in-the-cluster).
+The analysis in the cluster: [analyse.md](analyse.md#in-the-cluster-postgresql-from-082).
 
-## De failover-handtest
+## The manual failover test
 
-Eén keer na de update naar 0.8.2, en na een grote wijziging aan de template. Nog niet gedraaid
-op echte nodes. De failover van de database zelf: [failover-test.md](failover-test.md).
+Once after the update to 0.8.2, and after a big change to the template. Not yet run on real nodes. The
+failover of the database itself: [failover-test.md](failover-test.md).
 
-1. **Vooraf**: een gebruiker heeft gezichten aan en de scan liep (`/fotos/personen` toont
-   gezichten). De sync `platform-sleutels` is groen, en elke node heeft evenveel sleutels (zie
-   boven). Noteer welke node het VIP heeft: `platform-ctl.sh status` als los commando op het
-   hele cluster; die node zegt `(actief)`.
-2. **Het VIP verplaatsen**: op die node `systemctl stop keepalived`. Met `BindsTo=keepalived`
-   stopt `cf-platform` daar mee; een andere node neemt het VIP over en start het platform. Heeft
-   die node ook het VIP van de database, dan verhuist dat mee: doe de test op een rustig moment.
-3. **Controle**, na een paar minuten:
-   - er draait één platform: `systemctl is-active cf-platform` als los commando op het hele
-     cluster geeft één keer `active`;
-   - het platform opent in de browser, en zoeken vindt een woord uit de inhoud van een
-     document;
-   - `/fotos/personen` toont de gezichten, en `/beheer` zegt nergens "sleutel ontbreekt";
-   - `sleutels-check` op de nieuwe node met het VIP geeft 0, en de sync is na een minuut groen.
-4. **Terug**: `systemctl start keepalived` op de eerste node. Het VIP blijft op de nieuwe node
-   (`nopreempt`); er draait nog steeds één platform.
+1. **Beforehand**: a user has faces on and the scan ran (`/fotos/personen` shows faces). The
+   `platform-sleutels` sync is green, and every node has the same number of keys (see above). Note
+   which node has the VIP: `platform-ctl.sh status` as a separate command on the whole cluster; that
+   node says `(actief)`.
+2. **Move the VIP**: on that node `systemctl stop keepalived`. With `BindsTo=keepalived` `cf-platform`
+   stops there along with it; another node takes over the VIP and starts the platform. If that node
+   also has the database VIP, it moves along: do the test at a quiet moment.
+3. **Check**, after a few minutes:
+   - one platform runs: `systemctl is-active cf-platform` as a separate command on the whole cluster
+     gives `active` once;
+   - the platform opens in the browser, and search finds a word from a document's content;
+   - `/fotos/personen` shows the faces, and `/beheer` says "key missing" nowhere;
+   - `sleutels-check` on the new node with the VIP gives 0, and the sync is green after a minute.
+4. **Back**: `systemctl start keepalived` on the first node. The VIP stays on the new node
+   (`nopreempt`); still one platform runs.
 
-## Terugzetten
+## Rolling back
 
-Na een Platform bijwerken dat slecht uitpakte. Platform terug maakt op elke node het vorige
-image weer `cf-platform:local`. Het nieuwe heet daarna `cf-platform:teruggezet`. De node met
-het VIP herstart het platform.
+After a Platform bijwerken that turned out badly. Platform terug makes the previous image
+`cf-platform:local` again on every node. The new one is then called `cf-platform:teruggezet`. The node
+with the VIP restarts the platform.
 
-1. **Commando's** → **Platform terug** → uitvoeren op het hele cluster. Laat bovenaan
-   `MET_DATABASE=nee` staan (zo staat het in het script).
-   - Kent het vorige image de database nog (de nieuwe versie had geen nieuwe migratie), dan
-     gaat alleen het image terug. Er gaat niets verloren.
-   - Kent het vorige image de database niet, dan stopt het op de eerste node met "NIETS GEDAAN:
-     het vorige image start niet op deze database" en zegt het wat er zou gebeuren. Er is dan
-     op geen enkele node iets veranderd.
-2. Alleen in dat tweede geval: open Platform terug, zet bovenaan `MET_DATABASE=downgrade`
-   (vanaf 0.8.2, eerst proberen) of `MET_DATABASE=ja` (zie hieronder), **Bewaren** en draai het
-   opnieuw op het hele cluster. Zet het daarna meteen terug op `nee` en **Bewaren**.
-3. Aan het eind drukt Platform terug de commit van het vorige image af. Zet die in ClusterForge
-   bij **Versie** en **Toepassen**. Anders bouwt de volgende Platform bijwerken de nieuwe versie
-   weer.
+1. **Commands** → **Platform terug** → run on the whole cluster. Leave `MET_DATABASE=nee` at the top
+   (that is how it is in the script).
+   - If the previous image still knows the database (the new version had no new migration), only the
+     image goes back. Nothing is lost.
+   - If the previous image does not know the database, it stops on the first node with "NIETS GEDAAN:
+     het vorige image start niet op deze database" (nothing done: the previous image does not start on
+     this database) and says what would happen. Then nothing has changed on any node.
+2. Only in that second case: open Platform terug, set `MET_DATABASE=downgrade` at the top (from 0.8.2,
+   try first) or `MET_DATABASE=ja` (see below), **Save** and run it again on the whole cluster. Then set
+   it back to `nee` right away and **Save**.
+3. At the end Platform terug prints the commit of the previous image. Put it in ClusterForge under
+   **Version** and **Apply**. Otherwise the next Platform bijwerken builds the new version again.
 
-Wat `MET_DATABASE=downgrade` doet (vanaf 0.8.2): het **nieuwe** image zet het schema terug met
-`python -m app.cli db-downgrade <revisie van het vorige image> --ja`, in een eigen container
-(`docker run --rm --network host --env-file /etc/clusterforge/platform.env`). Er gaan geen rijen
-verloren: wat na de update geschreven is, blijft. Alleen wat de nieuwere revisies toevoegden,
-gaat weg. Van 0.8.2 naar 0.8.1 zijn dat twee dingen: de zoekindex van 0014 (0.8.1 zoekt op
-PostgreSQL weer met LIKE, alleen op naam) en de plaatsen van foto's van 0013 (het land en de plek
-op de kaart blijven). `db-downgrade` noemt ze allebei. Met een nieuwe update naar 0.8.2 komen ze
-terug: de app bouwt de index opnieuw en zoekt de plaatsen weer op. Verder gaat het zoals `ja`: eerst wachten tot elke andere node het vorige image heeft,
-markering opzij, stoppen, een dump als `voor-terug.dump`, dan de downgrade, de revisie lezen,
-het vorige image terug en starten. Mislukt de downgrade, dan is de database ongewijzigd (één
-transactie), komt de markering terug en draait het nieuwe image weer; de uitvoer noemt dan
-`MET_DATABASE=ja` als volgende stap. Details in `/var/lib/cf-platform/bijwerken/terug.log`.
+What `MET_DATABASE=downgrade` does (from 0.8.2): the **new** image rolls the schema back with
+`python -m app.cli db-downgrade <revision of the previous image> --ja`, in a container of its own
+(`docker run --rm --network host --env-file /etc/clusterforge/platform.env`). No rows are lost: what
+was written after the update stays. Only what the newer revisions added goes. From 0.8.2 to 0.8.1 that
+is two things: the search index of 0014 (0.8.1 searches PostgreSQL with LIKE again, by name only) and
+the photo places of 0013 (the country and the spot on the map stay). `db-downgrade` names them both.
+With a new update to 0.8.2 they come back: the app rebuilds the index and looks up the places again.
+Otherwise it goes like `ja`: first wait until every other node has the previous image, marker aside,
+stop, a dump as `voor-terug.dump`, then the downgrade, read the revision, the previous image back and
+start. If the downgrade fails, the database is unchanged (one transaction), the marker comes back and
+the new image runs again; the output then names `MET_DATABASE=ja` as the next step. Details in
+`/var/lib/cf-platform/bijwerken/terug.log`.
 
-Wat `MET_DATABASE=ja` doet op de node met het VIP:
+What `MET_DATABASE=ja` does on the node with the VIP:
 
-1. Het controleert dat `voor-update.dump` precies op de revisie van het vorige image staat, en
-   dat elke andere node het vorige image al heeft. Zo niet, dan doet het niets (zie
-   [Twee runs](#twee-runs-nog-niet-en-nog-niet-klaar)).
-2. Het zet de markering `/srv/platform-data/.cf-platform-active` opzij, zodat geen enkele node
-   het platform start, en stopt `cf-platform`.
-3. Het maakt eerst een dump van de database zoals hij nu is:
-   `/var/lib/cf-platform/bijwerken/voor-terug.dump`.
-4. Het zet `voor-update.dump` terug in dezelfde database, in één transactie: alles of niets.
-5. Het controleert de revisie, zet het vorige image terug, zet de markering terug en start.
+1. It checks that `voor-update.dump` is exactly at the previous image's revision, and that every other
+   node already has the previous image. If not, it does nothing (see
+   [Two runs](#two-runs-nog-niet-and-nog-niet-klaar)).
+2. It moves the marker `/srv/platform-data/.cf-platform-active` aside, so no node starts the platform,
+   and stops `cf-platform`.
+3. It first makes a dump of the database as it is now: `/var/lib/cf-platform/bijwerken/voor-terug.dump`.
+4. It restores `voor-update.dump` into the same database, in one transaction: all or nothing.
+5. It checks the revision, puts the previous image back, puts the marker back and starts.
 
-Wat je met `MET_DATABASE=ja` kwijtraakt: alles wat sinds Platform bijwerken in de database is
-gekomen. Bestanden die sindsdien zijn geüpload staan nog in `/srv/platform-data`, maar de app
-kent ze niet meer. Wat sindsdien is gewist, mist. De stand van vlak voor het terugzetten
-blijft in `voor-terug.dump` op die node.
+What you lose with `MET_DATABASE=ja`: everything that entered the database since Platform bijwerken.
+Files uploaded since are still in `/srv/platform-data`, but the app no longer knows them. What was
+deleted since is missing. The state from just before the rollback stays in `voor-terug.dump` on that
+node.
 
-Mislukt het terugzetten van de database, dan leest Platform terug daarna de revisie van de
-database:
+If restoring the database fails, Platform terug then reads the database's revision:
 
-- **Nog de revisie van vóór het terugzetten**: de database is niet veranderd (één transactie).
-  De markering komt terug en het nieuwe image draait weer. Hetzelfde bij **Annuleren** in
-  ClusterForge of de tijdslimiet voordat de database terug was.
-- **Al de revisie van het vorige image**, of **niet te lezen**: de markering blijft opzij en het
-  platform blijft uit. Het nieuwe image zou de database anders weer vooruit migreren, en wat
-  sinds de update in de database kwam, is dan toch weg. Dat geldt ook als het daarna misgaat,
-  bijvoorbeeld bij het wisselen van het image of bij Annuleren. De uitvoer zegt welke van de
-  twee het is. Draai dan **Platform terug nog een keer** (met `MET_DATABASE=ja` als de uitvoer
-  dat zegt). Het ziet de markering opzij, kijkt naar de database en maakt het af. Platform
-  bijwerken weigert zolang de markering opzij staat.
+- **Still the revision from before the restore**: the database has not changed (one transaction). The
+  marker comes back and the new image runs again. The same on **Cancel** in ClusterForge or the time
+  limit before the database was back.
+- **Already the previous image's revision**, or **unreadable**: the marker stays aside and the platform
+  stays off. The new image would otherwise migrate the database forward again, and what entered the
+  database since the update would be gone anyway. That also applies if it goes wrong afterwards, for
+  example when swapping the image or on Cancel. The output says which of the two it is. Then run
+  **Platform terug once more** (with `MET_DATABASE=ja` if the output says so). It sees the marker aside,
+  looks at the database and finishes it. Platform bijwerken refuses as long as the marker is aside.
 
-De oorzaak staat in de uitvoer, de details in `/var/lib/cf-platform/bijwerken/terug.log`. Dat
-bestand kan gegevens uit de database bevatten: deel het niet zomaar.
+The cause is in the output, the details in `/var/lib/cf-platform/bijwerken/terug.log`. That file can
+contain data from the database: do not share it lightly.
 
-Faalt Platform terug op de node met het VIP nadat de andere nodes al terug zijn, dan zegt de
-uitvoer dat. Het platform draait dan nog de nieuwe versie. Draai Platform bijwerken om de nodes
-weer gelijk te zetten: het herkent een teruggezet image en bouwt de Versie opnieuw. Hetzelfde
-als een node weigert waarop de node met het VIP wachtte (zie hieronder).
+If Platform terug fails on the node with the VIP after the other nodes are already back, the output
+says so. The platform then still runs the new version. Run Platform bijwerken to bring the nodes in
+line again: it recognises a rolled-back image and builds the Version again. The same if a node the VIP
+node was waiting for refuses (see below).
 
-## Twee runs: NOG NIET en NOG NIET KLAAR
+## Two runs: NOG NIET and NOG NIET KLAAR
 
-Dit gebeurt alleen als een andere node dan die met het VIP van het platform een VIP heeft (meestal
-dat van de database). ClusterForge draait die node dan ná de node met het VIP van het platform.
-Platform bijwerken, of Platform terug met `MET_DATABASE=ja`, gaat dan zo:
+This only happens when a node other than the one with the platform's VIP has a VIP (usually the
+database's). ClusterForge then runs that node after the node with the platform's VIP. Platform
+bijwerken, or Platform terug with `MET_DATABASE=ja`, then goes like this:
 
-1. De node met het VIP van het platform zegt `NOG NIET: ...` met de nodes waarop hij wacht. Hij
-   verandert niets: niet bouwen, geen dump, geen herstart, de database niet terug. Voor
-   ClusterForge is hij geslaagd, dus de run gaat door.
-2. De laatste node waarop hij wachtte, bouwt (of zet het image terug) en stopt dan met
-   `NOG NIET KLAAR: ... draai Platform bijwerken nog een keer` (of `Platform terug`). Voor
-   ClusterForge is de run dan mislukt.
-3. Draai hetzelfde commando nog een keer op het hele cluster. Nu heeft elke andere node de
-   Versie (of het vorige image), en de node met het VIP van het platform maakt het af.
+1. The node with the platform's VIP says `NOG NIET: ...` (not yet) with the nodes it waits for. It
+   changes nothing: no build, no dump, no restart, no database rollback. For ClusterForge it
+   succeeded, so the run goes on.
+2. The last node it was waiting for builds (or puts the image back) and then stops with
+   `NOG NIET KLAAR: ... draai Platform bijwerken nog een keer` (not done yet: run it once more) (or
+   `Platform terug`). For ClusterForge the run then failed.
+3. Run the same command once more on the whole cluster. Now every other node has the Version (or the
+   previous image), and the node with the platform's VIP finishes it.
 
-Zegt de node met het VIP van het platform `NOG NIET` en komt er in dezelfde run geen
-`NOG NIET KLAAR`, dan meldde een node iets anders dan verwacht. De regels `<node> meldde: ...`
-in de uitvoer zeggen wat. Meestal staat de nieuwe Versie nog niet op elke node (zie de melding
-bij Toepassen onder [Bijwerken](#bijwerken)). Er is dan niets veranderd.
+If the node with the platform's VIP says `NOG NIET` and no `NOG NIET KLAAR` comes in the same run, a
+node reported something other than expected. The lines `<node> meldde: ...` in the output say what.
+Usually the new Version is not on every node yet (see the message at Apply under
+[Updating](#updating)). Nothing has changed then.
 
-Weigert een node in de eerste run, dan is de database nog niet geraakt. Los de oorzaak op en
-draai opnieuw. Bij Platform terug kunnen andere nodes dan al het vorige image hebben; de melding
-zegt dat je Platform bijwerken draait om ze weer gelijk te zetten.
+If a node refuses in the first run, the database has not been touched yet. Fix the cause and run again.
+With Platform terug other nodes may already have the previous image; the message says to run Platform
+bijwerken to bring them in line again.
 
-### Laatste vangnet: de dump van ClusterForge
+### Last safety net: the ClusterForge dump
 
-Niet van begin tot eind getest. **Databases** → **Dumps** → de dump uit "Vooraf" →
-**Terugzetten**. ClusterForge zet die altijd in een nieuwe database `<naam>_herstel_<datum>`.
-Zet daarna in de Specificatie **Database van het platform** op die naam, **Toepassen**, en
-draai Platform terug. De oude database blijft staan.
+Not tested end to end. **Databases** → **Dumps** → the dump from "Beforehand" → **Restore**.
+ClusterForge always restores it into a new database `<name>_herstel_<date>`. Then set **Database of
+the platform** in the Specification to that name, **Apply**, and run Platform terug. The old database
+stays.
 
-## Als een commando weigert
+## When a command refuses
 
-Een weigering of fout begint met `GEWEIGERD/FOUT:`. De nodes erna draaien dan niet. Een
-weigering in de controles (de eerste zeven regels hieronder) verandert niets op die node.
-Weigert Platform terug pas op de node met het VIP, dan kunnen de andere nodes al terug zijn;
-de melding zegt dan hoe je ze weer gelijk zet.
+A refusal or error starts with `GEWEIGERD/FOUT:` (refused/error). The following nodes then do not run.
+A refusal in the checks (the first seven rows below) changes nothing on that node. If Platform terug
+only refuses on the node with the VIP, the other nodes may already be back; the message then says how
+to bring them in line again.
 
-| Melding (kort) | Wat het betekent | Wat je doet |
+| Message (short) | What it means | What you do |
 |---|---|---|
-| `... is niet gemount` | `/srv/platform-data` is niet gemount op die node | eerst de mount oplossen (`journalctl -u cf-platform-mount`) |
-| `cf-platform draait op deze node zonder het VIP` | het platform draait waar het niet hoort | `systemctl stop cf-platform` op die node, dan opnieuw |
-| `het platform draait op 2 nodes tegelijk` | twee platformen op dezelfde data en database | stop het op de node zonder VIP, dan opnieuw |
-| `pg_dump ontbreekt` | geen back-up mogelijk, dus geen herstart | `postgresql-client` nodig (zie "Vooraf") |
-| `loopt al op deze node` | een ander commando is nog bezig | wachten tot dat klaar is |
-| `.cf-platform-active.terug bestaat` (Platform bijwerken) | een eerdere Platform terug is niet afgemaakt; het platform is uit | draai Platform terug nog een keer; dat maakt het af |
-| `cf-platform:vorige ontbreekt` | geen vorig image (weggehaald, of nooit bijgewerkt) | had de nieuwe versie geen migratie: de vorige commit als Versie en Platform bijwerken; anders het laatste vangnet |
-| `geen back-up van vóór de update` | `voor-update.dump` staat niet op deze node | zie [Bekende grenzen](#bekende-grenzen) |
-| `bouwen mislukt` | `docker build` faalde; het platform is niet geraakt | oorzaak in de uitvoer, oplossen, opnieuw |
-| `database terugzetten mislukt`, `afgebroken`, met `markering teruggezet` | Platform terug met `MET_DATABASE=ja` stopte voordat de database terug was; de database is ongewijzigd en het nieuwe image draait weer | oorzaak in de uitvoer en `terug.log`, dan Platform bijwerken of opnieuw Platform terug |
-| `db-downgrade mislukt` | Platform terug met `MET_DATABASE=downgrade`: het nieuwe image kon het schema niet terugzetten; de database is ongewijzigd en het nieuwe image draait weer | de laatste regels in `terug.log`, dan Platform terug met `MET_DATABASE=ja` |
-| `MET_DATABASE=…: kies nee, ja of downgrade` | een tikfout bovenaan het commando | de waarde verbeteren, **Bewaren** |
-| `De database is al teruggezet` of `is niet te lezen` | Platform terug stopte toen de database (misschien) al terug was; het platform is uit | Platform terug nog een keer (zie [Terugzetten](#terugzetten)) |
-| `de app antwoordt niet` | de nieuwe versie start niet | Platform terug |
-| `... schrijven mislukt` (`.cf-platform-bijwerken`) | de node kan zijn melding niet in `/srv/platform-data` zetten | de mount nakijken, dan opnieuw |
+| `... is niet gemount` | `/srv/platform-data` is not mounted on that node | fix the mount first (`journalctl -u cf-platform-mount`) |
+| `cf-platform draait op deze node zonder het VIP` | the platform runs where it does not belong | `systemctl stop cf-platform` on that node, then again |
+| `het platform draait op 2 nodes tegelijk` | two platforms on the same data and database | stop it on the node without VIP, then again |
+| `pg_dump ontbreekt` | no backup possible, so no restart | `postgresql-client` needed (see "Beforehand") |
+| `loopt al op deze node` | another command is still busy | wait until it is done |
+| `.cf-platform-active.terug bestaat` (Platform bijwerken) | an earlier Platform terug was not finished; the platform is off | run Platform terug once more; that finishes it |
+| `cf-platform:vorige ontbreekt` | no previous image (removed, or never updated) | if the new version had no migration: the previous commit as Version and Platform bijwerken; otherwise the last safety net |
+| `geen back-up van vóór de update` | `voor-update.dump` is not on this node | see [Known limits](#known-limits) |
+| `bouwen mislukt` | `docker build` failed; the platform was not touched | cause in the output, fix, again |
+| `database terugzetten mislukt`, `afgebroken`, with `markering teruggezet` | Platform terug with `MET_DATABASE=ja` stopped before the database was back; the database is unchanged and the new image runs again | cause in the output and `terug.log`, then Platform bijwerken or Platform terug again |
+| `db-downgrade mislukt` | Platform terug with `MET_DATABASE=downgrade`: the new image could not roll back the schema; the database is unchanged and the new image runs again | the last lines in `terug.log`, then Platform terug with `MET_DATABASE=ja` |
+| `MET_DATABASE=…: kies nee, ja of downgrade` | a typo at the top of the command | correct the value, **Save** |
+| `De database is al teruggezet` or `is niet te lezen` | Platform terug stopped when the database was (maybe) already back; the platform is off | Platform terug once more (see [Rolling back](#rolling-back)) |
+| `de app antwoordt niet` | the new version does not start | Platform terug |
+| `... schrijven mislukt` (`.cf-platform-bijwerken`) | the node cannot write its report in `/srv/platform-data` | check the mount, then again |
 
-`NOG NIET` en `NOG NIET KLAAR` zijn geen fouten: zie
-[Twee runs](#twee-runs-nog-niet-en-nog-niet-klaar).
+`NOG NIET` and `NOG NIET KLAAR` are not errors: see [Two runs](#two-runs-nog-niet-and-nog-niet-klaar).
 
-## Wat je nooit doet
+## What you never do
 
-- **`install.sh` op een clusternode** (`curl … install.sh | bash` of `sudo bash install.sh`).
-  Dat zet er een platform voor één node naast, met een eigen database en compose, los van het
-  cluster. `install.sh` is alleen voor [infra/single](../../infra/single/README.md).
-- **Alleen de Specificatie** (Versie wijzigen en Toepassen) en denken dat het platform is
-  bijgewerkt. Er wordt niets gebouwd of herstart. En als ClusterForge toch alles opnieuw
-  toepast (de melding bij "Bijwerken"), dan zonder `cf-platform:vorige` en zonder dump voor
-  Platform terug.
-- **Updates met "Docker Compose (pull; bij een nieuw image down en up -d)"** voor het platform.
-  Het image `cf-platform:local` staat in geen registry. Een `up -d` buiten `cf-platform` om
-  start het platform ook op een node zonder VIP: twee platformen op dezelfde data en database.
-- **Images opruimen** op een node van het platform (zie "Vooraf"): het wist
-  `cf-platform:vorige`.
-- **0.8.2 met Gezichten en zoeken op beeld aan, zonder PR #163.** ClusterForge `main` zet
-  `PLATFORM_ANALYSE_POSTGRES` dan al (sinds `26879dd`), maar de sync van de sleutels wist niet:
-  na "uit" blijft een sleutel op de andere nodes staan. Zet de variabele ook niet zelf aan.
+- **`install.sh` on a cluster node** (`curl … install.sh | bash` or `sudo bash install.sh`). That puts a
+  one-node platform next to it, with its own database and compose, separate from the cluster.
+  `install.sh` is only for [infra/single](../../infra/single/README.md).
+- **Only the Specification** (change Version and Apply) and thinking the platform is updated. Nothing is
+  built or restarted. And if ClusterForge does reapply everything (the message under "Updating"), then
+  without `cf-platform:vorige` and without a dump for Platform terug.
+- **Updates with "Docker Compose (pull; on a new image down and up -d)"** for the platform. The image
+  `cf-platform:local` is in no registry. An `up -d` outside `cf-platform` also starts the platform on a
+  node without VIP: two platforms on the same data and database.
+- **Pruning images** on a platform node (see "Beforehand"): it erases `cf-platform:vorige`.
+- **0.8.2 with Gezichten en zoeken op beeld on, without PR #163.** ClusterForge `main` then already sets
+  `PLATFORM_ANALYSE_POSTGRES` (since `26879dd`), but the key sync does not delete: after "off" a key
+  stays on the other nodes. Do not switch the variable on yourself either.
 
-## Bekende grenzen
+## Known limits
 
-- **`voor-update.dump` staat alleen op de node die bij het bijwerken het VIP had.** Is het VIP
-  sindsdien verhuisd, dan weigert Platform terug met `MET_DATABASE=ja`. Kopieer dan dat bestand
-  naar `/var/lib/cf-platform/bijwerken/` op de node die nu het VIP heeft, of zet bovenaan
-  `DUMP=` op een andere dump van vóór de update (gemaakt met `pg_dump -Fc`). Het script
-  controleert de revisie van die dump en weigert een verkeerde.
-- **Platform terug op de node met het VIP leest de database met `psql`**, ook met
-  `MET_DATABASE=nee`. Zonder `psql` weigert het daar.
-- **Updates en Onderhoud** verplaatsen het VIP door keepalived te stoppen, maar dat stopt
-  `cf-platform` niet. Het platform kan dan even op twee nodes draaien. Niet getest op echte
-  nodes. Beide commando's weigeren in dat geval. De geplande template-wijziging voor 0.8.2
-  (`BindsTo=keepalived`) moet dit oplossen.
-- **De controle op twee platformen** vraagt de andere nodes via HTTP op poort 80. Zit daar een
-  firewall tussen, dan ziet de controle alleen de eigen node.
-- Met `MET_DATABASE=ja` gaan de nodes zonder VIP eerst terug. Valt de node met het VIP uit
-  voordat hij aan de beurt is, dan start een andere node het oude image op de nieuwe database.
-  Dat start niet; het VIP springt door. Draai dan Platform bijwerken.
-- Een image van vóór de eerste Platform bijwerken heeft nog geen bekende commit; het script
-  neemt dan de commit uit `/var/lib/clusterforge/platform-image.rev`.
-- **De zoekindex van 0.8.2 vraagt een database met een UTF-8-ctype**, zoals ClusterForge hem
-  maakt (`C.UTF-8`). Met `LC_CTYPE` `C` kent PostgreSQL alleen letters uit ASCII: een woord met
-  een accent, Grieks of Cyrillisch is dan niet te vinden. De app zegt dat bij de start in het
-  log ("de database heeft LC_CTYPE C"). Kijken kan met
-  `SELECT datctype FROM pg_database WHERE datname = current_database();`.
-- **Een frase in een lange tekst op PostgreSQL.** Een tsvector kent hooguit plek 16.383, en per
-  woord hooguit 256 plekken. Na ongeveer 16.000 woorden, of na de 256e keer van een woord, vindt
-  een frase ("…") daar soms niet wat SQLite vindt, of juist iets wat er niet zo staat. Losse
-  woorden vindt de index tot de grens van 1 MB. Een frase loopt wel nooit over twee kolommen
-  (naam, titel, tekst, OCR, meta), net als op SQLite.
-- **Een database die een eerdere 0014 draaide** (een testcluster op de branch vóór de review
-  van PR #6) houdt de oude functies en mist de kolom `capped`: een migratie draait niet twee
-  keer. Zet hem eerst terug met `python -m app.cli db-downgrade 0013 --ja` (met het image van nu)
-  en start dan opnieuw: de app draait 0014 dan opnieuw en bouwt de index.
+- **`voor-update.dump` is only on the node that had the VIP during the update.** If the VIP has moved
+  since, Platform terug with `MET_DATABASE=ja` refuses. Then copy that file to
+  `/var/lib/cf-platform/bijwerken/` on the node that has the VIP now, or set `DUMP=` at the top to
+  another dump from before the update (made with `pg_dump -Fc`). The script checks that dump's revision
+  and refuses a wrong one.
+- **Platform terug on the node with the VIP reads the database with `psql`**, also with
+  `MET_DATABASE=nee`. Without `psql` it refuses there.
+- **Updates and Maintenance** move the VIP by stopping keepalived, but that does not stop
+  `cf-platform`. The platform can then briefly run on two nodes. Not tested on real nodes. Both
+  commands refuse in that case. The planned template change for 0.8.2 (`BindsTo=keepalived`) should
+  solve this.
+- **The check for two platforms** asks the other nodes over HTTP on port 80. If a firewall is in
+  between, the check only sees its own node.
+- With `MET_DATABASE=ja` the nodes without VIP go back first. If the node with the VIP drops out before
+  its turn, another node starts the old image on the new database. That does not start; the VIP jumps
+  on. Then run Platform bijwerken.
+- An image from before the first Platform bijwerken has no known commit yet; the script then takes the
+  commit from `/var/lib/clusterforge/platform-image.rev`.
+- **The 0.8.2 search index needs a database with a UTF-8 ctype**, as ClusterForge creates it
+  (`C.UTF-8`). With `LC_CTYPE` `C` PostgreSQL only knows ASCII letters: a word with an accent, Greek or
+  Cyrillic then cannot be found. The app says so in the log at start ("de database heeft LC_CTYPE C").
+  Check with `SELECT datctype FROM pg_database WHERE datname = current_database();`.
+- **A phrase in a long text on PostgreSQL.** A tsvector knows at most position 16,383, and at most 256
+  positions per word. After about 16,000 words, or after the 256th occurrence of a word, a phrase
+  ("…") sometimes does not find what SQLite finds there, or finds something that is not there like
+  that. Single words are found by the index up to the 1 MB limit. A phrase never spans two columns
+  (name, title, text, OCR, meta), as on SQLite.
+- **A database that ran an earlier 0014** (a test cluster on the branch before the review of PR #6)
+  keeps the old functions and misses the `capped` column: a migration does not run twice. Roll it back
+  first with `python -m app.cli db-downgrade 0013 --ja` (with the current image) and start again: the
+  app then runs 0014 again and builds the index.
 
-## Achtergrondwerk op één node
+## Background work on one node
 
-Elke node draait dezelfde app, dus ook dezelfde lussen op de achtergrond. Werk met een job-rij
-(voorbeelden, indexeren, media) neemt één node per job. Voor de lussen zonder rij houdt een
-advisory lock van PostgreSQL het bij één node tegelijk (`app/singleton.py`, BACKLOG punt 45):
+Every node runs the same app, so also the same background loops. Work with a job queue (previews,
+indexing, media) takes one node per job. For the loops without a queue a PostgreSQL advisory lock keeps
+it on one node at a time (`app/singleton.py`, BACKLOG item 45):
 
-- het verversen van agenda-abonnementen (elk kwartier, `agenda-abonnementen`);
-- de herinneringen bij afspraken (elke minuut, `agenda-herinneringen`);
-- mediabeheer (zoeken, downloads importeren, ondertitels; elke minuut, `mediabeheer`).
+- refreshing calendar subscriptions (every quarter of an hour, `agenda-abonnementen`);
+- appointment reminders (every minute, `agenda-herinneringen`);
+- media management (searching, importing downloads, subtitles; every minute, `mediabeheer`).
 
-Wie het slot niet krijgt, slaat die ronde over. Valt de node met het slot weg, dan sluit
-PostgreSQL zijn verbinding en neemt een andere node de volgende ronde. Wie nu bezig is:
-`SELECT pid, objid FROM pg_locks WHERE locktype = 'advisory';` op de primary. Nog op elke node:
-het ophalen van de client-apps (`data/apps`) en het opruimen van afgebroken uploads; die doen
-geen dubbel werk dat kwaad kan.
+Whoever does not get the lock skips that round. If the node with the lock drops out, PostgreSQL closes
+its connection and another node takes the next round. Who is busy now:
+`SELECT pid, objid FROM pg_locks WHERE locktype = 'advisory';` on the primary. Still on every node:
+fetching the client apps (`data/apps`) and cleaning up interrupted uploads; they do no double work that
+can do harm.
 
-## Live updates op elke node
+## Live updates on every node
 
-Elke gebeurtenis (een bestand erbij, een preview klaar, een nieuwe deling) gaat met `pg_notify` op
-het kanaal `platform_live` naar elke node en elk proces (`app/livebridge.py`); elke node luistert
-met een eigen verbinding (`LISTEN`). Zo krijgt wie via een andere node verbonden is het ook live
-te zien, en blijven de map-ETags van WebDAV op elke node juist. Geen Redis (B17).
+Every event (a new file, a finished preview, a new share) goes with `pg_notify` on the channel
+`platform_live` to every node and every process (`app/livebridge.py`); every node listens on its
+own connection (`LISTEN`). That way someone connected through another node also sees it live, and
+the folder ETags of WebDAV stay correct on every node. No Redis needed.
 
-- **Te groot** (meer dan ±8 KB, bv. een grote bulkactie): op de andere nodes haken de
-  verbindingen van die gebruikers af; de app verbindt opnieuw en laadt alles.
-- **Failover van de database**: de nodes verbinden opnieuw (wachten tot 30 s); daarna laadt
-  elke open verbinding één keer opnieuw. In het log: `Luisteren naar de andere nodes
-  onderbroken` en `Weer verbonden met de andere nodes`.
-- **Nakijken** op de primary: `SELECT pid, client_addr, query FROM pg_stat_activity WHERE
-  application_name = 'platform-live';` geeft per app-proces twee verbindingen: één die luistert
-  en één die verstuurt.
-- **Uit**: `PLATFORM_LIVE_CLUSTER=false` (dan weer alleen binnen het proces, zoals vóór deze
-  versie).
+- **Too large** (more than about 8 KB, e.g. a big bulk action): on the other nodes the
+  connections of those users drop; the app reconnects and reloads everything.
+- **Database failover**: the nodes reconnect (waiting up to 30 s); after that every open
+  connection reloads once. In the log: `Luisteren naar de andere nodes onderbroken` and
+  `Weer verbonden met de andere nodes`.
+- **Checking** on the primary: `SELECT pid, client_addr, query FROM pg_stat_activity WHERE
+  application_name = 'platform-live';` shows two connections per app process: one that listens
+  and one that sends.
+- **Off**: `PLATFORM_LIVE_CLUSTER=false` (then again only within the process, as before this
+  version).
 
-## Wat er op een node staat
+## What is on a node
 
-| Wat | Waar | Van wie |
+| What | Where | By whom |
 |---|---|---|
-| het image dat draait of bij failover start | `cf-platform:local` | ClusterForge en Platform bijwerken |
-| het image van vóór de laatste update | `cf-platform:vorige` | Platform bijwerken |
-| het image waar Platform terug vandaan kwam | `cf-platform:teruggezet` | Platform terug |
-| welke commit bij welk image hoort | `/var/lib/cf-platform/bijwerken/gebouwd`, `vorige.rev` | Platform bijwerken |
-| de dump van vóór de update (alleen de VIP-node) | `/var/lib/cf-platform/bijwerken/voor-update.dump` en `voor-update.info` | Platform bijwerken |
-| de dump van vóór het terugzetten | `/var/lib/cf-platform/bijwerken/voor-terug.dump` | Platform terug |
-| de 5 nieuwste dumps | `/var/backups/cf-platform` | `platform-ctl.sh` van de template |
-| de sleutels van gezichten, per eigenaar (geheim, nooit in een dump) | `/var/lib/cf-platform/sleutels/gezichten` | de app op de node met het VIP; de sync `platform-sleutels` op de andere |
-| welke versie elke node heeft, en op welke nodes de VIP-node wacht (gedeeld, geen geheimen) | `/srv/platform-data/.cf-platform-bijwerken/node-<naam>`, `wacht-bijwerken`, `wacht-terug` | Platform bijwerken en Platform terug |
+| the image that runs or starts on failover | `cf-platform:local` | ClusterForge and Platform bijwerken |
+| the image from before the last update | `cf-platform:vorige` | Platform bijwerken |
+| the image Platform terug came from | `cf-platform:teruggezet` | Platform terug |
+| which commit belongs to which image | `/var/lib/cf-platform/bijwerken/gebouwd`, `vorige.rev` | Platform bijwerken |
+| the dump from before the update (VIP node only) | `/var/lib/cf-platform/bijwerken/voor-update.dump` and `voor-update.info` | Platform bijwerken |
+| the dump from before the rollback | `/var/lib/cf-platform/bijwerken/voor-terug.dump` | Platform terug |
+| the 5 newest dumps | `/var/backups/cf-platform` | the template's `platform-ctl.sh` |
+| the face keys, per owner (secret, never in a dump) | `/var/lib/cf-platform/sleutels/gezichten` | the app on the node with the VIP; the `platform-sleutels` sync on the others |
+| which version each node has, and which nodes the VIP node waits for (shared, no secrets) | `/srv/platform-data/.cf-platform-bijwerken/node-<name>`, `wacht-bijwerken`, `wacht-terug` | Platform bijwerken and Platform terug |

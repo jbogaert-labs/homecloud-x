@@ -196,7 +196,7 @@ def reveal_secret(plugin_id: str, key: str, value: Any) -> Any:
     return raw.decode() if raw is not None else ""
 
 
-async def seal_stored_secrets(session: AsyncSession) -> int:
+async def seal_stored_options(session: AsyncSession) -> int:
     """Bij het starten: oude onversleutelde geheimen van plugins versleutelen. Geeft het aantal."""
     state = await read(session, fresh=True)
     count = 0
@@ -214,7 +214,7 @@ async def seal_stored_secrets(session: AsyncSession) -> int:
     return count
 
 
-async def unseal_stored_secrets(session: AsyncSession) -> int:
+async def unseal_stored_options(session: AsyncSession) -> int:
     """Before a database downgrade: sealed secrets back to plain text, the form older versions
     read (app/seal_at_rest.py). Returns the number."""
     state = await read(session, fresh=True)

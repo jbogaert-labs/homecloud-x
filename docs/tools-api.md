@@ -1,148 +1,147 @@
-# Tools: de API op één plek
+# Tools: the API in one place
 
-Alle routes van /tools, met invoer, grenzen en foutcodes. De uitleg per tool staat in
-[`tools.md`](tools.md), de handleiding in [`handleiding/tools.md`](handleiding/tools.md). Fouten
-hebben de vorm `{"detail": {"code", "message"}}`; de web-app vertaalt `code`.
+All routes of /tools, with input, limits and error codes. The explanation per tool is in
+[`tools.md`](tools.md), the manual in [`handleiding/tools.md`](handleiding/tools.md). Errors have
+the shape `{"detail": {"code", "message"}}`; the web app translates `code`.
 
-## Algemeen
+## General
 
-- **Inloggen:** elke route vraagt een sessie. Snelkoppelingen wijzigen en de vertaalinstellingen
-  zijn alleen voor beheerders.
-- **Groottegrens vooraf** (`app/bodylimit.py`): onder `/api/v1/tools/` weigert de server een te
-  grote body meteen met 413 `too_large`, nog vóór het uploaden (PDF 501 MB, omzetten 201 MB,
-  audio en video omzetten 4 GB, OCR 51 MB, vertalen 3 MB, de rest 1 MB).
-- **Zware tools** (PDF, omzetten, favicon, collage, animatie, foto-informatie, archieven, OCR): hooguit 1 per gebruiker en 2
-  op de server tegelijk (`pdf_tools.SLOTS`; in `.env`: `TOOLS_SLOTS_TOTAL`, `TOOLS_SLOTS_PER_USER`), anders meteen 429 `rate_limited`. Te zien in
-  `/metrics` (`platform_tools_running`, `platform_tools_slots_total`, `platform_tools_slots_per_user`, `platform_tools_runs_total{kind}`, `platform_tools_seconds{kind}`, `platform_tools_pdf_op_seconds{op}`, `platform_tools_translate_total{kind}`, `platform_tools_translate_chars_total{kind}`, `platform_tools_translate_errors_total{kind,code}`, `platform_tools_convert_total{format}`,
+- **Login:** every route needs a session. Changing shortcuts and the translation settings is for
+  administrators only.
+- **Size limit up front** (`app/bodylimit.py`): under `/api/v1/tools/` the server refuses a body
+  that is too large right away with 413 `too_large`, before the upload (PDF 501 MB, convert
+  201 MB, audio and video convert 4 GB, OCR 51 MB, translate 3 MB, the rest 1 MB).
+- **Heavy tools** (PDF, convert, favicon, collage, animation, photo information, archives, OCR): at
+  most 1 per user and 2 on the server at once (`pdf_tools.SLOTS`; in `.env`: `TOOLS_SLOTS_TOTAL`,
+  `TOOLS_SLOTS_PER_USER`), otherwise 429 `rate_limited` right away. Visible in `/metrics`
+  (`platform_tools_running`, `platform_tools_slots_total`, `platform_tools_slots_per_user`, `platform_tools_runs_total{kind}`, `platform_tools_seconds{kind}`, `platform_tools_pdf_op_seconds{op}`, `platform_tools_translate_total{kind}`, `platform_tools_translate_chars_total{kind}`, `platform_tools_translate_errors_total{kind,code}`, `platform_tools_convert_total{format}`,
   `platform_tools_refused_total`).
-- **Werkprocessen:** PDF en omzetten draaien in een eigen proces met een geheugengrens; een
-  kapot bestand laat hooguit dat proces vallen. Tijdelijke mappen ruimt `app/tmpclean.py` op.
-- **Bron:** een upload (`file`/`files`) of een bestand uit Bestanden (`id`/`ids`), met de
-  gewone leesrechten. Opslaan naast het origineel vraagt schrijfrecht in die map (anders komt
-  het in je eigen hoofdmap).
+- **Worker processes:** PDF and convert run in a process of their own with a memory limit; a broken
+  file brings down at most that process. `app/tmpclean.py` cleans up temporary folders.
+- **Source:** an upload (`file`/`files`) or a file from Files (`id`/`ids`), with the normal read
+  permissions. Saving next to the original needs write permission in that folder (otherwise it
+  goes into your own home folder).
 
 ## Routes
 
-| Route | Invoer | Antwoord | Foutcodes (naast de algemene) |
-|-------|--------|----------|-------------------------------|
+| Route | Input | Response | Error codes (besides the general ones) |
+|-------|-------|----------|----------------------------------------|
 | `GET /api/v1/tools/shortcuts` | | `{items, can_edit}` | |
-| `PUT /api/v1/tools/shortcuts` | `{items: [{name, url, description}]}`, hooguit 50, alleen http(s) | `{items, can_edit}` | 403 (geen beheerder), 422 |
-| `POST /api/v1/tools/qr` | `{text}` (1 tot 2000 tekens) | SVG | 422 |
-| `POST /api/v1/tools/pdf/{op}` | multipart: `files` en/of `ids` (hooguit 100, samen 500 MB), `opts` (JSON), `save` | PDF, zip of `201 {nodes}`; `info`/`inspect` geven JSON | `pdf_unreadable`, `pdf_password`, `pdf_pages`, `pdf_too_many`, `pdf_image`, `pdf_ocr`, `pdf_ocr_locked`, `pdf_ocr_pages`, `pdf_no_images`, `pdf_no_bookmarks`, `pdf_no_attachments`, `pdf_no_text`, `pdf_redact_none`, `pdf_redact_many`, `pdf_timeout` (504) |
-| `POST /api/v1/tools/convert/image` | multipart: `file` of `id` (200 MB), `opts` (JSON), `mode` download/copy/replace, `logo` (een afbeelding, 20 MB, met `opts.logo`) | afbeelding of `201 NodeOut` | `convert_unreadable`, `convert_too_big`, `convert_failed`, `convert_ext`, `convert_logo` |
-| `POST /api/v1/tools/convert/info` | multipart: `file` of `id` | `{format, width, height, mode, frames, icc, icc_name, bits, alpha, dpi, exif, gps, place}` | `convert_unreadable`, `convert_too_big` |
-| `POST /api/v1/tools/convert/favicon` | multipart: `file` of `id` (200 MB), `opts` (`fit` pad/crop, `background` #rrggbb, `name`), `save` (met `id`) | zip of `201 NodeOut` ("<naam> favicon.zip") | `convert_unreadable`, `convert_too_big` |
-| `POST /api/v1/tools/convert/collage` | multipart: `files` en/of `ids` (2 tot 20, samen 200 MB), `opts` (`layout` row/column/grid, `size`, `gap`, `cols`, `background`, `format` jpg/png/webp, `radius` (ronde hoeken, 0 tot 50 % van de korte kant), `caption` (onderschrift, hooguit 200 tekens), `order` (indexen in eerst de uploads, dan de ids)), `save` (alleen met `ids`) | JPG, PNG of WebP, of `201 NodeOut` naast de eerste | `convert_unreadable`, `convert_too_big` |
-| `POST /api/v1/tools/convert/animate` | multipart: `files` en/of `ids` (2 tot 100, samen 200 MB), `opts` (`size` 50 tot 1000, `delay` ms per beeld 20 tot 10000, `loop` true/false, `direction` forward/reverse/bounce, `background`, `format` gif/webp, `colors` (2 tot 256, alleen GIF: minder kleuren, kleiner), `fade` (0 tot 5 tussenbeelden die overvloeien), `order` zoals bij collage; alle beelden samen hooguit 40 megapixel), `save` (alleen met `ids`) | GIF of WebP (`animatie.<ext>`), of `201 NodeOut` naast de eerste | `convert_unreadable`, `convert_too_big` |
-| `POST /api/v1/tools/ocr` | multipart: `file` of `id` (50 MB) | `{text, words}` | `pdf_ocr`, `pdf_image` |
-| `GET/PUT /api/v1/tools/translate/config` | adres en sleutel van LibreTranslate (beheer) | | |
-| `POST /api/v1/tools/translate` | `{text, source, target}` (20.000 tekens) | `{text, detected}` | 503 `translate_off`, `translate_unreachable`; 502 `translate_failed` |
-| `POST /api/v1/tools/translate/file` | multipart: `file` of `id` (2 MB), `source`, `target` | het vertaalde bestand | `translate_format` en die van hierboven |
+| `PUT /api/v1/tools/shortcuts` | `{items: [{name, url, description}]}`, at most 50, http(s) only | `{items, can_edit}` | 403 (not an administrator), 422 |
+| `POST /api/v1/tools/qr` | `{text}` (1 to 2000 characters) | SVG | 422 |
+| `POST /api/v1/tools/pdf/{op}` | multipart: `files` and/or `ids` (at most 100, 500 MB together), `opts` (JSON), `save` | PDF, zip or `201 {nodes}`; `info`/`inspect` return JSON | `pdf_unreadable`, `pdf_password`, `pdf_pages`, `pdf_too_many`, `pdf_image`, `pdf_ocr`, `pdf_ocr_locked`, `pdf_ocr_pages`, `pdf_no_images`, `pdf_no_bookmarks`, `pdf_no_attachments`, `pdf_no_text`, `pdf_redact_none`, `pdf_redact_many`, `pdf_timeout` (504) |
+| `POST /api/v1/tools/convert/image` | multipart: `file` or `id` (200 MB), `opts` (JSON), `mode` download/copy/replace, `logo` (an image, 20 MB, with `opts.logo`) | image or `201 NodeOut` | `convert_unreadable`, `convert_too_big`, `convert_failed`, `convert_ext`, `convert_logo` |
+| `POST /api/v1/tools/convert/info` | multipart: `file` or `id` | `{format, width, height, mode, frames, icc, icc_name, bits, alpha, dpi, exif, gps, place}` | `convert_unreadable`, `convert_too_big` |
+| `POST /api/v1/tools/convert/favicon` | multipart: `file` or `id` (200 MB), `opts` (`fit` pad/crop, `background` #rrggbb, `name`), `save` (with `id`) | zip or `201 NodeOut` ("<name> favicon.zip") | `convert_unreadable`, `convert_too_big` |
+| `POST /api/v1/tools/convert/collage` | multipart: `files` and/or `ids` (2 to 20, 200 MB together), `opts` (`layout` row/column/grid, `size`, `gap`, `cols`, `background`, `format` jpg/png/webp, `radius` (rounded corners, 0 to 50 % of the short side), `caption` (at most 200 characters), `order` (indexes into first the uploads, then the ids)), `save` (only with `ids`) | JPG, PNG or WebP, or `201 NodeOut` next to the first | `convert_unreadable`, `convert_too_big` |
+| `POST /api/v1/tools/convert/animate` | multipart: `files` and/or `ids` (2 to 100, 200 MB together), `opts` (`size` 50 to 1000, `delay` ms per frame 20 to 10000, `loop` true/false, `direction` forward/reverse/bounce, `background`, `format` gif/webp, `colors` (2 to 256, GIF only: fewer colours, smaller), `fade` (0 to 5 crossfade frames), `order` as for collage; all frames together at most 40 megapixels), `save` (only with `ids`) | GIF or WebP (`animatie.<ext>`), or `201 NodeOut` next to the first | `convert_unreadable`, `convert_too_big` |
+| `POST /api/v1/tools/ocr` | multipart: `file` or `id` (50 MB) | `{text, words}` | `pdf_ocr`, `pdf_image` |
+| `GET/PUT /api/v1/tools/translate/config` | LibreTranslate address and key (admin) | | |
+| `POST /api/v1/tools/translate` | `{text, source, target}` (20,000 characters) | `{text, detected}` | 503 `translate_off`, `translate_unreachable`; 502 `translate_failed` |
+| `POST /api/v1/tools/translate/file` | multipart: `file` or `id` (2 MB), `source`, `target` | the translated file | `translate_format` and those above |
 | `POST /api/v1/tools/archive/pack` | `{ids, name, format}` | `201 NodeOut` | `too_many`, `album`, 413 `archive_too_big`, `no_room` |
-| `POST /api/v1/tools/archive/extract` | `{id}` | `201 NodeOut` (de nieuwe map) | `archive_unreadable`, `archive_too_many`, `archive_empty`, 413 |
-| `POST /api/v1/tools/media/convert` | multipart: `file` of `id` (4 GB), `opts` (JSON: `target` mp4/mov/mkv/webm/gif/mp3/m4a/aac/ogg/opus/flac/wav, `video`, `audio`, `height` 0 of 144 tot 2160, `quality` hoog/normaal/klein, `audio_k` 32 tot 320, `fps` 0 tot 60, `start_s`, `end_s`, `speed` 0.5/1/1.5/2, `mono`, `normalize`), `mode` download/copy (copy: naast het origineel, alleen met `id`) | `202 JobOut` (`{id, name, target, state, percent, error, result, download}`); de mediaworker zet om, hooguit 2 tegelijk op de server en 10 onafgewerkte per gebruiker | 403 `read_only`, 404, 413, 422 `not_a_file`, `convert_unreadable`, `convert_no_video`, `convert_no_audio`, 429 `rate_limited`, 503 `convert_no_worker` |
-| `GET /api/v1/tools/media/jobs` | | `[JobOut]` van jezelf, nieuwste eerst (in het geheugen: na een herstart weg) | |
-| `GET /api/v1/tools/media/jobs/{job_id}/download` | | het bestand (mode download, state done; een uur klaar) | 404 |
-| `DELETE /api/v1/tools/media/jobs/{job_id}` | | 204: stoppen en weghalen | 404 |
-| `GET /api/v1/tools/mac/vendor` | `?mac=` (een MAC-adres of de eerste helft, 6 tot 12 hexcijfers, met of zonder `:`, `-` of `.`) | `{prefix, vendor, address, block}`, `vendor` null als niemand het blok heeft; `local` bij een lokaal beheerd adres (willekeurig, privé-wifi). De lijsten van de IEEE komen bij het eerste gebruik en na 30 dagen opnieuw | 422 `invalid_input`, 503 `mac_no_data` |
+| `POST /api/v1/tools/archive/extract` | `{id}` | `201 NodeOut` (the new folder) | `archive_unreadable`, `archive_too_many`, `archive_empty`, 413 |
+| `POST /api/v1/tools/media/convert` | multipart: `file` or `id` (4 GB), `opts` (JSON: `target` mp4/mov/mkv/webm/gif/mp3/m4a/aac/ogg/opus/flac/wav, `video`, `audio`, `height` 0 or 144 to 2160, `quality` hoog/normaal/klein, `audio_k` 32 to 320, `fps` 0 to 60, `start_s`, `end_s`, `speed` 0.5/1/1.5/2, `mono`, `normalize`), `mode` download/copy (copy: next to the original, only with `id`) | `202 JobOut` (`{id, name, target, state, percent, error, result, download}`); the media worker converts, at most 2 at once on the server and 10 unfinished per user | 403 `read_only`, 404, 413, 422 `not_a_file`, `convert_unreadable`, `convert_no_video`, `convert_no_audio`, 429 `rate_limited`, 503 `convert_no_worker` |
+| `GET /api/v1/tools/media/jobs` | | your own `[JobOut]`, newest first (in memory: gone after a restart) | |
+| `GET /api/v1/tools/media/jobs/{job_id}/download` | | the file (mode download, state done; ready for an hour) | 404 |
+| `DELETE /api/v1/tools/media/jobs/{job_id}` | | 204: stop and remove | 404 |
+| `GET /api/v1/tools/mac/vendor` | `?mac=` (a MAC address or its first half, 6 to 12 hex digits, with or without `:`, `-` or `.`) | `{prefix, vendor, address, block}`, `vendor` null when nobody owns the block; `local` for a locally administered address (random, private Wi-Fi). The IEEE lists are fetched on first use and again after 30 days | 422 `invalid_input`, 503 `mac_no_data` |
 
-Documenten omzetten gebruikt de office-route van fase 4
-(`POST /api/v1/office/files/{id}/convert-to`).
+Converting documents uses the office route (`POST /api/v1/office/files/{id}/convert-to`).
 
-## Voorbeelden met curl
+## Examples with curl
 
-Inloggen geeft een access-token (een kwartier geldig; met 2FA ook `"code"`). Zet het in een
-variabele en stuur het mee als `Authorization: Bearer`. `jq` haalt het token uit het antwoord.
+Logging in gives an access token (valid for a quarter of an hour; with 2FA also `"code"`). Put it in
+a variable and send it as `Authorization: Bearer`. `jq` takes the token from the response.
 
 ```sh
 SERVER=http://192.0.2.10
 TOKEN=$(curl -s "$SERVER/api/v1/auth/login" -H 'Content-Type: application/json' \
-  -d '{"email": "jij@example.org", "password": "..."}' | jq -r .access_token)
+  -d '{"email": "you@example.org", "password": "..."}' | jq -r .access_token)
 ```
 
-Twee PDF's samenvoegen (de volgorde is die van de `files`):
+Merge two PDFs (the order is that of the `files`):
 
 ```sh
 curl -s "$SERVER/api/v1/tools/pdf/merge" -H "Authorization: Bearer $TOKEN" \
-  -F files=@deel1.pdf -F files=@deel2.pdf -o samen.pdf
+  -F files=@part1.pdf -F files=@part2.pdf -o merged.pdf
 ```
 
-Een foto naar WebP, hooguit 1600 px, zonder plaatsgegevens:
+A photo to WebP, at most 1600 px, without location data:
 
 ```sh
 curl -s "$SERVER/api/v1/tools/convert/image" -H "Authorization: Bearer $TOKEN" \
-  -F file=@foto.heic -F 'opts={"format": "webp", "max_side": 1600, "strip": "gps"}' -o foto.webp
+  -F file=@photo.heic -F 'opts={"format": "webp", "max_side": 1600, "strip": "gps"}' -o photo.webp
 ```
 
-Een collage van twee foto's naast elkaar, 600 px hoog:
+A collage of two photos side by side, 600 px high:
 
 ```sh
 curl -s "$SERVER/api/v1/tools/convert/collage" -H "Authorization: Bearer $TOKEN" \
   -F files=@a.jpg -F files=@b.jpg -F 'opts={"layout": "row", "size": 600}' -o collage.jpg
 ```
 
-Met een bestand uit Bestanden in plaats van een upload: `-F ids=<id>` (PDF, collage) of
-`-F id=<id>` (omzetten). Bij een fout is het antwoord JSON (`-o` schrijft dan die JSON weg; met
-`-f` stopt curl met een foutcode).
+With a file from Files instead of an upload: `-F ids=<id>` (PDF, collage) or `-F id=<id>`
+(convert). On an error the response is JSON (`-o` then writes that JSON; with `-f` curl stops with
+an error code).
 
-## PDF-bewerkingen (`op`)
+## PDF operations (`op`)
 
-Een bereik (`spec`): `1-3, 5, 8-` (8- tot het einde), `5-1` (achteruit), `r` (alles omgekeerd),
-`even` en `oneven` (of `odd`). Leeg is alle pagina's.
+A range (`spec`): `1-3, 5, 8-` (8- to the end), `5-1` (backwards), `r` (everything reversed),
+`even` and `oneven` (or `odd`). Empty is all pages.
 
-Een wachtwoord (`password`) geldt bij elke bewerking voor de (eerste) PDF. De tabel volgt
-`OPS` in `app/routers/pdf_tools.py`; een test controleert dat elke bewerking erin staat.
+A password (`password`) applies to the (first) PDF in every operation. The table follows `OPS` in
+`app/routers/pdf_tools.py`; a test checks that every operation is in it.
 
-| `op` | Wat | Opties |
-|------|-----|--------|
-| `merge` | alle bronnen achter elkaar (PDF's en afbeeldingen door elkaar) | `interleave` (precies twee PDF's, voorkanten en achterkanten om en om), `reverse` (standaard `true`: achterkanten van achter naar voor) |
-| `insert` | de pagina's van de tweede PDF in de eerste | `after` (0 = vooraan), `spec` (van de tweede) |
-| `pages` | alleen deze pagina's, in deze volgorde (ook herschikken) | `spec` |
-| `remove` | deze pagina's weg | `spec` |
-| `split` | een PDF per pagina, per aantal, per bereik of per bladwijzer (zip) | `mode` each/every/ranges/bookmarks, `n`, `spec`, `level` 1 tot 3 (fout `pdf_no_bookmarks`) |
-| `rotate` | draaien | `angle` 90/180/270 en `spec`, of `pages` (`{"3": 90}` per pagina) |
-| `images` | afbeeldingen naar één PDF | `size` a4/letter/fit, `margin` (mm), `landscape` |
-| `to_images` | elke pagina als afbeelding (zip) | `format` png/jpg, `dpi`, `spec` |
-| `compress` | kleiner: elke pagina als JPEG opnieuw | `dpi`, `quality`, `gray` (grijstinten) |
-| `unlock` | het wachtwoord eraf | `password` |
-| `stamp` | paginanummers of een watermerk | `kind` numbers/text, `text` (`{n}`, `{total}`, `{date}`), `position`, `size`, `opacity`, `start`, `spec` |
-| `text` | de tekst eruit als .txt | |
-| `crop` | marges eraf | `top`, `right`, `bottom`, `left` (mm), `spec` |
-| `nup` | 2, 4, 6 of 9 pagina's per vel, of een boekje | `n` 2/4/6/9, `booklet` (alleen bij 2: volgorde voor een geniet boekje, aangevuld tot een viervoud) |
-| `scale` | elke pagina naar een formaat | `size` a4/letter, `landscape` |
-| `blank` | (bijna) lege pagina's weg | `level` (%) |
-| `add_blank` | lege pagina's invoegen | `spec` (na welke, leeg = na elke), `count` 1 tot 10; of `to_multiple` 2/4 (achteraan aanvullen tot een veelvoud) |
-| `ocr` | een onzichtbare tekstlaag over scans (via de mediaworker) | `layers` |
-| `extract_images` | de afbeeldingen eruit (zip) | `spec` |
-| `add_image` | een afbeelding (logo, handtekening) op de pagina's; de tweede bron is de afbeelding | `position`, `width` (mm), `margin` (mm), `opacity`, `spec` |
-| `flatten` | formuliervelden en opmerkingen vast in de pagina | |
-| `redact` | weglakken (de pagina wordt een beeld) | `find`, `match_case`, `boxes`, `dpi` |
-| `strip_meta` | de metadata eraf | |
-| `protect` | een wachtwoord en/of rechten erop (AES-256) | `user_password` (om te openen), `owner_password` (zonder: een willekeurig), `print`, `copy`, `modify`, `annotate`, `forms` (standaard `true`) |
-| `metadata` | titel, auteur en zo wijzigen (ook in de XMP) | `title`, `author`, `subject`, `keywords`, `creator`, `producer`; weggelaten = zo laten, `""` = weghalen |
-| `repair` | herstellen: opnieuw opbouwen; lukt dat niet, dan de pagina's naar een nieuwe PDF | |
-| `sanitize` | opschonen | `js` (standaard `true`), `files` (bijlagen, standaard `true`), `links`, `xmp` |
-| `remove_annots` | alle opmerkingen weg | `forms` (ook de formuliervelden) |
-| `overlay` | de pagina's van de tweede PDF over of onder die van de eerste (briefpapier) | `mode` over/under, `repeat` cycle/first/once |
-| `single_page` | alle pagina's onder elkaar op één lange pagina | |
-| `split_size` | in delen van hooguit zoveel MB (zip) | `max_mb` 0,1 tot 500 (standaard 10) |
-| `attach` | de andere bronnen als bijlage in de eerste PDF | (`names` vult de route in) |
-| `attachments` | de bijlagen eruit, elk een eigen bestand (fout `pdf_no_attachments`) | |
-| `bookmarks` | de bladwijzers vervangen (een lege lijst: alle weg) | `toc` (`[{title, level, page}]`) |
-| `export` | naar Word, Excel, CSV, HTML of Markdown (fout `pdf_no_text` zonder tekstlaag: eerst `ocr`) | `format` docx/xlsx/csv/html/md |
-| `recolor` | kleuren aanpassen (de pagina's worden beelden) | `mode` invert/gray/bw/sepia/contrast, `dpi`, `threshold` (bij bw, 1 tot 254) |
-| `scan` | laten lijken op een scan | `color`, `dpi`, `strength` licht/normaal/sterk |
-| `remove_images` | alle afbeeldingen eruit, tekst en vormen blijven (fout `pdf_no_images`) | |
-| `javascript` | alle JavaScript in de PDF als tekst | |
-| `info` | aantal pagina's en of er een wachtwoord op zit (JSON) | |
-| `inspect` | alles over de PDF (JSON) | |
-| `thumbs` | paginavoorbeelden als data-URL's (JSON) | `height` 40 tot 200, `start`, `count` (de web-app vraagt eerst 12, dan de rest) |
+| `op` | What | Options |
+|------|------|---------|
+| `merge` | all sources one after the other (PDFs and images mixed) | `interleave` (exactly two PDFs, fronts and backs alternating), `reverse` (default `true`: backs from last to first) |
+| `insert` | the pages of the second PDF into the first | `after` (0 = at the front), `spec` (of the second) |
+| `pages` | only these pages, in this order (also reordering) | `spec` |
+| `remove` | remove these pages | `spec` |
+| `split` | one PDF per page, per count, per range or per bookmark (zip) | `mode` each/every/ranges/bookmarks, `n`, `spec`, `level` 1 to 3 (error `pdf_no_bookmarks`) |
+| `rotate` | rotate | `angle` 90/180/270 and `spec`, or `pages` (`{"3": 90}` per page) |
+| `images` | images to one PDF | `size` a4/letter/fit, `margin` (mm), `landscape` |
+| `to_images` | every page as an image (zip) | `format` png/jpg, `dpi`, `spec` |
+| `compress` | smaller: every page again as JPEG | `dpi`, `quality`, `gray` (greyscale) |
+| `unlock` | remove the password | `password` |
+| `stamp` | page numbers or a watermark | `kind` numbers/text, `text` (`{n}`, `{total}`, `{date}`), `position`, `size`, `opacity`, `start`, `spec` |
+| `text` | the text out as .txt | |
+| `crop` | cut margins | `top`, `right`, `bottom`, `left` (mm), `spec` |
+| `nup` | 2, 4, 6 or 9 pages per sheet, or a booklet | `n` 2/4/6/9, `booklet` (only with 2: order for a stapled booklet, padded to a multiple of four) |
+| `scale` | every page to a size | `size` a4/letter, `landscape` |
+| `blank` | remove (nearly) blank pages | `level` (%) |
+| `add_blank` | insert blank pages | `spec` (after which, empty = after each), `count` 1 to 10; or `to_multiple` 2/4 (pad at the end to a multiple) |
+| `ocr` | an invisible text layer over scans (via the media worker) | `layers` |
+| `extract_images` | the images out (zip) | `spec` |
+| `add_image` | an image (logo, signature) on the pages; the second source is the image | `position`, `width` (mm), `margin` (mm), `opacity`, `spec` |
+| `flatten` | form fields and comments fixed into the page | |
+| `redact` | redact (the page becomes an image) | `find`, `match_case`, `boxes`, `dpi` |
+| `strip_meta` | remove the metadata | |
+| `protect` | a password and/or permissions (AES-256) | `user_password` (to open), `owner_password` (without: a random one), `print`, `copy`, `modify`, `annotate`, `forms` (default `true`) |
+| `metadata` | change title, author and so on (also in the XMP) | `title`, `author`, `subject`, `keywords`, `creator`, `producer`; omitted = leave, `""` = remove |
+| `repair` | repair: rebuild; if that fails, the pages into a new PDF | |
+| `sanitize` | clean up | `js` (default `true`), `files` (attachments, default `true`), `links`, `xmp` |
+| `remove_annots` | remove all comments | `forms` (also the form fields) |
+| `overlay` | the pages of the second PDF over or under those of the first (letterhead) | `mode` over/under, `repeat` cycle/first/once |
+| `single_page` | all pages below each other on one long page | |
+| `split_size` | into parts of at most this many MB (zip) | `max_mb` 0.1 to 500 (default 10) |
+| `attach` | the other sources as attachments in the first PDF | (`names` is filled in by the route) |
+| `attachments` | the attachments out, each its own file (error `pdf_no_attachments`) | |
+| `bookmarks` | replace the bookmarks (an empty list: all gone) | `toc` (`[{title, level, page}]`) |
+| `export` | to Word, Excel, CSV, HTML or Markdown (error `pdf_no_text` without a text layer: `ocr` first) | `format` docx/xlsx/csv/html/md |
+| `recolor` | adjust colours (the pages become images) | `mode` invert/gray/bw/sepia/contrast, `dpi`, `threshold` (for bw, 1 to 254) |
+| `scan` | make it look like a scan | `color`, `dpi`, `strength` licht/normaal/sterk |
+| `remove_images` | remove all images, text and shapes stay (error `pdf_no_images`) | |
+| `javascript` | all JavaScript in the PDF as text | |
+| `info` | number of pages and whether it has a password (JSON) | |
+| `inspect` | everything about the PDF (JSON) | |
+| `thumbs` | page previews as data URLs (JSON) | `height` 40 to 200, `start`, `count` (the web app asks for 12 first, then the rest) |
 
-## Opties bij omzetten (`opts` van convert/image)
+## Convert options (`opts` of convert/image)
 
-`format`, `quality`, `target_kb` (hooguit zoveel KB), `max_side` of `percent`, `size {w, h, fit: crop|pad|stretch}`, `rotate`,
-`flip`, `straighten` (rechtzetten, -45 tot 45 graden, met bijsnijden), `crop {x, y, w, h}` of `aspect`, `auto` (automatisch verbeteren: contrast en kleurzweem), `warmth` (kleurtemperatuur, -100 kouder tot 100 warmer), `gray`, `sepia`, `invert`, `blur` (0 tot 10) en `pixelate` (0 tot 20) in % van de korte kant, `brightness`, `contrast`, `sharpness`, `saturation` (verzadiging, 0 grijs tot 300, 100 = gelijk), `denoise` (ruis verminderen, 0 tot 3), `vignette` (hoeken donkerder, 0 tot 100), `gamma` (20 tot 500 %, 100 = gelijk), `posterize` (1 tot 7 bits per kleur), `effect` (`emboss`, `contour`, `edges` of `sketch`), `keep_color {color, tolerance}` (één kleur behouden, de rest grijs; tolerantie 1 tot 90 graden),
-`mark {text, position (ook `tile`: herhaald en schuin over de hele foto), size, opacity}`, `logo {position, size (% van de breedte, 5 tot 80), opacity}` (met het bestand `logo`), `transparent {color, tolerance}` (één kleur doorzichtig, marge 0 tot 100 %), `round`, `border {size, color}`, `strip` (`gps` of `all`), `shift_date` (minuten, + of -, hooguit 100 jaar: DateTime, DateTimeOriginal en DateTimeDigitized). Volgorde in de werker:
-rechtzetten (EXIF), bijsnijden, exact formaat of verkleinen, draaien, spiegelen en scheefstand, bewerken,
-doorzichtige kleur, rond, tekst erop, kader, metadata. Een test controleert dat elke optie hier
-staat.
+`format`, `quality`, `target_kb` (at most this many KB), `max_side` or `percent`, `size {w, h, fit: crop|pad|stretch}`, `rotate`,
+`flip`, `straighten` (-45 to 45 degrees, with cropping), `crop {x, y, w, h}` or `aspect`, `auto` (auto enhance: contrast and colour cast), `warmth` (colour temperature, -100 cooler to 100 warmer), `gray`, `sepia`, `invert`, `blur` (0 to 10) and `pixelate` (0 to 20) in % of the short side, `brightness`, `contrast`, `sharpness`, `saturation` (0 grey to 300, 100 = unchanged), `denoise` (0 to 3), `vignette` (darker corners, 0 to 100), `gamma` (20 to 500 %, 100 = unchanged), `posterize` (1 to 7 bits per colour), `effect` (`emboss`, `contour`, `edges` or `sketch`), `keep_color {color, tolerance}` (keep one colour, the rest grey; tolerance 1 to 90 degrees),
+`mark {text, position (also `tile`: repeated and slanted across the whole photo), size, opacity}`, `logo {position, size (% of the width, 5 to 80), opacity}` (with the file `logo`), `transparent {color, tolerance}` (one colour transparent, tolerance 0 to 100 %), `round`, `border {size, color}`, `strip` (`gps` or `all`), `shift_date` (minutes, + or -, at most 100 years: DateTime, DateTimeOriginal and DateTimeDigitized). Order in the worker:
+orient (EXIF), crop, exact size or shrink, rotate, flip and straighten, adjust, transparent colour,
+round, text on top, border, metadata. A test checks that every option is listed here.

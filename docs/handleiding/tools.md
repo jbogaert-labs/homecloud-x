@@ -1,137 +1,138 @@
-# Handleiding: Tools
+# Manual: Tools
 
-Onder **Tools** in het hoofdmenu staan handige hulpmiddelen, gewoon in het platform. Je hebt er
-geen andere website of app voor nodig.
+Under **Tools** in the main menu you find handy utilities, right inside the platform. You don't need
+another website or app for them.
 
-## Een tool vinden
+## Finding a tool
 
-- **Zoeken:** druk op `/` of klik bovenaan en typ een paar letters, bijvoorbeeld `pdf`, `qr` of `sha`. Alleen de tools die
-  passen, blijven staan. Een tikfout mag (`hiec` vindt HEIC), maar exacte treffers staan eerst.
-- **Favorieten:** klik op de ster bij een tool (of naast de titel als hij open is). Je favorieten
-  staan daarna bovenaan. Klik nog eens om hem weg te halen.
-- **Recent gebruikt:** de laatste zes tools die je opende, staan onder je favorieten.
+- **Search:** press `/` or click at the top and type a few letters, for example `pdf`, `qr` or `sha`.
+  Only the matching tools stay. A typo is fine (`hiec` finds HEIC), but exact matches come first.
+- **Favourites:** click the star on a tool (or next to the title when it is open). Your favourites
+  then show at the top. Click again to remove it.
+- **Recently used:** the last six tools you opened show below your favourites.
 
-Favorieten en recente tools onthoudt je browser. Op een ander toestel of in een privévenster is
-de lijst leeg.
+Your browser remembers favourites and recent tools. On another device or in a private window the
+list is empty.
 
-## Wat blijft waar?
+## What stays where?
 
-De meeste tools (tekst, data, beveiliging, getallen, netwerk) werken helemaal in je browser: wat
-je invult, gaat niet naar de server. De server doet alleen het zware werk: PDF-tools, omzetten,
-vertalen en de QR-code. Je bestand blijft dan op je eigen platform en gaat nergens anders heen.
+Most tools (text, data, security, numbers, network) work entirely in your browser: what you type
+does not go to the server. The server only does the heavy work: PDF tools, converting, translating
+and the QR code. Your file then stays on your own platform and goes nowhere else.
 
-## Bestanden kiezen
+## Choosing files
 
-Bij een tool die een bestand nodig heeft, kan dat op drie manieren:
+A tool that needs a file accepts it in three ways:
 
-1. **Knop:** kies een bestand op je computer of telefoon.
-2. **Slepen:** sleep een of meer bestanden op het vak.
-3. **Plakken:** kopieer een afbeelding (bijvoorbeeld een schermafdruk) en druk op Ctrl+V.
+1. **Button:** pick a file on your computer or phone.
+2. **Drag:** drag one or more files onto the box.
+3. **Paste:** copy an image (for example a screenshot) and press Ctrl+V.
 
-Bij de PDF-tools kun je ook bestanden uit **Bestanden** kiezen. Het resultaat kun je downloaden of
-meteen in Bestanden opslaan, naast het origineel.
+In the PDF tools you can also pick files from **Files**. You can download the result or save it
+straight to Files, next to the original.
 
-## De groepen
+## The groups
 
-| Groep | Voorbeelden |
-|-------|-------------|
-| Omzetten | afbeeldingen (HEIC naar JPG, kleiner maken, exact formaat of een doelgrootte in KB, bijsnijden, zwart-wit, sepia, kleuren omkeren, helderheid en contrast, tekst of logo erop, locatie eruit, opnamedatum verschuiven), foto-informatie (camera, datum, plek), favicon-pakket voor een website, collage, bewegende GIF van meerdere foto's, documenten (Word naar PDF en terug) |
-| PDF | samenvoegen (ook om en om, voor dubbelzijdig scannen), pagina's invoegen, splitsen (ook per bladwijzer, met de titel in de bestandsnaam), pagina's kiezen of draaien (met kleine voorbeelden), kleiner maken, naar afbeeldingen, afbeeldingen eruit halen, logo of afbeelding erop, handtekening zetten (tekenen met muis of vinger), watermerk, paginanummers, tekstherkenning (OCR), bijsnijden, 2 tot 9 per vel of als boekje, lege pagina's weg of invoegen (ook aanvullen tot een viervoud), formulier vastzetten, weglakken (zoekwoorden, of vakken tekenen op de pagina), metadata wissen, PDF-info, twee PDF's vergelijken |
-| Tekst | tekst uit een afbeelding (OCR), numeronym, tekst verbergen, tekens bekijken (Unicode), lijsten vergelijken, vertalen (ook ondertitels), tekstverschil, tekst tellen, regels sorteren, schrijfwijze, NATO-alfabet |
-| Data en formaten | JSON, JSON vergelijken, SQL opmaken, Markdown naar HTML, CSV naar JSON, JSON naar YAML, TOML, XML, Base64, URL coderen, MIME-types |
-| Beveiliging | wachtwoord maken, wachtwoordsterkte, hash, QR-code (ook voor wifi), streepjescode (Code 128, EAN-13), allebei ook als PNG, TOTP-codes, JWT lezen, UUID |
-| Getallen, tijd en kleur | rekenmachine, percentage, IBAN controleren, eenheden, datums en weeknummers, cron, tijdstempel, kleur, kleurcontrast (WCAG), kleuren uit een afbeelding |
-| Netwerk en systeem | IPv4-subnet, IPv6, MAC-adressen, user-agent lezen, toetscodes, chmod, HTTP-statuscodes, docker run naar compose |
+| Group | Examples |
+|-------|----------|
+| Convert | images (HEIC to JPG, make smaller, exact size or a target size in KB, crop, black and white, sepia, invert colours, brightness and contrast, text or logo on top, remove location, shift the capture date), photo information (camera, date, place), favicon package for a website, collage, animated GIF from several photos, documents (Word to PDF and back) |
+| PDF | merge (also interleaved, for double-sided scanning), insert pages, split (also per bookmark, with the title in the file name), pick or rotate pages (with small previews), compress, to images, extract images, logo or image on top, add a signature (draw with mouse or finger), watermark, page numbers, text recognition (OCR), crop, 2 to 9 per sheet or as a booklet, remove or insert blank pages (also pad to a multiple of four), flatten a form, redact (search words, or draw boxes on the page), wipe metadata, PDF info, compare two PDFs |
+| Text | text from an image (OCR), numeronym, hide text, inspect characters (Unicode), compare lists, translate (also subtitles), text diff, count text, sort lines, letter case, NATO alphabet |
+| Data and formats | JSON, compare JSON, format SQL, Markdown to HTML, CSV to JSON, JSON to YAML, TOML, XML, Base64, URL encode, MIME types |
+| Security | create a password, password strength, hash, QR code (also for Wi-Fi), barcode (Code 128, EAN-13), both also as PNG, TOTP codes, read a JWT, UUID |
+| Numbers, time and colour | calculator, percentage, check an IBAN, units, dates and week numbers, cron, timestamp, colour, colour contrast (WCAG), colours from an image |
+| Network and system | IPv4 subnet, IPv6, MAC addresses, read a user agent, key codes, chmod, HTTP status codes, docker run to compose |
 
-**Snelkoppelingen** zijn links naar andere diensten die je beheerder heeft toegevoegd.
+**Shortcuts** are links to other services your administrator added.
 
-## Handig om te weten
+## Good to know
 
-- **Pagina's kiezen, weghalen of draaien:** onder de opties staan kleine voorbeelden van de
-  pagina's. In het bereik kan ook **even** of **oneven** (bijvoorbeeld alleen de oneven pagina's
-  draaien). Klik op een voorbeeld om het nummer in het bereik te zetten, of (bij draaien) om die ene pagina een
-  kwartslag te draaien.
-- **Pagina's herschikken:** klik bij Pagina's kiezen op **Herschikken door te slepen** en sleep de
-  pagina's in de goede volgorde (of gebruik de pijltjes). Met het kruisje valt een pagina weg.
-- **Weglakken:** typ woorden die weg moeten, of sleep een vak over het voorbeeld van de pagina.
-  Zonder muis vul je links, boven, breedte en hoogte in en klik je **Vak toevoegen**.
-- **Collage:** in de lijst zet je de afbeeldingen met de pijltjes in de goede volgorde.
-- **Eigen voorinstelling:** bij Afbeeldingen omzetten klik je **Huidige instellingen bewaren als
-  voorinstelling**, geef je een naam en klik je **Bewaren**. De naam staat dan bij de snelkeuzes
-  bovenaan (in deze browser; met het kruisje haal je hem weg).
-- **Gezichten of een kenteken onherkenbaar:** bij Afbeeldingen omzetten **Vervagen** of
-  **Pixeleren** (in procent van de korte kant; 3 tot 5 is meestal genoeg). Het geldt voor de
-  hele foto: snijd eerst bij als alleen een stuk weg moet.
-- **Watermerk over de hele foto:** typ de tekst bij **Tekst erop** en kies bij **Plaats**
-  **Herhaald over de hele foto**: de tekst staat dan schuin en herhaald, moeilijk weg te knippen.
-- **Animatie heen en terug:** kies bij **Volgorde afspelen** **Heen en terug** (zoals een
-  boomerang) of **Achteruit**.
-- **PDF splitsen per bladwijzer:** kies bij Splitsen **Per bladwijzer**; elk deel krijgt de titel
-  van zijn bladwijzer in de naam.
-- **Witte achtergrond weg (logo):** vink bij Afbeeldingen omzetten **Een kleur doorzichtig maken**
-  aan, kies de kleur en een kleine marge (5 tot 15 %), en kies PNG of WebP als formaat.
-- **Flets of met een kleurzweem?** Vink **Automatisch verbeteren** aan: het contrast en de kleuren
-  worden per foto rechtgezet.
-- **Een scan nog kleiner:** vink bij PDF kleiner maken **In grijstinten** aan.
-- **Kleurdiepte:** Foto-informatie toont nu ook de bits per kanaal en of er doorzichtigheid in zit.
-- **"Even te druk"** zie je zelden nog: een tool die op een andere van jou moet wachten, probeert
-  het na een tel zelf opnieuw.
-- **Scheve foto:** bij Afbeeldingen omzetten **Rechtzetten** in graden (plus is met de klok mee).
-  De randen worden bijgesneden, zodat er geen lege hoeken komen.
-- **Eerst kijken:** de knop **Voorbeeld** naast Omzetten toont de eerste afbeelding klein, met alle
-  instellingen, zonder iets op te slaan.
-- **Collage met ronde hoeken of een onderschrift:** vul **Ronde hoeken** in (in procent) en typ
-  een **Onderschrift**; dat komt onderaan in een strook.
-- **Favicon voor Android:** het pakket heeft nu ook een maskable icoon; Android knipt dat rond of
-  als druppel zonder iets van je logo weg te snijden.
-- **Warmer of kouder:** bij Afbeeldingen omzetten **Kleurtemperatuur** (plus is warmer en geler,
-  min is kouder en blauwer).
-- **Kleinere GIF:** bij Animatie **Aantal kleuren** lager zetten (bijv. 32); WebP is meestal nog
-  kleiner. Een collage kan nu ook als **WebP**.
-- **Tekst uit een foto bewaren:** na Tekstherkenning staat er een knop **Als .txt downloaden**.
-- **Afdrukmaat:** Foto-informatie toont de resolutie (dpi) en hoe groot de foto daarmee afgedrukt
-  wordt, als die in het bestand staat.
-- **Fletse of te felle kleuren:** bij Afbeeldingen omzetten **Verzadiging** (0 is zwart-wit, 100
-  blijft gelijk, hoger is feller). **Ruis verminderen** (1 tot 3) haalt korrel uit een donkere foto,
-  en **Vignet** maakt de hoeken donkerder zodat het oog naar het midden gaat.
-- **Zachte overgangen:** bij Animatie **Overvloeien** (1 tot 5 tussenbeelden) laat elk beeld in het
-  volgende overlopen in plaats van te springen.
-- **Eén kleur laten opvallen:** bij Afbeeldingen omzetten **Eén kleur behouden**: kies de kleur
-  (bijv. het rood van een jas) en de rest van de foto wordt zwart-wit.
-- **Effecten:** **Effect** geeft reliëf, contour, randen of een potloodschets. **Posteriseren**
-  maakt vlakke kleuren zoals een affiche, en **Gamma** boven 100 maakt donkere schaduwen lichter
-  zonder dat de lucht uitbijt.
-- **Een boekje drukken:** bij **Per vel of boekje** kies je 2 per vel en vink je **Als
-  boekje** aan. Druk dubbelzijdig af (omslaan langs de korte kant), vouw de stapel dubbel en niet hem.
-  Er kan nu ook 6 of 9 per vel.
-- **Even aantal pagina's:** bij **Lege pagina's invoegen** kun je achteraan aanvullen tot een even
-  aantal of een viervoud.
-- **Datum in een stempel:** bij paginanummers of een watermerk wordt `{date}` de datum van vandaag.
-- **Kleurprofiel:** Foto-informatie toont het kleurprofiel (bijv. sRGB of Display P3).
-- **Uit Bestanden gekozen?** Dan kun je collage, animatie en favicon-pakket ook meteen **Opslaan in
-  Bestanden**, naast het origineel.
+- **Picking, removing or rotating pages:** below the options are small previews of the pages. The
+  range also accepts **even** or **odd** (for example rotate only the odd pages). Click a preview to
+  put its number in the range, or (when rotating) to turn that one page a quarter turn.
+- **Reordering pages:** in Pick pages click **Reorder by dragging** and drag the pages into the
+  right order (or use the arrows). The cross drops a page.
+- **Redact:** type words that must go, or drag a box over the page preview. Without a mouse, fill in
+  left, top, width and height and click **Add box**.
+- **Collage:** put the images in the right order in the list with the arrows.
+- **Own preset:** in Convert images click **Save current settings as a preset**, give a name and
+  click **Save**. The name then shows with the quick choices at the top (in this browser; the cross
+  removes it).
+- **Make faces or a licence plate unrecognisable:** in Convert images use **Blur** or **Pixelate**
+  (as a percentage of the short side; 3 to 5 is usually enough). It applies to the whole photo: crop
+  first if only one part must go.
+- **Watermark across the whole photo:** type the text at **Text on top** and choose **Repeated across
+  the whole photo** at **Position**: the text is then slanted and repeated, hard to cut away.
+- **Back-and-forth animation:** choose **Back and forth** (like a boomerang) or **Reverse** at
+  **Playback order**.
+- **Split a PDF per bookmark:** choose **Per bookmark** in Split; each part gets the title of its
+  bookmark in the name.
+- **Remove a white background (logo):** in Convert images tick **Make one colour transparent**, pick
+  the colour and a small tolerance (5 to 15 %), and choose PNG or WebP as format.
+- **Dull or with a colour cast?** Tick **Auto enhance**: contrast and colours are corrected per photo.
+- **An even smaller scan:** tick **In greyscale** in Compress PDF.
+- **Colour depth:** Photo information also shows the bits per channel and whether there is
+  transparency.
+- **"A bit busy"** is rare now: a tool that has to wait for another one of yours retries by itself
+  after a moment.
+- **Crooked photo:** in Convert images use **Straighten** in degrees (plus is clockwise). The edges
+  are cropped so no empty corners appear.
+- **Look first:** the **Preview** button next to Convert shows the first image small, with all
+  settings, without saving anything.
+- **Collage with rounded corners or a caption:** fill in **Rounded corners** (in percent) and type a
+  **Caption**; it goes in a strip at the bottom.
+- **Favicon for Android:** the package now also has a maskable icon; Android crops it round or as a
+  drop without cutting anything off your logo.
+- **Warmer or cooler:** in Convert images use **Colour temperature** (plus is warmer and yellower,
+  minus is cooler and bluer).
+- **Smaller GIF:** in Animation set **Number of colours** lower (e.g. 32); WebP is usually smaller
+  still. A collage can now also be **WebP**.
+- **Keep the text from a photo:** after Text recognition there is a **Download as .txt** button.
+- **Print size:** Photo information shows the resolution (dpi) and how large the photo prints at
+  it, when the file contains it.
+- **Dull or too bright colours:** in Convert images use **Saturation** (0 is black and white, 100
+  stays the same, higher is brighter). **Reduce noise** (1 to 3) removes grain from a dark photo, and
+  **Vignette** darkens the corners so the eye goes to the centre.
+- **Soft transitions:** in Animation **Crossfade** (1 to 5 in-between frames) blends each frame into
+  the next instead of jumping.
+- **Make one colour stand out:** in Convert images use **Keep one colour**: pick the colour (e.g. the
+  red of a coat) and the rest of the photo turns black and white.
+- **Effects:** **Effect** gives emboss, contour, edges or a pencil sketch. **Posterize** makes flat
+  colours like a poster, and **Gamma** above 100 lightens dark shadows without blowing out the sky.
+- **Printing a booklet:** in **Per sheet or booklet** choose 2 per sheet and tick **As booklet**.
+  Print double-sided (flip on the short edge), fold the stack in half and staple it. 6 or 9 per
+  sheet is now possible too.
+- **Even page count:** **Insert blank pages** can pad at the end to an even number or a multiple of
+  four.
+- **Date in a stamp:** in page numbers or a watermark `{date}` becomes today's date.
+- **Colour profile:** Photo information shows the colour profile (e.g. sRGB or Display P3).
+- **Picked from Files?** Then collage, animation and favicon package can also **Save to Files**
+  straight away, next to the original.
 
-## Vanuit Bestanden
+## From Files
 
-Bij een afbeelding in **Bestanden** kies je **Tekst herkennen…** (rechtermuisknop of de drie puntjes) om de tekst eruit te halen, of **Foto-informatie…** voor camera, datum en plek. Met één afbeelding staat er ook **Favicon-pakket…**, met 2 tot 20 afbeeldingen **Collage…**. Bij PDF's, afbeeldingen en documenten staan ook **PDF-tools…**, **Omzetten…** en **Documenten omzetten…**.
+On an image in **Files** choose **Recognise text…** (right-click or the three dots) to pull out the
+text, or **Photo information…** for camera, date and place. With one image there is also **Favicon
+package…**, with 2 to 20 images **Collage…**. PDFs, images and documents also have **PDF tools…**,
+**Convert…** and **Convert documents…**.
 
-## Archieven
+## Archives
 
-Zip, 7z, rar en tar pak je uit in **Bestanden**: klik met de rechtermuisknop (of de drie puntjes)
-op het archief en kies **Uitpakken** (in een nieuwe map ernaast) of **Uitpakken naar…** (je kiest
-zelf de map). Staat er in het archief bovenaan maar één map, dan komt die map rechtstreeks in de
-gekozen map, zonder extra map eromheen.
+Zip, 7z, rar and tar are extracted in **Files**: right-click (or the three dots) the archive and
+choose **Extract** (into a new folder next to it) or **Extract to…** (you pick the folder). If the
+archive holds only one folder at the top, that folder goes straight into the chosen folder, without
+an extra folder around it.
 
-Om in te pakken: kies bestanden of mappen en dan **Inpakken als zip**, of **Inpakken als…** voor
-een eigen naam. De extensie van die naam kiest het formaat: `.zip`, `.7z`, `.tar` of `.tar.gz`.
-Een rar maken kan niet (dat formaat is niet vrij).
+To pack: select files or folders and then **Pack as zip**, or **Pack as…** for your own name. The
+extension of that name picks the format: `.zip`, `.7z`, `.tar` or `.tar.gz`. Creating a rar is not
+possible (that format is not free).
 
-## Als iets niet lukt
+## When something fails
 
-- **"Even te druk; probeer het zo opnieuw":** je hebt al een zware bewerking lopen (PDF, omzetten
-  of archief), of de server is met twee andere bezig. Wacht tot die klaar is.
-- **Tekstherkenning (PDF of afbeelding) werkt niet:** daarvoor moet de mediaworker aan staan, met OCR. Vraag het aan
-  je beheerder.
-- **Vertalen werkt niet:** de beheerder stelt de vertaaldienst in onder Tools → Vertalen →
-  Instellingen.
-- **Documenten omzetten werkt niet:** daarvoor moet office aan staan.
+- **"A bit busy; try again shortly":** you already have a heavy job running (PDF, convert or
+  archive), or the server is busy with two others. Wait until it is done.
+- **Text recognition (PDF or image) does not work:** the media worker must be on, with OCR. Ask your
+  administrator.
+- **Translating does not work:** the administrator sets up the translation service under Tools →
+  Translate → Settings.
+- **Converting documents does not work:** office must be on for that.

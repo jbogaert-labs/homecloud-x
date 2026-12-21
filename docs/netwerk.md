@@ -1,34 +1,33 @@
-# Netwerk testen (plugins `netwerk-snelheid` en `netwerk-sitecheck`)
+# Network tests (plugins `netwerk-snelheid` and `netwerk-sitecheck`)
 
-Een nieuwe tab **Netwerk** in het bovenmenu (7-12). Beide plugins staan standaard aan; niet voor
-gasten.
+A new tab **Network** in the top menu (7-12). Both plugins are on by default; not for guests.
 
-Sinds 7-12 (Jonas: "beide tabs mogen verwerkt worden naar 1") is **Netwerk** één pagina
-(`/netwerk`, `netwerk/NetwerkPage.tsx`) met de snelheidstest en de site-check onder elkaar, elk
-alleen als zijn plugin aan staat. De oude adressen tonen dezelfde pagina.
+Since 7-12 (Jonas: "both tabs may be merged into 1") **Network** is one page (`/netwerk`,
+`netwerk/NetwerkPage.tsx`) with the speed test and the site check below each other, each only when
+its plugin is on. The old addresses show the same page.
 
-## Snelheidstest (`/netwerk/snelheid`)
+## Speed test (`/netwerk/snelheid`)
 
-Zoals OpenSpeedTest, maar ingebouwd: de browser meet hoe snel hij met deze server praat.
+Like OpenSpeedTest, but built in: the browser measures how fast it talks to this server.
 
-- Ping en jitter: 12 lege verzoeken na elkaar (`GET /api/v1/netwerk/snelheid/ping`).
-- Download: 4 verzoeken tegelijk, 8 seconden lang, willekeurige bytes (niet te comprimeren).
-- Upload: 4 lussen die blokken van 4 MB sturen, 8 seconden lang.
-- Elke meting wordt bewaard met toestel, IP-adres en een eigen naam (bv. "Wifi zolder").
+- Ping and jitter: 12 empty requests in a row (`GET /api/v1/netwerk/snelheid/ping`).
+- Download: 4 requests at once, for 8 seconds, random bytes (not compressible).
+- Upload: 4 loops that send blocks of 4 MB, for 8 seconds.
+- Every measurement is stored with device, IP address and a name of your own (e.g. "Wifi attic").
 
-Let op: achter een proxy (NPM, Cloudflare) meet je de hele weg, inclusief de proxy. Voor het
-LAN: open het platform rechtstreeks op het IP.
+Note: behind a proxy (NPM, Cloudflare) you measure the whole path, including the proxy. For the
+LAN: open the platform directly on its IP.
 
-## Site-check (`/netwerk/sitecheck`)
+## Site check (`/netwerk/sitecheck`)
 
-Zoals Web-Check: de **server** kijkt een website na (`app/netwerk/sitecheck.py`):
+Like Web-Check: the **server** checks a website (`app/netwerk/sitecheck.py`):
 
-DNS (A/AAAA/MX/NS/TXT/CAA, DNSSEC, SPF/DMARC) via DNS-over-HTTPS, IP met reverse DNS en ASN,
-HTTP met de keten van doorverwijzingen, tijd tot eerste byte, cookies, beveiligingskoppen (met een
-score), of HTTP naar HTTPS stuurt, het certificaat (uitgever, geldigheid, SAN's, TLS-versie),
-pagina en techniek (titel, meta, Open Graph, generator, herkende software), robots.txt / sitemap /
-security.txt, bekende poorten, en het domein via RDAP (registrar, registratie- en vervaldatum).
+DNS (A/AAAA/MX/NS/TXT/CAA, DNSSEC, SPF/DMARC) via DNS-over-HTTPS, IP with reverse DNS and ASN,
+HTTP with the redirect chain, time to first byte, cookies, security headers (with a score),
+whether HTTP redirects to HTTPS, the certificate (issuer, validity, SANs, TLS version), page and
+technology (title, meta, Open Graph, generator, recognised software), robots.txt / sitemap /
+security.txt, known ports, and the domain via RDAP (registrar, registration and expiry date).
 
-Opties (Beheer → Plugins): `doh_url` (standaard Cloudflare) en `ports` (poorten nakijken aan/uit).
-Interne adressen (LAN, localhost) mag alleen een beheerder nakijken. Elk verslag wordt bewaard
-(de laatste 200 per gebruiker).
+Options (Admin → Plugins): `doh_url` (Cloudflare by default) and `ports` (port check on/off).
+Only an admin may check internal addresses (LAN, localhost). Every report is stored (the last
+200 per user).

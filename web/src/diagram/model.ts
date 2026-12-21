@@ -298,7 +298,10 @@ const r = (v: number) => Math.round(v * 10) / 10;
 
 /** Het pad (SVG d) van de omtrek van een vorm, in zijn eigen vak. */
 export function shapePath(s: Shape): string {
-  const { x, y, w, h } = s;
+  const x = num(s.x, 0, -1e6, 1e6);
+  const y = num(s.y, 0, -1e6, 1e6);
+  const w = num(s.w, 1, 1, 1e5);
+  const h = num(s.h, 1, 1, 1e5);
   switch (s.type) {
     case "rect":
     case "container":
@@ -406,19 +409,19 @@ export function textSvg(s: Shape): string {
   const fill = safeColor(s.textColor, "#111827");
   const weight = s.bold || s.type === "container" ? ' font-weight="600"' : "";
   return lines
-    .map((l, i) => `<text x="${r(tx)}" y="${r(top + i * lh)}" font-size="${s.fontSize}"${weight} fill="${fill}" text-anchor="${anchor}" dominant-baseline="central">${esc(l)}</text>`)
+    .map((l, i) => `<text x="${r(tx)}" y="${r(top + i * lh)}" font-size="${num(s.fontSize, 14, 4, 200)}"${weight} fill="${fill}" text-anchor="${anchor}" dominant-baseline="central">${esc(l)}</text>`)
     .join("");
 }
 
 export function shapeSvg(s: Shape): string {
   const dash = s.dash ? ' stroke-dasharray="6 4"' : "";
   const fill = s.type === "actor" ? "none" : safeColor(s.fill, "#ffffff");
-  return `<path d="${shapePath(s)}" fill="${fill}" stroke="${safeColor(s.stroke, "#334155")}" stroke-width="${s.strokeWidth}"${dash} stroke-linejoin="round"/>${textSvg(s)}`;
+  return `<path d="${shapePath(s)}" fill="${fill}" stroke="${safeColor(s.stroke, "#334155")}" stroke-width="${num(s.strokeWidth, 1.5, 0, 40)}"${dash} stroke-linejoin="round"/>${textSvg(s)}`;
 }
 
 /** De markers (pijlpunten) voor één kleur; ids per kleur zodat een rode pijl een rode punt heeft. */
 export function markerId(head: ArrowHead, color: string): string {
-  return `m-${head}-${color.replace(/[^a-z0-9]/gi, "")}`;
+  return `m-${String(head).replace(/[^a-z]/g, "")}-${color.replace(/[^a-z0-9]/gi, "")}`;
 }
 
 export function markerDefs(links: readonly Link[]): string {
@@ -457,7 +460,7 @@ export function linkSvg(l: Link, shapes: ReadonlyMap<string, Shape>): string {
     const w = l.text.length * 7 + 10;
     label = `<rect x="${r(m.x - w / 2)}" y="${r(m.y - 10)}" width="${r(w)}" height="20" rx="4" fill="#ffffff"/><text x="${r(m.x)}" y="${r(m.y)}" font-size="12" fill="${color}" text-anchor="middle" dominant-baseline="central">${esc(l.text)}</text>`;
   }
-  return `<path d="${linkPath(pts, l.style)}" fill="none" stroke="${color}" stroke-width="${l.strokeWidth}"${dash}${ms}${me} stroke-linejoin="round"/>${label}`;
+  return `<path d="${linkPath(pts, l.style)}" fill="none" stroke="${color}" stroke-width="${num(l.strokeWidth, 1.5, 0, 40)}"${dash}${ms}${me} stroke-linejoin="round"/>${label}`;
 }
 
 export function pageBounds(p: Page): Box {
@@ -503,10 +506,87 @@ export function parseDiagram(text: string, pageName: PageName = PAGE_NL): Diagra
     format: "platform-diagram",
     version: 1,
     pages: d.pages.map((p, i) => ({
-      name: typeof p.name === "string" ? p.name : pageName(i + 1),
-      shapes: Array.isArray(p.shapes) ? p.shapes.filter((s) => s && typeof s.id === "string" && SHAPE_TYPES.includes(s.type)) : [],
-      links: Array.isArray(p.links) ? p.links.filter((l) => l && typeof l.id === "string" && l.from && l.to) : [],
+      name: typeof p?.name === "string" ? p.name : pageName(i + 1),
+      shapes: Array.isArray(p?.shapes) ? p.shapes.map(cleanShape).filter((s): s is Shape => s !== null) : [],
+      links: Array.isArray(p?.links) ? p.links.map(cleanLink).filter((l): l is Link => l !== null) : [],
     })),
+  };
+}
+
+// A diagram file comes from anyone who can share a file with you. The SVG of the editor is
+// built as a string and inserted as HTML, so every field that ends up in it must have the type
+// and range it claims: a number field holding a string would close the attribute and add
+// markup. Every field is checked here, not only the escaped text and colours.
+
+const ARROW_HEADS: readonly ArrowHead[] = ["none", "arrow", "open", "diamond", "circle"];
+const LINK_STYLES: readonly LinkStyle[] = ["straight", "orthogonal", "curved"];
+const ALIGNS: readonly NonNullable<Shape["align"]>[] = ["left", "center", "right"];
+const ID = /^[\w-]{1,64}$/;
+
+/** A finite number within [lo, hi], or the default. */
+export function num(v: unknown, d: number, lo: number, hi: number): number {
+  return typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d;
+}
+
+function str(v: unknown, d = "", max = 10_000): string {
+  return typeof v === "string" ? v.slice(0, max) : d;
+}
+
+function oneOf<T extends string>(v: unknown, allowed: readonly T[], d: T): T {
+  return allowed.includes(v as T) ? (v as T) : d;
+}
+
+export function cleanShape(raw: unknown): Shape | null {
+  const s = raw as Partial<Shape> | null;
+  if (!s || typeof s !== "object" || typeof s.id !== "string" || !ID.test(s.id)) return null;
+  if (!SHAPE_TYPES.includes(s.type as ShapeType)) return null;
+  const type = s.type as ShapeType;
+  const [w, h] = DEFAULT_SIZE[type];
+  const shape: Shape = {
+    id: s.id,
+    type,
+    x: num(s.x, 0, -1e6, 1e6),
+    y: num(s.y, 0, -1e6, 1e6),
+    w: num(s.w, w, 1, 1e5),
+    h: num(s.h, h, 1, 1e5),
+    text: str(s.text),
+    fill: safeColor(str(s.fill), "#ffffff"),
+    stroke: safeColor(str(s.stroke), "#334155"),
+    textColor: safeColor(str(s.textColor), "#111827"),
+    fontSize: num(s.fontSize, 14, 4, 200),
+    strokeWidth: num(s.strokeWidth, 1.5, 0, 40),
+    dash: s.dash === true,
+  };
+  if (s.bold === true) shape.bold = true;
+  if (s.align !== undefined) shape.align = oneOf(s.align, ALIGNS, "center");
+  return shape;
+}
+
+function cleanEnd(raw: unknown): End | null {
+  const e = raw as Partial<End> | null;
+  if (!e || typeof e !== "object") return null;
+  const end: End = { x: num(e.x, 0, -1e6, 1e6), y: num(e.y, 0, -1e6, 1e6) };
+  if (typeof e.shape === "string" && ID.test(e.shape)) end.shape = e.shape;
+  return end;
+}
+
+export function cleanLink(raw: unknown): Link | null {
+  const l = raw as Partial<Link> | null;
+  if (!l || typeof l !== "object" || typeof l.id !== "string" || !ID.test(l.id)) return null;
+  const from = cleanEnd(l.from);
+  const to = cleanEnd(l.to);
+  if (!from || !to) return null;
+  return {
+    id: l.id,
+    from,
+    to,
+    style: oneOf(l.style, LINK_STYLES, "orthogonal"),
+    start: oneOf(l.start, ARROW_HEADS, "none"),
+    end: oneOf(l.end, ARROW_HEADS, "arrow"),
+    text: str(l.text),
+    stroke: safeColor(str(l.stroke), "#334155"),
+    strokeWidth: num(l.strokeWidth, 1.5, 0, 40),
+    dash: l.dash === true,
   };
 }
 

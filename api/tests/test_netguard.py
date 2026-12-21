@@ -161,7 +161,7 @@ def local_server():
     "address",
     [
         "127.0.0.1",
-        "10.1.2.3",
+        "10.0.0.3",
         "100.64.0.1",  # shared address space (carrier-grade NAT, Tailscale)
         "169.254.169.254",
         "::ffff:127.0.0.1",  # IPv4-mapped

@@ -68,7 +68,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import errors, events, notify, photodate
+from app import diskguard, errors, events, notify, photodate
 from app.config import Settings, get_settings
 from app.db import Session
 from app.disposition import attachment
@@ -1506,8 +1506,11 @@ def _header_int(request: Request, name: str, top: int) -> int | None:
     return int(raw)
 
 
-async def _body_to_temp(request: Request, blobs: BlobStore) -> tuple[Path, str, int]:
-    """Het hele verzoek naar een tijdelijk bestand naast de blobs, met de SHA-256 en de grootte."""
+async def _body_to_temp(
+    request: Request, blobs: BlobStore, limit: int | None = None
+) -> tuple[Path, str, int]:
+    """Het hele verzoek naar een tijdelijk bestand naast de blobs, met de SHA-256 en de grootte.
+    Groter dan limit (quotum en vrije schijf, app/diskguard.py): 507, en niets blijft liggen."""
     await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
     tmp = Path(blobs.tmp) / f"curl-{uuid.uuid4().hex}"
     digest = hashlib.sha256()
@@ -1518,6 +1521,8 @@ async def _body_to_temp(request: Request, blobs: BlobStore) -> tuple[Path, str, 
                 if chunk:
                     digest.update(chunk)
                     size += len(chunk)
+                    if limit is not None and size > limit:
+                        raise errors.fail(413, "no_room", "Onvoldoende quotum")
                     await f.write(chunk)
     except BaseException:
         await anyio.Path(tmp).unlink(missing_ok=True)
@@ -1555,7 +1560,10 @@ async def curl_put(
     title = (request.headers.get("x-title") or filename).strip()[:200] or filename
     password_hash = await _password(password)
     blobs = BlobStore(settings.blob_dir)
-    tmp, sha, size = await _body_to_temp(request, blobs)
+    room = await files_router.room_left(session, user)
+    await session.commit()
+    limit = diskguard.limit(room, Path(blobs.tmp))
+    tmp, sha, size = await _body_to_temp(request, blobs, limit)
     try:
         folder = await _new_folder(session, user, "send", title)
         node = await files_router.place_file(

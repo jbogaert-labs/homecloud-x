@@ -10,6 +10,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- Uploads in chunks (Nextcloud clients, WebDAV) and `curl` uploads to *Transfer* could fill the
+  disk: chunked uploads were checked against the quota one upload at a time, `curl` uploads not
+  at all, and users without a quota had no limit. All running chunked uploads of a user now count
+  together, `curl` uploads respect the quota, and no upload may leave less than 1 GiB free on the
+  disk.
 - Build tooling: Vite 8.4.4 (GHSA-p4f5-76q4-ffq7, a network-exposed development server could run
   code). Only the development server was affected; the built app is unchanged.
 - *Self-update* (installations without ClusterForge): the update script runs as root but worked

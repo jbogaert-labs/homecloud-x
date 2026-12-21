@@ -375,6 +375,19 @@ async def test_log_ouder_dan_en_herinnering(client, admin, settings, rt):
     assert (await client.get(f"{API}/{t['id']}", headers=headers)).json()["log"] == []
 
 
+async def test_curl_vult_de_schijf_niet(client, admin, settings, rt, monkeypatch):
+    """Security: een upload met curl stopt bij het quotum en laat altijd de reserve van de schijf
+    vrij (app/diskguard.py), ook met een onbeperkt quotum."""
+    from app import diskguard
+    from tests.test_nextcloud import app_password
+
+    headers, _ = admin
+    h = await app_password(client, headers)
+    monkeypatch.setattr(diskguard, "RESERVE", 1 << 62)
+    r = await client.put(f"{API}/curl/x.txt", content=b"x" * 10, headers=h)
+    assert r.status_code == 413 and code_of(r) == "no_room"
+
+
 async def test_een_range_zonder_eerdere_download_telt_wel(client, admin, rt):
     """Security: "bytes=1-" haalt bijna het hele bestand; zonder eerdere getelde download van
     dezelfde client telt dat dus als download, anders omzeil je het maximum."""

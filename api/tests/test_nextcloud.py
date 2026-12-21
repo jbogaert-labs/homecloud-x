@@ -186,3 +186,36 @@ async def test_app_wachtwoorden_beheren(client, admin):
     assert r.status_code == 204
     r = await client.request("PROPFIND", "/remote.php/webdav/", headers=h)
     assert r.status_code == 401
+
+
+async def test_uploads_in_stukken_samen_binnen_quotum_en_schijf(
+    client, admin, settings, monkeypatch
+):
+    """Security: twee uploads in stukken tellen samen voor het quotum, en geen upload schrijft
+    de schijf vol (app/diskguard.py), ook niet met een onbeperkt quotum."""
+    from sqlalchemy import update
+
+    from app import diskguard
+    from app.models import User
+    from tests.factories import maker
+
+    headers, _ = admin
+    h = await app_password(client, headers)
+    async with maker(settings)() as session:
+        await session.execute(update(User).values(quota_bytes=1500))
+        await session.commit()
+    base = "/remote.php/dav/uploads/jonas@example.nl"
+    for name in ("een", "twee"):
+        assert (await client.request("MKCOL", f"{base}/{name}", headers=h)).status_code == 201
+    assert (
+        await client.put(f"{base}/een/00001", content=b"a" * 1000, headers=h)
+    ).status_code == 201
+    r = await client.put(f"{base}/twee/00001", content=b"b" * 1000, headers=h)
+    assert r.status_code == 507
+    # Onbeperkt quotum, maar de schijf heeft (met de reserve) geen ruimte meer
+    async with maker(settings)() as session:
+        await session.execute(update(User).values(quota_bytes=0))
+        await session.commit()
+    monkeypatch.setattr(diskguard, "RESERVE", 1 << 62)
+    r = await client.put(f"{base}/twee/00001", content=b"b" * 10, headers=h)
+    assert r.status_code == 507

@@ -10,4 +10,5 @@ export default {
   ntfy_unreachable: { en: "The ntfy server cannot be reached" },
   ntfy_server: { en: "The ntfy server returned an error" },
   ntfy_builtin: { en: "The platform's built-in notifications can only be read here" },
+  ntfy_lan: { en: "Only an admin can add an ntfy server in the own network" },
 } satisfies Record<string, { en: string }>;

@@ -11,6 +11,8 @@ from urllib.parse import urljoin, urlsplit
 import anyio
 import httpx
 
+from app import netguard
+
 MAX_BYTES = 5 * 1024 * 1024
 TIMEOUT = 20.0
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131"
@@ -43,21 +45,28 @@ async def fetch(
 ) -> tuple[str, str]:
     """(eind-adres, tekst)."""
     async with httpx.AsyncClient(
-        timeout=TIMEOUT, transport=transport, headers={"User-Agent": UA}
+        timeout=TIMEOUT,
+        transport=transport or netguard.transport(allow_lan),
+        headers={"User-Agent": UA},
     ) as client:
         for _ in range(6):
             if transport is None:
                 await check_host(url, allow_lan)
-            async with client.stream("GET", url) as r:
-                if r.is_redirect and r.headers.get("location"):
-                    url = urljoin(url, r.headers["location"])
-                    continue
-                if r.status_code >= 400:
-                    raise FetchError(f"De pagina gaf {r.status_code}")
-                body = b""
-                async for chunk in r.aiter_bytes():
-                    body += chunk
-                    if len(body) > MAX_BYTES:
-                        raise FetchError("De pagina is te groot")
-                return url, body.decode(r.encoding or "utf-8", "replace")
+            try:
+                async with client.stream("GET", url) as r:
+                    if r.is_redirect and r.headers.get("location"):
+                        url = urljoin(url, r.headers["location"])
+                        continue
+                    if r.status_code >= 400:
+                        raise FetchError(f"De pagina gaf {r.status_code}")
+                    body = b""
+                    async for chunk in r.aiter_bytes():
+                        body += chunk
+                        if len(body) > MAX_BYTES:
+                            raise FetchError("De pagina is te groot")
+                    return url, body.decode(r.encoding or "utf-8", "replace")
+            except netguard.Refused as exc:
+                raise FetchError(
+                    "Een adres in het eigen netwerk kan alleen de beheerder kiezen"
+                ) from exc
     raise FetchError("Te veel doorverwijzingen")

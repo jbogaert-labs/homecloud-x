@@ -39,8 +39,11 @@ Eind-tot-eind (e2e): de browser versleutelt inhoud en namen; de server ziet alle
 bytes en e2e_meta (de versleutelde lijst met namen). Geen zip en geen directe link dan.
 
 Tellen: een download telt één keer, bij het begin (geen Range, of Range vanaf 0); een
-hervatte download (Range verder dan 0) en HEAD tellen niet. Het maximum wordt atomair
-gecontroleerd (UPDATE ... WHERE downloads < max), zodat twee tegelijk er nooit één te veel geven.
+hervatte download (Range verder dan 0) en HEAD tellen niet, maar alleen als dezelfde client
+(IP en link) dat bestand de laatste 24 uur al met een getelde download ophaalde. Anders telt
+ook een Range-verzoek (anders haalt "bytes=1-" bijna het hele bestand zonder te tellen).
+Het maximum wordt atomair gecontroleerd (UPDATE ... WHERE downloads < max), zodat twee
+tegelijk er nooit één te veel geven.
 """
 
 from __future__ import annotations
@@ -65,7 +68,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import errors, events, notify, photodate
+from app import diskguard, errors, events, notify, photodate
 from app.config import Settings, get_settings
 from app.db import Session
 from app.disposition import attachment
@@ -1101,6 +1104,29 @@ def _counts(request: Request) -> bool:
     return not rng or rng.startswith("bytes=0-")
 
 
+RESUME_WINDOW = timedelta(hours=24)
+
+
+async def _resumes(
+    session: AsyncSession, t: Transfer, link: TransferLink | None, name: str, ip: str
+) -> bool:
+    """Mag dit Range-verzoek als hervatting (niet tellen)? Alleen als dezelfde client (IP en
+    link) dit bestand de laatste 24 uur al met een getelde download ophaalde."""
+    found = await session.scalar(
+        select(TransferLog.id)
+        .where(
+            TransferLog.transfer_id == t.id,
+            TransferLog.counted.is_(True),
+            TransferLog.name == name,
+            TransferLog.ip == ip,
+            (TransferLog.link_id == link.id) if link is not None else TransferLog.link_id.is_(None),
+            TransferLog.at >= datetime.now(UTC) - RESUME_WINDOW,
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
 async def _take(session: AsyncSession, t: Transfer, link: TransferLink | None = None) -> None:
     """Eén download afnemen, atomair: op = 410. Met een link per ontvanger telt ook die link
     (met zijn eigen maximum), in dezelfde transactie."""
@@ -1162,12 +1188,15 @@ async def _download(
         raise errors.fail(403, **WRONG_KIND)
     link = _link_of(request)
     counted = _counts(request)
+    node = await _inside(session, t, node_id)
+    if not counted and request.method == "GET":
+        # Een hervatting telt alleen niet als deze client het bestand net al (geteld) ophaalde
+        counted = not await _resumes(session, t, link, node.name, client_ip(request))
     if counted:
         _closed(t, link)
     elif state_of(t) in ("expired", "ended", "waiting"):
         # Een hervatting (of HEAD) mag ook nog na de laatste telbare download
         raise errors.fail(410, **EXPIRED)
-    node = await _inside(session, t, node_id)
     if counted:
         await _take(session, t, link)
     if request.method == "GET":
@@ -1477,8 +1506,11 @@ def _header_int(request: Request, name: str, top: int) -> int | None:
     return int(raw)
 
 
-async def _body_to_temp(request: Request, blobs: BlobStore) -> tuple[Path, str, int]:
-    """Het hele verzoek naar een tijdelijk bestand naast de blobs, met de SHA-256 en de grootte."""
+async def _body_to_temp(
+    request: Request, blobs: BlobStore, limit: int | None = None
+) -> tuple[Path, str, int]:
+    """Het hele verzoek naar een tijdelijk bestand naast de blobs, met de SHA-256 en de grootte.
+    Groter dan limit (quotum en vrije schijf, app/diskguard.py): 507, en niets blijft liggen."""
     await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
     tmp = Path(blobs.tmp) / f"curl-{uuid.uuid4().hex}"
     digest = hashlib.sha256()
@@ -1489,6 +1521,8 @@ async def _body_to_temp(request: Request, blobs: BlobStore) -> tuple[Path, str, 
                 if chunk:
                     digest.update(chunk)
                     size += len(chunk)
+                    if limit is not None and size > limit:
+                        raise errors.fail(413, "no_room", "Onvoldoende quotum")
                     await f.write(chunk)
     except BaseException:
         await anyio.Path(tmp).unlink(missing_ok=True)
@@ -1526,7 +1560,10 @@ async def curl_put(
     title = (request.headers.get("x-title") or filename).strip()[:200] or filename
     password_hash = await _password(password)
     blobs = BlobStore(settings.blob_dir)
-    tmp, sha, size = await _body_to_temp(request, blobs)
+    room = await files_router.room_left(session, user)
+    await session.commit()
+    limit = diskguard.limit(room, Path(blobs.tmp))
+    tmp, sha, size = await _body_to_temp(request, blobs, limit)
     try:
         folder = await _new_folder(session, user, "send", title)
         node = await files_router.place_file(

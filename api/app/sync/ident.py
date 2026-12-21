@@ -170,9 +170,16 @@ def check_pair(cert_pem: bytes, key_pem: bytes) -> bytes:
 
 
 def _write(path: Path, data: bytes, mode: int) -> None:
+    """Atomic, and created with its mode: the private key is never readable for others, not
+    even between writing and the chmod (write_bytes would create it with the umask first)."""
     tmp = path.with_suffix(".tmp")
-    tmp.write_bytes(data)
-    os.chmod(tmp, mode)
+    tmp.unlink(missing_ok=True)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(tmp, mode)  # the umask can have removed bits of a wider mode
     os.replace(tmp, path)
 
 

@@ -6,16 +6,18 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import uuid
 from datetime import UTC, date, datetime, timedelta
 
 import httpx
 import pytest
 from sqlalchemy import select
 
-from app import recur
+from app import ical, recur
 from app.main import app
 from app.models import DavCollection, DavObject, Notification, User
 from app.plugins import catalog, runtime
+from app.routers import caldav
 from app.taken import herinneringen, overnemen, store, vtodo
 from tests.factories import code_of, create_user, maker
 from tests.test_photos import login
@@ -684,3 +686,105 @@ async def test_overnemen_uit_microsoft_to_do(client, admin, settings, rt, micros
     assert (await client.delete(f"{API}/import/microsoft", headers=headers)).status_code == 204
     s = (await client.get(f"{API}/import/microsoft", headers=headers)).json()
     assert s["state"] == "idle" and s["user_code"] is None
+
+
+# --- A reference in a task is not a permission (security review MP-01) ---------------------------
+
+
+def test_ical_keeps_only_the_file_references_it_already_had():
+    text = (
+        "BEGIN:VCALENDAR\r\nBEGIN:VTODO\r\nUID:a\r\nSUMMARY:x\r\n"
+        "ATTACH;FILENAME=oud.txt;X-PLATFORM-NODE=n-1:urn:uuid:n-1\r\n"
+        "ATTACH;FILENAME=nieuw.txt;x-platform-node=n-2:urn:uuid:n-2\r\n"
+        "ATTACH;FILENAME=link:https://example.com/a\r\n"
+        "END:VTODO\r\nEND:VCALENDAR\r\n"
+    )
+    assert ical.platform_nodes(text) == {"n-1", "n-2"}
+    kept = ical.keep_platform_nodes(text, {"n-1"})
+    assert ical.platform_nodes(kept) == {"n-1"} and "https://example.com/a" in kept
+    assert ical.keep_platform_nodes(text, {"n-1", "n-2"}) == text  # untouched
+    assert ical.platform_nodes(ical.keep_platform_nodes(text, set())) == set()
+
+
+async def _private_file(client, headers, name: str, data: bytes) -> str:
+    me = (await client.get("/api/v1/auth/me", headers=headers)).json()
+    r = await client.put(
+        f"/api/v1/files/{me['root_id']}/upload",
+        params={"name": name},
+        content=data,
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+async def test_a_client_cannot_point_a_task_at_someone_elses_file(client, admin, settings, rt):
+    """Bob writes Alice's file id into his own task: over CalDAV the reference is dropped, and
+    even a reference that is already stored does not open her file."""
+    headers, _ = admin
+    secret = await _private_file(client, headers, "geheim.txt", b"alleen van Jonas")
+    async with maker(settings)() as session:
+        await create_user(session, "bob@example.nl", display_name="Bob")
+        await session.commit()
+    bob = await login(client, "bob@example.nl")
+    t = await _new(client, bob, "Mijn taak")
+    attach = f"ATTACH;FILENAME=x.txt;X-PLATFORM-NODE={secret}:urn:uuid:{secret}"
+
+    # Over CalDAV (and every other client path): the new reference does not get stored
+    async with maker(settings)() as session:
+        o = await session.scalar(select(DavObject).where(DavObject.id == uuid.UUID(t["id"])))
+        c = await session.get(DavCollection, o.collection_id)
+        data = o.data.replace("END:VTODO", f"{attach}\r\nEND:VTODO")
+        await caldav.store_object(session, settings, c, o.name, data)
+        o = await session.scalar(select(DavObject).where(DavObject.id == uuid.UUID(t["id"])))
+        assert secret not in o.data
+    r = await client.get(f"{API}/tasks/{t['id']}/files/{secret}", headers=bob)
+    assert r.status_code == 404 and code_of(r) == "taken_file_not_found"
+
+    # A reference that is in the database anyway (stored before this fix): still refused
+    async with maker(settings)() as session:
+        o = await session.scalar(select(DavObject).where(DavObject.id == uuid.UUID(t["id"])))
+        o.data = o.data.replace("END:VTODO", f"{attach}\r\nEND:VTODO")
+        o.etag = "x" + o.etag[1:]
+        await session.commit()
+    task = (await client.get(f"{API}/tasks/{t['id']}", headers=bob)).json()
+    assert [f["node_id"] for f in task["files"]] == [secret]
+    r = await client.get(f"{API}/tasks/{t['id']}/files/{secret}", headers=bob)
+    assert r.status_code == 404 and code_of(r) == "taken_file_not_found"
+    assert b"alleen van Jonas" not in r.content
+
+
+async def test_a_shared_list_still_opens_the_attachments_of_its_members(
+    client, admin, settings, rt
+):
+    headers, _ = admin
+    async with maker(settings)() as session:
+        lotte_id = (await create_user(session, "lotte@example.nl", display_name="Lotte")).id
+        await session.commit()
+    lotte = await login(client, "lotte@example.nl")
+    shop = (await client.post(f"{API}/lists", json={"name": "Samen"}, headers=headers)).json()
+    r = await client.post(
+        f"/api/v1/agenda/collections/{shop['id']}/shares",
+        json={"user_id": str(lotte_id), "permission": "write"},
+        headers=headers,
+    )
+    assert r.status_code in (200, 201), r.text
+    t = await _new(client, headers, "Plan", list_id=shop["id"])
+    r = await client.post(
+        f"{API}/tasks/{t['id']}/files", params={"name": "plan.txt"}, content=b"plan",
+        headers=headers,
+    )  # fmt: skip
+    node = r.json()["files"][0]["node_id"]
+    # Lotte has no share of the file in Bestanden, but it is an attachment of this list
+    assert (await client.get(f"/api/v1/files/{node}", headers=lotte)).status_code == 404
+    r = await client.get(f"{API}/tasks/{t['id']}/files/{node}", headers=lotte)
+    assert r.status_code == 200 and r.content == b"plan"
+    # Lotte adds one too (in her own Bestanden); Jonas opens it
+    r = await client.post(
+        f"{API}/tasks/{t['id']}/files", params={"name": "ook.txt"}, content=b"ook",
+        headers=lotte,
+    )  # fmt: skip
+    assert r.status_code == 200, r.text
+    hers = next(f["node_id"] for f in r.json()["files"] if f["name"] == "ook.txt")
+    r = await client.get(f"{API}/tasks/{t['id']}/files/{hers}", headers=headers)
+    assert r.status_code == 200 and r.content == b"ook"

@@ -7,6 +7,8 @@ export default {
   none: "Nog geen passkeys.",
   name: "Naam (bijv. Telefoon of Laptop)",
   add: "Passkey toevoegen",
+  password: "Bevestig met je wachtwoord",
+  code: "Code uit je app (of een herstelcode)",
   added: "Passkey “{name}” toegevoegd",
   remove: "Weghalen",
   removeLabel: "Passkey {name} weghalen",

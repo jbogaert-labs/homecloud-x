@@ -342,6 +342,7 @@ async def write(
         text,
         if_match=f'"{etag}"' if etag else None,
         if_none_match="*" if new else None,
+        own_files=True,
     )
     o = await caldav.live_object(session, c, name)
     assert o is not None

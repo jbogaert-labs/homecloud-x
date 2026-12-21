@@ -9,9 +9,18 @@ import { Field } from "../ui/Field";
 import { toast } from "../ui/toast";
 import { add, list, type Passkey, remove, supported } from "./webauthn";
 
-export default function PasskeysBlock(): JSX.Element {
+interface Props {
+  /** Het eigen wachtwoord vragen vóór een nieuwe passkey (niet bij een account van alleen SSO). */
+  askPassword?: boolean;
+  /** Ook de 2FA-code vragen. */
+  askCode?: boolean;
+}
+
+export default function PasskeysBlock({ askPassword = true, askCode = false }: Props): JSX.Element {
   const [rows, setRows] = useState<Passkey[] | null>(null);
   const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const can = supported();
@@ -32,10 +41,12 @@ export default function PasskeysBlock(): JSX.Element {
     setBusy(true);
     setError(null);
     try {
-      const made = await add(name.trim());
+      const made = await add(name.trim(), password, code.trim());
       if (made) {
         toast(t("passkeys.added", { name: made.name }), { kind: "ok" });
         setName("");
+        setPassword("");
+        setCode("");
         await load();
       }
     } catch (err) {
@@ -103,7 +114,36 @@ export default function PasskeysBlock(): JSX.Element {
           <Field label={t("passkeys.name")}>
             {(c) => <input {...c} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />}
           </Field>
-          <Button type="submit" busy={busy}>
+          {askPassword && (
+            <Field label={t("passkeys.password")}>
+              {(c) => (
+                <input
+                  {...c}
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  required
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              )}
+            </Field>
+          )}
+          {askPassword && askCode && (
+            <Field label={t("passkeys.code")}>
+              {(c) => (
+                <input
+                  {...c}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={code}
+                  maxLength={32}
+                  required
+                  onChange={(e) => setCode(e.target.value)}
+                />
+              )}
+            </Field>
+          )}
+          <Button type="submit" busy={busy} disabled={askPassword && !password}>
             {t("passkeys.add")}
           </Button>
         </form>

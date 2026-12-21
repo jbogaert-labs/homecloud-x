@@ -9,6 +9,8 @@ const en: Translation<typeof nl> = {
   none: "No passkeys yet.",
   name: "Name (e.g. Phone or Laptop)",
   add: "Add passkey",
+  password: "Confirm with your password",
+  code: "Code from your app (or a recovery code)",
   added: "Passkey “{name}” added",
   remove: "Remove",
   removeLabel: "Remove passkey {name}",

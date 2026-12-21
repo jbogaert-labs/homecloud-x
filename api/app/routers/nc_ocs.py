@@ -20,6 +20,7 @@ from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from sqlalchemy import delete, func, select
 
+from app import loginguard, securitylog
 from app.db import Session
 from app.errors import wants_english
 from app.models import AppPassword, NcLoginFlow, User
@@ -259,8 +260,25 @@ async def flow_grant(
         return form(flow, w, "too_many", email)
     user = await session.scalar(select(User).where(func.lower(User.email) == email.lower()))
     ok = await check_password(user.password_hash if user else None, password)
+    # Dezelfde teller per account als het gewone inloggen (app/loginguard.py)
+    ip = client_ip(request)
+    if user is not None and await loginguard.locked_until(session, user):
+        await session.commit()
+        await securitylog.record(session, "login_locked", user_id=user.id, email=email, ip=ip)
+        return form(flow, w, "too_many" if ok else "wrong", email)
+    if user is not None and not ok:
+        await loginguard.failed(session, user, ip)
     if user is None or not ok:
+        await securitylog.record(
+            session,
+            "login_failed",
+            user_id=user.id if user is not None else None,
+            email=email,
+            ip=ip,
+            detail="Nextcloud-koppeling",
+        )
         return form(flow, w, "wrong", email)
+    await loginguard.succeeded(session, user)
     if user.totp_secret is not None:
         if locked_until(user):
             return form(flow, w, "locked", email)

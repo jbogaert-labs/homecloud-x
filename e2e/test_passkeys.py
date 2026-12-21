@@ -42,6 +42,7 @@ def test_passkey_toevoegen_inloggen_en_weghalen(browsers, server, user_factory):
     expect(block).to_be_visible()
     expect(block.get_by_text("Nog geen passkeys.")).to_be_visible()
     block.get_by_label("Naam (bijv. Telefoon of Laptop)", exact=True).fill("Laptop")
+    block.get_by_label("Bevestig met je wachtwoord", exact=True).fill(user.password)
     block.get_by_role("button", name="Passkey toevoegen", exact=True).click()
     toasts = page.get_by_role("region", name="Meldingen", exact=True)
     expect(toasts.get_by_text("Passkey “Laptop” toegevoegd")).to_be_visible()

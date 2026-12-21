@@ -766,6 +766,28 @@ def user_factory(server: Server, admin: Account) -> Callable[..., Account]:
     return make
 
 
+@pytest.fixture
+def webscraper_lan(server: Server, admin: Account) -> Iterator[None]:
+    """The web scraper may fetch from the local network (the test's own web server on
+    127.0.0.1): option alleen_internet off. That only counts for admins, so a test that uses
+    this fixture works as an admin. Back on (the default) afterwards."""
+
+    def put(value: bool) -> None:
+        server.call(
+            admin,
+            "PUT",
+            "/api/v1/admin/plugins/webscraper/options",
+            json={"values": {"alleen_internet": value}},
+            expect=200,
+        )
+
+    put(False)
+    try:
+        yield
+    finally:
+        put(True)
+
+
 @pytest.fixture(scope="session")
 def pw() -> Iterator[Any]:
     """Eén Playwright per sessie: de browser van de e2e en die van media (andere vlaggen)

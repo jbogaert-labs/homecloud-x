@@ -7,6 +7,7 @@ import pytest
 
 from app import webauthn as wa
 from app.security import login_limiter
+from tests.factories import PASSWORD
 from tests.webauthn_soft import SoftKey, cbor
 
 pytestmark = pytest.mark.anyio
@@ -16,7 +17,9 @@ LOGIN = f"{HOST}/api/v1/auth/passkey"
 
 
 async def register(client, headers, key: SoftKey, name: str = "Telefoon") -> dict:
-    opts = (await client.post(f"{MINE}/options", headers=headers)).json()
+    opts = (
+        await client.post(f"{MINE}/options", json={"password": PASSWORD}, headers=headers)
+    ).json()
     pk = opts["public_key"]
     assert (
         pk["rp"]["id"] == "localhost"
@@ -99,7 +102,9 @@ async def test_toevoegen_inloggen_en_weghalen(client, admin):
 async def test_registreren_controleert(client, admin):
     headers, _ = admin
     key = SoftKey()
-    opts = (await client.post(f"{MINE}/options", headers=headers)).json()
+    opts = (
+        await client.post(f"{MINE}/options", json={"password": PASSWORD}, headers=headers)
+    ).json()
     # Zonder UV: geweigerd
     made = key.create(opts["public_key"]["challenge"], flags=0x41)
     body = {
@@ -117,7 +122,9 @@ async def test_registreren_controleert(client, admin):
     assert (await client.post(MINE, json=body, headers=headers)).status_code == 400
     # Twee keer dezelfde passkey: 409
     await register(client, headers, key)
-    opts = (await client.post(f"{MINE}/options", headers=headers)).json()
+    opts = (
+        await client.post(f"{MINE}/options", json={"password": PASSWORD}, headers=headers)
+    ).json()
     assert opts["public_key"]["excludeCredentials"][0]["id"] == wa.b64url(key.credential_id)
     made = key.create(opts["public_key"]["challenge"])
     r = await client.post(

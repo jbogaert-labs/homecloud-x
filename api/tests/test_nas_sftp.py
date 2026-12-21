@@ -11,6 +11,7 @@ import pytest
 from app.main import app
 from app.nas import sftp
 from app.plugins import runtime
+from tests.factories import PASSWORD
 
 pytestmark = pytest.mark.anyio
 
@@ -34,7 +35,11 @@ def free_port() -> int:
 
 
 async def app_password(client, headers) -> tuple[str, str]:
-    r = await client.post("/api/v1/account/app-passwords", json={"name": "sftp"}, headers=headers)
+    r = await client.post(
+        "/api/v1/account/app-passwords",
+        json={"name": "sftp", "password": PASSWORD},
+        headers=headers,
+    )
     assert r.status_code == 201, r.text
     return r.json()["login"], r.json()["password"]
 

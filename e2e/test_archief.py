@@ -48,6 +48,9 @@ def test_uitpakken_naar_en_inpakken_als(
 
     picker = page.get_by_role("dialog", name="reis.zip uitpakken naar")
     picker.get_by_text("Doel", exact=True).dblclick()
+    # Only once the picker shows Doel (empty): on a slow runner the click came first and the
+    # archive was unpacked in the home folder
+    expect(picker.get_by_text("Hier zijn geen submappen.", exact=True)).to_be_visible()
     picker.get_by_role("button", name="Hier uitpakken", exact=True).click()
     # Eén map bovenaan in het archief: die komt rechtstreeks in Doel
     expect(page.locator(".toast-message", has_text="Uitgepakt in Doel: Reis")).to_be_visible()

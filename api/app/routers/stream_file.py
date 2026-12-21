@@ -23,7 +23,7 @@ import anyio
 from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.responses import StreamingResponse
 
-from app import errors
+from app import errors, mime
 from app.media import sessions
 
 router = APIRouter(
@@ -123,7 +123,7 @@ async def file(
             status = 206
             headers["Content-Range"] = f"bytes {start}-{end}/{size}"
     headers["Content-Length"] = str(max(0, end - start + 1))
-    media_type = session.mime or "application/octet-stream"
+    media_type = mime.served(session.mime)
     if request.method == "HEAD":
         return Response(status_code=status, headers=headers, media_type=media_type)
     body = sessions.guarded_body(session, read_range(session.path, start, end))

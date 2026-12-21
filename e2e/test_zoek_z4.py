@@ -186,6 +186,27 @@ def veld(page: Any) -> Any:
     return page.locator("#zoekveld")
 
 
+def typ_tot_de_naam(page: Any, pogingen: int = 5) -> None:
+    """Type "kwartaal" in the focused search field until the suggestion for the whole word lists
+    the PDF. Only the answer for the whole word counts: on a slow runner a suggestion for the
+    first letters can come back first (typing pauses longer than the debounce). The names have a
+    time budget (suggest.SUGGEST_MS) and come back empty when it runs out, by design; on a busy
+    runner that can happen on any query, so clear the field and type again."""
+    namen: list[str] = []
+    for _ in range(pogingen):
+        with page.expect_response(
+            lambda r: is_suggestie(r) and "q=kwartaal&" in r.url + "&"
+        ) as antwoord:
+            page.keyboard.type("kwartaal")
+        namen = [n["name"] for n in antwoord.value.json()["names"]]
+        if namen == [PDF]:
+            return
+        page.keyboard.press("Control+a")
+        page.keyboard.press("Backspace")
+        expect(veld(page)).to_have_value("")
+    raise AssertionError(f"geen suggestie voor {PDF} na {pogingen} keer typen: {namen}")
+
+
 def test_ctrl_k_typen_pijl_en_enter_opent_het_bestand(z4: Z4App, z4_browsers: Browsers) -> None:
     """Ctrl+K zet de focus in het veld bovenaan; na "kwartaal" de lijst met het bestand onder
     Namen. ↓ maakt het actief (aria-activedescendant), ↑ gaat terug naar het veld, Enter op het
@@ -197,14 +218,7 @@ def test_ctrl_k_typen_pijl_en_enter_opent_het_bestand(z4: Z4App, z4_browsers: Br
     page.keyboard.press("Control+f")
     expect(veld(page)).to_be_focused()
 
-    # The answer for the whole word: on a slow runner a suggestion for the first letters can
-    # come back first (typing pauses longer than the debounce)
-    with page.expect_response(
-        lambda r: is_suggestie(r) and "q=kwartaal&" in r.url + "&"
-    ) as antwoord:
-        page.keyboard.type("kwartaal")
-    namen = antwoord.value.json()["names"]
-    assert [n["name"] for n in namen] == [PDF]
+    typ_tot_de_naam(page)
     lijst = page.get_by_role("listbox", name="Suggesties")
     beeld = "Zoek 'kwartaal' op wat er op je foto's staat"
     # De naam met zijn eigenschappen erachter (map, grootte, datum; Ctrl+K, 1-12)
@@ -340,9 +354,7 @@ def test_na_esc_of_enter_geen_suggesties_van_de_vorige_vraag(
     def typ_kwartaal() -> None:
         page.keyboard.press("Control+f")
         expect(veld(page)).to_be_focused()
-        with page.expect_response(is_suggestie) as antwoord:
-            page.keyboard.type("kwartaal")
-        assert [n["name"] for n in antwoord.value.json()["names"]] == [PDF]
+        typ_tot_de_naam(page)
         expect(lijst.get_by_role("option").first).to_have_text(MET_EIGENSCHAPPEN)
 
     def geen_lijst() -> None:

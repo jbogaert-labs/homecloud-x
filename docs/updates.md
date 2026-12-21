@@ -57,8 +57,10 @@ The app cannot drive Docker (and should not be able to). Therefore:
    app. A tag is checked with `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$` (no options or paths).
 3. `zelfupdate.sh`:
    1. **prepare**: `git fetch --tags`; the tag must exist, otherwise *aborted* (nothing changed);
-   2. **backup**: `.env`, the current commit and a full copy of `platform.db` (sqlite3 backup via
-      the running app) to `<data>/backup/zelfupdate-<time>/`; the last 3 are kept;
+   2. **backup**: `.env` and the current commit to `$PLATFORM_ROOT/backup/zelfupdate-<time>/`
+      (owned by root), a full copy of `platform.db` (sqlite3 backup via the running app) to
+      `<data>/backup/zelfupdate-<time>/`; the last 3 are kept. The script reads and writes
+      everything in `<data>` as the app user (uid 10001, `setpriv`), never as root;
    3. **update**: install.sh **of the new version** with `PLATFORM_SRC_REF=<tag>` (install.sh
       also makes its ordinary backup itself);
    4. **check**: `/health` must answer within 3 minutes and the code must be on the tag;

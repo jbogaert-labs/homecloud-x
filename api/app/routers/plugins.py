@@ -351,6 +351,8 @@ async def set_options(
         if option.kind == "secret" and value in ("", None):
             continue
         saved[key] = _clean(option, value)
+        if option.kind == "secret":
+            saved[key] = plugins.seal_secret(plugin.id, key, saved[key])
     _own_host_free(plugin, saved, request)
     await plugins.store(session, plugin.id, options=saved)
     log.info("Plugin %s: instellingen bewaard door %s", plugin.id, admin.email)

@@ -3,6 +3,8 @@ verbindingspad; "Alleen shares" sluit de hele boom af."""
 
 from __future__ import annotations
 
+import uuid
+
 import anyio.to_thread
 import pytest
 
@@ -132,6 +134,22 @@ async def test_share_via_nfs(client, admin, settings, rt):  # noqa: F811
         assert r.u32() == nfs.OK
         fh = r.opaque()
         assert set(await names(c, fh)) == {".", "..", "zelda.iso"}
+        # Security: ".." in de share blijft in de share (niet de hele eigen boom)
+        status, r = await c.nfs(3, Writer().opaque(fh).string(".."))
+        assert status == nfs.OK
+        up = r.opaque()
+        assert len(up) == 48 and up[:16] == fh[:16]
+        assert set(await names(c, up)) == {".", "..", "zelda.iso"}
+        # Een handle van de share zonder de share erin (32 bytes) en een gesmede share-map
+        # werken in "alleen shares" niet
+        r = await client.put("/api/v1/admin/plugins/nas-shares/options", headers=headers,
+                             json={"values": {"only_shares": True}})  # fmt: skip
+        assert r.status_code == 200, r.text
+        status, _ = await c.nfs(16, Writer().opaque(fh[:32]).u64(0).fixed(b"\0" * 8).u32(8192))
+        assert status == nfs.ACCES
+        forged = fh[:32] + uuid.UUID(top).bytes
+        status, _ = await c.nfs(16, Writer().opaque(forged).u64(0).fixed(b"\0" * 8).u32(8192))
+        assert status == nfs.ACCES
         r = await c.call(nfs.MOUNT_PROG, 1, Writer().string("/bestaat-niet").bytes())
         assert r.u32() == nfs.ACCES
     finally:

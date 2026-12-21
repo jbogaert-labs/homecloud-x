@@ -1880,9 +1880,12 @@ print(f"{head[0][0] if len(head) == 1 else head} {ok} {users}")' "$BACKUP_DIR/$1
   # Zonder terminal (-T, "ja" uit een pipe) komt de Enter van het antwoord niet in de uitvoer:
   # de uitkomst staat op de regel van de vraag
   # Van de head van nu (0012) gaan ook de beeldindex en de gezichten weg (review A0, uitrol U2)
+  local fails_before=$fails
   check "6.4: het commando zegt wat weg is, vraagt om \"ja\", en zegt dat het schema op $ROLLBACK_HEAD staat" eval \
     'grep -qxF "De beeldindex gaat weg. Je foto'"'"'s blijven." "$WORK/logs/6-downgrade.log" && grep -qF "De gezichten gaan weg: " "$WORK/logs/6-downgrade.log" &&
       grep -qF "Weg zijn daarna: de zoekindex" "$WORK/logs/6-downgrade.log" && grep -qxF "Typ \"ja\" om door te gaan: De database staat nu op revisie $ROLLBACK_HEAD." "$WORK/logs/6-downgrade.log"'
+  # Show what the command printed when its text did not match
+  [ "$fails" = "$fails_before" ] || sed -n '1,40p' "$WORK/logs/6-downgrade.log"
   step 6-terug "$OLD_SH" PLATFORM_BRANCH=installatietest-van PLATFORM_SRC_REF="$FROM" || fout "6.5: het script van 0.7.1 gaf een fout"
   check "6: de app draait" app_up
   check "6: de broncode staat op ${FROM:0:12}" test "$(src_head)" = "$(git -C "$WORK/repo.git" rev-parse "$FROM^{commit}")"

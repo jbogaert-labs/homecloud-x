@@ -160,11 +160,77 @@ def require(plugin_id: str):
 
 
 def options_of(state: dict[str, dict[str, Any]], plugin_id: str) -> dict[str, Any]:
-    """De instellingen van een plugin: wat bewaard is, anders de standaard uit de catalogus."""
+    """De instellingen van een plugin: wat bewaard is, anders de standaard uit de catalogus.
+    Geheimen (kind "secret") staan versleuteld in de database en komen hier ontsleuteld uit."""
     plugin = catalog.by_id()[plugin_id]
     saved = (state.get(plugin_id) or {}).get("options")
     saved = saved if isinstance(saved, dict) else {}
-    return {o.key: saved.get(o.key, o.default) for o in plugin.options}
+    out = {}
+    for o in plugin.options:
+        value = saved.get(o.key, o.default)
+        out[o.key] = reveal_secret(plugin_id, o.key, value) if o.kind == "secret" else value
+    return out
+
+
+# Geheimen van plugins (tokens, wachtwoorden, API-sleutels) versleuteld in de database
+# (app/sealbox.py), met de plugin en de sleutel als associated data.
+SECRET_PURPOSE = "plugin secrets"
+
+
+def seal_secret(plugin_id: str, key: str, value: Any) -> Any:
+    if not isinstance(value, str) or not value:
+        return value
+    from app import sealbox
+
+    return sealbox.seal(SECRET_PURPOSE, f"{plugin_id}:{key}", value.encode())
+
+
+def reveal_secret(plugin_id: str, key: str, value: Any) -> Any:
+    """Het geheim; een oude onversleutelde waarde zoals ze is; "" als het niet te ontsleutelen
+    is (een ander app-geheim)."""
+    if not isinstance(value, dict):
+        return value
+    from app import sealbox
+
+    raw = sealbox.unseal(SECRET_PURPOSE, f"{plugin_id}:{key}", value)
+    return raw.decode() if raw is not None else ""
+
+
+async def seal_stored_secrets(session: AsyncSession) -> int:
+    """Bij het starten: oude onversleutelde geheimen van plugins versleutelen. Geeft het aantal."""
+    state = await read(session, fresh=True)
+    count = 0
+    for plugin in catalog.PLUGINS:
+        saved = (state.get(plugin.id) or {}).get("options")
+        if not isinstance(saved, dict):
+            continue
+        changed = dict(saved)
+        for o in plugin.options:
+            if o.kind == "secret" and isinstance(saved.get(o.key), str) and saved[o.key]:
+                changed[o.key] = seal_secret(plugin.id, o.key, saved[o.key])
+                count += 1
+        if changed != saved:
+            await store(session, plugin.id, options=changed)
+    return count
+
+
+async def unseal_stored_secrets(session: AsyncSession) -> int:
+    """Before a database downgrade: sealed secrets back to plain text, the form older versions
+    read (app/seal_at_rest.py). Returns the number."""
+    state = await read(session, fresh=True)
+    count = 0
+    for plugin in catalog.PLUGINS:
+        saved = (state.get(plugin.id) or {}).get("options")
+        if not isinstance(saved, dict):
+            continue
+        changed = dict(saved)
+        for o in plugin.options:
+            if o.kind == "secret" and isinstance(saved.get(o.key), dict):
+                changed[o.key] = reveal_secret(plugin.id, o.key, saved[o.key])
+                count += 1
+        if changed != saved:
+            await store(session, plugin.id, options=changed)
+    return count
 
 
 def hooks(state: dict[str, dict[str, Any]], point: str) -> list[tuple[str, Any]]:

@@ -62,6 +62,20 @@ def _vrije_schijf(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _snippet_clock():
+    """Start every test with an empty app-wide snippet clock (Keuze 13: APP_MS per APP_WINDOW_S).
+
+    The clock is module state. Without this, search requests of the previous test in the same
+    second count against the next one; on a slow runner the budget is then used up and a hit
+    falls back to match "text" instead of its real source (seen with OCR on PostgreSQL)."""
+    from app.search import snippets
+
+    snippets.APP.clear()
+    yield
+    snippets.APP.clear()
+
+
+@pytest.fixture(autouse=True)
 def _geen_mismatch(request):
     """Geen search_access_mismatch in welke test ook (fase 6, §4.1; tests/search/mismatch.py)."""
     from tests.search.mismatch import LOGGER, Mismatches, check

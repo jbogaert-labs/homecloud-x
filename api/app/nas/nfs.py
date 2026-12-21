@@ -87,6 +87,23 @@ ACCESS_READ, ACCESS_LOOKUP, ACCESS_MODIFY, ACCESS_EXTEND, ACCESS_DELETE, ACCESS_
     0x01, 0x02, 0x04, 0x08, 0x10, 0x20)  # fmt: skip
 
 
+async def _within(session, root: uuid.UUID, node_id: uuid.UUID) -> bool:
+    """Ligt node_id in (of is het) de map root?"""
+    from app.models import Node
+
+    step: uuid.UUID | None = node_id
+    for _ in range(256):
+        if step is None:
+            return False
+        if step == root:
+            return True
+        node = await session.get(Node, step)
+        if node is None:
+            return False
+        step = node.parent_id
+    return False
+
+
 class NfsError(Exception):
     def __init__(self, status: int) -> None:
         super().__init__(status)
@@ -512,7 +529,8 @@ class Server:
         if share is not None:
             node_id, owner = share
             log.info("nfs: %s koppelt share /%s als %s", peer, path, owner.email)
-            w.u32(OK).opaque(node_id.bytes + owner.id.bytes)
+            # De handle draagt de share mee: ".." en elke volgende handle blijven erin
+            w.u32(OK).opaque(node_id.bytes + owner.id.bytes + node_id.bytes)
             w.u32(1).u32(1)
             return
         if shares.only_shares():  # plugin nas-shares, "Alleen shares": niet de hele boom
@@ -570,11 +588,18 @@ class Server:
     # -- handles ------------------------------------------------------------------------------
 
     async def _vfs(self, r: Reader, peer: str) -> tuple[IdVfs, uuid.UUID, uuid.UUID]:
+        """De handle: bestand + gebruiker (32 bytes), of bestand + gebruiker + share-map (48
+        bytes, na het koppelen van een share). Met een share blijft alles binnen die map, en
+        gelden de regels van de share (IP-adressen, alleen lezen) bij elk verzoek."""
         fh = r.opaque(64)
-        if len(fh) != 32:
+        if len(fh) not in (32, 48):
             raise NfsError(BADHANDLE)
-        node_id, user_id = uuid.UUID(bytes=fh[:16]), uuid.UUID(bytes=fh[16:])
+        node_id, user_id = uuid.UUID(bytes=fh[:16]), uuid.UUID(bytes=fh[16:32])
+        if len(fh) == 48:
+            return await self._share_vfs(uuid.UUID(bytes=fh[32:]), node_id, user_id, peer)
         email, level = await self._user(user_id)
+        if email and shares.only_shares():
+            raise NfsError(ACCES)  # "Alleen shares": geen handle in de hele boom
         if not email:
             # Geen gebruiker: misschien een overdracht (handle = bestand + overdracht-id)
             vfs = await self._transfer_vfs(user_id, peer)
@@ -583,6 +608,27 @@ class Server:
         if level == "off" or not _allowed(self.clients, peer, email):
             raise NfsError(ACCES)
         return IdVfs(self.settings, user_id, level == "write"), node_id, user_id
+
+    async def _share_vfs(
+        self, root: uuid.UUID, node_id: uuid.UUID, user_id: uuid.UUID, peer: str
+    ) -> tuple[IdVfs, uuid.UUID, uuid.UUID]:
+        email, level = await self._user(user_id)
+        if not email or level == "off" or not shares.active():
+            raise NfsError(ACCES)
+        if not _allowed(self.clients, peer, email):
+            raise NfsError(ACCES)
+        async with self._maker() as session:
+            found = next(
+                (s for s in await shares.load(session) if s.get("node_id") == str(root)), None
+            )
+            if found is None or not shares.usable(found, peer):
+                raise NfsError(ACCES)
+            if found.get("read_only") and level == "write":
+                raise NfsError(ACCES)
+            if not await _within(session, root, node_id):
+                raise NfsError(STALE)
+        vfs = IdVfs(self.settings, user_id, level == "write", root_id=root)
+        return vfs, node_id, user_id
 
     async def _transfer_vfs(self, transfer_id: uuid.UUID, peer: str) -> IdVfs | None:
         from app import overdracht_nas
@@ -597,8 +643,9 @@ class Server:
         return overdracht_nas.TransferIdVfs(self.settings, t, peer, "nfs")
 
     @staticmethod
-    def _fh(w: Writer, node_id: uuid.UUID, user_id: uuid.UUID) -> None:
-        w.opaque(node_id.bytes + user_id.bytes)
+    def _fh(w: Writer, node_id: uuid.UUID, user_id: uuid.UUID, vfs: IdVfs | None = None) -> None:
+        share = getattr(vfs, "root_id", None) if type(vfs) is IdVfs else None
+        w.opaque(node_id.bytes + user_id.bytes + (share.bytes if share is not None else b""))
 
     async def _do(self, coro):
         try:
@@ -678,7 +725,7 @@ class Server:
         name = r.string(255)
         e = await self._do(vfs.lookup(dir_id, name))
         w.u32(OK)
-        self._fh(w, e.id, user_id)
+        self._fh(w, e.id, user_id, vfs)
         self._post(w, e, vfs, user_id)
         await self._post_of(w, vfs, dir_id, user_id)
 
@@ -806,7 +853,7 @@ class Server:
             p = await self._pending(vfs, e, user_id, keep=False)
             p.touched = time.monotonic()
         w.u32(OK).u32(1)
-        self._fh(w, e.id, user_id)
+        self._fh(w, e.id, user_id, vfs)
         self._post(w, e, vfs, user_id)
         w.u32(0)
         await self._post_of(w, vfs, dir_id, user_id)
@@ -817,7 +864,7 @@ class Server:
         self._write_ok(vfs)
         e = await self._do(vfs.mkdir_in(dir_id, name))
         w.u32(OK).u32(1)
-        self._fh(w, e.id, user_id)
+        self._fh(w, e.id, user_id, vfs)
         self._post(w, e, vfs, user_id)
         w.u32(0)
         await self._post_of(w, vfs, dir_id, user_id)
@@ -889,7 +936,7 @@ class Server:
             if plus:
                 self._post(item, e, vfs, user_id)
                 item.u32(1)
-                self._fh(item, e.id, user_id)
+                self._fh(item, e.id, user_id, vfs)
             chunk = item.bytes()
             if used + len(chunk) > budget:
                 eof = False

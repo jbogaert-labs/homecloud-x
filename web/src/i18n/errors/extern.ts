@@ -25,6 +25,8 @@ export default {
   extern_too_many: { en: "Too many connections" },
   extern_server: { en: "Error from the server" },
   extern_readonly: { en: "This connection is read only" },
+  extern_private: { en: "Only an admin can add a server in the own network" },
+  extern_admin_only: { en: "Only an admin can add an NFS connection" },
   extern_files_denied: { en: "Files refuses this" },
   extern_files_no_room: { en: "Files refuses this: no space left" },
   extern_files_exists: { en: "Files refuses this: already exists" },

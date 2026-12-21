@@ -44,6 +44,17 @@ const en: Translation<typeof nl> = {
   cameraBack: "Camera {camera} is reachable again",
   recorderOffline: "The camera recorder is unreachable since {since}",
   recorderBack: "The camera recorder is reachable again",
+  // Disk management (plugin schijfbeheer): a problem on a Proxmox node, or solved
+  diskHealth: {
+    disk_failed: "Disk {item} on {node}: SMART {value}",
+    disk_worn: "Disk {item} on {node}: {value}% life left",
+    pool_state: "ZFS pool {item} on {node} is {value}",
+    pool_full: "ZFS pool {item} on {node} is {value}% full",
+    scrub_old: "ZFS pool {item} on {node}: last scrub {value} days ago",
+    node_offline: "Proxmox node {node} is offline",
+    resolved: "{item} on {node} is fine again",
+    nodeBack: "Proxmox node {node} is online again",
+  },
   damaged: "Damaged files in media: {count} (new: {names})",
   damagedStarted: "; downloading them again",
   damagedPaused: "; automatic repair is paused (too many at once)",

@@ -59,6 +59,7 @@ class NasMapOut(BaseModel):
     kind: str
     folder: str | None  # None: de bibliotheek staat in de blob-opslag
     enabled: bool
+    read_only: bool = False  # de map alleen lezen, nooit beschrijven (0072)
     files: int = 0  # bestanden die al op de NAS staan (na de laatste ronde)
     last_run_at: datetime | None = None
     last_ok_at: datetime | None = None
@@ -77,6 +78,7 @@ class NasView(NasSettings):
 class NasMapIn(BaseModel):
     enabled: bool
     folder: str = Field(min_length=1, max_length=255)
+    read_only: bool = False
 
 
 class NasUserIn(BaseModel):
@@ -133,6 +135,7 @@ async def _view(session, settings: Settings) -> NasView:
                 kind=lib.kind,
                 folder=m.folder if m else None,
                 enabled=bool(m and m.enabled),
+                read_only=bool(m and m.read_only),
                 files=counts.get(lib.id, 0),
                 last_run_at=m.last_run_at if m else None,
                 last_ok_at=m.last_ok_at if m else None,
@@ -229,7 +232,8 @@ async def map_save(
     """Een bibliotheek op de NAS zetten (of de sync ervan aan en uit). Wat er al in de
     bibliotheek staat, gaat bij de eerste ronde naar de NAS, en pas als het daar heel staat, uit
     de blob-opslag (één kopie). Uitzetten verhuist niets terug: de bestanden blijven op de NAS
-    gelezen worden, alleen de sync stopt."""
+    gelezen worden, alleen de sync stopt. read_only (0072): de map wordt alleen gelezen; er
+    gaat niets naar de NAS en er verdwijnt niets uit de blob-opslag."""
     _need(settings)
     lib = await session.get(MediaLibrary, library_id)
     if lib is None:
@@ -244,7 +248,14 @@ async def map_save(
         raise fail(409, "nas_folder_taken", "Die map op de NAS is al van iemand anders")
     row = await session.get(NasMap, library_id)
     if row is None:
-        session.add(NasMap(library_id=library_id, folder=folder, enabled=body.enabled))
+        session.add(
+            NasMap(
+                library_id=library_id,
+                folder=folder,
+                enabled=body.enabled,
+                read_only=body.read_only,
+            )
+        )
     else:
         if row.folder != folder:
             used = await session.scalar(
@@ -256,7 +267,7 @@ async def map_save(
                     409, "nas_map_in_use", "Deze bibliotheek staat al op de NAS in een andere map"
                 )
             row.held = None
-        row.folder, row.enabled = folder, body.enabled
+        row.folder, row.enabled, row.read_only = folder, body.enabled, body.read_only
     await session.commit()
     nassync.kick()
     return await _view(session, settings)

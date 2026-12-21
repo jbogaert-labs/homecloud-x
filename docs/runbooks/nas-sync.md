@@ -48,6 +48,14 @@ the library stays in normal storage. Migration 0040.
 - The app (and every node with the app) must see the share at `/nas`, otherwise it cannot open
   those files. The media worker gets the files from the app and needs no mount itself.
 
+**Read only** (migration 0072, disk management D9, see `docs/disk-management.md`): the
+*Read only* checkbox reads the folder in place and never writes to it, so it can be a read-only
+bind mount (for example a dataset of the former TrueNAS pool). What is new, changed or gone in the
+folder comes into the library; what you add in the platform stays in the ordinary storage; what you
+delete in the platform stays in the folder and does not come back as long as it does not change
+there; on a conflict the platform keeps its version. There is no `.verwijderd/`, and a missing
+folder holds the round instead of being created.
+
 ## Safety stop
 
 The sync does nothing and reports "Stopped" on /beheer when:

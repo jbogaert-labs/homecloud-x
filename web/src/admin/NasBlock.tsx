@@ -31,6 +31,8 @@ interface NasMap {
   kind: string;
   folder: string | null;
   enabled: boolean;
+  /** Only read the folder, never write to it (disk management D9) */
+  read_only?: boolean;
   files: number;
   last_run_at: string | null;
   last_error: string | null;
@@ -223,12 +225,13 @@ export default function NasBlock(): JSX.Element | null {
           <ul className="stack" data-admin="nas-maps">
             {view.maps.map((m) => {
               const folder = mapFolders[m.library_id] ?? m.folder ?? "";
-              const save = (enabled: boolean) =>
+              const save = (enabled: boolean, readOnly = !!m.read_only) =>
                 void run(`map-${m.library_id}`, async () => {
                   setView(
                     await api.request<View>("PUT", `${BASE}/maps/${encodeURIComponent(m.library_id)}`, {
                       enabled,
                       folder: folder.trim() || mapDefault(m.name),
+                      read_only: readOnly,
                     }),
                   );
                   return null;
@@ -251,6 +254,15 @@ export default function NasBlock(): JSX.Element | null {
                       />
                     )}
                   </Field>
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      name={`nas-map-ro-${m.library_id}`}
+                      checked={!!m.read_only}
+                      onChange={(e) => save(m.enabled, e.target.checked)}
+                    />{" "}
+                    {t("admin.nas.mapReadOnly")}
+                  </label>
                   <p className="muted">
                     {m.folder === null ? t("admin.nas.mapBlob") : t("admin.nas.mapFiles", { n: m.files })}
                     {" · "}

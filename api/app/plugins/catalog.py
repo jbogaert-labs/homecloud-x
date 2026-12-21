@@ -3938,6 +3938,113 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("netwerk", "beheer"),
     ),
+    # Disk management (goal: replace TrueNAS with this platform over time;
+    # docs/disk-management.md): Admin → Disk management. Phase A only reads, through the
+    # Proxmox API with an audit-only API token: disks with SMART health, ZFS pools, storages and
+    # the mount points of the containers, plus an hourly check with notifications (kind
+    # disk_health). Off by default; no tables, off = no routes, no task, no JS.
+    Plugin(
+        id="schijfbeheer",
+        category="functie",
+        menu="systeem",
+        name="Schijfbeheer",
+        name_en="Disk management",
+        description="Beheer → Schijfbeheer: de schijven, ZFS-pools, opslag en mount points van "
+        "je Proxmox-servers op één plek, met de SMART-gezondheid en slijtage van elke schijf. "
+        "Elk uur een controle met een melding bij een defecte of versleten schijf, een pool "
+        "die niet in orde of te vol is, een oude scrub of een node die offline is. Met "
+        '"Wijzigingen toestaan" aan: een schijf van een container toevoegen of vergroten en een '
+        "ZFS-pool maken uit lege schijven, telkens met een droogloop, eerst het commando, een "
+        "getypte bevestiging en je wachtwoord.",
+        description_en="Admin → Disk management: the disks, ZFS pools, storages and mount points "
+        "of your Proxmox servers in one place, with the SMART health and wear of every disk. "
+        "Hourly check with a notification for a failing or worn disk, a pool that is not "
+        'healthy or too full, an old scrub or an offline node. With "Allow changes" on: add or '
+        "grow a disk of a container and create a ZFS pool from empty disks, each with a dry run, "
+        "the command shown first, a typed confirmation and your password.",
+        routers=("app.routers.schijfbeheer:router",),
+        tasks=("app.schijfbeheer.monitor:loop", "app.schijfbeheer.snapshots:loop"),
+        off_by_default=True,
+        options=(
+            Option(
+                key="url",
+                label="Adres van Proxmox",
+                label_en="Proxmox address",
+                kind="url",
+                help="Het adres van de webinterface van een node, bv. https://192.168.1.10:8006. "
+                "In een Proxmox-cluster ziet één node alle nodes.",
+                help_en="The web interface address of a node, e.g. https://192.168.1.10:8006. In "
+                "a Proxmox cluster one node sees all nodes.",
+            ),
+            Option(
+                key="token_id",
+                label="Token-ID",
+                label_en="Token ID",
+                help="Bv. media@pve!schijfbeheer. Zie de handleiding voor de rol met alleen "
+                "Sys.Audit, VM.Audit en Datastore.Audit.",
+                help_en="E.g. media@pve!schijfbeheer. See the guide for the role with only "
+                "Sys.Audit, VM.Audit and Datastore.Audit.",
+            ),
+            Option(
+                key="token_secret",
+                label="Token-geheim",
+                label_en="Token secret",
+                kind="secret",
+                help="Proxmox toont het één keer, bij het aanmaken van de token.",
+                help_en="Proxmox shows it once, when you create the token.",
+            ),
+            Option(
+                key="fingerprint",
+                label="Vingerafdruk van het certificaat",
+                label_en="Certificate fingerprint",
+                help="SHA-256, zoals Proxmox hem toont onder node → Systeem → Certificaten "
+                "(pve-ssl.pem). Leeg: alleen met een geldig certificaat. Het token gaat nooit "
+                "naar een server met een ander certificaat.",
+                help_en="SHA-256, as Proxmox shows it under node → System → Certificates "
+                "(pve-ssl.pem). Empty: only with a valid certificate. The token never goes to "
+                "a server with a different certificate.",
+            ),
+            Option(
+                key="allow_writes",
+                label="Wijzigingen toestaan",
+                label_en="Allow changes",
+                kind="bool",
+                default=False,
+                help="Uit: Schijfbeheer kijkt alleen. Aan: schijven aan een CT toevoegen of "
+                "vergroten en ZFS-pools maken (de token heeft dan ook de schrijfrol nodig, zie de "
+                "handleiding). Elke wijziging vraagt een bevestiging en je wachtwoord.",
+                help_en="Off: Disk management only looks. On: add or grow disks of a CT and "
+                "create ZFS pools (the token then also needs the write role, see the guide). "
+                "Every change asks for a confirmation and your password.",
+            ),
+            Option(
+                key="cf_url",
+                label="Adres van ClusterForge",
+                label_en="ClusterForge address",
+                kind="url",
+                help="Voor scrubs, snapshots, pools uitbreiden, log/cache, datasets en de ARC "
+                "(ClusterForge voert ze uit op de host). Bv. http://192.168.1.20:8080.",
+                help_en="For scrubs, snapshots, growing pools, log/cache, datasets and the ARC "
+                "(ClusterForge runs them on the host). E.g. http://192.168.1.20:8080.",
+            ),
+            Option(
+                key="cf_token",
+                label="API-token van ClusterForge",
+                label_en="ClusterForge API token",
+                kind="secret",
+                help="ClusterForge → Instellingen → API-tokens, doel ZFS-handelingen (cfa_…).",
+                help_en="ClusterForge → Settings → API tokens, purpose ZFS actions (cfa_…).",
+            ),
+            Option(
+                key="cf_fingerprint",
+                label="Vingerafdruk van ClusterForge (https)",
+                label_en="ClusterForge fingerprint (https)",
+                help="Alleen bij https met een eigen certificaat: SHA-256 van het certificaat.",
+                help_en="Only for https with its own certificate: SHA-256 of the certificate.",
+            ),
+        ),
+        permissions=("netwerk", "beheer"),
+    ),
 )
 
 

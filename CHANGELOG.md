@@ -19,6 +19,43 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   actions) make those users' connections on the other nodes reconnect and reload; after a lost
   database connection every connection reloads once. On by default with PostgreSQL;
   `PLATFORM_LIVE_CLUSTER=false` turns it off. SQLite is unchanged.
+- **Disk management** (plugin `schijfbeheer`, off by default): a new page Admin → Disk
+  management, the first step towards replacing a separate NAS such as TrueNAS. It reads the
+  Proxmox VE API with an audit-only API token and shows, per node, the disks with SMART health and
+  SSD life left, the ZFS pools, the Proxmox storages and the root disk and mount points of every
+  container. Read only: nothing changes on the host. The token is only ever sent to a server whose
+  certificate matches the configured SHA-256 fingerprint. See `docs/disk-management.md`.
+- **Disk management: health check and details.** SMART attributes per disk and, per ZFS pool,
+  the vdev tree with read/write/checksum errors, the scan line and the last scrub. An hourly
+  check notifies the admins (bell, ntfy, mail) of a failing or worn disk, a degraded or 80 % full
+  pool, a scrub older than 35 days or an offline node, and again when it is solved.
+- **Disk management: changes through the Proxmox API.** With the new plugin option *Allow
+  changes* (off by default) an admin can add a disk (mount point) to a container, grow a mount
+  point, and create a ZFS pool from empty disks. Every change shows a dry run with the exact
+  command and its warnings first, is checked again against the host right before it runs, and
+  needs a typed confirmation (the CT number, or the serial number of every disk for a new pool)
+  and the admin's password. Every change is written to the security log.
+- **Disk management: ZFS through ClusterForge.** With a ClusterForge address and an API token
+  that has the scope `zfs`, every node gets *Show ZFS*. From there you can:
+  - start or stop a scrub;
+  - expand a pool with a new vdev;
+  - attach, replace or expand a disk;
+  - add a log, cache or special device, or remove a log or cache device;
+  - turn autoexpand and autotrim on or off;
+  - create datasets and set their properties;
+  - make and remove snapshots, and set the ARC limit.
+
+  Every change has the same dry run, typed confirmation and password as the Proxmox changes.
+  New **automatic snapshots** per dataset (every hour, day or week, keep N) only ever remove
+  their own snapshots.
+- **Disk management: moving off TrueNAS.** *Show ZFS* lists pools that can be imported, such as
+  a TrueNAS pool after Export/Disconnect, and imports them without force or upgrade. A ZFS file
+  system can be bound into a container, read-only by default, to bring its files in with the
+  normal import. Needs ClusterForge with the actions `pool_import` and `ct_bind_mount`.
+- **Read a folder in place** (disk management D9, migration 0072). A NAS map of a library can now
+  be read-only: the library reads its files in place from a folder (for example a ZFS dataset
+  bound read-only into the container) and never writes, renames or removes anything there. What
+  you add or remove in the platform stays in the platform.
 
 ### Security
 - *SSO for the client apps*: after signing in at the provider, the browser now asks "Sign in to

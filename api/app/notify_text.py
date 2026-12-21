@@ -45,6 +45,14 @@ _TEXT: dict[str, dict[str, str]] = {
         "camera_offline.resolved": "Camera {camera} is weer bereikbaar",
         "camera_offline.recorder": "De camera-opnemer is onbereikbaar sinds {since}",
         "camera_offline.recorder.resolved": "De camera-opnemer is weer bereikbaar",
+        "disk_health.disk_failed": "Schijf {item} op {node}: SMART {value}",
+        "disk_health.disk_worn": "Schijf {item} op {node}: nog {value}% levensduur",
+        "disk_health.pool_state": "ZFS-pool {item} op {node} is {value}",
+        "disk_health.pool_full": "ZFS-pool {item} op {node} is voor {value}% vol",
+        "disk_health.scrub_old": "ZFS-pool {item} op {node}: laatste scrub {value} dagen geleden",
+        "disk_health.node_offline": "Proxmox-node {node} is offline",
+        "disk_health.resolved": "{item} op {node} is weer in orde",
+        "disk_health.node_offline.resolved": "Proxmox-node {node} is weer online",
         "media_damaged": "Beschadigde bestanden in media: {count} (nieuw: {names})",
         "media_damaged.started": "; opnieuw downloaden is gestart",
         "media_damaged.paused": "; automatisch herstel staat op pauze (te veel tegelijk)",
@@ -112,6 +120,14 @@ _TEXT: dict[str, dict[str, str]] = {
         "camera_offline.resolved": "Camera {camera} is reachable again",
         "camera_offline.recorder": "The camera recorder is unreachable since {since}",
         "camera_offline.recorder.resolved": "The camera recorder is reachable again",
+        "disk_health.disk_failed": "Disk {item} on {node}: SMART {value}",
+        "disk_health.disk_worn": "Disk {item} on {node}: {value}% life left",
+        "disk_health.pool_state": "ZFS pool {item} on {node} is {value}",
+        "disk_health.pool_full": "ZFS pool {item} on {node} is {value}% full",
+        "disk_health.scrub_old": "ZFS pool {item} on {node}: last scrub {value} days ago",
+        "disk_health.node_offline": "Proxmox node {node} is offline",
+        "disk_health.resolved": "{item} on {node} is fine again",
+        "disk_health.node_offline.resolved": "Proxmox node {node} is online again",
         "media_damaged": "Damaged files in media: {count} (new: {names})",
         "media_damaged.started": "; downloading them again",
         "media_damaged.paused": "; automatic repair is paused (too many at once)",
@@ -166,6 +182,13 @@ PRIORITY = {
     "camera_offline.recorder": 4,
     "camera_offline.resolved": 3,
     "camera_offline.recorder.resolved": 3,
+    # Disk management: a failing disk or pool can mean data loss
+    "disk_health.disk_failed": 5,
+    "disk_health.pool_state": 5,
+    "disk_health.disk_worn": 4,
+    "disk_health.pool_full": 4,
+    "disk_health.node_offline": 4,
+    "disk_health.scrub_old": 3,
     "media_damaged": 4,
     "media_damaged.resolved": 3,
     "meldingen_stil": 4,
@@ -189,6 +212,9 @@ TAGS = {
     "camera_offline": "warning",
     "camera_offline.resolved": "white_check_mark",
     "camera_offline.recorder.resolved": "white_check_mark",
+    "disk_health": "floppy_disk",
+    "disk_health.resolved": "white_check_mark",
+    "disk_health.node_offline.resolved": "white_check_mark",
     "media_damaged": "warning",
     "media_damaged.resolved": "white_check_mark",
     "meldingen_stil": "warning",
@@ -325,6 +351,19 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
         except ValueError:
             pass
         return key, words[key].format_map(_Safe({**p, "since": since})) + reason
+    if kind == "disk_health":
+        problem = p["problem"] if f"disk_health.{p['problem']}" in words else ""
+        if not problem:
+            return "unknown", words["unknown"]
+        if state == "resolved":
+            key = (
+                "disk_health.node_offline.resolved"
+                if problem == "node_offline"
+                else "disk_health.resolved"
+            )
+            return key, words[key].format_map(p)
+        key = f"disk_health.{problem}"
+        return key, words[key].format_map(p)
     if kind == "media_damaged":
         if state == "resolved":
             return "media_damaged.resolved", words["media_damaged.resolved"]

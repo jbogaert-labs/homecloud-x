@@ -76,6 +76,9 @@ const UPDATES_TAB: TabInfo = { id: "updates", path: "over-updates", label: "admi
 /** Crashreporter (Jonas 19/12), altijd, voor Plugins. Geen sneltoets. */
 const CRASH_TAB: TabInfo = { id: "crash", path: "crashreporter", label: "admin.tabs.crash" };
 
+/** Disk management (plugin schijfbeheer, docs/disk-management.md), before Crashreporter. No shortcut. */
+const DISKS_TAB: TabInfo = { id: "disks", path: "schijfbeheer", label: "admin.tabs.disks" };
+
 /** Plugins (docs/plugins.md), altijd, als laatste. Geen sneltoets: Alt+0 … Alt+9 zijn op. */
 const PLUGINS_TAB: TabInfo = { id: "plugins", path: "plugins", label: "admin.tabs.plugins" };
 
@@ -86,12 +89,14 @@ export function tabsFor(
   media = false,
   insights = false,
   updates = false,
+  disks = false,
 ): readonly TabInfo[] {
   const tabs = status && status.state !== "off" ? [...TABS, OFFICE_TAB] : [...TABS];
   if (media) tabs.push(MEDIA_TAB, DOWNLOADS_TAB);
   tabs.push(SEARCH_TAB);
   if (insights) tabs.push(INSIGHTS_TAB);
   if (updates) tabs.push(UPDATES_TAB);
+  if (disks) tabs.push(DISKS_TAB);
   tabs.push(CRASH_TAB, PLUGINS_TAB);
   return tabs;
 }
@@ -116,6 +121,7 @@ const SearchTab = lazyWithAreas(() => import("./admin/SearchTab"), SEARCH_TAB_AR
 const PluginsTab = lazy(() => import("./admin/PluginsTab"));
 const CrashreporterTab = lazyWithAreas(() => import("./crashreporter/CrashreporterTab"), ["crashreporter"]);
 const UpdatesTab = lazyWithAreas(() => import("./updates/UpdatesTab"), ["updates"]);
+const SchijfbeheerTab = lazyWithAreas(() => import("./schijfbeheer/SchijfbeheerTab"), ["schijfbeheer", "notify"]);
 const AdminInsights = lazyWithAreas<RouteProps>(
   () => import("./insights/InsightsPage").then((m) => ({ default: m.AdminInsights })),
   ["insights"],
@@ -135,7 +141,13 @@ export default function BeheerPage({ params }: RouteProps): JSX.Element | null {
   const user = useCurrentUser();
   const media = useStatus(adminMediaStatus) !== null;
   const on = usePlugins();
-  const tabs = tabsFor(useOfficeStatus(), media, on?.has("inzichten") ?? false, on?.has("updates") ?? false);
+  const tabs = tabsFor(
+    useOfficeStatus(),
+    media,
+    on?.has("inzichten") ?? false,
+    on?.has("updates") ?? false,
+    on?.has("schijfbeheer") ?? false,
+  );
   const current = tabOf(params.tab, tabs);
   useScope("admin");
   useShortcuts(
@@ -196,6 +208,11 @@ export default function BeheerPage({ params }: RouteProps): JSX.Element | null {
         {current.id === "updates" && (
           <Suspense fallback={<p>{t("common.loading")}</p>}>
             <UpdatesTab />
+          </Suspense>
+        )}
+        {current.id === "disks" && (
+          <Suspense fallback={<p>{t("common.loading")}</p>}>
+            <SchijfbeheerTab />
           </Suspense>
         )}
         {current.id === "crash" && (

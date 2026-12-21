@@ -77,4 +77,11 @@ describe("de tabbladen van /beheer", () => {
     const alt9 = tabKeys().find((k) => k.combo === "alt+9");
     expect(alt9?.tab).toEqual(tabsFor(null)[tabsFor(null).length - 3]);
   });
+
+  it("Schijfbeheer (plugin schijfbeheer) alleen als de plugin aan staat, voor Crashreporter", () => {
+    expect(tabsFor(null).map((tab) => tab.id)).not.toContain("disks");
+    const tabs = tabsFor(null, false, false, false, true);
+    expect(tabs.map((tab) => tab.id).slice(-3)).toEqual(["disks", "crash", "plugins"]);
+    expect(tabOf("schijfbeheer", tabs)).toEqual({ id: "disks", path: "schijfbeheer", label: "admin.tabs.disks" });
+  });
 });

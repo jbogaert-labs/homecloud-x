@@ -17,6 +17,8 @@ const en: Translation<typeof nl> = {
     updates: "About & updates",
     // Crashreporter (19/12)
     crash: "Crash reporter",
+    // Disk management (plugin schijfbeheer, 20/12)
+    disks: "Disk management",
     plugins: "Plugins",
   },
   keys: {
@@ -263,6 +265,7 @@ const en: Translation<typeof nl> = {
       sso_login: "Signed in via SSO",
       sso_linked: "SSO linked",
       sso_unlinked: "SSO unlinked",
+      disk_change: "Disk change (Proxmox)",
     },
   },
   sso: {
@@ -403,6 +406,7 @@ const en: Translation<typeof nl> = {
     mapOn: "On the NAS",
     mapFolder: "Folder on the NAS",
     mapFolderHint: "default: media/ and the name of the library",
+    mapReadOnly: "Read-only: read the folder in place and never write to it (for example a TrueNAS dataset bound read-only). What you add in the platform stays in the regular storage.",
     mapBlob: "Regular storage",
     mapFiles: "{n} file(s) on the NAS",
   },

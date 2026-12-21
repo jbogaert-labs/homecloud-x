@@ -21,6 +21,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   cleared.
 
 ### Fixed
+- *Search*: the time budget of a search (180 ms) now counts from the start of the request, and
+  the last round (names only) gets only what is left of it. Before, the permission checks and an
+  overrun of the first round came on top, which pushed slow searches just past 200 ms on
+  PostgreSQL.
 - Error messages of the in-browser emulator and of ListenBrainz showed in Dutch in the English
   app: they had no English text yet.
 - *Photos*: the timeline month list (`GET /photos/months`) got slower in 0.10.0 on large

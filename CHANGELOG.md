@@ -10,6 +10,9 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- *Transfer*: the download limit could be bypassed with a Range request (`bytes=1-` returned
+  almost the whole file without counting). A Range request now only resumes for free when the
+  same client downloaded that file (counted) in the last 24 hours; otherwise it counts.
 - *Crash reporter → Report on GitHub*: the prefilled public bug report no longer contains the
   address of your server, private IP addresses or the node name (they become
   `media.example.com`, `192.168.0.x` and `node`).

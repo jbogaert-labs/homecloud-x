@@ -69,6 +69,7 @@ Sonos does not play from DLNA servers; use its music library over SMB (plugin *S
 | `PORT` / `HTTPS_PORT` | `80` / `443` | ports on the host |
 | `TRUSTED_PROXIES` | empty | reverse proxy addresses |
 | `SECURE_COOKIES` | `false` | `true` when served over https |
+| `PASSKEY_RP_ID` | empty | the domain passkeys belong to (e.g. `media.example.com`); empty = the request's host name |
 | `MAX_UPLOAD_BYTES` | 50 GiB | largest upload |
 | `HEALTH_TOKEN` | empty | token for `/health/details` and `/metrics` (monitoring) |
 | `OFFICE`, `ANALYSE`, `BEELD`, `PLAATSEN`, `ZELFUPDATE` | `aan` | optional parts (`aan`/`uit`) |

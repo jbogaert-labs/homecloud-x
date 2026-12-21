@@ -169,16 +169,16 @@ def test_het_runbook_zet_de_analyse_pas_aan_met_de_sync_die_wist():
     zeggen waar de variabele vandaan komt."""
     runbooks = API.parent / "docs" / "runbooks"
     param = "**Gezichten en zoeken op beeld**"
-    stappen = _deel(runbooks / "cluster.md", "## Van 0.8.1 naar 0.8.2")
-    stap2 = stappen[stappen.index("2. **Het platform**") : stappen.index("3. **De template**")]
-    stap3 = stappen[stappen.index("3. **De template**") : stappen.index("4. **Controle**")]
-    terug = stappen[stappen.index("**Alleen de template slecht**") :]
-    terug = terug[: terug.index("**0.8.2 zelf slecht**")]
+    stappen = _deel(runbooks / "cluster.md", "## From 0.8.1 to 0.8.2")
+    stap2 = stappen[stappen.index("2. **The platform**") : stappen.index("3. **The template**")]
+    stap3 = stappen[stappen.index("3. **The template**") : stappen.index("4. **Check**")]
+    terug = stappen[stappen.index("**Only the template bad**") :]
+    terug = terug[: terug.index("**0.8.2 itself bad**")]
     assert "26879dd" in stappen
-    assert f"{param} uit" in stap2 and "ANALYSE_POSTGRES staat uit" not in stap2
-    assert stap3.index("PR #163") < stap3.index(f"{param} aan")
+    assert f"{param} off" in stap2 and "ANALYSE_POSTGRES staat uit" not in stap2
+    assert stap3.index("PR #163") < stap3.index(f"{param} on")
     assert "restart-if-changed" in stap3
-    assert terug.index(f"{param} uit") < terug.index("ClusterForge terug")
-    assert "26879dd" in _deel(runbooks / "cluster.md", "## Wat je nooit doet")
-    cluster = _deel(runbooks / "analyse.md", "## In het cluster (PostgreSQL, vanaf 0.8.2)")
+    assert terug.index(f"{param} off") < terug.index("ClusterForge back")
+    assert "26879dd" in _deel(runbooks / "cluster.md", "## What you never do")
+    cluster = _deel(runbooks / "analyse.md", "## In the cluster (PostgreSQL, from 0.8.2)")
     assert "26879dd" in cluster and "restart-if-changed" in cluster

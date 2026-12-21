@@ -1,39 +1,40 @@
-# Afvalkalender en eigen iCal-abonnementen
+# Waste calendar and own iCal subscriptions
 
-Jonas 7-12: in de agenda ontbrak de afvalkalender van de losse Agenda-app
-(http://192.168.1.172:5269, feed `/ics`), en hij wil eigen ICS/iCal-feeds kunnen volgen met
-per feed een naam, kleur en verversinterval.
+Jonas 7-12: the calendar lacked the waste calendar of the separate Calendar app
+(http://192.168.1.172:5269, feed `/ics`), and he wants to follow his own ICS/iCal feeds with a
+name, colour and refresh interval per feed.
 
-## Eigen iCal-abonnementen (plugin `agenda`)
+## Own iCal subscriptions (plugin `agenda`)
 
-Bestond al (BACKLOG punt 34, `app/subscriptions.py`). Nieuw:
+Already existed (BACKLOG item 34, `app/subscriptions.py`). New:
 
-- `dav_collection.refresh_minutes` (migratie 0047): hoe vaak het abonnement ververst, 15 minuten
-  tot een week; leeg = elk uur zoals vroeger. De achtergrondtaak kijkt elke 5 minuten.
-- `POST /api/v1/agenda/subscriptions` neemt `color` (`#rrggbb`) en `refresh_minutes`.
-- `PATCH /api/v1/agenda/collections/{id}`: naam, kleur en (alleen bij een abonnement)
-  interval achteraf wijzigen.
-- Web: Agenda → Verbinden → "Abonneren op een agenda": kleur, interval en een knop Wijzigen per
-  abonnement. De kleur kleurt de afspraken in de maand.
+- `dav_collection.refresh_minutes` (migration 0047): how often the subscription refreshes, 15
+  minutes to a week; empty = every hour as before. The background job checks every 5 minutes.
+- `POST /api/v1/agenda/subscriptions` takes `color` (`#rrggbb`) and `refresh_minutes`.
+- `PATCH /api/v1/agenda/collections/{id}`: change name, colour and (only for a subscription)
+  interval afterwards.
+- Web: Calendar → Connect → "Subscribe to a calendar": colour, interval and an Edit button per
+  subscription. The colour colours the events in the month.
 
-## Afvalkalender (plugin `afvalkalender`, vereist `agenda`)
+## Waste calendar (plugin `afvalkalender`, requires `agenda`)
 
-- `app/afval.py` praat met de API van recycleapp.be (`api.fostplus.be/recyclecms/public/v1`,
-  kop `x-consumer: recycleapp.be`, geen sleutel): postcodes, straten, ophalingen.
-- Het adres wordt een gewoon abonnement met `source_url = afval:recycleapp?zip=…&street=…&nr=…`
-  en standaard `refresh_minutes = 1440` (dagelijks). `app/subscriptions.py` haalt zo'n adres
-  niet zelf op maar via het nieuwe haakpunt `agenda_source` van de plugin (`app.afval:source`).
-  Plugin uit = de haak is weg: de oude ophaaldagen blijven staan, `refresh_error` zegt waarom.
-- Inhoud zoals de losse app: 180 dagen vooruit vanaf vandaag, hele-dagafspraken, soort afval in
-  SUMMARY en CATEGORIES, een VALARM om 18:00 Belgische tijd de avond ervoor (absolute TRIGGER,
-  ook in DAVx⁵/Thunderbird). Het belletje van het platform geeft die herinnering ook.
+- `app/afval.py` talks to the recycleapp.be API (`api.fostplus.be/recyclecms/public/v1`, header
+  `x-consumer: recycleapp.be`, no key): postcodes, streets, collections.
+- The address becomes an ordinary subscription with
+  `source_url = afval:recycleapp?zip=…&street=…&nr=…` and by default `refresh_minutes = 1440`
+  (daily). `app/subscriptions.py` does not fetch such an address itself but through the plugin's
+  new hook `agenda_source` (`app.afval:source`). Plugin off = the hook is gone: the old collection
+  days stay, `refresh_error` says why.
+- Content like the separate app: 180 days ahead from today, all-day events, the kind of waste in
+  SUMMARY and CATEGORIES, a VALARM at 18:00 Belgian time the evening before (absolute TRIGGER,
+  also in DAVx⁵/Thunderbird). The platform's bell gives that reminder too.
 - Routes: `GET /api/v1/afval/postcodes?q=`, `GET /api/v1/afval/straten?postcode=&q=`,
-  `POST /api/v1/afval`. Mislukt het eerste ophalen, dan blijft er niets staan (sinds 8-12 ook
-  bij een onverwachte fout). Een half abonnement van daarvoor toont Beheer → Beveiliging als
-  mislukte poging, met **Opnieuw proberen** en **Mislukte pogingen opruimen**
+  `POST /api/v1/afval`. If the first fetch fails, nothing is kept (since 8-12 also on an
+  unexpected error). A half subscription from before that shows in Admin → Security as a failed
+  attempt, with **Try again** and **Clean up failed attempts**
   (`api/app/routers/admin_agenda.py`).
-- Web: Agenda → Verbinden → "Afvalkalender" (eigen chunk `WasteCalendar.tsx`, alleen als de
-  plugin aan staat).
+- Web: Calendar → Connect → "Waste calendar" (own chunk `WasteCalendar.tsx`, only when the plugin
+  is on).
 
-Tijdelijk de oude feed: een beheerder kan bij "Abonneren op een agenda" ook
-`http://192.168.1.172:5269/ics` volgen (adres in het eigen netwerk mag alleen de beheerder).
+The old feed for now: an admin can also follow `http://192.168.1.172:5269/ics` under "Subscribe
+to a calendar" (only an admin may use an address in the own network).

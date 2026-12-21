@@ -1,151 +1,151 @@
-# Runbook: replicatie per bibliotheek
+# Runbook: replication per library
 
-Jonas (24-11-2026): "Replicatie per map/bibliotheek instelbaar maken (bv. Films x2, Series x3),
-naast de huidige cluster-brede 3 kopieën". Dit vervangt de vaste regel van fase 11 (films en
-series op 2, `blobs-media/`, [docs/fase-11/clusterforge.md](../fase-11/clusterforge.md) §7).
+Jonas (24-11-2026): "Make replication configurable per folder/library (e.g. Movies x2, Series x3),
+next to the current cluster-wide 3 copies". This replaces the fixed rule of phase 11 (movies and
+series on 2, `blobs-media/`).
 
-Dit runbook gaat alleen over het cluster (SeaweedFS). Op de single heeft het geen zin: daar is er
-één schijf, en blijft alles in `blobs/`.
+This runbook is only about the cluster (SeaweedFS). On the single install it makes no sense:
+there is one disk, and everything stays in `blobs/`.
 
-## Wat het doet
+## What it does
 
-Op /beheer → Media → Bibliotheken kiest de beheerder per bibliotheek **Kopieën in het cluster**:
-"Standaard (N)", 1, 2 of 3. Standaard is wat het cluster zelf geeft
-(`PLATFORM_BLOB_DEFAULT_COPIES`, standaard 3). De keuze staat in de database
-(`media_library.copies`, migratie 0019) en is ook te zetten via de API (`PATCH
-/api/v1/admin/media/libraries/{id}` met `{"copies": 2}`, of `null` voor de standaard).
+On /beheer → Media → Libraries the admin chooses **Copies in the cluster** per library: "Default
+(N)", 1, 2 or 3. Default is what the cluster itself gives (`PLATFORM_BLOB_DEFAULT_COPIES`, default
+3). The choice is in the database (`media_library.copies`, migration 0019) and can also be set via
+the API (`PATCH /api/v1/admin/media/libraries/{id}` with `{"copies": 2}`, or `null` for the
+default).
 
-De app bewaart elk bestand op zijn inhoud (`blobs/ab/cd/<sha256>`), niet op zijn plek in de boom.
-SeaweedFS kan per map een andere replicatie geven. Daarom zet de app inhoud met een ander aantal
-dan de standaard in een eigen map naast `blobs/`:
+The app stores each file by its content (`blobs/ab/cd/<sha256>`), not by its place in the tree.
+SeaweedFS can give a different replication per folder. Therefore the app puts content with a
+different number than the default in its own folder next to `blobs/`:
 
-| Map | Kopieën | Regel in SeaweedFS |
+| Folder | Copies | Rule in SeaweedFS |
 |---|---|---|
-| `blobs/` | de standaard (master en filer, nu `002` = 3) | geen (de standaard) |
-| `blobs-r1/` | 1 | collectie `r1`, replicatie `000` |
-| `blobs-r2/` | 2 | collectie `r2`, replicatie `001` |
-| `blobs-r3/` | 3 | collectie `r3`, replicatie `002` |
+| `blobs/` | the default (master and filer, now `002` = 3) | none (the default) |
+| `blobs-r1/` | 1 | collection `r1`, replication `000` |
+| `blobs-r2/` | 2 | collection `r2`, replication `001` |
+| `blobs-r3/` | 3 | collection `r3`, replication `002` |
 
-Het doel van een inhoud is **het hoogste aantal over al haar verwijzingen** (bestanden, oudere
-versies, ook wat in de prullenbak ligt):
+The target of a content is **the highest number over all its references** (files, older versions,
+also what is in the trash):
 
-- een bestand in een bibliotheek telt met de kopieën van die bibliotheek ("Standaard" telt als de
-  standaard; ligt een bibliotheek in een andere, dan de hoogste);
-- een bestand buiten elke bibliotheek telt als de standaard.
+- a file in a library counts with that library's copies ("Default" counts as the default; if a
+  library is inside another, the highest);
+- a file outside every library counts as the default.
 
-Dus: een film in Films (x2) staat op 2 kopieën. Staat dezelfde film ook in iemands eigen map, dan
-blijft hij op 3. Een aflevering in Films (x2) en in Series (x3): 3. Elke soort bibliotheek telt
-(films, series, muziek, video's): de keuze is per bibliotheek.
+So: a movie in Movies (x2) is on 2 copies. If the same movie is also in someone's own folder, it
+stays on 3. An episode in Movies (x2) and in Series (x3): 3. Every kind of library counts (movies,
+series, music, videos): the choice is per library.
 
-`api/app/blobsplit.py` verhuist de inhoud: elk uur, bij de start, en een minuut na een wijziging op
-/beheer. Een verhuizing is een nieuwe kopie in de juiste map (een nieuwe write, zodat SeaweedFS de
-regel van die map toepast; hernoemen zou de oude replicatie houden), daarna onder het slot van de
-opslag nog eens nakijken, de kopie op haar plek zetten en de oude in `<map>/.weg/`. Daar blijft ze
-een dag (een lopende stream leest verder) en dan gaat ze weg. Nieuwe uploads en downloads komen
-altijd eerst in `blobs/` en verhuizen bij de volgende ronde. Een eerste ronde na het zetten van
-Films op 2 kopieert dus alle films één keer: dat duurt even en vraagt tijdelijk ruimte voor een
-extra kopie per film.
+`api/app/blobsplit.py` moves the content: every hour, at start, and a minute after a change on
+/beheer. A move is a new copy in the right folder (a new write, so SeaweedFS applies that folder's
+rule; renaming would keep the old replication), then under the storage lock a second check,
+putting the copy in place and the old one in `<folder>/.weg/`. It stays there for a day (a running
+stream keeps reading) and then goes. New uploads and downloads always land in `blobs/` first and
+move in the next round. A first round after setting Movies to 2 thus copies all movies once: that
+takes a while and temporarily needs space for an extra copy per movie.
 
-Wat nog in `blobs-media/` van fase 11 staat (alleen als `PLATFORM_BLOB_SPLIT` daar al aan stond),
-blijft leesbaar en verhuist naar zijn juiste plek. Een bibliotheek zonder keuze staat na de update
-op "Standaard": wil je de films op 2 kopieën houden zonder dat ze eerst terug naar `blobs/` gaan,
-start deze versie dan eerst met `PLATFORM_BLOB_SPLIT=false`, zet Films en Series op /beheer op 2,
-en zet het daarna weer aan (de instelling Kopieën per bibliotheek in ClusterForge, of `PLATFORM_BLOB_SPLIT`). Daarna mag de regel van fase 11 weg:
+What is still in phase 11's `blobs-media/` (only when `PLATFORM_BLOB_SPLIT` was already on there)
+stays readable and moves to its right place. A library without choice is on "Default" after the
+update: if you want to keep the movies on 2 copies without them going back to `blobs/` first,
+start this version with `PLATFORM_BLOB_SPLIT=false` first, set Movies and Series to 2 on /beheer,
+and then turn it on again (the setting Copies per library in ClusterForge, or
+`PLATFORM_BLOB_SPLIT`). After that the phase 11 rule may go:
 `printf 'fs.configure -locationPrefix=/blobs-media/ -delete -apply\n' | weed shell -master=127.0.0.1:9333`
-(pas als `blobs-media/` buiten `.weg/` leeg is).
+(only when `blobs-media/` is empty outside `.weg/`).
 
-Zonder `PLATFORM_BLOB_SPLIT=true` verhuist er niets. De keuze op /beheer wordt wel bewaard, en
-/beheer zegt dan dat de instelling pas in het cluster werkt. Lezen kan altijd: de app kijkt in
-`blobs/`, dan in `blobs-r1/` tot `blobs-r3/` die er zijn, dan in `blobs-media/`.
+Without `PLATFORM_BLOB_SPLIT=true` nothing moves. The choice on /beheer is still stored, and
+/beheer then says the setting only works in the cluster. Reading always works: the app looks in
+`blobs/`, then in whichever of `blobs-r1/` to `blobs-r3/` exist, then in `blobs-media/`.
 
-## Het cluster instellen
+## Setting up the cluster
 
-De template `media-platform` van ClusterForge doet dit zelf, vanaf ClusterForge PR #163 (instelling
-**Kopieën per bibliotheek (platform 0.8.3)**):
+ClusterForge's `media-platform` template does this itself, from ClusterForge PR #163 (setting
+**Copies per library (platform 0.8.3)**):
 
-- de mount (`cf-platform-mount.service`) geeft geen `-replication` meer mee: die won van elke regel
-  per map. De standaard van master en filer (de instelling Replicatie, nu `002` = 3) blijft;
-- `platform.env` krijgt `PLATFORM_BLOB_SPLIT=true` en `PLATFORM_BLOB_DEFAULT_COPIES` (3 bij `002`,
-  2 bij `001`), en `platform-cluster.yaml` geeft ze aan de app;
-- `platform-ctl.sh up` zet op de VIP-node vóór de start de regels per map, als ze ontbreken of
-  anders zijn (`platform-ctl.sh mapregels`; `--check` alleen kijken):
+- the mount (`cf-platform-mount.service`) no longer passes `-replication`: that won over every
+  rule per folder. The default of master and filer (the setting Replication, now `002` = 3) stays;
+- `platform.env` gets `PLATFORM_BLOB_SPLIT=true` and `PLATFORM_BLOB_DEFAULT_COPIES` (3 with `002`,
+  2 with `001`), and `platform-cluster.yaml` gives them to the app;
+- `platform-ctl.sh up` sets the rules per folder on the VIP node before the start, when they are
+  missing or different (`platform-ctl.sh mapregels`; `--check` only looks):
 
-  | Map in de filer | Collectie | Replicatie |
+  | Folder in the filer | Collection | Replication |
   |---|---|---|
   | `/blobs-r1/` | `r1` | `000` |
   | `/blobs-r2/` | `r2` | `001` |
   | `/blobs-r3/` | `r3` | `002` |
 
-  Lukt dat niet, dan start het platform zonder te verhuizen (`PLATFORM_BLOB_SPLIT=false` voor die
-  start) en zegt `up` hoe je het herstelt: `platform-ctl.sh mapregels`, dan
-  `systemctl restart cf-platform`. `platform-ctl.sh status` toont dan een oranje "Regels per map";
-- `platform-ctl.sh replicatie` zet alleen de volumes zonder collectie om, dus r1, r2 en r3 blijven
-  zoals ze zijn, en `--check` blijft groen.
+  If that fails, the platform starts without moving (`PLATFORM_BLOB_SPLIT=false` for that start)
+  and `up` says how to fix it: `platform-ctl.sh mapregels`, then `systemctl restart cf-platform`.
+  `platform-ctl.sh status` then shows an orange "Rules per folder";
+- `platform-ctl.sh replicatie` only converts the volumes without collection, so r1, r2 and r3 stay
+  as they are, and `--check` stays green.
 
-De mount gebruikt `-filer.path=/`, dus `/srv/platform-data/blobs-r2` is in de filer `/blobs-r2/`.
-`000` is één kopie (gaat de node weg, dan is de inhoud weg: alleen voor wat je opnieuw kunt halen),
-`001` twee kopieën op verschillende nodes (met 3 nodes overleeft dat het verlies van één node),
-`002` drie.
+The mount uses `-filer.path=/`, so `/srv/platform-data/blobs-r2` is `/blobs-r2/` in the filer.
+`000` is one copy (if the node goes, the content is gone: only for what you can fetch again),
+`001` two copies on different nodes (with 3 nodes that survives losing one node), `002` three.
 
-De volgorde van de uitrol (samen met het platform, één keer): Dump nu; de template uitrollen met
-Kopieën per bibliotheek aan (Toepassen herstart de mount op elke node, de VIP-node als laatste);
-Platform bijwerken; dan op /beheer de bibliotheken kiezen. In de log van de app staat dan
-`blobsplit: aan, standaard 3 kopieën`.
+The rollout order (together with the platform, once): Dump now; roll out the template with Copies
+per library on (Apply restarts the mount on every node, the VIP node last); Update platform; then
+choose the libraries on /beheer. The app log then has `blobsplit: aan, standaard 3 kopieën`.
 
-**Zonder die template** (met de hand, op één node; `weed shell` is
-`weed shell -master=127.0.0.1:9333`): de mount zonder `-replication` herstarten (de andere nodes
-eerst, de VIP-node als laatste), de drie regels zetten met
+**Without that template** (by hand, on one node; `weed shell` is
+`weed shell -master=127.0.0.1:9333`): restart the mount without `-replication` (the other nodes
+first, the VIP node last), set the three rules with
 `printf 'fs.configure -locationPrefix=/blobs-r2/ -collection=r2 -replication=001 -apply\n' | weed shell -master=127.0.0.1:9333`
-(en zo voor r1 met `000` en r3 met `002`), en `PLATFORM_BLOB_SPLIT=true` en
-`PLATFORM_BLOB_DEFAULT_COPIES` in de omgeving van de app. Zet de regels vóór je het platform met
-`PLATFORM_BLOB_SPLIT=true` start: een kopie die zonder regel in `blobs-r2/` kwam, houdt de
-standaard tot ze opnieuw geschreven wordt.
+(and likewise for r1 with `000` and r3 with `002`), and `PLATFORM_BLOB_SPLIT=true` and
+`PLATFORM_BLOB_DEFAULT_COPIES` in the app's environment. Set the rules before you start the
+platform with `PLATFORM_BLOB_SPLIT=true`: a copy that landed in `blobs-r2/` without a rule keeps
+the default until it is written again.
 
-**De bibliotheken**: op /beheer → Media → Bibliotheken per bibliotheek de kopieën kiezen (bv.
-Films 2, Series Standaard) en per rij op Opslaan drukken. Een minuut later begint de ronde.
+**The libraries**: on /beheer → Media → Libraries choose the copies per library (e.g. Movies 2,
+Series Default) and press Save per row. A minute later the round starts.
 
-## Nakijken
+## Checking
 
-- De log van de app na een ronde:
+- The app log after a round:
   `blobsplit: {'naar_blobs': 0, 'naar_r1': 0, 'naar_r2': 812, 'naar_r3': 0, 'weg': 0, 'afgebroken': 0}`
-  (hoeveel inhoud naar welke map verhuisde, hoeveel oude kopieën uit `.weg/` weg zijn, en hoeveel
-  kopieën die bij een herstart halverwege bleven steken uit `.tmp/` zijn opgeruimd). Een regel
-  `blobsplit: … niet naar blobs-r2: …` zegt welke inhoud niet lukte; de volgende ronde probeert
-  opnieuw. `… klopt niet (SHA-256)` betekent dat de bron zelf stuk is: die blijft waar ze staat.
-  `blobsplit: … in blobs-r2 is stuk; opnieuw kopiëren`: een kopie die al op haar plek stond maar
-  niet heel was (na een stroomstoring); de goede kopie blijft staan tot er een hele naast ligt.
-- De volumes: `printf 'volume.list\n' | weed shell -master=127.0.0.1:9333 | grep -c 'collection:"r2"'`
-  geeft volumes, met `replica_placement:1`; die van `r1` hebben er geen (`0`), de volumes zonder
-  collectie `2`.
-- De mappen: `ls /srv/platform-data` toont `blobs-r2` (en de andere die in gebruik zijn).
-- `platform-ctl.sh replicatie --check` blijft groen, en `platform-ctl.sh status` toont "Regels per map" als ok.
+  (how much content moved to which folder, how many old copies are gone from `.weg/`, and how many
+  copies stuck halfway at a restart were cleaned up from `.tmp/`). A line
+  `blobsplit: … niet naar blobs-r2: …` says which content failed; the next round retries.
+  `… klopt niet (SHA-256)` means the source itself is broken: it stays where it is.
+  `blobsplit: … in blobs-r2 is stuk; opnieuw kopiëren`: a copy that was already in place but not
+  intact (after a power failure); the good copy stays until an intact one lies next to it.
+- The volumes: `printf 'volume.list\n' | weed shell -master=127.0.0.1:9333 | grep -c 'collection:"r2"'`
+  gives volumes, with `replica_placement:1`; those of `r1` have none (`0`), the volumes without
+  collection `2`.
+- The folders: `ls /srv/platform-data` shows `blobs-r2` (and the others in use).
+- `platform-ctl.sh replicatie --check` stays green, and `platform-ctl.sh status` shows "Rules per
+  folder" as ok.
 
-## Terugzetten
+## Rolling back
 
-**Eén bibliotheek terug naar de standaard:** op /beheer "Standaard (N)" kiezen. Een minuut later
-gaat de inhoud terug naar `blobs/` (een nieuwe write: weer 3 kopieën).
+**One library back to the default:** choose "Default (N)" on /beheer. A minute later the content
+goes back to `blobs/` (a new write: 3 copies again).
 
-**Helemaal uit:**
+**Completely off:**
 
-1. Elke bibliotheek op "Standaard" zetten, een ronde laten lopen, en nakijken dat er niets meer
-   staat: `find /srv/platform-data/blobs-r? -type f -not -path '*/.weg/*' -not -path '*/.tmp/*' | wc -l`
-   geeft `0`.
-2. Een dag wachten (dan ruimt de app `.weg/` zelf op), of na een dag de mappen `.weg` zelf weggooien.
-3. `PLATFORM_BLOB_SPLIT=false` in `platform.env`, het platform herstarten.
-4. De regels weghalen:
+1. Set every library to "Default", let a round run, and check that nothing is left:
+   `find /srv/platform-data/blobs-r? -type f -not -path '*/.weg/*' -not -path '*/.tmp/*' | wc -l`
+   gives `0`.
+2. Wait a day (then the app cleans up `.weg/` itself), or remove the `.weg` folders yourself after
+   a day.
+3. `PLATFORM_BLOB_SPLIT=false` in `platform.env`, restart the platform.
+4. Remove the rules:
    `printf 'fs.configure -locationPrefix=/blobs-r1/ -delete -apply\n' | weed shell -master=127.0.0.1:9333`
-   (en zo voor `/blobs-r2/` en `/blobs-r3/`). Met de template: zet eerst Kopieën per bibliotheek uit
-   (Toepassen); anders zet `up` de regels bij de volgende start opnieuw.
+   (and likewise for `/blobs-r2/` and `/blobs-r3/`). With the template: first turn off Copies per
+   library (Apply); otherwise `up` sets the rules again at the next start.
 
-Zet je `PLATFORM_BLOB_SPLIT` uit zonder stap 1, dan blijft wat in `blobs-r1/` tot `blobs-r3/` staat
-daar leesbaar (op het aantal kopieën van die map), maar het verhuist niet meer.
+If you turn off `PLATFORM_BLOB_SPLIT` without step 1, whatever is in `blobs-r1/` to `blobs-r3/`
+stays readable there (at that folder's number of copies), but no longer moves.
 
-**Terug naar een oudere versie** (`db-downgrade 0018` of lager): een oudere versie kijkt niet in
-`blobs-r1/` tot `blobs-r3/`. Doe dus eerst stap 1 hierboven. `db-downgrade` zegt dat ook. De
-keuzes per bibliotheek gaan met de downgrade weg.
+**Back to an older version** (`db-downgrade 0018` or lower): an older version does not look in
+`blobs-r1/` to `blobs-r3/`. So do step 1 above first. `db-downgrade` says so too. The choices per
+library go away with the downgrade.
 
-**De standaard veranderen** (bv. master en filer naar `001`): `PLATFORM_BLOB_DEFAULT_COPIES` moet
-altijd gelijk zijn aan wat het cluster voor `blobs/` geeft. Met een andere standaard verhuist de
-inhoud van bibliotheken op "Standaard" niet (die blijft in `blobs/`), maar een bibliotheek op 3
-gaat dan naar `blobs-r3/`. Wat al in `blobs/` staat, houdt de oude replicatie tot het opnieuw
-geschreven wordt (`fs.configure` en de standaard gelden voor nieuwe writes).
+**Changing the default** (e.g. master and filer to `001`): `PLATFORM_BLOB_DEFAULT_COPIES` must
+always equal what the cluster gives for `blobs/`. With a different default the content of
+libraries on "Default" does not move (it stays in `blobs/`), but a library on 3 then goes to
+`blobs-r3/`. What is already in `blobs/` keeps the old replication until it is written again
+(`fs.configure` and the default apply to new writes).

@@ -1,91 +1,90 @@
 # Budget (plugin `budget`)
 
-Stand: 7-12-2026. Vraag van Jonas: Actual Budget vervangen ("budget planner bijhouden"), met minstens
-alles wat Actual doet en met het overnemen van zijn bestaande budget, zodat Actual uit kan.
+As of 7-12-2026. Request from Jonas: replace Actual Budget ("keep a budget planner"), with at
+least everything Actual does and with importing his existing budget, so Actual can go.
 
-## Wat het doet
+## What it does
 
-- **Budget** in het hoofdmenu (groep Thuis), niet voor gasten. Meerdere budgetten per gebruiker;
-  een budget kan gedeeld worden met andere gebruikers van het platform (Instellingen →
-  Meewerken: zij mogen alles behalve verwijderen en kiezen wie meewerkt).
-- **Maand**: het envelopbudget zoals in Actual. Per categorie wat je budgetteert, wat eruit ging
-  (klik: de transacties) en het saldo; per groep de totalen; bovenaan **Te budgetteren** met de
-  opbouw (over van vorige maand, inkomsten, tekort van vorige maand, gebudgetteerd, opzij).
-  - Bedragen typ je in de cel; rekenen mag ("100+25").
-  - **Invullen**: zoals vorige maand, wat vorige maand uitging, gemiddelde van 3 maanden, volgens
-    de doelen, of alles op 0.
-  - **Geld verplaatsen** tussen enveloppen of van/naar Te budgetteren.
-  - **Opzijzetten voor volgende maand** (Actual: "hold for next month").
-  - Per categorie: naam, groep, verbergen, **tekort meenemen** (Actual: "rollover overspending"),
-    een **doel** (elke maand een bedrag, of een bedrag tegen een maand) en notities. Verwijderen
-    kan met "transacties en budget gaan naar" een andere categorie.
-- **Rekeningen**: voor het budget (elke uitgave krijgt een categorie) en buiten het budget
-  (sparen, beleggen, lening: alleen het saldo telt), sluiten, notities.
-  - Transacties met begunstigde, categorie, notities, afgepunt; **splitsen** over categorieën;
-    **overschrijvingen** tussen rekeningen (twee helften die samen veranderen; tussen twee
-    rekeningen van het budget zonder categorie, naar buiten het budget met).
-  - Zoeken, "Zonder categorie", lopend saldo per rekening, meerdere tegelijk een categorie geven,
-    afpunten of verwijderen.
-  - **Afstemmen** met de bank: het saldo volgens de bank; wat afgepunt is wordt vastgezet
-    (afgestemd), een verschil wordt een correctie.
-  - **Bankbestand overnemen**: CSV (kolommen worden geraden op gangbare Nederlandse, Franse en
-    Engelse namen, getest met een KBC-export; anders kies je ze zelf), OFX/QFX, QIF en
-    CAMT.053. Elke regel krijgt een vaste sleutel: opnieuw overnemen geeft geen dubbele.
-- **Regels**: als begunstigde/mededeling is/bevat/begint met, of bedrag is/groter/kleiner, dan
-  categorie, begunstigde of mededeling. De laatste regel die past, wint. Daarnaast onthoudt elke
-  begunstigde de categorie die hij de vorige keer kreeg. "Toepassen op transacties zonder
-  categorie" doet het achteraf.
-- **Begunstigden** (Instellingen): hernoemen, samenvoegen, vaste categorie.
-- **Vaste transacties**: huur, loon, abonnementen; elke dag/week/maand/jaar (of om de zoveel).
-  Ze staan als "gepland" in de maand en onder Binnenkort. Met **vanzelf** boekt de server ze op de
-  dag zelf, anders met Nu boeken; Overslaan schuift één keer op. **Vaste kosten uit Thuis**
-  (plugin `thuis-kosten`) neem je in één keer over als vaste transacties.
-- **Rapporten**: vermogen per maand (bezit en schulden), inkomsten en uitgaven per maand, en
-  uitgaven en inkomsten per categorie, over 6/12/24 maanden, dit of vorig jaar. Elke grafiek ook
-  als tabel.
-- **Exporteren**: alle transacties als CSV (puntkomma, Excel-vriendelijk).
+- **Budget** in the main menu (group Home), not for guests. Several budgets per user; a budget can
+  be shared with other users of the platform (Settings → Collaborate: they may do everything
+  except delete and choose who collaborates).
+- **Month**: the envelope budget as in Actual. Per category what you budget, what went out
+  (click: the transactions) and the balance; per group the totals; at the top **To budget** with
+  the breakdown (left over from last month, income, overspent last month, budgeted, held).
+  - You type amounts in the cell; arithmetic is allowed ("100+25").
+  - **Fill in**: like last month, what was spent last month, average of 3 months, according to
+    the goals, or everything to 0.
+  - **Move money** between envelopes or from/to To budget.
+  - **Hold for next month** (Actual: "hold for next month").
+  - Per category: name, group, hide, **carry overspending** (Actual: "rollover overspending"), a
+    **goal** (an amount every month, or an amount by a month) and notes. Deleting is possible with
+    "transactions and budget go to" another category.
+- **Accounts**: on budget (every expense gets a category) and off budget (savings, investments,
+  loan: only the balance counts), close, notes.
+  - Transactions with payee, category, notes, cleared; **split** over categories; **transfers**
+    between accounts (two halves that change together; between two on-budget accounts without
+    category, to off budget with one).
+  - Search, "Uncategorised", running balance per account, give several a category at once, clear
+    or delete.
+  - **Reconcile** with the bank: the balance according to the bank; what is cleared gets locked
+    (reconciled), a difference becomes an adjustment.
+  - **Import bank file**: CSV (columns are guessed on common Dutch, French and English names,
+    tested with a KBC export; otherwise you choose them yourself), OFX/QFX, QIF and CAMT.053. Every
+    line gets a fixed key: importing again gives no duplicates.
+- **Rules**: if payee/memo is/contains/starts with, or amount is/greater/smaller, then category,
+  payee or memo. The last rule that matches wins. Next to that every payee remembers the category
+  it got last time. "Apply to uncategorised transactions" does it afterwards.
+- **Payees** (Settings): rename, merge, fixed category.
+- **Scheduled transactions**: rent, salary, subscriptions; every day/week/month/year (or every so
+  many). They show as "scheduled" in the month and under Upcoming. With **automatic** the server
+  books them on the day itself, otherwise with Book now; Skip moves on once. **Fixed costs from
+  Home** (plugin `thuis-kosten`) can be taken over as scheduled transactions in one go.
+- **Reports**: net worth per month (assets and debts), income and expenses per month, and
+  expenses and income per category, over 6/12/24 months, this or last year. Every chart also as a
+  table.
+- **Export**: all transactions as CSV (semicolon, Excel friendly).
 
-## Overnemen uit Actual
+## Importing from Actual
 
-In Actual: **Instellingen → Exporteren** geeft een zip met `db.sqlite` en `metadata.json`. In
-het platform: Budget → Nieuw budget → Overnemen uit Actual (of Instellingen → Nog een budget
-overnemen). Het wordt een nieuw budget; bestaande budgetten blijven.
+In Actual: **Settings → Export** gives a zip with `db.sqlite` and `metadata.json`. In the
+platform: Budget → New budget → Import from Actual (or Settings → Import another budget). It
+becomes a new budget; existing budgets stay.
 
-Wat mee komt: rekeningen (voor/buiten het budget, gesloten), groepen en categorieën (ook
-samengevoegde, via `category_mapping`), begunstigden (via `payee_mapping`), alle transacties met
-splitsingen, overschrijvingen, afgepunt/afgestemd en notities, de bedragen per maand
-(`zero_budgets`), tekort meenemen (de `carryover` van de laatste maand), opzij per maand
-(`zero_budget_months.buffered`), eenvoudige regels en vaste transacties (één datum met een
-interval). Wat niet mee komt: regels met voorwaarden of acties die hier niet bestaan en vaste
-transacties met een ingewikkeld patroon (de teller staat in het antwoord: `rules_skipped`,
-`schedules_skipped`), en de verwijderde rijen (`tombstone`). Gelezen met de standaardbibliotheek
-(`sqlite3`, alleen lezen); de zip mag hoogstens 300 MB zijn.
+What comes along: accounts (on/off budget, closed), groups and categories (also merged ones, via
+`category_mapping`), payees (via `payee_mapping`), all transactions with splits, transfers,
+cleared/reconciled and notes, the amounts per month (`zero_budgets`), carry overspending (the
+`carryover` of the last month), held per month (`zero_budget_months.buffered`), simple rules and
+scheduled transactions (one date with an interval). What does not come along: rules with
+conditions or actions that do not exist here and scheduled transactions with a complicated
+pattern (the counter is in the answer: `rules_skipped`, `schedules_skipped`), and the deleted rows
+(`tombstone`). Read with the standard library (`sqlite3`, read only); the zip may be at most
+300 MB.
 
-## Hoe
+## How
 
-- Bedragen in **centen** (gehele getallen), uitgaven negatief, zoals Actual.
-- Tabellen (**migratie 0051**): `budget_book`, `budget_account`, `budget_group`,
-  `budget_category`, `budget_payee`, `budget_tx` (met `parent_id` voor splitsingen,
-  `transfer_id` voor de andere helft, `imported_id` tegen dubbel overnemen), `budget_month`
-  (gebudgetteerd per categorie per maand), `budget_rule`, `budget_schedule`. Alles weg met het
-  boek (CASCADE); uit of verwijderd: de tabellen en gegevens blijven.
-- `app/budget/calc.py` rekent de maanden uit, van de eerste maand met gegevens tot de gevraagde
-  (hoogstens 600): saldo = mee van vorige maand + gebudgetteerd + activiteit; een positief saldo
-  gaat altijd mee, een negatief alleen met "tekort meenemen", anders gaat het van Te budgetteren
-  van de volgende maand af.
-- `app/budget/imports.py` (CSV/OFX/QIF/CAMT), `app/budget/actual.py` (Actual-zip),
-  `app/budget/schedules.py` (vaste transacties; de taak `app.budget.schedules:loop` kijkt elke 15
-  minuten; in het cluster claimt één node een vaste transactie met een voorwaardelijke UPDATE),
-  `app/budget/reports.py`, `app/routers/budget.py` (de routes staan bovenaan dat bestand).
-- Web: `web/src/budget/` (lazy chunk, woordenboek `budget`). De eerste lading groeit alleen met
-  de route en het menu-item (budget 108,1 KB).
+- Amounts in **cents** (integers), expenses negative, like Actual.
+- Tables (**migration 0051**): `budget_book`, `budget_account`, `budget_group`, `budget_category`,
+  `budget_payee`, `budget_tx` (with `parent_id` for splits, `transfer_id` for the other half,
+  `imported_id` against double imports), `budget_month` (budgeted per category per month),
+  `budget_rule`, `budget_schedule`. Everything goes with the book (CASCADE); off or removed: the
+  tables and data stay.
+- `app/budget/calc.py` computes the months, from the first month with data to the requested one
+  (at most 600): balance = carried from last month + budgeted + activity; a positive balance
+  always carries over, a negative one only with "carry overspending", otherwise it is taken off To
+  budget of the next month.
+- `app/budget/imports.py` (CSV/OFX/QIF/CAMT), `app/budget/actual.py` (Actual zip),
+  `app/budget/schedules.py` (scheduled transactions; the task `app.budget.schedules:loop` checks
+  every 15 minutes; in the cluster one node claims a scheduled transaction with a conditional
+  UPDATE), `app/budget/reports.py`, `app/routers/budget.py` (the routes are at the top of that
+  file).
+- Web: `web/src/budget/` (lazy chunk, dictionary `budget`). The first load only grows with the
+  route and the menu item (budget 108.1 KB).
 
-## Wat bewust niet
+## Deliberately not
 
-- **Bankkoppeling** (Actual: GoCardless/SimpleFIN): vraagt een account bij een derde partij en
-  GoCardless neemt geen nieuwe gebruikers meer aan; een bankbestand overnemen werkt met elke bank.
-- **Tracking-budget** (de tweede budgetsoort van Actual, zonder Te budgetteren): niet als aparte
-  soort. Een tracking-budget uit Actual komt binnen als envelopbudget, met dezelfde bedragen per
-  maand (`reflect_budgets`); de rapporten tonen inkomsten en uitgaven zoals daar.
-- Overnemen uit YNAB: alleen Actual is gevraagd (Actual kan zelf YNAB inlezen en weer
-  exporteren).
+- **Bank link** (Actual: GoCardless/SimpleFIN): needs an account at a third party and GoCardless
+  no longer accepts new users; importing a bank file works with every bank.
+- **Tracking budget** (Actual's second budget type, without To budget): not as a separate type. A
+  tracking budget from Actual arrives as an envelope budget, with the same amounts per month
+  (`reflect_budgets`); the reports show income and expenses as there.
+- Importing from YNAB: only Actual was asked (Actual itself can read YNAB and export again).

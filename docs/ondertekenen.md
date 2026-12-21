@@ -1,100 +1,101 @@
-# Ondertekenen (plugin `ondertekenen`)
+# Signing (plugin `ondertekenen`)
 
-Stand: 7-12-2026. Vraag van Jonas ("andere zaken om over te zetten"): LibreSign vervangen. Digitaal
-en wettelijk ondertekenen met de eID (smartcard en eID-middleware), een melding met een
-installatielink als de middleware ontbreekt, een handtekening tekenen "in een paint-achtig ding"
-als PNG met een hoge genoeg resolutie, die bewaren en kiezen bij het ondertekenen, en ze vrij op
-het document zetten of met de eID tekenen.
+As of 7-12-2026. Request from Jonas ("other things to move over"): replace LibreSign. Digital and
+legally valid signing with the eID (smart card and eID middleware), a message with an install
+link when the middleware is missing, drawing a signature "in a paint-like thing" as a PNG with a
+high enough resolution, keeping it and choosing it when signing, and putting it freely on the
+document or signing with the eID.
 
-## Wat het doet
+## What it does
 
-Pagina **/ondertekenen** (menu **Bestanden → Ondertekenen**, of rechtsklik op een PDF in
-Bestanden → **Ondertekenen…**), met drie tabbladen:
+Page **/ondertekenen** (menu **Files → Sign**, or right-click a PDF in Files → **Sign…**), with
+three tabs:
 
-| Tabblad | Wat |
+| Tab | What |
 |---|---|
-| Ondertekenen (`?bestand=<id>`) | de PDF met de viewer; klik op de pagina waar de handtekening komt, slepen verplaatst, de hoek rechtsonder maakt groter (toetsen: pijltjes, + en −, Delete) |
-| Handtekeningen | een handtekening tekenen of een foto/scan inladen, bewaren, de bewaarde zien en verwijderen |
-| Controleren (`?bestand=<id>`) | de digitale handtekeningen in een PDF nakijken |
+| Sign (`?bestand=<id>`) | the PDF in the viewer; click on the page where the signature goes, dragging moves, the bottom right corner resizes (keys: arrows, + and −, Delete) |
+| Signatures | draw a signature or load a photo/scan, save, see the saved ones and delete them |
+| Verify (`?bestand=<id>`) | check the digital signatures in a PDF |
 
-Het resultaat komt altijd als **kopie** naast het origineel: `<naam> (ondertekend).pdf` (in het
-Engels `(signed)`); het origineel blijft zoals het was. Wie alleen dat ene bestand gedeeld kreeg,
-krijgt de kopie in zijn eigen hoofdmap; met alleen leesrecht op de map lukt het niet (`read_only`),
-zoals "Opslaan als" van Office (`copy_target`).
+The result always lands as a **copy** next to the original: `<name> (signed).pdf` (in Dutch
+`(ondertekend)`); the original stays as it was. Whoever only got that one file shared gets the
+copy in their own home folder; with only read permission on the folder it fails (`read_only`),
+like Office's "Save as" (`copy_target`).
 
-### Met de eID (wettelijk geldig)
+### With the eID (legally valid)
 
-Een **PAdES-handtekening** (ETSI EN 319 142) met het ondertekencertificaat van de eID: een
-gekwalificeerde elektronische handtekening (eIDAS art. 25.2: gelijk aan een handgeschreven
-handtekening). Met een tijdstempel (RFC 3161) is het niveau PAdES B-T, zonder B-B. Zichtbaar (een
-vak op de pagina met "Digitaal ondertekend door <naam>", de datum en eventueel je getekende
-handtekening erboven) of onzichtbaar (alleen in het bestand). Reden en plaats mogen erbij.
+A **PAdES signature** (ETSI EN 319 142) with the eID's signing certificate: a qualified electronic
+signature (eIDAS art. 25.2: equivalent to a handwritten signature). With a timestamp (RFC 3161)
+the level is PAdES B-T, without B-B. Visible (a box on the page with "Digitally signed by
+<name>", the date and optionally your drawn signature above it) or invisible (only in the file).
+Reason and location may be added.
 
-Hoe het loopt (de privésleutel verlaat de kaart nooit, de server ziet alleen het certificaat):
+How it goes (the private key never leaves the card, the server only sees the certificate):
 
-1. De browser vraagt via **Web eID** het ondertekencertificaat van de kaart.
-2. `POST /api/v1/ondertekenen/eid/voorbereiden`: de server zet de PDF klaar met een leeg
-   handtekeningveld, haalt de keten van het certificaat op (AIA, zie Veiligheid) en geeft de hash
-   van de te ondertekenen gegevens (CMS signed attributes) terug, met een token.
-3. Web eID laat de kaart die hash ondertekenen; de gebruiker geeft zijn pincode in het venster van
-   Web eID (niet in de webpagina).
-4. `POST /api/v1/ondertekenen/eid/afronden`: de server controleert de handtekening tegen het
-   certificaat, vraagt een tijdstempel en schrijft de handtekening in de PDF.
+1. The browser asks the card's signing certificate via **Web eID**.
+2. `POST /api/v1/ondertekenen/eid/voorbereiden`: the server prepares the PDF with an empty
+   signature field, fetches the certificate's chain (AIA, see Safety) and returns the hash of the
+   data to sign (CMS signed attributes), with a token.
+3. Web eID has the card sign that hash; the user enters their PIN in Web eID's window (not in the
+   web page).
+4. `POST /api/v1/ondertekenen/eid/afronden`: the server checks the signature against the
+   certificate, asks for a timestamp and writes the signature into the PDF.
 
-Het hashalgoritme volgt de kaart: de huidige eID (ECC P-384) tekent SHA-384, oudere kaarten (RSA)
-SHA-256. ECDSA komt van de kaart als r||s en wordt DER voor de CMS.
+The hash algorithm follows the card: the current eID (ECC P-384) signs SHA-384, older cards (RSA)
+SHA-256. ECDSA comes from the card as r||s and becomes DER for the CMS.
 
-**Nodig op de pc** (eenmalig): de eID-software (middleware) van de overheid
-(<https://eid.belgium.be/nl/hoe-installeer-ik-de-eid-software>) en Web eID, de app en de extensie
-voor de browser (<https://web-eid.eu/>). Web eID gebruikt voor de Belgische kaart de PKCS#11-module
-van die middleware (`beidpkcs11`). Ontbreekt er iets, dan toont de pagina een melding met de twee
-downloadlinks:
+**Needed on the PC** (once): the government's eID software (middleware)
+(<https://eid.belgium.be/nl/hoe-installeer-ik-de-eid-software>) and Web eID, the app and the
+browser extension (<https://web-eid.eu/>). For the Belgian card Web eID uses the PKCS#11 module of
+that middleware (`beidpkcs11`). If something is missing, the page shows a message with the two
+download links:
 
-| Wat de pagina ziet | Melding |
+| What the page sees | Message |
 |---|---|
-| geen https (`isSecureContext`) | open het platform via https |
-| geen antwoord van de extensie binnen 1 s | de Web eID-extensie ontbreekt (of staat uit voor de site) |
-| de extensie antwoordt, de app niet | de Web eID-app ontbreekt |
-| verouderde extensie of app | Web eID bijwerken |
-| de app kan de kaart niet lezen (`ERR_WEBEID_NATIVE_FATAL`) | is de eID-software (middleware) geïnstalleerd en zit de kaart in de lezer? |
+| no https (`isSecureContext`) | open the platform via https |
+| no answer from the extension within 1 s | the Web eID extension is missing (or off for the site) |
+| the extension answers, the app does not | the Web eID app is missing |
+| outdated extension or app | update Web eID |
+| the app cannot read the card (`ERR_WEBEID_NATIVE_FATAL`) | is the eID software (middleware) installed and is the card in the reader? |
 
-Of de middleware er is, ziet een browser pas als de app de kaart leest; daarom staan beide links
-altijd in de melding. Het protocol van Web eID is zelf gebouwd (`web/src/ondertekenen/webeid.ts`,
-dezelfde berichten als web-eid.js 2.2.0, MIT): `window.postMessage` met `-ack`, `-success`,
-`-failure`, en alleen antwoorden van het venster zelf (`event.source`, `event.origin`).
+A browser only sees whether the middleware is there once the app reads the card; that is why both
+links are always in the message. The Web eID protocol is built ourselves
+(`web/src/ondertekenen/webeid.ts`, the same messages as web-eid.js 2.2.0, MIT):
+`window.postMessage` with `-ack`, `-success`, `-failure`, and only answers from the window itself
+(`event.source`, `event.origin`).
 
-### Alleen je handtekening erop (geen digitale handtekening)
+### Only your signature on it (no digital signature)
 
-Kies een bewaarde handtekening en klik op de pagina('s), zo vaak als nodig (bijvoorbeeld een
-paraaf op elke pagina). De server zet de afbeelding als vaste inhoud op de pagina's
-(`POST /api/v1/ondertekenen/plaatsen`). Dit is wat je ziet, geen digitale handtekening: niemand kan
-nagaan wie ze zette; de pagina zegt dat ook.
+Choose a saved signature and click on the page(s), as often as needed (for example an initial on
+every page). The server puts the image as fixed content on the pages
+(`POST /api/v1/ondertekenen/plaatsen`). This is what you see, not a digital signature: nobody can
+verify who put it there; the page says so too.
 
-### Handtekeningen tekenen
+### Drawing signatures
 
-Het tekenvlak bewaart lijnen, geen pixels: met muis, pen (drukgevoelig) of vinger; dunner als je
-snel gaat, zoals inkt. Kleur zwart of blauw, drie diktes, ongedaan maken, wissen. **Bewaren** tekent
-de lijnen opnieuw op **2400 pixels breed** (hooguit 1600 hoog), bijgesneden tot de inkt, met een
-doorzichtige achtergrond en **600 dpi** in de PNG (pHYs): systemen die een handtekening van "72 dpi"
-of een paar honderd pixels weigeren, zien een scherpe afbeelding van ±10 cm. Een **foto of scan**
-(PNG, JPG, WebP) kan ook: het witte papier wordt doorzichtig, de inkt blijft, en de afbeelding gaat
-naar 2400 pixels breed. De server weigert minder dan 600 pixels breed (`sign_image_small`).
+The drawing pad keeps strokes, not pixels: with mouse, pen (pressure sensitive) or finger;
+thinner when you go fast, like ink. Colour black or blue, three widths, undo, clear. **Save**
+redraws the strokes at **2400 pixels wide** (at most 1600 high), cropped to the ink, with a
+transparent background and **600 dpi** in the PNG (pHYs): systems that refuse a signature of "72
+dpi" or a few hundred pixels see a sharp image of ±10 cm. A **photo or scan** (PNG, JPG, WebP)
+works too: the white paper becomes transparent, the ink stays, and the image goes to 2400 pixels
+wide. The server refuses less than 600 pixels wide (`sign_image_small`).
 
-De handtekeningen staan als PNG in **Bestanden → Handtekeningen** (een gewone map: versies,
-prullenbak en back-up zoals elk bestand).
+The signatures are PNGs in **Files → Handtekeningen** (an ordinary folder: versions, trash and
+backup like any file).
 
-### Controleren
+### Verifying
 
-`POST /api/v1/ondertekenen/controleren`: per handtekening of ze klopt (het document is niet
-gewijzigd en de handtekening hoort bij het certificaat), wie tekende, wie het certificaat uitgaf,
-het tijdstip, de tijdstempel, of er daarna nog iets veranderde (niets, alleen velden of
-handtekeningen, opmerkingen, of de inhoud) en of het certificaat gekwalificeerd is (QcCompliance).
-Of het certificaat toen niet ingetrokken was, kijken we niet na (geen OCSP/CRL vanaf de server);
-dat doet een volledige controle zoals Adobe Reader of de eID-viewer.
+`POST /api/v1/ondertekenen/controleren`: per signature whether it is valid (the document is
+unchanged and the signature belongs to the certificate), who signed, who issued the certificate,
+the time, the timestamp, whether something changed afterwards (nothing, only fields or
+signatures, comments, or the content) and whether the certificate is qualified (QcCompliance).
+Whether the certificate was not revoked at the time is not checked (no OCSP/CRL from the server);
+a full check such as Adobe Reader or the eID viewer does that.
 
 ## API
 
-| Methode en pad | Wat |
+| Method and path | What |
 |---|---|
 | `GET /api/v1/ondertekenen/handtekeningen` | `{folder_id, items: [{id, name, size}]}` |
 | `POST /api/v1/ondertekenen/handtekeningen` | multipart `file` (PNG), `name` → node (201) |
@@ -103,51 +104,50 @@ dat doet een volledige controle zoals Adobe Reader of de eID-viewer.
 | `POST /api/v1/ondertekenen/eid/afronden` | `{token, signature}` → `{node, timestamp, warning?}` (201) |
 | `POST /api/v1/ondertekenen/controleren` | `{file_id}` → `{signatures: [...]}` |
 
-Een plaats is een deel van de pagina zoals je ze ziet (0..1, linksboven = 0,0); de server rekent
-om naar de PDF, ook voor gedraaide pagina's (`/Rotate` 90/180/270) en een CropBox. Foutcodes:
-`sign_not_pdf`, `sign_pdf_encrypted`, `sign_pdf_locked` (gecertificeerd zonder wijzigingen),
-`sign_invalid_page`, `sign_image_invalid`, `sign_image_small`, `sign_timeout`, `sign_expired`,
-`eid_certificate`, `eid_expired`, `eid_unsupported`, `eid_signature_invalid`.
+A place is a part of the page as you see it (0..1, top left = 0,0); the server converts to the
+PDF, also for rotated pages (`/Rotate` 90/180/270) and a CropBox. Error codes: `sign_not_pdf`,
+`sign_pdf_encrypted`, `sign_pdf_locked` (certified without changes), `sign_invalid_page`,
+`sign_image_invalid`, `sign_image_small`, `sign_timeout`, `sign_expired`, `eid_certificate`,
+`eid_expired`, `eid_unsupported`, `eid_signature_invalid`.
 
-## Instellingen (Beheer → Plugins → Ondertekenen)
+## Settings (Admin → Plugins → Signing)
 
-| Optie | Standaard | Wat |
+| Option | Default | What |
 |---|---|---|
-| `tsa_url` | `http://timestamp.digicert.com` | tijdstempeldienst (RFC 3161); leeg = geen tijdstempel (B-B). Antwoordt hij niet, dan wordt er toch ondertekend, zonder tijdstempel, met een waarschuwing |
+| `tsa_url` | `http://timestamp.digicert.com` | timestamp service (RFC 3161); empty = no timestamp (B-B). If it does not answer, signing still happens, without timestamp, with a warning |
 
-## Werking en veiligheid
+## How it works and safety
 
-- Het werk met de PDF (pyHanko 0.38.2, MIT, pure Python op `cryptography` en `asn1crypto`) draait
-  in een eigen proces (`python -m app.ondertekenen.work`, JSON in en uit) met een geheugengrens
-  (1,5 GB), een tijdgrens (120 s) en hooguit twee tegelijk. De API importeert pyHanko nooit:
-  plugin uit = nul kost.
-- Tussen voorbereiden en afronden staat de klaargezette PDF in
-  `data_dir/ondertekenen/wacht/<token>/` (hooguit 15 minuten, alleen voor wie hem klaarzette;
-  oude worden bij een volgende keer opgeruimd). Afronden kan alleen met een handtekening die bij
-  het certificaat en de hash van die keer past.
-- De keten van het certificaat (AIA caIssuers, hooguit 4 niveaus, 64 KB per certificaat, 8 s)
-  wordt alleen van publieke IP-adressen gehaald (geen verzoeken naar het eigen netwerk) en bewaard
-  in `data_dir/ondertekenen/certs`.
-- Een PDF met een wachtwoord of een gecertificeerde PDF die geen wijzigingen toestaat, wordt
-  geweigerd. Hooguit 100 MB per PDF, 10 MB per afbeelding.
-- De core-viewer tekent nu ook formuliervelden en zichtbare handtekeningen (`init_forms` in
-  `app/render.py`), zodat je de handtekening na het ondertekenen ziet.
+- The PDF work (pyHanko 0.38.2, MIT, pure Python on `cryptography` and `asn1crypto`) runs in its
+  own process (`python -m app.ondertekenen.work`, JSON in and out) with a memory limit (1.5 GB), a
+  time limit (120 s) and at most two at once. The API never imports pyHanko: plugin off = zero
+  cost.
+- Between prepare and finish the prepared PDF is in `data_dir/ondertekenen/wacht/<token>/` (at
+  most 15 minutes, only for whoever prepared it; old ones are cleaned up the next time).
+  Finishing is only possible with a signature that matches that time's certificate and hash.
+- The certificate chain (AIA caIssuers, at most 4 levels, 64 KB per certificate, 8 s) is only
+  fetched from public IP addresses (no requests to the own network) and kept in
+  `data_dir/ondertekenen/certs`.
+- A PDF with a password or a certified PDF that allows no changes is refused. At most 100 MB per
+  PDF, 10 MB per image.
+- The core viewer now also draws form fields and visible signatures (`init_forms` in
+  `app/render.py`), so you see the signature after signing.
 
 ## Tests
 
-- `api/tests/test_ondertekenen.py`: bewaren en vrij plaatsen (ook op gedraaide pagina's),
-  ondertekenen met een nagemaakte kaart (ECC P-384 zichtbaar met afbeelding, RSA onzichtbaar met
-  een lokale TSA en zonder), controleren, wat niet mag, plugin uit.
-- `web/src/ondertekenen/ondertekenen.test.ts`: het Web eID-protocol (ack, tijdgrenzen, fouten,
-  antwoorden van een ander venster), de PNG met dpi, het tekenvlak en de plaatsen.
-- `e2e/test_ondertekenen_web.py`: tekenen en bewaren (2400 px, 600 dpi), een scan inladen,
-  vrij plaatsen, de melding zonder extensie, en ondertekenen met een nagemaakte Web eID-extensie
-  plus controleren.
+- `api/tests/test_ondertekenen.py`: saving and placing freely (also on rotated pages), signing
+  with a fake card (ECC P-384 visible with image, RSA invisible with a local TSA and without),
+  verifying, what is not allowed, plugin off.
+- `web/src/ondertekenen/ondertekenen.test.ts`: the Web eID protocol (ack, time limits, errors,
+  answers from another window), the PNG with dpi, the drawing pad and the places.
+- `e2e/test_ondertekenen_web.py`: drawing and saving (2400 px, 600 dpi), loading a scan, placing
+  freely, the message without extension, and signing with a fake Web eID extension plus
+  verifying.
 
-## Niet (nog)
+## Not (yet)
 
-- PAdES B-LT/B-LTA (OCSP-antwoorden en CRL's in de PDF): kan later met een eigen vertrouwenslijst.
-- Meerdere ondertekenaars na elkaar met een uitnodiging per e-mail (zoals LibreSign-flows): nu
-  ondertekent elk zijn kopie; een volgende ondertekent de ondertekende PDF.
-- Andere kaarten dan de Belgische eID werken als Web eID ze kent (bv. de Estse of Finse eID), maar
-  zijn niet getest.
+- PAdES B-LT/B-LTA (OCSP responses and CRLs in the PDF): possible later with an own trust list.
+- Several signers in turn with an invitation by e-mail (like LibreSign flows): now each signs
+  their copy; a next one signs the signed PDF.
+- Other cards than the Belgian eID work when Web eID knows them (e.g. the Estonian or Finnish
+  eID), but are not tested.

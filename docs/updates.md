@@ -1,76 +1,77 @@
-# Over & updates (plugin `updates`)
+# About & updates (plugin `updates`)
 
-Stand: 13-12-2026. Vraag van Jonas: onder Beheer een pagina met de versie, een check op nieuwe
-releases (GitHub Releases, bron instelbaar voor de latere publieke organisatie) met hun notities,
-bijwerken met één klik voor installaties **zonder** ClusterForge, een link naar de documentatie en
-een bescheiden "Buy me a coffee". Sinds 14/12 twee knoppen: "💖 Sponsor on GitHub" en "☕ Buy me a coffee".
+As of 13-12-2026. Request from Jonas: under Admin a page with the version, a check for new
+releases (GitHub Releases, source configurable for the later public organisation) with their
+notes, updating with one click for installations **without** ClusterForge, a link to the
+documentation and a modest "Buy me a coffee". Since 14/12 two buttons: "💖 Sponsor on GitHub" and
+"☕ Buy me a coffee".
 
-## Waar
+## Where
 
-**Beheer → Over & updates** (`/beheer/over-updates`), alleen voor beheerders en alleen als de plugin
-aan staat (standaard aan). Instellingen: **Beheer → Plugins → Over & updates**.
+**Admin → About & updates** (`/beheer/over-updates`), only for admins and only when the plugin is
+on (on by default). Settings: **Admin → Plugins → About & updates**.
 
-| Optie | Standaard | Wat |
+| Option | Default | What |
 |---|---|---|
-| Bron van de releases | `jbogaert-labs/media` | `owner/repo` of het adres van de repo op GitHub |
-| Adres van de GitHub-API | `https://api.github.com` | alleen anders voor GitHub Enterprise |
-| Voorversies tonen | uit | releases met "pre-release" |
-| Documentatie | leeg | leeg = de map `docs` van de bron op GitHub |
-| Adres van ClusterForge | leeg | alleen in het cluster: link bij "Beheerd door ClusterForge" |
-| Sponsor on GitHub | `https://github.com/sponsors/Jonasz1996` | knop onderaan (Jonas 14/12); leeg = geen knop, nooit een pop-up |
-| Buy me a coffee | `https://buymeacoffee.com/jbogaertlabs` | knop onderaan, met de zin "Buy me a coffee if you want to keep receiving updates, new features and projects." (NL: "Koop me een koffie als je updates, nieuwe features en projecten wil blijven ontvangen."); leeg = geen knop |
+| Release source | `jbogaert-labs/media` | `owner/repo` or the address of the repo on GitHub |
+| GitHub API address | `https://api.github.com` | only different for GitHub Enterprise |
+| Show pre-releases | off | releases marked "pre-release" |
+| Documentation | empty | empty = the `docs` folder of the source on GitHub |
+| ClusterForge address | empty | only in the cluster: link at "Managed by ClusterForge" |
+| Sponsor on GitHub | `https://github.com/sponsors/Jonasz1996` | button at the bottom (Jonas 14/12); empty = no button, never a pop-up |
+| Buy me a coffee | `https://buymeacoffee.com/jbogaertlabs` | button at the bottom, with the sentence "Buy me a coffee if you want to keep receiving updates, new features and projects." (NL: "Koop me een koffie als je updates, nieuwe features en projecten wil blijven ontvangen."); empty = no button |
 
-Releases zonder versienummer (bv. `clients` met de apps) en drafts worden niet getoond. Een release
-is "nieuwer" als zijn tag (`v1.2.3`, semver) hoger is dan de versie van de app.
+Releases without a version number (e.g. `clients` with the apps) and drafts are not shown. A
+release is "newer" when its tag (`v1.2.3`, semver) is higher than the app's version.
 
-## Versie, commit en builddatum
+## Version, commit and build date
 
-- Versie: `app.__version__`.
-- Commit: `PLATFORM_COMMIT`. ClusterForge zet hem al (de Versie uit de Specificatie).
-- Builddatum: `PLATFORM_BUILD_DATE`.
-- Zonder die omgeving (de single) leest de app `<data>/updates/versie.json`, dat install.sh
-  schrijft: de commit van `/opt/platform/src` en het moment van de eerste build van die commit
-  (`/opt/platform/.versie`, één regel per commit). Niet via de omgeving van de app: dan zette een
-  losse `docker compose up -d` de app opnieuw op.
+- Version: `app.__version__`.
+- Commit: `PLATFORM_COMMIT`. ClusterForge already sets it (the Version from the Specification).
+- Build date: `PLATFORM_BUILD_DATE`.
+- Without that environment (the single install) the app reads `<data>/updates/versie.json`,
+  written by install.sh: the commit of `/opt/platform/src` and the moment of the first build of
+  that commit (`/opt/platform/.versie`, one line per commit). Not via the app's environment: then
+  a plain `docker compose up -d` would recreate the app.
 
-## Met ClusterForge
+## With ClusterForge
 
-`PLATFORM_MODE=cluster`: de pagina toont **"Niet via hier bijwerken: deze installatie wordt beheerd
-door ClusterForge"**, geen knop (de API weigert ook: `409 updates_managed`), en de exacte stappen
-in ClusterForge met de tag en de branch van de nieuwste release ingevuld. De menupaden komen uit
-ClusterForge `main` (13-12): Databases → platform → Dumps → Dump nu; Clusters → cluster →
-Specificatie → Wijzigen… → Versie → Toepassen; Commando's → Platform bijwerken / Platform terug
-(scriptadres → Bewaren; Uitvoeren… op alle nodes). ClusterForge werkt zichzelf bij met zijn eigen
-zelfupdate; daar verandert niets aan.
+`PLATFORM_MODE=cluster`: the page shows **"Do not update from here: this installation is managed
+by ClusterForge"**, no button (the API refuses too: `409 updates_managed`), and the exact steps
+in ClusterForge with the tag and branch of the newest release filled in. The menu paths come from
+ClusterForge `main` (13-12): Databases → platform → Dumps → Dump now; Clusters → cluster →
+Specification → Edit… → Version → Apply; Commands → Update platform / Platform back (script
+address → Save; Run… on all nodes). ClusterForge updates itself with its own self-update; nothing
+changes there.
 
-## Zonder ClusterForge: de zelfupdate
+## Without ClusterForge: the self-update
 
-De app kan geen Docker aansturen (en hoort dat niet te kunnen). Daarom:
+The app cannot drive Docker (and should not be able to). Therefore:
 
-1. install.sh zet `/opt/platform/zelfupdate.sh` neer en twee systemd-eenheden:
-   `platform-zelfupdate.path` (houdt `<data>/updates/aanvraag.json` in de gaten) en
-   `platform-zelfupdate.service` (oneshot, root). Daarna schrijft het `<data>/updates/updater.json`
-   (met de git-remote); zonder dat bestand toont de pagina geen knop. Uit: `ZELFUPDATE=uit`.
-2. **Bijwerken** in de pagina schrijft alleen een aanvraag met een **tag**, en enkel een tag die bij
-   de releases staat. De code komt altijd van de git-remote van de server, nooit van een adres uit
-   de app. Een tag wordt nagekeken met `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$` (geen opties of paden).
+1. install.sh puts down `/opt/platform/zelfupdate.sh` and two systemd units:
+   `platform-zelfupdate.path` (watches `<data>/updates/aanvraag.json`) and
+   `platform-zelfupdate.service` (oneshot, root). Then it writes `<data>/updates/updater.json`
+   (with the git remote); without that file the page shows no button. Off: `ZELFUPDATE=uit`.
+2. **Update** in the page only writes a request with a **tag**, and only a tag that is among the
+   releases. The code always comes from the server's git remote, never from an address from the
+   app. A tag is checked with `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$` (no options or paths).
 3. `zelfupdate.sh`:
-   1. **voorbereiden**: `git fetch --tags`; de tag moet bestaan, anders *afgebroken* (niets veranderd);
-   2. **backup**: `.env` en de commit van nu naar `$PLATFORM_ROOT/backup/zelfupdate-<tijd>/` (van
-      root), een volledige kopie van `platform.db` (sqlite3 backup via de draaiende app) naar
-      `<data>/backup/zelfupdate-<tijd>/`; de laatste 3 blijven. Alles in `<data>` leest en schrijft
-      het script als de app-gebruiker (uid 10001, `setpriv`), nooit als root;
-   3. **bijwerken**: install.sh **van de nieuwe versie** met `PLATFORM_SRC_REF=<tag>` (install.sh
-      maakt zelf ook nog zijn gewone reservekopie);
-   4. **controle**: `/health` moet binnen 3 minuten antwoorden en de code moet op de tag staan;
-   5. **terugrollen** bij een fout in 3 of 4: app stoppen, `.env` en `platform.db` terugzetten,
-      install.sh van de vorige commit draaien. Lukt ook dat niet: *mislukt*, de back-up blijft staan.
-4. De stand staat in `<data>/updates/status.json`, het logboek in `<data>/updates/laatste.log`; de
-   pagina toont beide (elke 5 s tijdens een update).
+   1. **prepare**: `git fetch --tags`; the tag must exist, otherwise *aborted* (nothing changed);
+   2. **backup**: `.env` and the current commit to `$PLATFORM_ROOT/backup/zelfupdate-<time>/`
+      (owned by root), a full copy of `platform.db` (sqlite3 backup via the running app) to
+      `<data>/backup/zelfupdate-<time>/`; the last 3 are kept. The script reads and writes
+      everything in `<data>` as the app user (uid 10001, `setpriv`), never as root;
+   3. **update**: install.sh **of the new version** with `PLATFORM_SRC_REF=<tag>` (install.sh
+      also makes its ordinary backup itself);
+   4. **check**: `/health` must answer within 3 minutes and the code must be on the tag;
+   5. **roll back** on an error in 3 or 4: stop the app, restore `.env` and `platform.db`, run
+      install.sh of the previous commit. If that fails too: *failed*, the backup stays.
+4. The state is in `<data>/updates/status.json`, the log in `<data>/updates/laatste.log`; the page
+   shows both (every 5 s during an update).
 
-Na een zelfupdate staat `/opt/platform/src` op een vaste tag (detached). Een gewone
-`curl … install.sh | bash` zet hem weer op de branch.
+After a self-update `/opt/platform/src` is on a fixed tag (detached). An ordinary
+`curl … install.sh | bash` puts it back on the branch.
 
-Test: `infra/single/tests/test_zelfupdate.sh` (job infra): gelukt, terugrollen na een fout en na een
-mislukte controle, terugrollen dat zelf faalt, een onbekende en een ongeldige tag, opruimen.
-API: `api/tests/test_updates.py`.
+Test: `infra/single/tests/test_zelfupdate.sh` (job infra): success, rollback after an error and
+after a failed check, a rollback that itself fails, an unknown and an invalid tag, cleanup. API:
+`api/tests/test_updates.py`.

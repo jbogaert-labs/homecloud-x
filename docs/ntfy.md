@@ -1,75 +1,76 @@
-# Meldingen op je telefoon (plugin `ntfy`)
+# Notifications on your phone (plugin `ntfy`)
 
-Stand: 6-12-2026 (bijgewerkt 8-12), feature "Meldingscentrum (ntfy)" van Jonas' planning. Eigen code, geen
-ntfy-server of container: het platform praat zelf zoals een ntfy-server, zodat de gratis ntfy-app
-(Android via F-Droid/Play, iOS) de meldingen van het belletje (`app/notify.py`) als pushmelding
-toont, ook als de web-app dicht is.
+As of 6-12-2026 (updated 8-12), feature "Notification centre (ntfy)" of Jonas' planning. Own
+code, no ntfy server or container: the platform itself talks like an ntfy server, so the free
+ntfy app (Android via F-Droid/Play, iOS) shows the notifications of the bell (`app/notify.py`) as
+push notifications, even when the web app is closed.
 
-## Gebruik
+## Usage
 
-1. /beheer → Plugins: "Meldingen op je telefoon" staat standaard aan.
-2. Account → **Meldingen op je telefoon** → Aanzetten. Je krijgt een server (het adres van het
-   platform, `https://<jouw domein>`) en een geheim onderwerp (`p` + 32 tekens), met een QR-code.
-3. In de ntfy-app: Instellingen → Verbindingsprotocol → **JSON-stream** (WebSocket kan niet: op
-   het platform is de enige WebSocket de office-tunnel). Scan dan de QR-code (of tik op "Op deze
-   telefoon openen"): de app opent het onderwerp met de juiste server. Met de hand kan ook: + →
-   "Ander server gebruiken", server en onderwerp invullen.
-4. **Testmelding sturen** zet een melding in het belletje die meteen naar je telefoon gaat.
+1. /beheer → Plugins: "Notifications on your phone" is on by default.
+2. Account → **Notifications on your phone** → Turn on. You get a server (the platform's
+   address, `https://<your domain>`) and a secret topic (`p` + 32 characters), with a QR code.
+3. In the ntfy app: Settings → Connection protocol → **JSON stream** (WebSocket is not possible:
+   on the platform the only WebSocket is the office tunnel). Then scan the QR code (or tap "Open
+   on this phone"): the app opens the topic with the right server. By hand works too: + → "Use
+   another server", fill in server and topic.
+4. **Send test notification** puts a notification in the bell that goes to your phone right away.
 
-## Hoe
+## How
 
-| Route | Wat |
+| Route | What |
 |---|---|
-| `GET/POST/DELETE /api/v1/ntfy` | ingelogd: je onderwerp zien, aanmaken (`{"renew": true}` = nieuw), weghalen |
-| `POST /api/v1/ntfy/test` | testmelding (soort `test`) voor jezelf; 409 `ntfy_off` als het nog uit staat |
-| `GET /<onderwerp>/json` | ntfy JSON-stroom (één bericht per regel), `open` en elke 45 s `keepalive` |
-| `GET /<onderwerp>/sse` en `/raw` | hetzelfde als Server-Sent Events, of alleen de tekst |
-| `GET /ntfy/<onderwerp>/...` | hetzelfde onder het oude pad (blijft werken) |
-| `?poll=1&since=all\|latest\|<unix>\|<id>\|10m` | oude meldingen (hoogstens 50), bij poll daarna sluiten |
+| `GET/POST/DELETE /api/v1/ntfy` | logged in: see your topic, create it (`{"renew": true}` = new), remove it |
+| `POST /api/v1/ntfy/test` | test notification (kind `test`) for yourself; 409 `ntfy_off` when it is still off |
+| `GET /<topic>/json` | ntfy JSON stream (one message per line), `open` and a `keepalive` every 45 s |
+| `GET /<topic>/sse` and `/raw` | the same as Server-Sent Events, or only the text |
+| `GET /ntfy/<topic>/...` | the same under the old path (keeps working) |
+| `?poll=1&since=all\|latest\|<unix>\|<id>\|10m` | old notifications (at most 50), with poll close afterwards |
 
-- Onderwerpen staan in setting `ntfy_topics` (`{onderwerp: user_id}`), geen migratie. Het
-  onderwerp is de sleutel (128 bit willekeurig); een nieuw maakt het oude ongeldig.
-- Waarom ook in de wortel (8/12): de ntfy-app aanvaardt voor zijn eigen server geen pad in het
-  adres, en een ntfy-link (`ntfy://<host>/<onderwerp>?display=Platform`, plus `secure=false` bij
-  http) kent alleen host en poort. De route in de wortel vangt alleen `p` + 32 hex (eigen
-  padconvertor `ntfytopic`), zodat ze geen pagina van de app in de weg zit. De QR-code bevat die
-  link; heeft het adres voor de app (eigen ntfy-server, hieronder) een pad, dan is er geen QR-code.
-- Stil (8/12): een **geslaagde** reservekopie blijft in het belletje, maar gaat niet als push naar
-  de telefoon en niet per mail (`notify.quiet`); een mislukte wel. Zo kwam "Reservekopie gelukt"
-  soms drie keer binnen (een per node/back-upsoort).
-- Staat ook plugin `ntfy-client` aan, dan zet Aanzetten de ingebouwde server ("Media", alleen
-  lezen) met je onderwerp in Pushmeldingen; Uitzetten haalt hem weer weg.
-- Een nieuwe melding komt meteen als ze op dezelfde node ontstaat (`app.events`), anders binnen
-  5 s: de stroom kijkt met een eigen korte sessie in `notification`. Zo werkt het in het cluster
-  zonder pub/sub en zonder databaseverbinding die openblijft.
-- De tekst is dezelfde als in de web-app (`web/src/notify/api.ts`), in de taal van de gebruiker
-  (nl of en). Een klik op de melding opent de link van de melding in de web-app.
-- Uit = geen routes (404), niets geïmporteerd, geen JS (het blok in Account is een eigen chunk).
-  De onderwerpen blijven bewaard.
+- Topics are in setting `ntfy_topics` (`{topic: user_id}`), no migration. The topic is the key
+  (128 bit random); a new one invalidates the old one.
+- Why also in the root (8/12): the ntfy app accepts no path in the address of its own server, and
+  an ntfy link (`ntfy://<host>/<topic>?display=Platform`, plus `secure=false` with http) only
+  knows host and port. The route in the root only catches `p` + 32 hex (own path converter
+  `ntfytopic`), so it does not get in the way of any app page. The QR code contains that link; if
+  the address for the app (own ntfy server, below) has a path, there is no QR code.
+- Quiet (8/12): a **successful** backup stays in the bell, but does not go as push to the phone
+  nor by mail (`notify.quiet`); a failed one does. "Backup succeeded" sometimes arrived three
+  times (one per node/backup kind).
+- When plugin `ntfy-client` is on too, Turn on puts the built-in server ("Media", read only) with
+  your topic in Push notifications; Turn off removes it again.
+- A new notification arrives immediately when it is created on the same node (`app.events`),
+  otherwise within 5 s: the stream looks in `notification` with its own short session. That way
+  it works in the cluster without pub/sub and without a database connection that stays open.
+- The text is the same as in the web app (`web/src/notify/api.ts`), in the user's language (nl or
+  en). A click on the notification opens its link in the web app.
+- Off = no routes (404), nothing imported, no JS (the block in Account is an own chunk). The
+  topics are kept.
 
-## Als de app geen pad in het serveradres aanvaardt
+## When the app accepts no path in the server address
 
-Sinds 8/12 niet meer nodig: de server is het adres van het platform zelf, zonder pad. Een oude
-instelling met `/ntfy` of een proxy host naar `/ntfy/` blijft werken.
+No longer needed since 8/12: the server is the platform's own address, without path. An old
+setting with `/ntfy` or a proxy host to `/ntfy/` keeps working.
 
-## Met het relaycluster van ClusterForge (postfix-relay 1.1.0 met ntfy)
+## With the ClusterForge relay cluster (postfix-relay 1.1.0 with ntfy)
 
-/beheer → Plugins → Meldingen op je telefoon → Instellingen:
+/beheer → Plugins → Notifications on your phone → Settings:
 
-- **Eigen ntfy-server**: `http://<VIP van het relaycluster>`.
-- **Token om te sturen**: een token van die ntfy-server dat mag sturen.
-- **Adres voor de app**: bv. `https://ntfy.<domein>` (proxy host in NPM), anders de server.
-- **Adres van het platform**: voor de link in de melding.
+- **Own ntfy server**: `http://<VIP of the relay cluster>`.
+- **Token for sending**: a token of that ntfy server that may send.
+- **Address for the app**: e.g. `https://ntfy.<domain>` (proxy host in NPM), otherwise the
+  server.
+- **Address of the platform**: for the link in the notification.
 
-Dan gaat elke melding ook naar die server, op het onderwerp van elke gebruiker die het in
-Account aanzette (haakpunt `notification_added` in `app/notify.py`, op de achtergrond, één keer
-per melding: de node die de melding maakt, stuurt ze). Account toont dan dat adres; in de app log
-je in met een gebruiker van die ntfy-server (die vraagt een login om te lezen). Het ingebouwde
-adres `/ntfy` blijft ook werken.
+Then every notification also goes to that server, on the topic of every user who turned it on in
+Account (hook `notification_added` in `app/notify.py`, in the background, once per notification:
+the node that creates the notification sends it). Account then shows that address; in the app you
+log in with a user of that ntfy server (it asks a login to read). The built-in address `/ntfy`
+keeps working too.
 
-## Centrale ntfy van ClusterForge (8/12)
+## Central ntfy of ClusterForge (8/12)
 
-De centrale ntfy-server geeft elke app een token dat alleen naar zijn eigen topic mag schrijven
-(`media`). De geheime onderwerpen per gebruiker hierboven passen daar niet in: gebruik voor de
-centrale server de plugin **Meldingen naar ntfy (beheer)** (`docs/ntfy-media.md`). Het
-ingebouwde adres `/ntfy` per gebruiker blijft werken.
+The central ntfy server gives every app a token that may only write to its own topic (`media`).
+The secret per-user topics above do not fit that: for the central server use the plugin
+**Notifications to ntfy (admin)** (`docs/ntfy-media.md`). The built-in per-user address `/ntfy`
+keeps working.

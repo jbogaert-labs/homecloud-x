@@ -1,41 +1,40 @@
-# Muziek per map en profielen (plugin `muziekmappen`)
+# Music per folder and profiles (plugin `muziekmappen`)
 
-Vraag van Jonas (6-12): "Muziek: per submap instellen en afbeelding per map; profielen bekijken en
-afspeellijsten in één keer downloaden." Plugin `muziekmappen` (functie, standaard aan). Geen
-migratie, geen taak; uit = geen routes, geen tabbladen, geen JS (eigen chunk).
+Request from Jonas (6-12): "Music: settings per subfolder and an image per folder; view profiles
+and download playlists in one go." Plugin `muziekmappen` (feature, on by default). No migration,
+no task; off = no routes, no tabs, no JS (own chunk).
 
-## Mappen (Muziek → Mappen)
+## Folders (Music → Folders)
 
-- De submappen van een muziekbibliotheek zoals ze op schijf staan, als tegels met een
-  afbeelding, en de nummers in de open map (`?map=`; leeg = de wortel). Afspelen, aan de rij,
-  en **Downloaden**: de hele map als zip (de bestaande download van Bestanden,
-  `POST /api/v1/archive/link`).
-- Afbeelding per map: de gekozen afbeelding, anders een bestand `cover`, `folder`, `front`,
-  `album` of `albumart` (.jpg/.jpeg/.png/.webp) in die map. Getoond via de gewone previews.
-- **Instellen** (wie de bibliotheek mag bewerken): eigen naam, afbeelding (uit de map) en
-  volgorde (bestandsnaam, tracknummer, nieuwste eerst). Geldt voor iedereen die de bibliotheek
-  ziet. Setting `music_folders` = `{map_id: {title, image_id, sort}}`.
-- Afbeelding kiezen (Jonas 7-12): **Uit Bestanden** (een kopie in de map, zonder de inhoud nog
-  eens te bewaren) of **Van je pc** (upload naar de map). Het bestand heet `cover.<ext>` (bezet:
-  `cover (1).<ext>`) en wordt meteen gekozen.
+- The subfolders of a music library as they are on disk, as tiles with an image, and the tracks
+  in the open folder (`?map=`; empty = the root). Play, add to the queue, and **Download**: the
+  whole folder as zip (the existing Files download, `POST /api/v1/archive/link`).
+- Image per folder: the chosen image, otherwise a file `cover`, `folder`, `front`, `album` or
+  `albumart` (.jpg/.jpeg/.png/.webp) in that folder. Shown via the normal previews.
+- **Settings** (whoever may edit the library): own name, image (from the folder) and order (file
+  name, track number, newest first). Applies to everyone who sees the library. Setting
+  `music_folders` = `{map_id: {title, image_id, sort}}`.
+- Choosing an image (Jonas 7-12): **From Files** (a copy in the folder, without storing the
+  content again) or **From your PC** (upload to the folder). The file is named `cover.<ext>`
+  (taken: `cover (1).<ext>`) and is chosen right away.
 
-## Albums per map (Jonas 7-12)
+## Albums per folder (Jonas 7-12)
 
-"Albums moet gebaseerd zijn op mappen": met de plugin aan is in Muziek → Albums elke map met
-nummers één album (`app/media/music.py`, sleutel `f|<map>`), wat de tags ook zeggen. Een map
-`CD1`/`Disc 2` telt als de map erboven. Naam: die van Instellen, anders de mapnaam (zonder
-jaartal: `Gold (1992)` → `Gold`, jaar 1992). Hoes: de gekozen afbeelding, anders cover.jpg enz.
-Artiest: de albumartiest-tag als die er is, anders de meest voorkomende artiest. Nummers los in
-de wortel van de bibliotheek: albums volgens de tags. Plugin uit: albums volgens de tags.
-Bewaren in Instellen zet een nieuwe groepering klaar.
+"Albums must be based on folders": with the plugin on, every folder with tracks is one album in
+Music → Albums (`app/media/music.py`, key `f|<map>`), whatever the tags say. A folder
+`CD1`/`Disc 2` counts as the folder above it. Name: the one from Settings, otherwise the folder
+name (without year: `Gold (1992)` → `Gold`, year 1992). Cover: the chosen image, otherwise
+cover.jpg etc. Artist: the album artist tag if present, otherwise the most common artist. Loose
+tracks in the root of the library: albums by tags. Plugin off: albums by tags. Saving in
+Settings queues a new grouping.
 
-## Profielen (Muziek → Profielen)
+## Profiles (Music → Profiles)
 
-- Bij een eigen afspeellijst: **Op mijn profiel** (aan/uit) en **Downloaden** (zip).
-- Muziek → Profielen: wie lijsten op zijn profiel zette; per profiel de lijsten en **Alles
-  downloaden** (alle nummers van alle lijsten in één zip). Je ziet en downloadt alleen nummers
-  die je zelf mag lezen (dezelfde regel als bij afspeellijsten). Niet voor gasten.
-- Setting `music_public` = `{user_id: [playlist_id, ...]}` (hooguit 200 per persoon).
+- On an own playlist: **On my profile** (on/off) and **Download** (zip).
+- Music → Profiles: who put lists on their profile; per profile the lists and **Download all**
+  (all tracks of all lists in one zip). You only see and download tracks you may read yourself
+  (the same rule as for playlists). Not for guests.
+- Setting `music_public` = `{user_id: [playlist_id, ...]}` (at most 200 per person).
 
 ## API
 

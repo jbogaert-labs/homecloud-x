@@ -1,74 +1,75 @@
-# Losse containers vervangen door het platform
+# Replacing separate containers with the platform
 
-Doel (Jonas, 30/11): IT-Tools, Stirling PDF en LibreTranslate (en dergelijke) als ingebouwde
-functies in het platform, zodat die containers weg kunnen. Dit is de stand per container: wat
-het platform al doet, wat nog ontbreekt en wanneer de container weg kan.
+Goal (Jonas, 30/11): IT-Tools, Stirling PDF and LibreTranslate (and the like) as built-in
+functions of the platform, so those containers can go. This is the state per container: what the
+platform already does, what is still missing and when the container can go.
 
-De containers zelf staan niet in deze repository (ze draaien naast het platform, in
-ClusterForge). Weghalen doet Jonas zelf, als de lijst hieronder voor hem klopt.
+The containers themselves are not in this repository (they run next to the platform, in
+ClusterForge). Jonas removes them himself, when the list below is right for him.
 
 ## IT-Tools
 
-| IT-Tools | In het platform (/tools) |
+| IT-Tools | In the platform (/tools) |
 |----------|--------------------------|
-| Token, hash, bcrypt*, UUID/ULID, wachtwoord, HMAC, password strength | Wachtwoord, Hash (met HMAC), UUID en ULID, Wachtwoordsterkte |
-| Encrypt/decrypt tekst*, BIP39*, RSA-sleutels* | niet (zie onder) |
-| OTP-codegenerator, Basic-auth | TOTP-codes, Basic-auth |
-| JWT parser | JWT lezen |
-| Base64 (tekst en bestand), URL encode/parse, HTML-entities | Base64, URL, HTML-entities |
-| JSON prettify/minify, JSON diff, JSON ↔ CSV, JSON → YAML, TOML ↔ JSON, XML formatter, SQL prettify, Markdown → HTML | JSON, JSON vergelijken, CSV ↔ JSON, JSON naar YAML, TOML, XML, SQL opmaken, Markdown naar HTML |
-| Case converter, slugify, text statistics, diff, lorem ipsum, list converter | Schrijfwijze, Regels bewerken, Tekst tellen, Tekstverschil (per regel of per woord), Lorem ipsum, Lijsten vergelijken |
-| Text to binary / unicode, NATO-alfabet, Romeinse cijfers, numeronym, string obfuscator, Unicode-tekens | Tekst als bits, NATO-alfabet, Romeinse cijfers, Numeronym, Tekst verbergen, Tekens bekijken |
-| Integer base converter, color converter, math evaluator, unit/temperature, percentage, IBAN validator | Talstelsels, Kleur, Rekenmachine, Eenheden, Percentage, IBAN controleren |
-| Date-time converter, crontab, ETA/chronometer* | Tijdstempel, Datums, Cron |
-| IPv4 subnet, IPv6 ULA, MAC generator, chmod, docker run → compose | IPv4-subnet, IPv6, MAC-adressen, chmod, docker run naar compose |
-| HTTP status codes, MIME types, user-agent parser, keycode info | HTTP-statuscodes, MIME-types, User-agent lezen, Toetscodes |
-| QR-code (ook wifi) | QR-code (SVG en PNG); daarbovenop Streepjescode (Code 128, EAN-13) |
-| Regex tester | Reguliere expressie |
+| Token, hash, bcrypt*, UUID/ULID, password, HMAC, password strength | Password, Hash (with HMAC), UUID and ULID, Password strength |
+| Encrypt/decrypt text*, BIP39*, RSA keys* | no (see below) |
+| OTP code generator, Basic auth | TOTP codes, Basic auth |
+| JWT parser | Read JWT |
+| Base64 (text and file), URL encode/parse, HTML entities | Base64, URL, HTML entities |
+| JSON prettify/minify, JSON diff, JSON ↔ CSV, JSON → YAML, TOML ↔ JSON, XML formatter, SQL prettify, Markdown → HTML | JSON, Compare JSON, CSV ↔ JSON, JSON to YAML, TOML, XML, Format SQL, Markdown to HTML |
+| Case converter, slugify, text statistics, diff, lorem ipsum, list converter | Case, Edit lines, Count text, Text difference (per line or per word), Lorem ipsum, Compare lists |
+| Text to binary / unicode, NATO alphabet, Roman numerals, numeronym, string obfuscator, Unicode characters | Text as bits, NATO alphabet, Roman numerals, Numeronym, Hide text, View characters |
+| Integer base converter, color converter, math evaluator, unit/temperature, percentage, IBAN validator | Number bases, Colour, Calculator, Units, Percentage, Check IBAN |
+| Date-time converter, crontab, ETA/chronometer* | Timestamp, Dates, Cron |
+| IPv4 subnet, IPv6 ULA, MAC generator, chmod, docker run → compose | IPv4 subnet, IPv6, MAC addresses, chmod, docker run to compose |
+| HTTP status codes, MIME types, user-agent parser, keycode info | HTTP status codes, MIME types, Read user agent, Key codes |
+| QR code (also Wi-Fi) | QR code (SVG and PNG); on top of that Barcode (Code 128, EAN-13) |
+| Regex tester | Regular expression |
 
-\* Niet gebouwd, met reden: encryptie, RSA en bcrypt vragen `crypto.subtle` (alleen op https;
-het platform draait in het LAN op http) of een eigen implementatie van iets waar een fout echt
-schade doet. BIP39, ETA en de stopwatch gebruikt hier niemand. Zegt Jonas dat hij er een mist,
-dan komt die erbij.
+\* Not built, with reason: encryption, RSA and bcrypt need `crypto.subtle` (only on https; the
+platform runs on http in the LAN) or an own implementation of something where a mistake does
+real damage. Nobody here uses BIP39, ETA and the stopwatch. If Jonas says he misses one, it gets
+added.
 
-**Kan weg:** na de PR met deel 7 van [tools.md](tools.md).
+**Can go:** after the PR with part 7 of [tools.md](tools.md).
 
 ## Stirling PDF
 
-| Stirling PDF | In het platform |
+| Stirling PDF | In the platform |
 |--------------|-----------------|
-| Merge, split, select/rearrange pages, remove pages, rotate | PDF's samenvoegen, PDF splitsen, Pagina's kiezen of herschikken, Pagina's weghalen, PDF draaien |
-| Compress, images → PDF, PDF → images | PDF kleiner maken, Afbeeldingen naar PDF, PDF naar afbeeldingen |
-| Page numbers, watermark, remove password, extract text | Paginanummers, Watermerk, Wachtwoord eraf, Tekst eruit |
-| Office ↔ PDF | Documenten omzetten (via de office-server) |
-| OCR, crop, multi-page layout, scale to page size, remove blank pages | Tekstherkenning (OCR), Bijsnijden, Per vel of boekje, Schalen naar A4, Lege pagina's weg (deel 8) |
-| Extract images, add image/stamp, flatten | Afbeeldingen eruit, Logo of afbeelding erop, Formulier vastzetten (deel 8) |
-| Sign (getekende handtekening), add pages from another PDF | Handtekening zetten, Pagina's invoegen |
-| OCR op een afbeelding (image → text) | Tekst uit afbeelding (ook vanuit Bestanden) |
-| Compare, get info on PDF | PDF's vergelijken, PDF-info |
-| Redact (zoekwoorden en vakken), remove metadata | PDF weglakken (zoekwoorden, getekende vakken of met getallen), PDF-metadata wissen |
-| Select pages met voorbeelden | Paginavoorbeelden bij kiezen en weghalen |
-| Add password, sign with certificate (digitaal), change metadata (nieuwe waarden), repair | niet: pypdfium2 kan niet versleutelen, ondertekenen of metadata schrijven (wissen kan wel) |
+| Merge, split, select/rearrange pages, remove pages, rotate | Merge PDFs, Split PDF, Choose or rearrange pages, Remove pages, Rotate PDF |
+| Compress, images → PDF, PDF → images | Make PDF smaller, Images to PDF, PDF to images |
+| Page numbers, watermark, remove password, extract text | Page numbers, Watermark, Remove password, Extract text |
+| Office ↔ PDF | Convert documents (via the office server) |
+| OCR, crop, multi-page layout, scale to page size, remove blank pages | Text recognition (OCR), Crop, Per sheet or booklet, Scale to A4, Remove blank pages (part 8) |
+| Extract images, add image/stamp, flatten | Extract images, Logo or image on top, Flatten form (part 8) |
+| Sign (drawn signature), add pages from another PDF | Add signature, Insert pages |
+| OCR on an image (image → text) | Text from image (also from Files) |
+| Compare, get info on PDF | Compare PDFs, PDF info |
+| Redact (search words and boxes), remove metadata | Redact PDF (search words, drawn boxes or with numbers), Clear PDF metadata |
+| Select pages with previews | Page previews when choosing and removing |
+| Add password, sign with certificate (digital), change metadata (new values), repair | no: pypdfium2 cannot encrypt, sign or write metadata (clearing works) |
 
-**Kan weg:** zodra de stapel tot en met de paginavoorbeelden gemerged is, tenzij Jonas een
-wachtwoord zetten, digitaal ondertekenen of metadata wijzigen nodig heeft (dat zou een extra bibliotheek vragen, zoals pikepdf).
+**Can go:** as soon as the stack up to and including the page previews is merged, unless Jonas
+needs setting a password, digital signing or changing metadata (that would need an extra
+library, such as pikepdf).
 
 ## LibreTranslate
 
-Het platform doet de pagina, de bestanden (txt, md, srt, vtt) en de instellingen zelf, maar het
-vertalen zelf gaat nog naar een LibreTranslate-server. **Kan weg:** pas als de eigen
-vertaalmotor er is (OPUS-MT-modellen in het platform; zie deel 3 van [tools.md](tools.md)).
+The platform does the page, the files (txt, md, srt, vtt) and the settings itself, but the
+translating itself still goes to a LibreTranslate server. **Can go:** only when the own
+translation engine is there (OPUS-MT models in the platform; see part 3 of
+[tools.md](tools.md)).
 
-## Stand 30/11 laat
+## State 30/11 late
 
-Alles hierboven zit in de stapel PR's van de Tools-thread (zie `docs/backlog-tools.md`, rondes 1
-tot 6; de merge-volgorde staat onderaan dat bestand). Na die merge:
+Everything above was built by the Tools work (rounds 1 to 6). Since then:
 
-| Container | Kan weg? | Wat er nog ontbreekt |
+| Container | Can go? | What is still missing |
 |-----------|----------|----------------------|
-| IT-Tools | ja | alleen wat met een sterretje staat (encryptie, RSA, bcrypt, BIP39, stopwatch) |
-| Stirling PDF | ja, tenzij je het hieronder nodig hebt | wachtwoord zetten, digitaal ondertekenen, metadata nieuwe waarden geven |
-| LibreTranslate | nee | de eigen vertaalmotor (OPUS-MT): de modellen zijn vanuit de bouwomgeving niet op te halen |
+| IT-Tools | yes | only what has an asterisk (encryption, RSA, bcrypt, BIP39, stopwatch) |
+| Stirling PDF | yes, unless you need what is below | setting a password, digital signing, giving metadata new values |
+| LibreTranslate | no | the own translation engine (OPUS-MT): the models cannot be fetched from the build environment |
 
-Extra's die geen van de drie had: favicon-pakket, collage, foto-informatie, kleuren uit een
-afbeelding, tekst op foto's, exact formaat.
+Extras none of the three had: favicon pack, collage, photo information, colours from an image,
+text on photos, exact size.

@@ -1,87 +1,88 @@
-# Live tv (IPTV)
+# Live TV (IPTV)
 
-Live tv uit je eigen IPTV-abonnement, in het platform zelf: een kanaallijst (m3u), een gids
-(XMLTV) en kijken in de browser, op de tv (webOS-app, via `/live`) en in de Android-app. Zonder
-extra container of programma: de app haalt de stroom, de mediaworker (ffmpeg, die er al is)
-zet hem om.
+Live TV from your own IPTV subscription, in the platform itself: a channel list (m3u), a guide
+(XMLTV) and watching in the browser, on the TV (webOS app, via `/live`) and in the Android app.
+Without an extra container or program: the app fetches the stream, the media worker (ffmpeg,
+which is already there) converts it.
 
-## Instellen (beheerder)
+## Setup (admin)
 
-**Beheer → Media → Live tv**:
+**Admin → Media → Live TV**:
 
-1. **Kanaallijst (m3u):** het adres van je m3u (bij Xtream Codes iets als
-   `http://aanbieder:8080/get.php?username=…&password=…&type=m3u_plus&output=ts`), of een
-   m3u-bestand. Daar staan je logins in: het platform bewaart hem versleuteld (met het app-geheim)
-   en toont hem nergens, ook niet op deze pagina. Leeg laten bij opslaan houdt de huidige lijst.
-2. **Gids (XMLTV):** `https://epgiptv.example.com/guide.xml` (de stack `epg_iptv` op
-   media-cluster). Lukt dat adres vanuit het platform niet (geen hairpin-NAT naar je eigen
-   domein), neem dan het adres in het LAN: `http://192.168.1.145:3675/guide.xml`. De gids
-   koppelt aan de kanalen via `tvg-id` in de m3u = `channel id` in de gids. Leeg: de gids die de
-   m3u zelf noemt (`url-tvg`), als die er is.
-3. **Kanalen tegelijk:** hoeveel verbindingen je aanbieder toelaat (vaak 1 of 2). Eén kanaal is
-   één verbinding, hoeveel mensen er ook naar kijken.
-4. **Beeld:** *Kopiëren als het kan* (standaard: H.264 gaat ongewijzigd door, weinig CPU; ander
-   beeld zoals MPEG-2 of HEVC wordt vanzelf omgezet) of *Altijd omzetten* (720p H.264, meer CPU).
-5. **Opslaan en bijwerken.** Het platform leest de m3u meteen (lukt dat niet, dan bewaart het
-   niets) en haalt daarna lijst en gids op. Dat gebeurt vanzelf elke 6 uur; **Nu bijwerken** doet
-   het meteen.
+1. **Channel list (m3u):** the address of your m3u (with Xtream Codes something like
+   `http://provider:8080/get.php?username=…&password=…&type=m3u_plus&output=ts`), or an m3u file.
+   It contains your logins: the platform stores it encrypted (with the app secret) and shows it
+   nowhere, not even on this page. Leaving it empty on save keeps the current list.
+2. **Guide (XMLTV):** `https://epgiptv.example.com/guide.xml` (the stack `epg_iptv` on
+   media-cluster). If that address does not work from the platform (no hairpin NAT to your own
+   domain), use the LAN address: `http://192.168.1.145:3675/guide.xml`. The guide links to the
+   channels via `tvg-id` in the m3u = `channel id` in the guide. Empty: the guide the m3u itself
+   names (`url-tvg`), if there is one.
+3. **Channels at once:** how many connections your provider allows (often 1 or 2). One channel is
+   one connection, however many people watch it.
+4. **Picture:** *Copy when possible* (default: H.264 passes unchanged, little CPU; other video
+   such as MPEG-2 or HEVC is converted automatically) or *Always convert* (720p H.264, more CPU).
+5. **Save and refresh.** The platform reads the m3u right away (if that fails, it stores
+   nothing) and then fetches list and guide. That happens by itself every 6 hours; **Refresh now**
+   does it right away.
 
-Daaronder: wie nu kijkt (per kanaal: kijkers, gekopieerd of omgezet), en **Kanalen tonen** om
-kanalen te verbergen (bijv. radio of dubbele kanalen). Een verborgen kanaal speelt niet en staat
-niet in de lijst. **Live tv wissen** haalt lijst, gids, favorieten en instellingen weg.
+Below: who is watching now (per channel: viewers, copied or converted), and **Show channels** to
+hide channels (e.g. radio or duplicate channels). A hidden channel does not play and is not in
+the list. **Clear live TV** removes list, guide, favourites and settings.
 
-## Kijken
+## Watching
 
-- **Web:** Media → **Live tv** (`/live`). Links de speler met nu en straks, rechts de kanalen
-  (zoeken, groep, alleen favorieten, ★ voor een favoriet) of de **Gids** (6 uur, Eerder/Later/Nu;
-  een programma aanklikken geeft de beschrijving en *Kijken*).
-- **Tv (webOS-app):** de tv-stand opent de webpagina's; Media → Live tv. Kanaal+ en Kanaal- op
-  de afstandsbediening wisselen van kanaal, de pijltjes en OK doen de rest.
-- **Android-app:** Media → **Live tv**; een kanaal kiezen speelt het af.
-- Gasten (gedeelde links) zien geen live tv.
+- **Web:** Media → **Live TV** (`/live`). On the left the player with now and next, on the right
+  the channels (search, group, favourites only, ★ for a favourite) or the **Guide** (6 hours,
+  Earlier/Later/Now; clicking a programme gives the description and *Watch*).
+- **TV (webOS app):** TV mode opens the web pages; Media → Live TV. Channel+ and Channel- on the
+  remote switch channels, the arrows and OK do the rest.
+- **Android app:** Media → **Live TV**; choosing a channel plays it.
+- Guests (shared links) do not see live TV.
 
-## Hoe het werkt
+## How it works
 
-- `api/app/iptv/`: `m3u.py` en `xmltv.py` lezen lijst en gids, `refresh.py` is de taak
-  `iptv.refresh` (rij media_net), `upstream.py` leest de stroom van de aanbieder (MPEG-TS, of HLS
-  met TS-stukken), `tuner.py` deelt één stroom per kanaal met alle kijkers, `fmp4.py` knipt de
-  uitvoer in init en fragmenten, `logos.py` haalt de logo's via een ondertekend adres.
-- De mediaworker krijgt een nieuwe opdracht `live` (`media/worker/ops/live.py`): de app schrijft
-  de bytes van de aanbieder in een pipe, de worker krijgt alleen de leeskant (geen adres, geen
-  logins, geen netwerk). Uit: fMP4 met een fragment per keyframe; geluid altijd AAC.
-- De browser leest `GET /api/v1/iptv/channels/{id}/live` met fetch en zet het in MediaSource
-  (`web/src/live/engine.ts`); de codecs staan in de kop `X-Codecs`. Android speelt dezelfde stroom
-  met ExoPlayer.
-- Zijn alle tuners bezet, dan stopt eerst een kanaal waar niemand meer naar kijkt; anders zegt de
-  speler welke kanalen lopen (503 `iptv_busy`). Twintig seconden zonder kijker: de tuner stopt.
-- Tabellen (migratie 0022): `iptv_channel` (het stroomadres versleuteld), `iptv_programme`,
-  `iptv_favorite`. De instellingen staan in `setting` (`iptv_settings`).
+- `api/app/iptv/`: `m3u.py` and `xmltv.py` read list and guide, `refresh.py` is the task
+  `iptv.refresh` (queue media_net), `upstream.py` reads the provider's stream (MPEG-TS, or HLS
+  with TS segments), `tuner.py` shares one stream per channel with all viewers, `fmp4.py` cuts the
+  output into init and fragments, `logos.py` fetches the logos via a signed address.
+- The media worker gets a new operation `live` (`media/worker/ops/live.py`): the app writes the
+  provider's bytes into a pipe, the worker only gets the read side (no address, no logins, no
+  network). Output: fMP4 with one fragment per keyframe; audio always AAC.
+- The browser reads `GET /api/v1/iptv/channels/{id}/live` with fetch and feeds it to MediaSource
+  (`web/src/live/engine.ts`); the codecs are in the header `X-Codecs`. Android plays the same
+  stream with ExoPlayer.
+- When all tuners are busy, first a channel nobody watches any more stops; otherwise the player
+  says which channels are running (503 `iptv_busy`). Twenty seconds without viewer: the tuner
+  stops.
+- Tables (migration 0022): `iptv_channel` (the stream address encrypted), `iptv_programme`,
+  `iptv_favorite`. The settings are in `setting` (`iptv_settings`).
 
-## In het cluster
+## In the cluster
 
-Geen nieuwe container en geen nieuwe poort: het ClusterForge-template hoeft niet te veranderen.
-De tuners staan in het geheugen van de node met het VIP (daar komt het verkeer binnen). Na een
-overname naar een andere node verbinden de spelers opnieuw. Het platform moet naar buiten kunnen
-(de aanbieder en de gids).
+No new container and no new port: the ClusterForge template does not need to change. The tuners
+live in the memory of the node with the VIP (that is where the traffic comes in). After a
+takeover by another node the players reconnect. The platform must be able to reach the outside
+(the provider and the guide).
 
-## Grenzen (nu)
+## Limits (now)
 
-- Geen opnemen, geen terugkijken of pauzeren voorbij de buffer van de browser.
-- HLS met versleutelde stukken (`#EXT-X-KEY`) of fMP4-stukken leest het platform niet; Xtream
-  Codes geeft gewone TS en werkt wel.
-- Ondertitels (teletekst, DVB) gaan niet mee.
-- iPhone: alleen in Safari vanaf iOS 17.1 (ManagedMediaSource).
+- No recording, no rewatching or pausing beyond the browser's buffer.
+- HLS with encrypted segments (`#EXT-X-KEY`) or fMP4 segments is not read; Xtream Codes gives
+  plain TS and works.
+- Subtitles (teletext, DVB) do not come along.
+- iPhone: only in Safari from iOS 17.1 (ManagedMediaSource).
 
-## Als plugin (6-12-2026)
+## As a plugin (6-12-2026)
 
-Live tv is de ingebouwde plugin `iptv` (`api/app/plugins/catalog.py`, docs/plugins.md): standaard
-geïnstalleerd en aan, dus na het bijwerken verandert er niets. In **Beheer → Plugins** uitzetten:
+Live TV is the built-in plugin `iptv` (`api/app/plugins/catalog.py`, docs/plugins.md): installed
+and on by default, so nothing changes after the update. Turning it off in **Admin → Plugins**:
 
-- geen routes meer (`/api/v1/iptv/*`, `/api/v1/admin/iptv/*`): de web-app, Android en webOS
-  krijgen 404; de modules worden niet geïmporteerd (na een herstart ook niet meer in het geheugen);
-- het verversen van lijst en gids (`iptv.refresh`) wordt niet meer klaargezet;
-- de web-app toont geen knop Live tv bij Media, geen blok in Beheer → Media en `/live` zegt dat
-  live tv uit staat.
+- no routes any more (`/api/v1/iptv/*`, `/api/v1/admin/iptv/*`): the web app, Android and webOS
+  get 404; the modules are not imported (after a restart no longer in memory either);
+- refreshing list and guide (`iptv.refresh`) is no longer queued;
+- the web app shows no Live TV button in Media, no block in Admin → Media and `/live` says live
+  TV is off.
 
-De kanalen, de gids, de favorieten en de instellingen (met de m3u) blijven in de database
-(migratie 0022). Weer aanzetten brengt alles terug, zonder herstart.
+The channels, the guide, the favourites and the settings (with the m3u) stay in the database
+(migration 0022). Turning it on again brings everything back, without restart.

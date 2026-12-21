@@ -1,0 +1,169 @@
+# Security scans with public tools. Results go to the repository's Security tab (code scanning).
+#
+# - CodeQL: static analysis of the Python API, the TypeScript web app and the workflows.
+# - Trivy: known vulnerabilities in the dependency lock files and in the platform image, and
+#   misconfigurations in Dockerfiles and compose files.
+# OpenSSF Scorecard runs in scorecard.yml (it needs a workflow of its own to publish).
+#
+# The scans report findings; they do not block a pull request. Triage happens in the Security
+# tab. Third-party actions are pinned to a full commit SHA (the tag is in the comment).
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * 1" # weekly, Monday 04:17 UTC: new advisories for unchanged code
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+          config: |
+            paths-ignore:
+              - "**/node_modules"
+              - "**/tests/**"
+              - "e2e"
+              - "web/dist"
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
+          output: codeql-results
+      - name: Findings in the job log and the run summary
+        if: always()
+        run: |
+          shopt -s nullglob
+          for f in codeql-results/*.sarif; do
+            jq -r '.runs[]
+              | ([.tool.driver.rules[]?, .tool.extensions[]?.rules[]?]
+                 | map({(.id): (.properties["security-severity"] // "-")}) | add // {}) as $sev
+              | .results[]
+              | .locations[0].physicalLocation as $at
+              | "\($sev[.ruleId] // "-")\t\(.ruleId)\t\($at.artifactLocation.uri):\($at.region.startLine)"' "$f"
+          done | sort -rn | tee findings.tsv
+          {
+            echo "### CodeQL (${{ matrix.language }}): $(wc -l < findings.tsv) findings"
+            echo
+            echo '| Severity | Rule | Location |'
+            echo '| --- | --- | --- |'
+            sed 's/\t/ | /g; s/^/| /; s/$/ |/' findings.tsv
+          } >> "$GITHUB_STEP_SUMMARY"
+      # The SARIF also as an artifact: readable without access to the Security tab
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: codeql-${{ matrix.language }}
+          path: codeql-results
+          retention-days: 14
+          if-no-files-found: ignore
+
+  trivy-repo:
+    name: Trivy (dependencies and configuration)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan lock files and configuration (SARIF for the Security tab)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig
+          severity: MEDIUM,HIGH,CRITICAL
+          ignore-unfixed: true
+          skip-dirs: e2e,api/tests,web/node_modules
+          format: sarif
+          output: trivy-repo.sarif
+          exit-code: "0"
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: always() && hashFiles('trivy-repo.sarif') != ''
+        with:
+          sarif_file: trivy-repo.sarif
+          category: trivy-repo
+      - name: Summary in the job log (high and critical)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          skip-dirs: e2e,api/tests,web/node_modules
+          format: table
+          exit-code: "0"
+          skip-setup-trivy: true
+
+  trivy-image:
+    name: Trivy (platform image)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the platform image (as install.sh does)
+        run: docker build --pull -t platform:scan .
+      # Vulnerabilities only: secrets in our own code are covered by gitleaks (Lekscan job), and
+      # third-party packages in the image ship public sample keys that trip the secret scanner
+      - name: Scan the image (SARIF for the Security tab)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: platform:scan
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: sarif
+          output: trivy-image.sarif
+          exit-code: "0"
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        if: always() && hashFiles('trivy-image.sarif') != ''
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
+      - name: Summary in the job log
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: image
+          image-ref: platform:scan
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "0"
+          skip-setup-trivy: true

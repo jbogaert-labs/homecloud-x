@@ -1,78 +1,77 @@
-# Weer (plugin `weer`)
+# Weather (plugin `weer`)
 
-Vervangt de losse app weer.example.com (React-dev-server op docker-host:8050). Specificatie van
-Jonas, 8/12/2026. Code: `api/app/weer/`, `api/app/routers/weer.py`, `web/src/weer/`. Tests:
+Replaces the separate app weer.example.com (React dev server on docker-host:8050). Specification
+from Jonas, 8/12/2026. Code: `api/app/weer/`, `api/app/routers/weer.py`, `web/src/weer/`. Tests:
 `api/tests/test_weer.py`.
 
-## Regels
+## Rules
 
-- **Plugin**: Beheer → Plugins → Weer. Uit = geen routes, geen taak, geen tegel, geen extra laadtijd
-  (de pagina, de radar, de tegel en de Thuis-stukjes zijn eigen chunks).
-- **Performance**: een pagina of de Start-tegel leest alleen de cache van de server (setting
-  `weer:*`, plus `MEM_S` = 20 s in het geheugen van elk proces). Geen enkele aanroep naar een
-  weerdienst bij het openen van een pagina. Uitzonderingen, altijd na een klik: zoeken naar een plaats,
-  een gezochte plaats die nog niet in de cache zit (`ophalen=1`), en een radarbeeld dat nog niet in
-  het geheugen zit.
-- **Geen sleutel**: Open-Meteo is gratis en sleutelloos (niet-commercieel, ruim onder 10.000
-  aanroepen per dag). De sleutel van de oude app (OpenWeatherMap, van iemand anders) wordt NIET
-  gebruikt. Een andere bron = een nieuwe klasse in `app/weer/bron.py` (`BRONNEN`), met een eventuele
-  sleutel in de plugin-instellingen (soort `secret`, nooit naar de browser).
-- **Alles server-side**: de browser praat alleen met media.
+- **Plugin**: Admin → Plugins → Weather. Off = no routes, no task, no tile, no extra load time
+  (the page, the radar, the tile and the Home parts are own chunks).
+- **Performance**: a page or the Start tile only reads the server cache (setting `weer:*`, plus
+  `MEM_S` = 20 s in the memory of each process). Not a single call to a weather service when a
+  page opens. Exceptions, always after a click: searching for a place, a searched place that is
+  not in the cache yet (`ophalen=1`), and a radar image that is not in memory yet.
+- **No key**: Open-Meteo is free and keyless (non-commercial, well under 10,000 calls per day).
+  The key of the old app (OpenWeatherMap, someone else's) is NOT used. Another source = a new
+  class in `app/weer/bron.py` (`BRONNEN`), with an optional key in the plugin settings (kind
+  `secret`, never to the browser).
+- **Everything server-side**: the browser only talks to media.
 
-## Bronnen en verversen
+## Sources and refreshing
 
-| Blok | Bron | Elke |
+| Block | Source | Every |
 |---|---|---|
-| nu + per uur (24 u terug, 48 u vooruit) + per kwartier (3 u) | `api.open-meteo.com` | 15 min |
-| 14 dagen + gisteren | `api.open-meteo.com` | 60 min |
-| luchtkwaliteit, pollen | `air-quality-api.open-meteo.com` | 60 min |
-| waarschuwingen België | `feeds.meteoalarm.org` | 10 min |
-| radar-index | `api.rainviewer.com`, beelden `tilecache.rainviewer.com` | 10 min |
-| plaatsen zoeken | `geocoding-api.open-meteo.com` (`language=nl`) | bij zoeken, 24 u in het geheugen |
+| now + hourly (24 h back, 48 h ahead) + per quarter hour (3 h) | `api.open-meteo.com` | 15 min |
+| 14 days + yesterday | `api.open-meteo.com` | 60 min |
+| air quality, pollen | `air-quality-api.open-meteo.com` | 60 min |
+| warnings Belgium | `feeds.meteoalarm.org` | 10 min |
+| radar index | `api.rainviewer.com`, images `tilecache.rainviewer.com` | 10 min |
+| searching places | `geocoding-api.open-meteo.com` (`language=nl`) | on search, 24 h in memory |
 
-De taak draait elke minuut op één node (singleton `weer`) en ververst alleen locaties die iemand als
-standaard of favoriet heeft, plus de standaardlocatie van de plugin (Schendelbeke). Locaties
-afgerond op 2 decimalen. Faalt een bron, dan blijft de laatste goede data staan tot 24 u, met
-"laatst bijgewerkt om …"; een storing van een bron is geen weermelding (dat is infra, via CF).
+The task runs every minute on one node (singleton `weer`) and only refreshes locations that
+someone has as default or favourite, plus the plugin's default location (Schendelbeke). Locations
+rounded to 2 decimals. If a source fails, the last good data stays up to 24 h, with "last updated
+at …"; an outage of a source is not a weather notification (that is infra, via CF).
 
-**Firewall**: de CT's moeten naar `api.open-meteo.com`, `geocoding-api.open-meteo.com`,
-`air-quality-api.open-meteo.com`, `api.rainviewer.com`, `tilecache.rainviewer.com` en
+**Firewall**: the CTs must reach `api.open-meteo.com`, `geocoding-api.open-meteo.com`,
+`air-quality-api.open-meteo.com`, `api.rainviewer.com`, `tilecache.rainviewer.com` and
 `feeds.meteoalarm.org` (https, 443).
 
-**RainViewer, gratis plan sinds 1/1/2026**: alleen het verleden (~2 uur, om de 10 minuten), zoom
-hoogstens 7, alleen kleurenschema Universal Blue, 100 aanroepen per minuut per IP, persoonlijk
-gebruik, met naamsvermelding. De server zet per frame de tegels van 256 px op zoom 7 rond de plek
-aan elkaar tot één beeld van 512 px met de plek in het midden; de web-app tekent er de landsgrenzen
-van de eigen wereldkaart (`/kaart/`) onder. Geen kaartbibliotheek en geen tegels van buiten.
+**RainViewer, free plan since 1/1/2026**: only the past (~2 hours, every 10 minutes), zoom at most
+7, only colour scheme Universal Blue, 100 calls per minute per IP, personal use, with
+attribution. Per frame the server stitches the 256 px tiles at zoom 7 around the place into one
+512 px image with the place in the centre; the web app draws the country borders of its own world
+map (`/kaart/`) under it. No map library and no external tiles.
 
-## Waarschuwingen en meldingen
+## Warnings and notifications
 
-- MeteoAlarm-feed van België, gefilterd op de provincie van de locatie (uit de geocoder, anders de
-  dichtstbijzijnde provincie; aanpasbaar bij Instellingen). Schendelbeke = Oost-Vlaanderen.
-- Probleem-ID `weer:<locatie>:<soort>:<startdatum>` (ntfy `sequence_id` `media-weer-...`): melding
-  bij het begin, update bij een kleurwissel, "Opgelost" (prioriteit 1, tag `opgelost`) na het einde
-  of als het een uur niet meer voorspeld wordt. Prioriteit rood 5, oranje 4, geel 3, eigen drempels
-  3, ochtendsamenvatting 2 (optioneel, standaard uit).
-- Eigen drempels per gebruiker: vorst (komende nacht, < 0 °C), windstoten > 75 km/h, > 10 mm regen
-  in 3 u, > 30 °C.
-- Wie: elke gebruiker die Weer-instellingen bewaarde (met meldingen aan), en de beheerders.
+- MeteoAlarm feed of Belgium, filtered on the province of the location (from the geocoder,
+  otherwise the nearest province; adjustable in Settings). Schendelbeke = East Flanders.
+- Problem ID `weer:<location>:<kind>:<start date>` (ntfy `sequence_id` `media-weer-...`):
+  notification at the start, update on a colour change, "Resolved" (priority 1, tag `opgelost`)
+  after the end or when it has not been forecast for an hour. Priority red 5, orange 4, yellow 3,
+  own thresholds 3, morning summary 2 (optional, off by default).
+- Own thresholds per user: frost (coming night, < 0 °C), gusts > 75 km/h, > 10 mm rain in 3 h,
+  > 30 °C.
+- Who: every user who saved Weather settings (with notifications on), and the admins.
 
-## Start-tegel en API
+## Start tile and API
 
-Tegel "Weer" op Start (standaard bij wie nog niets aan zijn Start veranderde; anders toevoegen via
-Bewerken): icoon, temperatuur, omschrijving, min/max, regen-binnen-het-uur, gekleurde rand bij een
-waarschuwing. Zelfde data: `GET /api/v1/weer/huidig` (voor de homepage en de Android-app).
-Health (zonder login, voor CF/Zabbix): `GET /api/v1/weer/gezondheid` → `status` ok/traag/fout en per
-bron `ok_at`, `age_s`, `error`. Alle routes: kop van `api/app/routers/weer.py`.
+Tile "Weather" on Start (by default for whoever has not changed their Start yet; otherwise add via
+Edit): icon, temperature, description, min/max, rain within the hour, coloured border on a
+warning. Same data: `GET /api/v1/weer/huidig` (for the homepage and the Android app). Health
+(without login, for CF/Zabbix): `GET /api/v1/weer/gezondheid` → `status` ok/traag/fout and per
+source `ok_at`, `age_s`, `error`. All routes: header of `api/app/routers/weer.py`.
 
-## Thuis
+## Home
 
-Alleen uit de weer-cache, alleen als het onderdeel van Thuis aan staat (`app/weer/thuis.py`):
-planten (vorst/hitte voor buitenplanten, water geven overslaan na ≥ 5 mm), huisonderhoud (eerste
-goede dag voor buitenwerk), voertuigen (ruiten krabben), afvalkalender (storm de avond voor een
-ophaling: melding om 18 u), verbruik (graaddagen 16,5 °C en zonuren per dag, onder Thuis → Verbruik).
+Only from the weather cache, only when the Home part is on (`app/weer/thuis.py`): plants
+(frost/heat for outdoor plants, skip watering after ≥ 5 mm), home maintenance (first good day for
+outdoor work), vehicles (scrape windows), waste calendar (storm the evening before a collection:
+notification at 18:00), usage (degree days 16.5 °C and sun hours per day, under Home → Usage).
 
-## Afronden (Jonas)
+## Finishing (Jonas)
 
-Als de plugin live is en getest: NPM-host 89 `weer.example.com` laten doorverwijzen naar `/weer` in
-media (of verwijderen) en de oude container op docker-host stoppen.
+When the plugin is live and tested: let NPM host 89 `weer.example.com` redirect to `/weer` in
+media (or remove it) and stop the old container on docker-host.

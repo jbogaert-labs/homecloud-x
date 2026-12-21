@@ -1,48 +1,47 @@
 # Runbook: media
 
-Media is video en muziek in het platform: bibliotheken, de speler, de muziekbalk en de import.
-Het omzetten (ffmpeg) gebeurt in een eigen container, de **mediaworker** `platform-media-1`:
-zonder netwerk, zonder je bestanden, als een eigen gebruiker (uid 10002). De app geeft hem elk
-bestand dat hij nodig heeft, en hij geeft het resultaat terug. Wat media is en hoe je het aan- en
-uitzet, staat in `infra/single/README.md` (Media). Dit runbook gaat over de status, de nooduitgang,
-terugrollen, de cache, de sleutel van TMDB, de import, de belastingtest en later een GPU.
+Media is video and music in the platform: libraries, the player, the music bar and the import.
+Converting (ffmpeg) happens in a container of its own, the **media worker** `platform-media-1`:
+without network, without your files, as a user of its own (uid 10002). The app hands it every file
+it needs, and it hands the result back. What media is and how to switch it on and off is in
+`infra/single/README.md` (Media). This runbook covers the status, the emergency exit, rolling back,
+the cache, the TMDB key, the import, the load test and later a GPU.
 
-Alles hieronder gebeurt in de Console van de container (de LXC), als root, tenzij er "op de
-Proxmox-host" staat. `dc` is de functie uit de README (Handige commando's): `docker compose` met
-precies de bestanden van het installatiescript, ook die van media. Het installatiescript is
-steeds de nieuwste versie:
+Everything below happens in the container's (the LXC's) Console, as root, unless it says "on the
+Proxmox host". `dc` is the function from the README (Handy commands): `docker compose` with exactly
+the files of the install script, including those of media. The install script is always the newest
+version:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | bash
 ```
 
-Hieronder heet dat kortweg "het script"; een instelling zet je ervoor, zoals
-`curl … | MEDIA_SANDBOX=aan bash`. Zolang deze versie nog niet op `main` staat, gebruik je het
-adres van de branch en `PLATFORM_BRANCH`, zoals in `infra/single/README.md`.
+Below it is called simply "the script"; a setting goes in front, like
+`curl … | MEDIA_SANDBOX=aan bash`. As long as this version is not yet on `main`, use the branch
+address and `PLATFORM_BRANCH`, as in `infra/single/README.md`.
 
-## Wat het script bij elke run met media doet
+## What the script does on every run with media
 
-1. Het leest `MEDIA_SANDBOX` uit de omgeving vóór `/opt/platform/.env` (alleen `aan` of `uit`;
-   iets anders stopt het script meteen, vóór er iets verandert).
-2. Ontbrekende sleutels komen in `.env`: `MEDIA_SANDBOX=aan`, `MAX_UPLOAD_BYTES` (50 GB, de
-   grootste upload) en `MEDIA_WORKER_KEY` (64 tekens, één keer gemaakt, nooit vervangen). De app
-   en de worker bewijzen met die sleutel aan elkaar dat ze de echte zijn. Een bestaande waarde
-   blijft altijd staan; `.env` houdt rechten 600.
-3. Het maakt de mappen `/tank/platform/media` (de cache) en `/tank/platform/import` (de import),
-   van uid 10001.
-4. Kijkt er iemand, dan zegt het dat vóór het vervangen ("Let op: er kijkt nu 1 persoon …"). Het
-   wacht niet: die stroom staat tot ±60 s stil, en de speler gaat daarna zelf verder.
-5. Het vervangt de app en wacht tot `/health` antwoordt.
-6. Dan start het de worker (hetzelfde image als de app) en vraagt het de status
-   (`app.cli media-status --wait 20`). Daarna office, en pas dan gaat het oude image van de app
-   weg.
-7. De eindtekst zegt `Media: aan (afgeschermd).`, of waarom niet.
+1. It reads `MEDIA_SANDBOX` from the environment before `/opt/platform/.env` (only `aan` or `uit`;
+   anything else stops the script right away, before anything changes).
+2. Missing keys go into `.env`: `MEDIA_SANDBOX=aan`, `MAX_UPLOAD_BYTES` (50 GB, the largest upload)
+   and `MEDIA_WORKER_KEY` (64 characters, made once, never replaced). The app and the worker prove to
+   each other with that key that they are the real ones. An existing value always stays; `.env` keeps
+   permissions 600.
+3. It creates the folders `/tank/platform/media` (the cache) and `/tank/platform/import` (the
+   import), owned by uid 10001.
+4. If someone is watching, it says so before replacing ("Let op: er kijkt nu 1 persoon …"). It does
+   not wait: that stream stalls for up to ±60 s, and the player then continues by itself.
+5. It replaces the app and waits until `/health` answers.
+6. Then it starts the worker (the same image as the app) and asks for the status
+   (`app.cli media-status --wait 20`). Then office, and only then the app's old image is removed.
+7. The final text says `Media: aan (afgeschermd).`, or why not.
 
-Media stopt het script nooit. Start de worker niet, dan staat de melding van Docker erboven en
-werkt de rest door; video's spelen dan alleen als de browser het bestand zelf kan. Draai het
-script later opnieuw.
+The script never stops because of media. If the worker does not start, Docker's message is above it
+and the rest keeps working; videos then only play if the browser can handle the file itself. Run the
+script again later.
 
-## De status lezen
+## Reading the status
 
 ```bash
 dc ps
@@ -50,35 +49,35 @@ dc exec -T platform python -m app.cli media-status
 dc exec -T platform python -m app.cli media-status --sessions
 ```
 
-- `dc ps` toont `platform-media-1` als `healthy` (de healthcheck vraagt de worker elke 30 s of
-  hij leeft).
-- `media-status` geeft één regel, zoals `Media: aan (afgeschermd, ffmpeg 7.1.5)`. Andere regels:
-  - `Media: aan (lokaal, zonder afscherming, …)`: de nooduitgang staat aan (hieronder);
-  - `Media: aan, maar de worker is niet bereikbaar (…)`: zie "De worker is weg";
-  - `ffmpeg ontbreekt` of `Let op: de worker mist …`: het image is niet goed gebouwd; draai het
-    script opnieuw;
-  - `afscherming niet gecontroleerd`: de zelftest van de worker kon niet kijken; zie de logs.
-  - `GPU: … (niet in gebruik)`: de worker ziet een GPU; die wordt nog niet gebruikt (hieronder).
-- `--sessions` zegt ook wie er nu kijkt: `Kijkers: niemand`, of per persoon de titel en hoe
+- `dc ps` shows `platform-media-1` as `healthy` (the healthcheck asks the worker every 30 s whether
+  it is alive).
+- `media-status` gives one line, like `Media: aan (afgeschermd, ffmpeg 7.1.5)`. Other lines:
+  - `Media: aan (lokaal, zonder afscherming, …)`: the emergency exit is on (below);
+  - `Media: aan, maar de worker is niet bereikbaar (…)`: see "The worker is gone";
+  - `ffmpeg ontbreekt` or `Let op: de worker mist …`: the image was not built correctly; run the
+    script again;
+  - `afscherming niet gecontroleerd`: the worker's self-test could not check; see the logs.
+  - `GPU: … (niet in gebruik)`: the worker sees a GPU; it is not used yet (below).
+- `--sessions` also says who is watching now: `Kijkers: niemand`, or per person the title and how
   (`direct`, `remux`, `transcode 720p`, `audio`).
 
-Op `/beheer` → **Media** (Alt+8) staat hetzelfde, en meer: de worker en zijn zelftest, ffmpeg,
-de meting (bench), het budget, wie er kijkt (met **Stop** per sessie), waarom er de laatste 7
-dagen werd omgezet, de achtergrond (analyses, met **Mislukte opnieuw**), de bibliotheken, de cache,
-de online metadata, de import, de instellingen en de belastingtest.
+`/beheer` → **Media** (Alt+8) shows the same, and more: the worker and its self-test, ffmpeg, the
+measurement (bench), the budget, who is watching (with **Stop** per session), why things were
+converted in the last 7 days, the background (analyses, with **Retry failed**), the libraries, the
+cache, the online metadata, the import, the settings and the load test.
 
-**Meldingen.** Bovenaan `/beheer` kan staan:
+**Messages.** At the top of `/beheer` you may see:
 
-| Melding | Wat het betekent | Wat je doet |
+| Message | What it means | What you do |
 |---|---|---|
-| De mediaworker is niet bereikbaar | video's die omgezet moeten worden, spelen niet; direct play en muziek die de browser zelf kan, werken | "De worker is weg" hieronder |
-| ffmpeg ontbreekt of werkt niet | de worker leeft, maar kan niets omzetten | het script opnieuw draaien (bouwt het image opnieuw) |
-| De cache van media is vol | omzetten gaat langzamer; minder dan de marge vrij op de schijf | "De cache opruimen" hieronder |
-| De mediaworker draait zonder afscherming | de nooduitgang staat aan | zodra het kan, weer `MEDIA_SANDBOX=aan` |
-| De sleutel van de online metadata werkt niet meer | TMDB weigert de sleutel | een nieuwe sleutel (hieronder) |
-| Online metadata opzoeken mislukt al een tijd | TMDB of MusicBrainz is (even) onbereikbaar | niets; de app probeert het later zelf opnieuw |
+| The media worker is not reachable | videos that need converting do not play; direct play and music the browser handles itself work | "The worker is gone" below |
+| ffmpeg is missing or does not work | the worker lives, but cannot convert anything | run the script again (rebuilds the image) |
+| The media cache is full | converting is slower; less than the margin free on the disk | "Cleaning the cache" below |
+| The media worker runs without isolation | the emergency exit is on | back to `MEDIA_SANDBOX=aan` as soon as possible |
+| The online metadata key no longer works | TMDB refuses the key | a new key (below) |
+| Looking up online metadata has been failing for a while | TMDB or MusicBrainz is (briefly) unreachable | nothing; the app retries later by itself |
 
-**De worker is weg.**
+**The worker is gone.**
 
 ```bash
 dc ps media
@@ -86,277 +85,271 @@ dc logs --tail 100 media
 docker inspect --format '{{.State.OOMKilled}}' platform-media-1
 ```
 
-- Draait de container niet, of start hij steeds opnieuw: draai het script opnieuw.
-- `OOMKilled` is `true`: de worker had meer dan 3 GB nodig (de grens van
-  `compose.media-limits.yaml`). Zet op `/beheer` → Media → Instellingen **Omzettingen tegelijk**
-  lager, of geef de LXC meer geheugen.
-- Zegt het log iets over de sleutel (`MEDIA_WORKER_KEY`): verander die nooit met de hand; draai
-  het script opnieuw.
+- If the container does not run, or keeps restarting: run the script again.
+- `OOMKilled` is `true`: the worker needed more than 3 GB (the limit of
+  `compose.media-limits.yaml`). Set **Conversions at once** lower on `/beheer` → Media → Settings, or
+  give the LXC more memory.
+- If the log says something about the key (`MEDIA_WORKER_KEY`): never change it by hand; run the
+  script again.
 
-**Nooit `dc exec media …` zonder `env -i`.** Een `exec` in de container van de worker krijgt de
-omgeving van de container, en daar staat de sleutel in. Een programma dat zo start, is
-leesbaar voor elk ander proces van dezelfde gebruiker, dus ook voor een ffmpeg die een vreemd
-bestand omzet. Moet je toch iets in die container zien, start het dan zonder omgeving:
+**Never `dc exec media …` without `env -i`.** An `exec` in the worker's container gets the
+container's environment, and the key is in it. A program started like that is readable for every
+other process of the same user, so also for an ffmpeg converting a strange file. If you do need to
+look at something in that container, start it without environment:
 
 ```bash
 dc exec media env -i PATH=/opt/venv/bin:/usr/local/bin:/usr/bin:/bin ffmpeg -hide_banner -version
 ```
 
-Nooit `dc exec media sh` of `bash`. Meestal is het ook niet nodig: `dc logs media`,
-`media-status` en `/beheer` → Media zeggen genoeg.
+Never `dc exec media sh` or `bash`. Usually it is not needed either: `dc logs media`, `media-status`
+and `/beheer` → Media say enough.
 
-## Een video speelt niet op één toestel (afspeeldiagnose)
+## A video does not play on one device (playback diagnosis)
 
-Achtergrond (hoe de server direct, remux of transcode kiest): [docs/media/afspelen.md](../media/afspelen.md).
+Background (how the server chooses direct, remux or transcode): [docs/media/afspelen.md](../media/afspelen.md).
 
-Speelt een film op de desktop wel en op een ander toestel niet (Chrome op Android, een tv), dan:
+If a film plays on the desktop but not on another device (Chrome on Android, a TV):
 
-1. Open de film op dat toestel en tik op de **i-knop** in de speler. Mislukt het afspelen, dan
-   staat in het foutvenster de knop **Info (diagnose)**. Het blok *Afspeeldiagnose* toont:
-   - **Engine**: MSE, MMS, native HLS of bestand (`<video src>`);
-   - **Modus** en **Redenen**: direct, remux of transcode, en waarom niet beter;
-   - **Container**, **Videocodec**, **Audiocodec** van de bron;
-   - **MSE kan mime** en **canPlayType mime**: wat de browser zelf over het formaat zegt;
-   - **canPlayType HLS** en **Profiel-engines**: Chrome op Android zegt `maybe` op HLS; het
-     profiel zet `native_hls` daar uit (alleen zonder MSE aan);
-   - **Terugval**: de speler startte opnieuw via MSE, omdat het bestand niet speelde of stil
-     bleef (geen geluid of geen beeld gedecodeerd na 3 s);
-   - **Foutcode** en **Videofout** (`MEDIA_ERR_*`).
-   Met **Kopiëren** gaat het blok als tekst naar het klembord (alleen via https).
-2. In de log van de app staat per play één regel met het profiel en de beslissing:
+1. Open the film on that device and tap the **i button** in the player. If playback fails, the error
+   dialog has an **Info (diagnosis)** button. The *Playback diagnosis* block shows:
+   - **Engine**: MSE, MMS, native HLS or file (`<video src>`);
+   - **Mode** and **Reasons**: direct, remux or transcode, and why not better;
+   - **Container**, **Video codec**, **Audio codec** of the source;
+   - **MSE can mime** and **canPlayType mime**: what the browser itself says about the format;
+   - **canPlayType HLS** and **Profile engines**: Chrome on Android says `maybe` to HLS; the profile
+     switches `native_hls` off there (only without MSE on);
+   - **Fallback**: the player restarted via MSE, because the file did not play or stayed silent (no
+     sound or no picture decoded after 3 s);
+   - **Error code** and **Video error** (`MEDIA_ERR_*`).
+   **Copy** puts the block as text on the clipboard (only via https).
+2. The app's log has one line per play with the profile and the decision:
 
    ```sh
    docker logs <app-container> 2>&1 | grep afspelen | tail
    ```
 
-   Bijvoorbeeld `afspelen node=… client='Chrome 142' base=web engines=mse file=video/mp4
+   For example `afspelen node=… client='Chrome 142' base=web engines=mse file=video/mp4
    bron=matroska video=avc1.64001e[mse,file] audio=ac-3[file]/6ch -> remux (audio_codec,container)`.
-   Tussen haakjes staat per codec wat de client zei: `mse` (in segmenten), `file` (als bestand),
-   `nee`, of `?` (niet gemeten). Een weigering eindigt op `-> geweigerd (<code>)`.
-3. Vergelijk met dezelfde film op de desktop. Een codec die alleen `[file]` heeft, gaat via
-   remux of transcode altijd omgezet (AAC voor het geluid); speelt het dan nog niet, stuur de
-   gekopieerde diagnose mee met de melding.
+   Between brackets is per codec what the client said: `mse` (in segments), `file` (as a file),
+   `nee` (no), or `?` (not measured). A refusal ends in `-> geweigerd (<code>)`.
+3. Compare with the same film on the desktop. A codec that only has `[file]` always gets converted
+   via remux or transcode (AAC for the sound); if it still does not play, send the copied diagnosis
+   along with the report.
 
-## De nooduitgang: media zonder afscherming
+## The emergency exit: media without isolation
 
-Start de worker in zijn container niet, en moet media toch werken, dan kan ffmpeg in de app zelf
-draaien, zonder de eigen container (de "lokale worker"):
+If the worker does not start in its container and media must still work, ffmpeg can run in the app
+itself, without the container of its own (the "local worker"):
 
 ```bash
 curl -fsSL …/install.sh | MEDIA_SANDBOX=uit bash
 ```
 
-Het script zet `MEDIA_SANDBOX=uit` in `.env`, haalt de container `platform-media-1` weg en start
-de app opnieuw; de app start de worker dan zelf. De eindtekst zegt `Media: aan, zonder
-afscherming (…)`, en `/beheer` meldt het zolang het zo staat. Alles werkt, maar een kwaadaardig
-videobestand dat ffmpeg kraakt, staat dan in de app, met al je bestanden. Gebruik het alleen
-tijdelijk.
+The script puts `MEDIA_SANDBOX=uit` in `.env`, removes the container `platform-media-1` and restarts
+the app; the app then starts the worker itself. The final text says `Media: aan, zonder afscherming
+(…)`, and `/beheer` reports it as long as it is set like that. Everything works, but a malicious
+video file that cracks ffmpeg is then inside the app, with all your files. Use it only temporarily.
 
-Weer afgeschermd (dit is ook de standaard):
+Isolated again (this is also the default):
 
 ```bash
 curl -fsSL …/install.sh | MEDIA_SANDBOX=aan bash
 ```
 
-Media helemaal uit (niets van media draait, afspelen geeft een nette melding, je bestanden en
-bibliotheken blijven): `/beheer` → Media → Instellingen → **Media aan** uitvinken.
+Media fully off (nothing of media runs, playback gives a clean message, your files and libraries
+stay): `/beheer` → Media → Settings → untick **Media on**.
 
-## Terug naar 0.6.0
+## Back to 0.6.0
 
-**Liefst niet de code terug.** Is media het probleem, zet het dan uit op `/beheer` (hierboven):
-de app blijft de nieuwe versie en werkt verder zonder media.
+**Preferably not the code.** If media is the problem, switch it off on `/beheer` (above): the app
+stays the new version and keeps working without media.
 
-**Moet de code echt terug** naar 0.6.0 (fase 4, commit
-`263abd74d914a9811901e7570ed410866364f4b5`), dan moet eerst de database terug naar revisie 0007,
-want 0.6.0 start niet op een nieuwer schema. Alles hieronder werkt met die commit alleen. Bestaat
-de tag `v0.6.0` (als die er is: `git -C /opt/platform/src tag -l v0.6.0` geeft hem), dan wijst hij
-naar dezelfde commit; gebruik toch de volledige hash hieronder. De volgorde is
-die van office (`docs/runbooks/office.md`, "De app terugrollen"). Office blijft gewoon aan:
-0.6.0 kent office.
+**If the code really has to go back** to 0.6.0 (commit `263abd74d914a9811901e7570ed410866364f4b5`),
+the database must first go back to revision 0007, because 0.6.0 does not start on a newer schema.
+Everything below works with that commit only. If the tag `v0.6.0` exists (if it exists: `git -C /opt/platform/src tag -l v0.6.0` shows it),
+it points to the same commit; still use the full hash below. The order is that of office
+(`docs/runbooks/office.md`, "Rolling back the app"). Office simply stays on: 0.6.0 knows office.
 
-1. Kijk eerst of de oude versie er is, en haal het script van nu in een bestand, vóór je iets
-   stopt:
+1. First check that the old version is there, and fetch the current script into a file, before you
+   stop anything:
    ```bash
    git -C /opt/platform/src fetch -q origin
    git -C /opt/platform/src cat-file -e '263abd74d914a9811901e7570ed410866364f4b5^{commit}' && echo "goed: 0.6.0 is er"
    curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh -o /root/platform-install.sh && echo "goed: het script is er"
    ```
-   Zeggen ze niet allebei "goed", stop dan hier. Met een versie die niet bestaat, faalt stap 4
-   pas als de app al gestopt is en het schema terug is. En `curl … | bash` met een adres dat er
-   niet is (zoals `main` zolang de nieuwste versie op de branch staat), geeft één regel van curl
-   en doet verder niets: daarom komt het script hier al in een bestand. Het adres is dat van de
-   branch, zoals bij het bijwerken; staat de nieuwste versie op `main`, dan mag `main` in het
-   adres, en in stap 4 zonder `PLATFORM_BRANCH`.
-2. Stop de app en de worker, zodat niets meer naar de tabellen van media schrijft:
+   If they do not both say "goed", stop here. With a version that does not exist, step 4 only fails
+   once the app has stopped and the schema has been rolled back. And `curl … | bash` with an address
+   that does not exist (like `main` as long as the newest version is on the branch) gives one line
+   from curl and does nothing else: that is why the script goes into a file here. The address is
+   that of the branch, as when updating; if the newest version is on `main`, `main` may be in the
+   address, and in step 4 without `PLATFORM_BRANCH`.
+2. Stop the app and the worker, so nothing writes to the media tables any more:
    ```bash
    dc stop platform media
    ```
-3. Zet het schema terug, met het image van nu (het commando vraagt om "ja"):
+3. Roll back the schema, with the current image (the command asks for "ja"):
    ```bash
    dc run --rm --no-deps platform python -m app.cli db-downgrade 0007
    ```
-4. Installeer 0.6.0, met het script uit stap 1 en de commit uit stap 1:
+4. Install 0.6.0, with the script from step 1 and the commit from step 1:
    ```bash
    PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 PLATFORM_SRC_REF=263abd74d914a9811901e7570ed410866364f4b5 bash < /root/platform-install.sh
    ```
-   Zonder `PLATFORM_SRC_REF` haalt het script de nieuwste versie (van de branch in
-   `PLATFORM_BRANCH`, anders van `main`), en die zet het schema bij de start weer vooruit. Het script ziet zelf dat 0.6.0 geen media heeft, en haalt de worker weg. De
-   eindtekst zegt `Media: uit, want deze versie van het platform heeft nog geen media.`
+   Without `PLATFORM_SRC_REF` the script fetches the newest version (of the branch in
+   `PLATFORM_BRANCH`, otherwise of `main`), and that moves the schema forward again at start. The
+   script sees by itself that 0.6.0 has no media, and removes the worker. The final text says
+   `Media: uit, want deze versie van het platform heeft nog geen media.`
 
-Daarna zijn de bibliotheken, de voortgang ("verder kijken"), de afspeellijsten en de metadata weg
-(die stonden in de nieuwe tabellen). Je bestanden, hun versies en de accounts blijven, ook de
-films en muziek zelf: dat zijn gewone bestanden. De sleutel van TMDB blijft versleuteld in de
-database staan; 0.6.0 gebruikt hem niet. De mappen
-`/tank/platform/media` en `/tank/platform/import` en het Docker-volume `platform_media-run`
-blijven staan en doen geen kwaad; de cache in `media` mag weg.
+Afterwards the libraries, the progress ("continue watching"), the playlists and the metadata are
+gone (they were in the new tables). Your files, their versions and the accounts stay, as do the films
+and music themselves: those are normal files. The TMDB key stays encrypted in the database; 0.6.0 does
+not use it. The folders `/tank/platform/media` and `/tank/platform/import` and the Docker volume
+`platform_media-run` stay and do no harm; the cache in `media` may be removed.
 
-**Weer vooruit:** draai het script zonder `PLATFORM_SRC_REF`. De app zet het schema bij zijn start
-zelf weer op de nieuwe revisie; de bibliotheken maak je opnieuw, en de scanner vindt alles terug.
+**Forward again:** run the script without `PLATFORM_SRC_REF`. The app moves the schema back to the new
+revision itself at start; you create the libraries again, and the scanner finds everything back.
 
-Zo nagelopen in de installatietest (`infra/single/tests/test_install_media.sh --stappen`, stap 4).
+The install test (`infra/single/tests/test_install_media.sh --stappen`, step 4) walks through exactly
+this.
 
-## De cache opruimen
+## Cleaning the cache
 
-De cache staat in `/tank/platform/media`. De stukken van sessies en de omgezette muziek zijn
-samen standaard hooguit 20 GB (`/beheer` → Media → Instellingen → **Cache (GB)**); de ondertitels
-en voorbeeldbeelden (de sprites bij het spoelen) samen nog eens hooguit een kwart daarvan (5 GB
-bij 20 GB). De app ruimt hem zelf op, elke 5 minuten: de oudste stukken eerst, nooit iets van wat
-nu speelt, en bij een start van de app alle stukken van sessies. Een ondertitel of voorbeeldbeeld
-dat zo weggaat, maakt de app opnieuw als iemand die film weer kijkt. Hoezen en posters tellen
-niet mee: die komen niet vanzelf terug.
+The cache is in `/tank/platform/media`. The session segments and the converted music together are at
+most 20 GB by default (`/beheer` → Media → Settings → **Cache (GB)**); the subtitles and preview
+images (the sprites when seeking) together at most another quarter of that (5 GB at 20 GB). The app
+cleans it up itself, every 5 minutes: the oldest segments first, never anything that is playing now,
+and at an app start all session segments. A subtitle or preview image removed like that is made again
+by the app when someone watches that film again. Covers and posters do not count: they do not come
+back by themselves.
 
-Met de hand: `/beheer` → Media → **Cache** → **Opruimen** bij een soort (lopende sessies,
-voorbeeldbeelden, muziek). Wat nu speelt, blijft werken; de rest maakt de app opnieuw als het
-nodig is. Ondertitels en hoezen hebben daar geen knop: ondertitels zijn klein en vallen onder de
-grens hierboven, hoezen komen niet vanzelf terug.
+By hand: `/beheer` → Media → **Cache** → **Clean up** for a kind (running sessions, preview images,
+music). What is playing now keeps working; the app makes the rest again when needed. Subtitles and
+covers have no button there: subtitles are small and fall under the limit above, covers do not come
+back by themselves.
 
-Is de schijf zo vol dat de app niet meer start, haal dan alleen de stukken van sessies weg (die
-gaan bij de start toch weg):
+If the disk is so full that the app no longer starts, remove only the session segments (they go at
+start anyway):
 
 ```bash
 dc stop platform
 rm -rf /tank/platform/media/sessions
 ```
 
-en draai daarna het script opnieuw. Ruim daarna eerst op wat de schijf vulde.
+and then run the script again. Then first clean up whatever filled the disk.
 
-**Een lang nummer speelt niet.** De muziekbalk pakt een nummer dat de browser niet zelf kan om in
-de cache. Eén nummer mag daar hooguit `cache_gb / 8` innemen (2,5 GB bij 20 GB): een mix of
-luisterboek in Opus tot ±2,5 uur, in WAV of ALAC tot ±2,8 uur. Langer geeft "kan niet afspelen"
-(415 `media_unsupported`, reden `too_large`). Wil je dat toch, zet de cache groter.
+**A long track does not play.** The music bar converts a track the browser cannot handle itself into
+the cache. One track may take at most `cache_gb / 8` there (2.5 GB at 20 GB): a mix or audiobook in
+Opus up to ±2.5 hours, in WAV or ALAC up to ±2.8 hours. Longer gives "cannot play" (415
+`media_unsupported`, reason `too_large`). If you want it anyway, make the cache bigger.
 
-## De sleutel van TMDB
+## The TMDB key
 
-Zonder sleutel (de standaard) haalt het platform titels, jaren en afleveringen alleen uit de
-namen van je bestanden en uit `.nfo`-bestanden ernaast. Met een sleutel van
-[TMDB](https://www.themoviedb.org/) zoekt het ook posters, beschrijvingen en de juiste film erbij.
-Muziek kan MusicBrainz en de Cover Art Archive gebruiken; die hebben geen sleutel nodig. Ze staan
-standaard uit (dan stuurt het platform geen album- en artiestnamen naar buiten); aan te zetten op
-`/beheer` → Media → Instellingen → **MusicBrainz gebruiken voor muziek**.
+Without a key (the default) the platform takes titles, years and episodes only from your file names
+and from `.nfo` files next to them. With a key from [TMDB](https://www.themoviedb.org/) it also looks
+up posters, descriptions and the right film. Music can use MusicBrainz and the Cover Art Archive;
+they need no key. They are off by default (then the platform sends no album and artist names outside);
+they can be switched on at `/beheer` → Media → Settings → **Use MusicBrainz for music**.
 
-1. Maak een account op themoviedb.org, en vraag bij Settings → API een sleutel aan (gratis, voor
-   eigen gebruik). Neem het **API Read Access Token**: de lange, die met `eyJ` begint. De korte
-   **API Key** (32 tekens) werkt hier niet; het platform weigert hem meteen.
-2. `/beheer` → Media → **Online metadata** → **De sleutel van TMDB**: plak hem en kies **Sleutel
-   bewaren**. Het platform probeert hem meteen, en zegt het als hij niet werkt.
-3. **Testen** probeert hem later nog eens; **Sleutel weghalen** haalt hem weg (wat er al staat,
-   blijft).
+1. Create an account on themoviedb.org, and request a key under Settings → API (free, for personal
+   use). Take the **API Read Access Token**: the long one, starting with `eyJ`. The short **API Key**
+   (32 characters) does not work here; the platform refuses it right away.
+2. `/beheer` → Media → **Online metadata** → **The TMDB key**: paste it and choose **Save key**. The
+   platform tries it right away, and says so if it does not work.
+3. **Test** tries it again later; **Remove key** removes it (what is already there stays).
 
-De sleutel staat versleuteld in de database, niet in `.env`, en komt nooit meer in beeld, ook
-niet op `/beheer`. Meldt `/beheer` dat hij niet meer werkt: maak op themoviedb.org een nieuwe en
-bewaar die.
+The key is stored encrypted in the database, not in `.env`, and is never shown again, not on `/beheer`
+either. If `/beheer` reports that it no longer works: create a new one on themoviedb.org and save it.
 
-## Films, series en muziek importeren
+## Importing films, series and music
 
-Heb je al een verzameling (op een USB-schijf, een NAS of de Proxmox-host), dan zet je die in één
-keer in het platform met de import. Elk bestand komt erin alsof je het uploadde: bij een eigenaar,
-met zijn quotum, ontdubbeld, met versies en prullenbak.
+If you already have a collection (on a USB disk, a NAS or the Proxmox host), you put it into the
+platform in one go with the import. Every file goes in as if you uploaded it: with an owner, with their
+quota, deduplicated, with versions and bin.
 
-**1. De map.** In de LXC is het `/tank/platform/import`; in de app heet die map `/data/import`.
-Op de Proxmox-host is het dezelfde map onder het pad van het mount point van `/tank`. Dat vind je
-op de host met:
+**1. The folder.** In the LXC it is `/tank/platform/import`; in the app that folder is called
+`/data/import`. On the Proxmox host it is the same folder under the path of the `/tank` mount point.
+Find it on the host with:
 
 ```bash
-pct config <id-van-de-container> | grep mp=/tank
+pct config <container-id> | grep mp=/tank
 ```
 
-Staat er een ZFS-volume (`mp0: tank:subvol-101-disk-0,mp=/tank`), dan geeft
-`zfs get -H -o value mountpoint tank/subvol-101-disk-0` het pad op de host; de map is dan
-`<dat pad>/platform/import`. Is `/tank` een gewone map van de host (`mp0: /tank,mp=/tank`), dan is
-het op de host ook `/tank/platform/import`. Hieronder heet die map op de host `IMPORT`.
+If it is a ZFS volume (`mp0: tank:subvol-101-disk-0,mp=/tank`),
+`zfs get -H -o value mountpoint tank/subvol-101-disk-0` gives the path on the host; the folder is then
+`<that path>/platform/import`. If `/tank` is a normal folder of the host (`mp0: /tank,mp=/tank`), it is
+`/tank/platform/import` on the host too. Below that folder on the host is called `IMPORT`.
 
-**2. De bestanden erin**, op de Proxmox-host, per verzameling een eigen map. Bijvoorbeeld van een
-USB-schijf:
+**2. The files into it**, on the Proxmox host, a folder of its own per collection. For example from a
+USB disk:
 
 ```bash
 rsync -a --info=progress2 /mnt/usb/Films/ "$IMPORT/Films/"
 ```
 
-**3. De rechten**, op de Proxmox-host. De container is unprivileged: uid 10001 in de app is op de
-host uid 110001 (10001 plus 100000). Root in de LXC kan bestanden van de host niet van eigenaar
-veranderen (die zijn daar van `nobody`, 65534), dus dit moet op de host:
+**3. The permissions**, on the Proxmox host. The container is unprivileged: uid 10001 in the app is
+uid 110001 on the host (10001 plus 100000). Root in the LXC cannot change the owner of the host's files
+(they are `nobody`, 65534, there), so this must happen on the host:
 
 ```bash
 chown -R 110001:110001 "$IMPORT"
 ```
 
-**4. De controle**, in de LXC:
+**4. The check**, in the LXC:
 
 ```bash
 ls -ln /tank/platform/import /tank/platform/import/Films | head
 ```
 
-De derde en vierde kolom moeten `10001 10001` zijn. Staat er `65534`, dan was de `chown` niet op
-de host of op een ander pad. De import zegt het ook vooraf: "N bestanden kan de app niet lezen"
-of "niet verplaatsen".
+The third and fourth columns must be `10001 10001`. If it says `65534`, the `chown` was not on the
+host or on another path. The import says so beforehand too: "N files the app cannot read" or "cannot
+move".
 
-**5. Importeren:** `/beheer` → Media → **Importeren**. Kies de **bronmap** (wat er in de import
-staat, met het aantal bestanden en de grootte), de **eigenaar**, de **doelmap** (een map van
-jezelf, of de hoofdmap van een ander) en **hoe**:
+**5. Import:** `/beheer` → Media → **Import**. Choose the **source folder** (what is in the import,
+with the number of files and the size), the **owner**, the **target folder** (a folder of your own, or
+someone else's home folder) and **how**:
 
-- **Kopiëren** (de standaard): de bron blijft staan. Lezen is genoeg. Het kost tijdelijk dubbele
-  ruimte; haal de bron zelf weg als de import klaar is (`rm -r /tank/platform/import/Films`).
-- **Verplaatsen:** elk bestand gaat uit de importmap zodra het binnen is. Het kost geen extra
-  ruimte, want de importmap en de bestanden van het platform staan op dezelfde schijf. Daarvoor
-  moet de app in de importmap mogen schrijven (stap 3 regelt dat).
+- **Copy** (the default): the source stays. Reading is enough. It temporarily costs double the space;
+  remove the source yourself when the import is done (`rm -r /tank/platform/import/Films`).
+- **Move:** every file leaves the import folder as soon as it is in. It costs no extra space, because
+  the import folder and the platform's files are on the same disk. For that the app must be allowed to
+  write in the import folder (step 3 takes care of that).
 
-Kies **Importeren**. De voortgang staat er live onder, met wat er overgeslagen werd en waarom
-(niet te lezen, of "in gebruik": een bestand dat nog geschreven werd; een volgende import pakt het
-op). Er loopt hooguit één import tegelijk. Stop je de app midden in een import, dan verlies je
-niets: start hem daarna gewoon opnieuw; wat er al is, slaat hij over.
+Choose **Import**. The progress shows live below, with what was skipped and why (unreadable, or "in
+use": a file that was still being written; a next import picks it up). At most one import runs at a
+time. If you stop the app in the middle of an import, you lose nothing: just start it again
+afterwards; what is already there is skipped.
 
-Hetzelfde kan vanaf de commandoregel, ook naar een submap van een ander:
+The same works from the command line, also into someone else's subfolder:
 
 ```bash
-dc exec -T platform python -m app.cli media-import /data/import/Films --naar /Films --eigenaar jij@voorbeeld.nl
-dc exec -T platform python -m app.cli media-import /data/import/Muziek --naar /Muziek --eigenaar jij@voorbeeld.nl --verplaats
+dc exec -T platform python -m app.cli media-import /data/import/Films --naar /Films --eigenaar you@example.org
+dc exec -T platform python -m app.cli media-import /data/import/Muziek --naar /Muziek --eigenaar you@example.org --verplaats
 ```
 
-**6. Een bibliotheek.** De import zet bestanden in een map; video en muziek zie je pas onder
-Media als die map een bibliotheek is. De eigenaar van de map kiest op Media **Nieuwe
-bibliotheek**, of opent de map in Bestanden en kiest **Als bibliotheek gebruiken** (films, series,
-muziek of video's). De scanner doet de rest; met een sleutel van TMDB komen er ook posters bij.
+**6. A library.** The import puts files in a folder; you only see video and music under Media when
+that folder is a library. The folder's owner chooses **New library** on Media, or opens the folder in
+Files and chooses **Use as library** (films, series, music or videos). The scanner does the rest; with
+a TMDB key posters come along too.
 
-**7. Foto's.** Importeer je foto's, dan maakt het platform tijdens de import al thumbnails:
-eerst van alles een kleine, daarna de grote versies. Wat iemand op Foto's of in een map bekijkt,
-gaat voor. Of alles klaar is, zie je op `/beheer` → **Taken** onder **Foto's en video's**.
-Staat daar iets als mislukt, of wacht er een video op ffmpeg, kies dan **Alles nalopen**. In de
-LXC kan het ook met `dc exec -T platform python -m app.cli previews-recheck`. Hoe dat werkt en
-wat er gemeten is: [docs/fotos-indexeren.md](../fotos-indexeren.md).
+**7. Photos.** If you import photos, the platform already makes thumbnails during the import: first a
+small one of everything, then the large versions. What someone looks at on Photos or in a folder goes
+first. Whether everything is done you see on `/beheer` → **Tasks** under **Photos and videos**. If
+something is listed as failed, or a video waits for ffmpeg, choose **Check everything**. In the LXC
+it also works with `dc exec -T platform python -m app.cli previews-recheck`. How that works and what
+was measured: [docs/fotos-indexeren.md](../fotos-indexeren.md).
 
-## De belastingtest op de LXC
+## The load test on the LXC
 
-De belastingtest laat zien of de LXC drie kijkers tegelijk aankan die allemaal omgezet moeten
-worden (§4.6 van het bouwontwerp). Hij maakt zelf zijn bronnen (300 s 1080p, met ffmpeg), speelt
-ze af met virtuele spelers en meet het starten, het haperen en de API. Doe hem als er niemand
-kijkt; hij duurt 10 tot 20 minuten. Hij weigert als er echte omzettingen of een meting lopen, en
-stopt zelf bij een vierde ffmpeg.
+The load test shows whether the LXC can handle three viewers at once that all need converting. It
+makes its own sources (300 s 1080p, with ffmpeg), plays them with virtual players and measures the
+start, the stalls and the API. Do it when nobody is watching; it takes 10 to 20 minutes. It refuses
+when real conversions or a measurement are running, and stops by itself at a fourth ffmpeg.
 
-1. **Eerst de meting:** `/beheer` → Media → **Meting** → **Meten** (±1 minuut). Zo weet het
-   platform wat deze CPU kan.
-2. **De test aanzetten** (hij staat standaard uit). Maak één keer een klein bestand en start de
-   app en de worker ermee (allebei: de app start de test, de worker maakt de bronnen, en zonder
-   de regel bij `media` weigert hij dat):
+1. **First the measurement:** `/beheer` → Media → **Measurement** → **Measure** (±1 minute). That way
+   the platform knows what this CPU can do.
+2. **Switch the test on** (it is off by default). Create a small file once and start the app and the
+   worker with it (both: the app starts the test, the worker makes the sources, and without the line
+   under `media` it refuses that):
    ```bash
    cat >/root/belastingtest.yaml <<'EOF'
    services:
@@ -369,78 +362,77 @@ stopt zelf bij een vierde ffmpeg.
    EOF
    dc -f /root/belastingtest.yaml up -d media platform
    ```
-   Wacht tot `dc ps platform media` voor allebei weer `healthy` zegt.
+   Wait until `dc ps platform media` says `healthy` again for both.
 
-   Staat `MEDIA_SANDBOX=uit` in `.env` (de nooduitgang: er is dan geen container `media`), laat
-   dan de laatste drie regels van het bestand weg (`media:` en wat eronder staat) en start alleen
-   de app: `dc -f /root/belastingtest.yaml up -d platform`. De lokale worker krijgt de
-   belastingtest van de app mee. Met het blok `media` erin weigert `dc` dan ("service "media"
-   has neither an image nor a build context").
-3. **De test:** `/beheer` → Media → **Belastingtest** → **Belastingtest starten** (3 sessies, 300
-   seconden). Of vanaf de commandoregel, met de uitkomst in een bestand:
+   If `MEDIA_SANDBOX=uit` is in `.env` (the emergency exit: there is then no `media` container), leave
+   out the last three lines of the file (`media:` and what is below it) and start only the app:
+   `dc -f /root/belastingtest.yaml up -d platform`. The local worker gets the load test along from the
+   app. With the `media` block in it, `dc` then refuses ("service "media" has neither an image nor a
+   build context").
+3. **The test:** `/beheer` → Media → **Load test** → **Start load test** (3 sessions, 300 seconds). Or
+   from the command line, with the result in a file:
    ```bash
    dc exec -T platform python -m app.cli media-loadtest --sessies 3 --duur 300 | tee /root/belastingtest.json
    ```
-   Fase a (gespreid, met een sprong) en b (alle drie tegelijk) slagen als elke start binnen 5 s
-   is, er niets hapert, en de API (p95) binnen 200 ms antwoordt.
+   Phase a (spread, with a seek) and b (all three at once) pass when every start is within 5 s,
+   nothing stalls, and the API (p95) answers within 200 ms.
 
-   **Met je eigen films** (om de kostentabel met echte inhoud te ijken, bevinding 6 van
-   `docs/fase-5/metingen.md`): kies films die omgezet moeten worden, een mkv met HEVC of een
-   film boven 4 Mbit/s (de test vraagt hooguit 4 Mbit/s; een H.264-film eronder wordt remux en
-   meet de omzetting niet). Het id staat in het adres als je de film speelt: `/kijken/<id>`.
-   Hooguit één film per sessie; met minder films dan sessies speelt een film meer dan eens:
+   **With your own films** (to calibrate the cost table with real content): pick films that need
+   converting, an mkv with HEVC or a film above 4 Mbit/s (the test asks at most 4 Mbit/s; an H.264 film
+   below that becomes remux and does not measure the conversion). The id is in the address when you
+   play the film: `/kijken/<id>`. At most one film per session; with fewer films than sessions a film
+   plays more than once:
    ```bash
    dc exec -T platform python -m app.cli media-loadtest --sessies 3 --duur 300 --film <id1> --film <id2> --film <id3> | tee /root/belastingtest-films.json
    ```
-   Het platform maakt dan geen eigen bronnen. Het rapport zegt per speler de modus (`mode`) en
-   de trede (`height`); een film die je niet mag lezen geeft `not_found`. `--film` gaat niet
-   samen met `--extern` (fase c speelt alleen de eigen bronnen).
-4. **Fase c, de app herstart** (de spelers moeten dan buiten de app draaien). Start ze in een
-   eigen container:
+   The platform then makes no sources of its own. The report gives per player the mode (`mode`) and
+   the rung (`height`); a film you may not read gives `not_found`. `--film` does not go together with
+   `--extern` (phase c only plays its own sources).
+4. **Phase c, the app restarts** (the players must then run outside the app). Start them in a
+   container of their own:
    ```bash
    dc -f /root/belastingtest.yaml run --rm --no-deps -T platform python -m app.cli media-loadtest --extern http://platform:8080 --duur 300 | tee /root/belastingtest-c.json
    ```
-   en herstart in een tweede console, ±60 s later, alleen de app:
+   and in a second console, ±60 s later, restart only the app:
    ```bash
    docker restart platform-platform-1
    ```
-   Fase c slaagt als elke speler binnen 10 s na de herstart weer speelt en daarna niet hapert.
-5. **Fase d, office herstart** (alleen met office aan): start de test van stap 3 opnieuw, en
-   herstart ±30 s later `docker restart platform-office-1`. Op `/beheer` → Media → Budget staat
-   dan "Tijdelijk een core minder: de document server start"; de test moet toch slagen.
-6. **Weer uit:** draai het script opnieuw (zonder het bestand van stap 2). Het bestand mag blijven
-   staan voor een volgende keer.
+   Phase c passes when every player plays again within 10 s after the restart and does not stall
+   afterwards.
+5. **Phase d, office restarts** (only with office on): start the test from step 3 again, and restart
+   `docker restart platform-office-1` ±30 s later. `/beheer` → Media → Budget then says "Temporarily
+   one core less: the document server is starting"; the test must still pass.
+6. **Off again:** run the script again (without the file from step 2). The file may stay for a next
+   time.
 
-Zet de uitkomst (de JSON-bestanden, of de regels op `/beheer`) in `docs/fase-5/metingen.md`.
-Slaagt een fase niet, zet dan op `/beheer` → Media → Instellingen **Omzettingen tegelijk** of
-**Cores voor omzetten** lager, en meet opnieuw.
+Keep the result (the JSON files, or the lines on `/beheer`). If a phase fails, set **Conversions at
+once** or **Cores for converting** lower on `/beheer` → Media → Settings, and measure again.
 
-**De meting en de standaarden.** De standaarden (3 cores, 3 omzettingen tegelijk) gaan uit van
-een CPU zo snel als de referentie: de meting geeft dan een factor `f` rond 1,0. De toelating houdt
-voor elke vrije plaats een kleine omzetting vast. Met 3 plaatsen en 3 cores past daardoor boven
-`f` 1,6 geen enkele kijker meer: iedereen krijgt "de server is te druk". Staat bij **Meting** een
-factor boven 1,6, zet dan **Omzettingen tegelijk** op 2 (dat past tot `f` 2,4). Zolang de
-document server start (2 à 3 minuten na een start van office), rekent de toelating met een core
-minder; met 3 plaatsen past dan boven `f` ±1,07 niets, en wachten de kijkers tot hij klaar is. De
-sandbox mat `f` 1,22–1,40 (`docs/fase-5/metingen.md`, bevinding 7).
+**The measurement and the defaults.** The defaults (3 cores, 3 conversions at once) assume a CPU as
+fast as the reference: the measurement then gives a factor `f` around 1.0. Admission reserves a small
+conversion for every free slot. With 3 slots and 3 cores no viewer fits above `f` 1.6: everyone gets
+"the server is too busy". If **Measurement** shows a factor above 1.6, set **Conversions at once** to 2
+(that fits up to `f` 2.4). While the document server starts (2 to 3 minutes after an office start),
+admission counts with one core less; with 3 slots nothing then fits above `f` ±1.07, and viewers wait
+until it is done. The sandbox measured `f` 1.22–1.40.
 
-## Later: een GPU
+## Later: a GPU
 
-Een GPU (bijvoorbeeld de iGPU van een Intel-processor) kan omzetten veel goedkoper maken, en HDR en
-drie keer 1080p waarschijnlijk wel aan (niet getest). Het platform gebruikt er nog geen: alles werkt
-met alleen de CPU, en een GPU wordt nooit een eis. Zonder GPU zegt `media-status` er niets over
-(er komt geen regel bij), en `/beheer` → Media → ffmpeg zegt bij GPU "geen (nooit nodig)". Ziet
-de worker er een, dan zegt `media-status` `GPU: /dev/dri (vaapi, …) (niet in gebruik)` en
-`/beheer` bij GPU `/dev/dri`.
+A GPU (for example the iGPU of an Intel processor) can make converting much cheaper, and probably
+handle HDR and three times 1080p (not tested). The platform does not use one yet: everything works
+with only the CPU, and a GPU will never be a requirement. Without a GPU `media-status` says nothing
+about it (no line is added), and `/beheer` → Media → ffmpeg says "none (never needed)" for GPU. If the
+worker sees one, `media-status` says `GPU: /dev/dri (vaapi, …) (niet in gebruik)` and `/beheer` shows
+`/dev/dri` for GPU.
 
-Wil je dat later, dan is dit wat er op de host en in de LXC nodig is (nu nog niet doen; de
-versie die het gebruikt, zegt het precies):
+If you want that later, this is what is needed on the host and in the LXC (do not do it now; the
+version that uses it will say exactly):
 
-- op de Proxmox-host: `ls -l /dev/dri` toont `renderD128`; in de configuratie van de container
-  (`/etc/pve/lxc/<id>.conf`) komt `dev0: /dev/dri/renderD128,gid=<gid van render in de LXC>`;
-- in de LXC: de groep `render`, en `ls -l /dev/dri/renderD128` werkt;
-- in compose: het apparaat en de groep voor alleen de worker (`devices` en `group_add`), en een
-  driver in het image.
+- on the Proxmox host: `ls -l /dev/dri` shows `renderD128`; the container's configuration
+  (`/etc/pve/lxc/<id>.conf`) gets `dev0: /dev/dri/renderD128,gid=<gid of render in the LXC>`;
+- in the LXC: the group `render`, and `ls -l /dev/dri/renderD128` works;
+- in compose: the device and the group for only the worker (`devices` and `group_add`), and a driver
+  in the image.
 
-Dat geeft de worker één apparaat erbij, en verder niets: geen extra rechten voor de LXC en geen
+That gives the worker one extra device, and nothing else: no extra permissions for the LXC and no
 privileged container.

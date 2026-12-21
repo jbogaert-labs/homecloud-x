@@ -1,50 +1,49 @@
-# Beschadigde bestanden in media (zelfherstel)
+# Damaged files in media (self-repair)
 
-Bugfixronde 1 van 8/12. Aanleiding: na de opslagstoring van 2-3/12 misten 32 bestanden stukken
-(chunks) op alle drie de kopieën in SeaweedFS. Lezen gaf `EIO`; de analyse probeerde ze bij elke
-scan opnieuw (zo'n 700 mislukte taken) en niemand kreeg een melding.
+Bugfix round 1 of 8/12. Cause: after the storage outage of 2-3/12, 32 files were missing pieces
+(chunks) on all three copies in SeaweedFS. Reading gave `EIO`; the analysis retried them on every
+scan (some 700 failed tasks) and nobody got a notification.
 
-## Wat de app nu doet
+## What the app does now
 
-1. **Herkennen.** Een leesfout `EIO` in de mediaworker (ook in de regels van ffmpeg/ffprobe:
-   "Input/output error") is de foutcode `damaged`. De probe van die inhoud staat dan blijvend op
-   *failed / damaged*: de scanner zet geen nieuwe analyse meer klaar. Een andere leesfout (de
-   mount is even weg, `ENOTCONN`) is geen schade: die taak probeert het later opnieuw.
-2. **Teruglezen na een import.** Een uur na elke import van een video of muziekbestand (ook wat
-   Film/serie downloaden binnenhaalt) leest de taak `media.controle` het hele bestand opnieuw en
-   kijkt de sha256 na (een blob heet naar zijn inhoud). Na een uur zit het niet meer in de cache
-   van de mount, dus komt het echt van de opslag.
-3. **Controleren** (Beheer → Media → Bibliotheken → Controleren) leest zo een hele bibliotheek.
-   Dat duurt bij een grote bibliotheek uren; een import gaat altijd voor (zelfde rij, lagere
-   rang). Wat weer leesbaar is, verliest zijn markering.
-4. **Melden.** Elke 5 minuten bundelt één ronde (in het cluster op één node) wat nieuw is in één
-   melding voor de beheerders: het belletje (met de namen) en de centrale ntfy (plugin
-   `ntfy-media`, probleem-ID `media-beschadigd`, prioriteit 4, zonder namen). Is er niets meer
-   beschadigd, dan "opgelost".
-5. **Herstellen.** Eerst opnieuw lezen: lukt dat, dan alleen de markering weg (de analyse begint
-   opnieuw). Anders, voor een film of aflevering met een TMDB-id in een bibliotheek films of
-   series: Film/serie downloaden volgt de titel (met dat seizoen), wat het bestand bracht telt
-   niet meer (de grab gaat op *failed* met de reden "Bestand beschadigd in de opslag; opnieuw
-   gezocht", wat de release **niet** op de zwarte lijst zet), het oude bestand gaat naar de
-   prullenbak van de eigenaar en de volgende ronde van mediabeheer (binnen een minuut) zoekt een
-   nieuwe kopie. Zonder TMDB-id, muziek, of met Film/serie downloaden uit: "met de hand", met de
-   reden in de lijst.
-6. **Automatisch** (standaard aan): na 10 minuten (een hapering gaat zo vanzelf over). Niet als er
-   meer dan 50 tegelijk beschadigd zijn of er vandaag al 100 hersteld zijn: zoveel tegelijk wijst
-   op de opslag zelf (een volume weg). Dan staat automatisch herstel op pauze, zegt de melding
-   dat, en doet **Alles herstellen** het met de hand (dat haalt de pauze weg).
+1. **Detect.** A read error `EIO` in the media worker (also in ffmpeg/ffprobe lines:
+   "Input/output error") is the error code `damaged`. The probe of that content then stays on
+   *failed / damaged* for good: the scanner queues no new analysis. Another read error (the mount
+   is briefly gone, `ENOTCONN`) is not damage: that task retries later.
+2. **Read back after an import.** One hour after every import of a video or music file (also what
+   Movie/series download fetches) the task `media.controle` reads the whole file again and checks
+   the sha256 (a blob is named after its content). After an hour it is no longer in the mount's
+   cache, so it really comes from storage.
+3. **Check** (Admin → Media → Libraries → Check) reads a whole library this way. For a large
+   library that takes hours; an import always goes first (same queue, lower rank). What is
+   readable again loses its mark.
+4. **Notify.** Every 5 minutes one round (in the cluster on one node) bundles what is new into one
+   notification for the admins: the bell (with the names) and the central ntfy (plugin
+   `ntfy-media`, problem ID `media-beschadigd`, priority 4, without names). When nothing is
+   damaged any more, "resolved".
+5. **Repair.** First read again: if that works, only the mark goes (the analysis starts again).
+   Otherwise, for a movie or episode with a TMDB id in a movies or series library: Movie/series
+   download follows the title (with that season), whatever brought the file no longer counts (the
+   grab goes to *failed* with the reason "Bestand beschadigd in de opslag; opnieuw gezocht",
+   which does **not** blacklist the release), the old file goes to the owner's trash and the next
+   round of media management (within a minute) searches a new copy. Without TMDB id, music, or
+   with Movie/series download off: "by hand", with the reason in the list.
+6. **Automatic** (on by default): after 10 minutes (a hiccup resolves itself this way). Not when
+   more than 50 are damaged at once or 100 were already repaired today: that many at once points
+   to the storage itself (a volume gone). Then automatic repair is paused, the notification says
+   so, and **Repair all** does it by hand (that lifts the pause).
 
-## Waar
+## Where
 
-- Beheer → Media → **Beschadigde bestanden**: de lijst, Herstellen per bestand, Alles herstellen,
-  het vinkje Automatisch herstellen en wat er laatst hersteld is.
+- Admin → Media → **Damaged files**: the list, Repair per file, Repair all, the checkbox Repair
+  automatically and what was repaired last.
 - API: `GET /api/v1/admin/media/damaged`, `POST /api/v1/admin/media/damaged/repair`
-  (`{"shas": [...]}` of `{}` voor alles), `PUT /api/v1/admin/media/damaged/auto`,
+  (`{"shas": [...]}` or `{}` for all), `PUT /api/v1/admin/media/damaged/auto`,
   `POST /api/v1/admin/media/libraries/{id}/check`.
-- Code: `api/app/media/integrity.py` (de kop legt het hele verloop uit),
+- Code: `api/app/media/integrity.py` (the header explains the whole flow),
   `web/src/admin/DamagedBlock.tsx`.
 
-## Wat ClusterForge doet
+## What ClusterForge does
 
-De opslag zelf (wekelijkse `volume.fsck`, alarm bij ontbrekende chunks) hoort bij ClusterForge.
-Mist een volume, kijk dan eerst daar; de pauze van het automatisch herstel is er precies voor.
+The storage itself (weekly `volume.fsck`, alarm on missing chunks) belongs to ClusterForge. If a
+volume is missing, look there first; the pause of automatic repair exists exactly for that.

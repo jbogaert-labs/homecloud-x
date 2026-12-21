@@ -1,99 +1,100 @@
-# Runbook: de pagina Torrents en de torrentsites
+# Runbook: the Torrents page and the torrent sites
 
-De pagina **Media → Torrents** (`/media/torrents`) zoekt over alle torrentsites van Prowlarr
-tegelijk, geeft een gekozen release aan qBittorrent en importeert hem daarna vanzelf in een
-bibliotheek. De torrentsites zelf beheer je op **/beheer → Film/serie downloaden → Torrentsites (Prowlarr)**, via de API
-van Prowlarr; de eigen pagina van Prowlarr op poort 9696 is niet meer nodig. De code staat in
-`api/app/arr/torrents.py` en `api/app/arr/indexers.py`.
+The page **Media → Torrents** (`/media/torrents`) searches all torrent sites of Prowlarr at once,
+gives a chosen release to qBittorrent and then imports it into a library by itself. You manage the
+torrent sites themselves at **/beheer → Movie/series download → Torrent sites (Prowlarr)**, via
+Prowlarr's API; Prowlarr's own page on port 9696 is no longer needed. The code is in
+`api/app/arr/torrents.py` and `api/app/arr/indexers.py`.
 
-## Wie mag wat
+## Who may do what
 
-| Wie | Wat |
+| Who | What |
 | --- | --- |
-| Beheerder | vrij zoeken, een release kiezen, downloads stoppen, verzoeken weigeren, torrentsites beheren |
-| Gezinslid | een verzoek doen in eigen woorden, zijn eigen verzoeken en de downloads ervan zien, een wachtend verzoek intrekken |
-| Gast | niets (403) |
+| Admin | search freely, choose a release, stop downloads, refuse requests, manage torrent sites |
+| Family member | make a request in their own words, see their own requests and their downloads, withdraw a waiting request |
+| Guest | nothing (403) |
 
-Een verzoek krijgt live meldingen: gestart, klaar of geweigerd. De beheerders krijgen een melding
-bij elk nieuw verzoek.
+A request gets live notifications: started, done or refused. The admins get a notification on
+every new request.
 
-## Vooraf
+## Beforehand
 
-1. Prowlarr en qBittorrent zijn gekoppeld op /beheer → Film/serie downloaden (adres en API-sleutel van
-   Prowlarr, adres en login van qBittorrent). Zonder die twee zegt de pagina "Stel eerst Prowlarr
-   en qBittorrent in" (fout `arr_torrents_off`).
-2. Er staat minstens één torrentsite in Prowlarr (zie hieronder).
-3. Er is een bibliotheek per soort: films, series, muziek of video's.
+1. Prowlarr and qBittorrent are linked at /beheer → Movie/series download (address and API key of
+   Prowlarr, address and login of qBittorrent). Without those two the page says "Set up Prowlarr
+   and qBittorrent first" (error `arr_torrents_off`).
+2. There is at least one torrent site in Prowlarr (see below).
+3. There is a library per kind: movies, series, music or videos.
 
-## Een torrentsite toevoegen
+## Adding a torrent site
 
-1. /beheer → Film/serie downloaden → Torrentsites → **Een torrentsite toevoegen**, zoek de site
-   op naam.
-2. Vul de velden in. Een geheim veld (wachtwoord, API-sleutel, cookie) komt nooit terug naar de
-   browser: je ziet alleen of het ingevuld is. Leeg laten bij bewaren houdt de oude waarde.
-3. Bewaren. Prowlarr test de site meteen. Lukt dat niet, dan wordt er niets bewaard en zie je de
-   reden van Prowlarr (fout `arr_indexer_invalid`), bv. "Inloggen bij de site mislukt".
-4. **Alle sites testen** test elke site die aan staat. Een site die Prowlarr tijdelijk uitzette na
-   fouten, staat in de lijst als "tijdelijk uitgezet door Prowlarr na fouten".
+1. /beheer → Movie/series download → Torrent sites → **Add a torrent site**, search the site by
+   name.
+2. Fill in the fields. A secret field (password, API key, cookie) never comes back to the
+   browser: you only see whether it is filled in. Leaving it empty on save keeps the old value.
+3. Save. Prowlarr tests the site right away. If that fails, nothing is saved and you see
+   Prowlarr's reason (error `arr_indexer_invalid`), e.g. "Logging in to the site failed".
+4. **Test all sites** tests every site that is on. A site Prowlarr temporarily disabled after
+   errors is shown in the list as "temporarily disabled by Prowlarr after errors".
 
-De lijst van alle sites die Prowlarr kent, is groot (±10 MB). De app bewaart hem een uur in het
-geheugen. Een site die net in een update van Prowlarr kwam, kan dus tot een uur op zich laten
-wachten; een herstart van de API leegt de lijst meteen.
+The list of all sites Prowlarr knows is large (±10 MB). The app keeps it in memory for an hour. A
+site that just arrived in a Prowlarr update can thus take up to an hour to appear; a restart of
+the API clears the list right away.
 
-## Wat er met een download gebeurt
+## What happens to a download
 
-1. De beheerder kiest een release. qBittorrent krijgt hem in de categorie van het platform met de
-   tag `hand-<id>` (de gevolgde titels van Film/serie downloaden gebruiken `platform-<id>`).
-2. Elke minuut kijkt de app naar de stand in qBittorrent. De pagina ververst zolang er iets loopt
-   elke 5 seconden en toont voortgang, snelheid, resterende tijd en seeders.
-3. Is de download twee minuten klaar, dan zet de app hem klaar in `import/arr/<id>/`: films als
-   `Titel (Jaar)/`, series als `Serie/Season 01/`, muziek en video's met de mappen van de torrent.
-   Dat gaat met een harde link, of met een kopie als dat niet kan (zoals in het cluster).
-4. De torrent gaat weg uit qBittorrent, de download uit de downloadmap (er wordt niet geseed), en
-   de import van fase 5 verplaatst alles naar de gekozen bibliotheek.
-5. Het verzoek (als die er is) staat op "klaar".
+1. The admin chooses a release. qBittorrent gets it in the platform's category with the tag
+   `hand-<id>` (the followed titles of Movie/series download use `platform-<id>`).
+2. Every minute the app looks at the state in qBittorrent. While something runs, the page
+   refreshes every 5 seconds and shows progress, speed, remaining time and seeders.
+3. Once the download has been done for two minutes, the app stages it in `import/arr/<id>/`:
+   movies as `Title (Year)/`, series as `Series/Season 01/`, music and videos with the folders of
+   the torrent. That happens with a hard link, or with a copy when that is not possible (as in the
+   cluster).
+4. The torrent is removed from qBittorrent, the download from the download folder (no seeding),
+   and the media import moves everything to the chosen library.
+5. The request (if there is one) is set to "done".
 
-## Meldingen en wat je doet
+## Messages and what you do
 
-| Op de pagina | Wat er is | Wat je doet |
+| On the page | What is going on | What you do |
 | --- | --- | --- |
-| "Dit zoekresultaat was verlopen en is opnieuw opgehaald" | Een zoekresultaat leeft 30 minuten, alleen in het geheugen van de API; na een herstart of failover is het weg (`arr_torrent_expired`). | De pagina zocht al opnieuw: kies de release nog eens. |
-| Mislukt · niet meer in qBittorrent | De torrent is langer dan 10 minuten weg uit qBittorrent (met de hand gewist, of qBittorrent kwijt na failover). | Kies opnieuw. Een verzoek staat weer op wachten. |
-| Mislukt · qBittorrent meldt een fout | qBittorrent kan niet verder (bv. de downloadmap). De torrent en zijn bestanden zijn weg. | Kijk in qBittorrent naar de downloadmap en kies opnieuw. |
-| Mislukt · niets bruikbaars in de download | Bij films en series: geen video (alleen een sample, of een archief). | Kies een andere release. |
-| Downloaden · klaarzetten mislukt: … | Klaarzetten lukte niet, meestal een volle schijf. De download blijft staan en de app probeert het elke minuut opnieuw. | Maak plaats; daarna gaat hij vanzelf verder. Of stop hem. |
-| Mislukt · import: … | De import van fase 5 weigerde (bv. de bibliotheek heeft geen map meer). | Kijk bij /beheer → Media → Importeren naar de reden. |
-| Downloaden zonder voortgang | Geen seeders. De app stopt hem niet zelf (een mens koos hem). | Stop hem en kies een release met meer seeders. |
+| "This search result had expired and was fetched again" | A search result lives 30 minutes, only in the API's memory; after a restart or failover it is gone (`arr_torrent_expired`). | The page already searched again: choose the release once more. |
+| Failed · no longer in qBittorrent | The torrent has been gone from qBittorrent for more than 10 minutes (deleted by hand, or qBittorrent lost it after failover). | Choose again. A request is back to waiting. |
+| Failed · qBittorrent reports an error | qBittorrent cannot continue (e.g. the download folder). The torrent and its files are gone. | Check the download folder in qBittorrent and choose again. |
+| Failed · nothing usable in the download | For movies and series: no video (only a sample, or an archive). | Choose another release. |
+| Downloading · staging failed: … | Staging failed, usually a full disk. The download stays and the app retries every minute. | Free up space; then it continues by itself. Or stop it. |
+| Failed · import: … | The media import refused (e.g. the library no longer has a folder). | Check /beheer → Media → Import for the reason. |
+| Downloading without progress | No seeders. The app does not stop it itself (a human chose it). | Stop it and choose a release with more seeders. |
 
-Laat de import iets in de staging staan (bv. een bestand "in gebruik"), dan probeert de app het
-elk uur opnieuw, een dag lang. Wat daarna nog in `import/arr/<id>/` staat, kun je met de hand
-importeren via /beheer → Media → Importeren.
+If the import leaves something in staging (e.g. a file "in use"), the app retries every hour, for
+a day. Whatever is still in `import/arr/<id>/` after that can be imported by hand via /beheer →
+Media → Import.
 
-## Stoppen en opruimen
+## Stopping and cleaning up
 
-- **Stoppen** (een download die loopt): de torrent en wat hij al binnenhaalde, gaan weg uit
-  qBittorrent. Een verzoek staat weer op wachten.
-- **Uit de lijst** (een klare, mislukte of gestopte download): alleen de regel gaat weg. Wat al in
-  een bibliotheek staat, blijft.
-- De lijst toont de downloads van de laatste 30 dagen en alles wat nog loopt.
+- **Stop** (a running download): the torrent and what it already fetched are removed from
+  qBittorrent. A request is back to waiting.
+- **Remove from list** (a finished, failed or stopped download): only the line goes. What is
+  already in a library stays.
+- The list shows the downloads of the last 30 days and everything still running.
 
-## In het cluster
+## In the cluster
 
-- De downloadmap van qBittorrent is een lokale map van de node (`docs/fase-11/clusterforge.md`,
-  stap 4). Bij failover is een lopende download op de oude node weg: hij wordt na 10 minuten
-  "niet meer in qBittorrent". Kies hem dan opnieuw.
-- Zoekresultaten zijn na failover ook weg; de pagina zoekt dan vanzelf opnieuw.
-- Wat al geïmporteerd is, staat veilig in SeaweedFS.
+- qBittorrent's download folder is a local folder of the node. On failover a running download on
+  the old node is gone: after 10 minutes it becomes "no longer in qBittorrent". Then choose it
+  again.
+- Search results are gone after failover too; the page then searches again by itself.
+- Whatever is already imported is safe in SeaweedFS.
 
 ## Logs
 
-In de logs van de app (`dc logs --tail 200 platform`, met `dc` uit `infra/single/README.md`; in het cluster op de node met het VIP) staat elke stap
-onder `platform.arr.torrents`: "gekozen voor", "mislukt:", "klaarzetten mislukt:",
-"geïmporteerd in". Een sleutel of wachtwoord staat er nooit in.
+The app logs (`dc logs --tail 200 platform`, with `dc` from `infra/single/README.md`; in the
+cluster on the node with the VIP) have every step under `platform.arr.torrents`: "gekozen voor",
+"mislukt:", "klaarzetten mislukt:", "geïmporteerd in". A key or password is never in them.
 
-## Terug naar een versie zonder Torrents
+## Back to a version without Torrents
 
-De tabellen komen met migratie 0024. Terug naar 0023 gaat met `db-downgrade 0023` zoals in
-[zoeken.md](zoeken.md). De pagina gaat dan leeg: de verzoeken in eigen woorden en de lijst van
-zelf gekozen downloads. Wat al in een bibliotheek staat, blijft. De torrentsites staan in Prowlarr
-zelf en blijven ook.
+The tables come with migration 0024. Back to 0023 goes with `db-downgrade 0023` as in
+[zoeken.md](zoeken.md). The page then empties: the requests in own words and the list of
+self-chosen downloads. What is already in a library stays. The torrent sites are in Prowlarr
+itself and stay too.

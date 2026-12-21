@@ -10,6 +10,14 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- *Account*: creating an app password or adding a passkey now asks for your password (and the
+  2FA code when 2FA is on). A stolen session can no longer add a lasting way to sign in.
+- *Nextcloud login flow* and *printing* (IPP): a wrong password now counts towards the
+  per-account lock, like signing in on the website. Printing with the normal password is refused
+  for accounts with 2FA (use an app password); before, it bypassed the second factor.
+- *SMB*: the NT hashes (password equivalents for SMB) are now stored encrypted, and the hash of the
+  normal password is only kept for users with SMB access and without 2FA. Hashes stored before
+  this version no longer work: sign in on the website once, or create a new app password.
 - *Crash reporter → Report on GitHub*: the prefilled public bug report no longer contains the
   address of your server, private IP addresses or the node name (they become
   `media.example.com`, `192.168.0.x` and `node`).

@@ -18,7 +18,7 @@ from app import plugins
 from app.main import _hide, app
 from app.models import Node, Share, Transfer
 from app.plugins import catalog, runtime
-from tests.factories import maker
+from tests.factories import PASSWORD, maker
 
 pytestmark = pytest.mark.anyio
 API = "/api/v1/overdracht"
@@ -320,7 +320,11 @@ async def test_e2e_geen_zip_of_directe_link(client, admin, settings, rt):
 
 async def test_curl_uploaden_en_verwijderen(client, admin, settings, rt):
     headers, _ = admin
-    r = await client.post("/api/v1/account/app-passwords", json={"name": "curl"}, headers=headers)
+    r = await client.post(
+        "/api/v1/account/app-passwords",
+        json={"name": "curl", "password": PASSWORD},
+        headers=headers,
+    )
     pw = r.json()
     auth = base64.b64encode(f"{pw['login']}:{pw['password']}".encode()).decode()
     basic = {"Authorization": f"Basic {auth}"}

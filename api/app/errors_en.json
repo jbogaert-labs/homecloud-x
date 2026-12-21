@@ -419,6 +419,7 @@
 "qr_too_long": "Too much text for one QR code",
 "rate_limited": "Too many attempts; please try again later",
 "read_only": "You can only view this",
+"reauth_required": "Confirm this with your password",
 "refresh_raced": "Your session was just renewed in another tab; please try again",
 "render_failed": "This page could not be made right now; try again",
 "room_not_found": "This conversation does not exist (anymore)",

@@ -270,7 +270,7 @@ export default {
     container: "Container",
     noContainers: "No containers on this node.",
     ctPath: "Path in the container",
-    ctPathHint: "For example the import folder of the platform, so you bring the files in with Media → Import.",
+    ctPathHint: "For example a folder below NAS_DIR for a library that reads it in place (Admin → Storage), or the import folder to copy the files in.",
     readOnly: "Read-only (recommended: the container cannot change anything)",
     ramCache:
       "There is on purpose no RAM cache for writes: it loses data on a power cut. Reads go through the ARC; the app uses tmpfs for transcodes.",

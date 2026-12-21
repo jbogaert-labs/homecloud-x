@@ -2223,6 +2223,9 @@ class NasMap(Base):
     held: Mapped[str | None] = mapped_column(Text, nullable=True)
     confirm: Mapped[bool] = mapped_column(Boolean, default=False)
     stats: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # 0072, disk management D9: only read the folder (a read-only bind mount, for example the
+    # former TrueNAS pool); nothing is ever written, renamed or removed there
+    read_only: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class NasMapEntry(Base):

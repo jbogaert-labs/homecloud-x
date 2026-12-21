@@ -408,6 +408,7 @@ export default {
     mapOn: "Op de NAS",
     mapFolder: "Map op de NAS",
     mapFolderHint: "standaard: media/ en de naam van de bibliotheek",
+    mapReadOnly: "Alleen lezen: de map ter plaatse lezen en er nooit iets in schrijven (bv. een dataset van TrueNAS, alleen-lezen gekoppeld). Wat je in het platform toevoegt, blijft in de gewone opslag.",
     mapBlob: "Gewone opslag",
     mapFiles: "{n} bestand(en) op de NAS",
   },

@@ -52,6 +52,14 @@ volgt een hernoemd of opzij gezet bestand, en een gewone blob die nu ook (nageke
 staat en alleen in deze map gebruikt wordt, wordt een symlink. BlobStore.adopt maakt er weer
 een gewoon bestand van zodra dezelfde inhoud ergens anders binnenkomt, en blobsplit laat
 symlinks staan.
+
+Alleen lezen (0072, schijfbeheer D9; nas_map.read_only): de map wordt ter plaatse gelezen en
+nooit beschreven, zodat ze een alleen-lezen bind mount kan zijn (bv. een dataset van de vroegere
+TrueNAS-pool). read_only() haalt uit het plan alles wat op de NAS zou schrijven: wat op het
+platform nieuw of gewijzigd is, blijft alleen in het platform (in de blob-opslag); wat je op het
+platform verwijdert, blijft op de NAS staan maar komt niet terug zolang het daar niet verandert;
+bij een conflict houdt het platform zijn versie. Er wordt geen map aangemaakt en .verwijderd
+wordt niet opgeruimd. Wat op de NAS nieuw, gewijzigd of weg is, komt wel in het platform.
 """
 
 from __future__ import annotations
@@ -260,6 +268,14 @@ def decide(p: dict[str, PItem], n: dict[str, NItem], s: dict[str, SItem]) -> Pla
     return plan
 
 
+def read_only(plan: Plan) -> Plan:
+    """Het plan zonder iets dat op de NAS schrijft (een NAS-map die alleen gelezen wordt): geen
+    push, geen map op de NAS, niets naar .verwijderd, en een conflict laat het platform staan.
+    "compare" blijft: _apply neemt bij gelijke inhoud S op en laat het anders zo."""
+    plan.push, plan.mkdir_nas, plan.trash_nas, plan.conflict = [], [], [], []
+    return plan
+
+
 def _changed_below(top: str, items: dict, s: dict[str, SItem], *, side: str) -> bool:
     """Is er onder `top` (de map zelf meegeteld) aan deze kant iets nieuw of gewijzigd sinds S?"""
     check = p_changed if side == "p" else n_changed
@@ -350,6 +366,7 @@ class Scope:
     root_id: uuid.UUID
     owner_id: uuid.UUID
     mode: str = "copy"  # copy of map
+    read_only: bool = False  # alleen een NAS-map: nooit op de NAS schrijven (0072)
 
     @property
     def column(self) -> Any:
@@ -766,7 +783,15 @@ async def run_map(
     user = await session.get(User, lib.owner_id) if lib else None
     if lib is None or user is None:
         raise Held("de bibliotheek is weg")
-    scope = Scope(NasMapEntry, "library_id", lib.id, lib.root_id, lib.owner_id, mode="map")
+    scope = Scope(
+        NasMapEntry,
+        "library_id",
+        lib.id,
+        lib.root_id,
+        lib.owner_id,
+        mode="map",
+        read_only=bool(nm.read_only),
+    )
     # Andere bibliotheken die in deze zitten, doen hier niet mee
     skip = frozenset(
         await session.scalars(select(MediaLibrary.root_id).where(MediaLibrary.id != lib.id))
@@ -787,6 +812,8 @@ async def _run(
     now = now or datetime.now(UTC)
     s = await state_of(session, scope)
     if not await anyio.to_thread.run_sync(base.is_dir):
+        if scope.read_only:
+            raise Held("de map is er niet (is de dataset in de container gekoppeld?)")
         if s and not confirm:
             raise Held("de map op de NAS is weg (is de share gemount?)")
         await anyio.to_thread.run_sync(lambda: base.mkdir(parents=True, exist_ok=True))
@@ -799,6 +826,8 @@ async def _run(
     n = await anyio.to_thread.run_sync(nas_side, base)
     await session.commit()  # de leestransactie dicht
     plan = decide(p, n, s)
+    if scope.read_only:
+        plan = read_only(plan)
     gone = plan.deletions(s)
     files = sum(1 for e in s.values() if e.kind == "file")
     if gone > max(HOLD_MIN, files * HOLD_SHARE) and not confirm:
@@ -813,7 +842,8 @@ async def _run(
     await r.save()
     if scope.mode == "map":
         await relink(r)
-    r.stats["weg_uit_verwijderd"] += await anyio.to_thread.run_sync(_purge, base, now.date())
+    if not scope.read_only:
+        r.stats["weg_uit_verwijderd"] += await anyio.to_thread.run_sync(_purge, base, now.date())
     out = {k: v for k, v in r.stats.items() if v}
     out["bestanden"] = sum(1 for e in r.s.values() if e.kind == "file")
     if r.errors:
@@ -912,6 +942,8 @@ async def _apply(r: Round, plan: Plan) -> None:
             if found and found[0] == pi.sha:
                 r.keep(path, SItem("file", pi.sha, pi.size, found[2].st_mtime_ns, pi.node_id))
                 r.stats["gelijk"] += 1
+            elif found and r.scope.read_only:
+                r.stats["alleen_lezen_anders"] += 1  # het platform houdt zijn versie
             elif found:
                 await conflict(path)
 

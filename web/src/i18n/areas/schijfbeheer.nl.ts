@@ -269,7 +269,7 @@ export default {
     container: "Container",
     noContainers: "Geen containers op deze node.",
     ctPath: "Pad in de container",
-    ctPathHint: "Bv. de importmap van het platform, zodat je de bestanden via Media → Importeren binnenhaalt.",
+    ctPathHint: "Bv. een map onder NAS_DIR voor een bibliotheek die de map ter plaatse leest (Beheer → Opslag), of de importmap om de bestanden over te nemen.",
     readOnly: "Alleen lezen (aangeraden: de container kan niets wijzigen)",
     ramCache:
       "Een RAM-cache voor schrijven bestaat bewust niet: dat verliest data bij stroomuitval. Lezen gaat via de ARC; voor transcodes gebruikt de app tmpfs.",

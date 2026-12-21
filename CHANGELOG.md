@@ -43,6 +43,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   a TrueNAS pool after Export/Disconnect, and imports them without force or upgrade. A ZFS file
   system can be bound into a container, read-only by default, to bring its files in with the
   normal import. Needs ClusterForge with the actions `pool_import` and `ct_bind_mount`.
+- **Read a folder in place** (disk management D9, migration 0072). A NAS map of a library can now
+  be read-only: the library reads its files in place from a folder (for example a ZFS dataset
+  bound read-only into the container) and never writes, renames or removes anything there. What
+  you add or remove in the platform stays in the platform.
 
 ### Security
 - Secrets at rest: the 2FA secret of every account and the secret plugin settings (tokens,

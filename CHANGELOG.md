@@ -10,6 +10,9 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- *Passkeys*: new setting `PASSKEY_RP_ID` (`PLATFORM_PASSKEY_RP_ID`). Set to the public domain,
+  passkeys are only created and accepted for that host name, whatever Host header a request
+  carries. Empty keeps the old behaviour (the host name of the request).
 - Secrets at rest: the 2FA secret of every account and the secret plugin settings (tokens,
   passwords, API keys) are now stored encrypted in the database (AES-GCM with a key derived
   from the app secret). Existing values are encrypted at the first start of this version. A

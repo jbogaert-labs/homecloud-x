@@ -137,3 +137,26 @@ async def test_registreren_controleert(client, admin):
         headers=headers,
     )
     assert r.status_code == 409
+
+
+def test_vaste_rp_id_weigert_een_andere_host(monkeypatch):
+    """Security: zonder instelling volgt de rp-id de Host-header. Met PLATFORM_PASSKEY_RP_ID
+    alleen die hostnaam; een verzoek voor een andere host wordt geweigerd."""
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from app.routers import passkeys
+
+    def req(host: str):
+        return SimpleNamespace(url=SimpleNamespace(hostname=host))
+
+    vast = SimpleNamespace(passkey_rp_id="")
+    monkeypatch.setattr(passkeys, "get_settings", lambda: vast)
+    assert passkeys.rp_id(req("Media.Example.com")) == "media.example.com"
+    vast.passkey_rp_id = "media.example.com"
+    assert passkeys.rp_id(req("media.example.com")) == "media.example.com"
+    for host in ("evil.example.org", "x.media.example.com"):
+        with pytest.raises(HTTPException) as exc:
+            passkeys.rp_id(req(host))
+        assert exc.value.status_code == 400

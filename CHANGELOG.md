@@ -10,6 +10,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- *Self-update* (installations without ClusterForge): the update script runs as root but worked
+  in folders the app can write (`<data>/updates`, `<data>/backup`). A compromised app could
+  have used a symlink there to make root overwrite or take over any file, or have put its own
+  `.env` into the backup used for a rollback. The script now touches those folders only as the
+  app user, and keeps `.env` and the commit in a backup folder owned by root.
 - *VaultX snapshots*: the page and its signed download link are now for admins only. Before,
   every signed-in user could download the encrypted vault snapshot.
 - *NFS shares*: `..` at the top of a mounted share no longer leads into the owner's whole file

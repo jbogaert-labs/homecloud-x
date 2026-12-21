@@ -11,7 +11,7 @@ import { errorText, t } from "../i18n";
 import { Button, IconButton } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { toast } from "../ui/toast";
-import { API, copyText, download, errorLabel, fileName, type Job, safeUrl, saveBlob, shortUrl, type Values } from "./api";
+import { API, copyText, download, errorLabel, fileName, type Job, safeUrl, saveBlob, shortUrl, startRun, type Values } from "./api";
 import { Cell } from "./Cell";
 import {
   addRows,
@@ -441,7 +441,7 @@ export function Instant({ onSaved }: { onSaved: (job: Job) => void }): JSX.Eleme
         interval_min: 1440,
         notify: "new",
       });
-      await api.request("POST", `${API}/jobs/${job.id}/run`);
+      await startRun(job.id);
       toast(t("webscraper.instant.saved"));
       onSaved(job);
     } catch (e) {

@@ -10,6 +10,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- Uploads in chunks (Nextcloud clients, WebDAV) and `curl` uploads to *Transfer* could fill the
+  disk: chunked uploads were checked against the quota one upload at a time, `curl` uploads not
+  at all, and users without a quota had no limit. All running chunked uploads of a user now count
+  together, `curl` uploads respect the quota, and no upload may leave less than 1 GiB free on the
+  disk.
 - *Crash reporter → Report on GitHub*: the prefilled public bug report no longer contains the
   address of your server, private IP addresses or the node name (they become
   `media.example.com`, `192.168.0.x` and `node`).

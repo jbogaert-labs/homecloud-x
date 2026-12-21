@@ -18,7 +18,7 @@ from app import plugins
 from app.main import _hide, app
 from app.models import Node, Share, Transfer
 from app.plugins import catalog, runtime
-from tests.factories import maker
+from tests.factories import code_of, maker
 
 pytestmark = pytest.mark.anyio
 API = "/api/v1/overdracht"
@@ -373,3 +373,16 @@ async def test_log_ouder_dan_en_herinnering(client, admin, settings, rt):
     assert [e["event"] for e in detail["log"]] == ["open"]
     await client.delete(f"{API}/{t['id']}/log", headers=headers)
     assert (await client.get(f"{API}/{t['id']}", headers=headers)).json()["log"] == []
+
+
+async def test_curl_vult_de_schijf_niet(client, admin, settings, rt, monkeypatch):
+    """Security: een upload met curl stopt bij het quotum en laat altijd de reserve van de schijf
+    vrij (app/diskguard.py), ook met een onbeperkt quotum."""
+    from app import diskguard
+    from tests.test_nextcloud import app_password
+
+    headers, _ = admin
+    h = await app_password(client, headers)
+    monkeypatch.setattr(diskguard, "RESERVE", 1 << 62)
+    r = await client.put(f"{API}/curl/x.txt", content=b"x" * 10, headers=h)
+    assert r.status_code == 413 and code_of(r) == "no_room"

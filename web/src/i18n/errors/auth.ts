@@ -3,6 +3,7 @@ export default {
   admin_only: { en: "Only for administrators" },
   bad_credentials: { en: "Email address or password is incorrect" },
   bad_password_or_code: { en: "Password or code is incorrect" },
+  reauth_required: { en: "Confirm this with your password" },
   email_taken: { en: "An account with this email address already exists" },
   invalid_token: { en: "Invalid or expired token" },
   wrong_token_type: { en: "Wrong kind of token" },

@@ -1,6 +1,7 @@
 """Inloggen bij het printen (IPP met Basic-auth): het e-mailadres, de naam of het deel vóór de @,
 met het gewone wachtwoord of een app-wachtwoord, zoals SMB (docs/nas-protocollen.md, bug 5 van
-6/12). Mislukte pogingen tellen per IP mee in de teller van WebDAV en de NAS-protocollen.
+6/12). Met 2FA aan alleen een app-wachtwoord. Mislukte pogingen tellen per IP mee in de teller van
+WebDAV en de NAS-protocollen, en een fout gewoon wachtwoord ook per account (app/loginguard.py).
 
 Een geslaagde aanmelding blijft een minuut in het geheugen (per naam en wachtwoord, gehasht), zodat
 een printer die bij elke vraag opnieuw inlogt niet telkens argon2 laat rekenen.
@@ -17,6 +18,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import loginguard
 from app.models import AppPassword, User
 from app.nc.auth import dav_limiter
 from app.printserver import config
@@ -89,8 +91,19 @@ async def login(session: AsyncSession, name: str, password: str, ip: str) -> con
             select(AppPassword).where(AppPassword.token_hash == hash_token(password.strip()))
         )
         ok = row is not None and row.user_id == user.id
-        if not ok:
+        if not ok and user.totp_secret is None:
+            # Het gewone wachtwoord alleen zonder 2FA (anders zou het die omzeilen), en met
+            # dezelfde teller per account als het inloggen op de website
+            if await loginguard.locked_until(session, user):
+                await session.commit()
+                dav_limiter.add(ip)
+                return None
             ok = await check_password(user.password_hash, password)
+            if ok:
+                await loginguard.succeeded(session, user)
+                await session.commit()
+            else:
+                await loginguard.failed(session, user, ip)
     if not ok or user is None:
         dav_limiter.add(ip)
         return None

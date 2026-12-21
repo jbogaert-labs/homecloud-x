@@ -369,3 +369,18 @@ async def test_identiteit_overnemen(client, admin, settings, mounted):
     assert r.status_code == 200 and r.json()["device_id"] == want
     assert (await client.get(API, headers=h)).json()["device_id"] == want
     assert (settings.data_dir / "sync" / "cert.pem.oud").exists()
+
+
+def test_the_private_key_of_sync_is_created_without_rights_for_others(tmp_path, monkeypatch):
+    """The key file never exists with the umask's rights, not even before the chmod."""
+    import os
+    import stat
+
+    monkeypatch.setattr(os, "chmod", lambda *a, **k: None)  # the mode must come from creating
+    old = os.umask(0o022)
+    try:
+        ident._write(tmp_path / "key.pem", b"secret", 0o600)
+    finally:
+        os.umask(old)
+    assert stat.S_IMODE((tmp_path / "key.pem").stat().st_mode) == 0o600
+    assert not (tmp_path / "key.tmp").exists()

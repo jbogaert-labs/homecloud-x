@@ -10,6 +10,7 @@ import pytest
 
 from app.nas import ntlm, smb
 from app.plugins import catalog
+from tests.factories import PASSWORD
 from tests.test_nas_sftp import ACCESS, free_port, rt  # noqa: F401
 
 pytestmark = pytest.mark.anyio
@@ -36,7 +37,9 @@ async def smb_on(client, headers) -> None:
 
 
 async def app_password(client, headers) -> tuple[str, str]:
-    r = await client.post("/api/v1/account/app-passwords", json={"name": "smb"}, headers=headers)
+    r = await client.post(
+        "/api/v1/account/app-passwords", json={"name": "smb", "password": PASSWORD}, headers=headers
+    )
     assert r.status_code == 201, r.text
     return r.json()["login"], r.json()["password"]
 

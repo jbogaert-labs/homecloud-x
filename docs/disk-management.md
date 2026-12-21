@@ -117,6 +117,55 @@ a mount point or destroying a pool stays a manual step on the host.
 After adding a mount point to an unprivileged CT, the new folder belongs to root as seen from the
 host. Give it to the app user inside the CT (`chown 10001:10001 <path>`) before using it.
 
+## Phase C: ZFS through ClusterForge
+
+The Proxmox API cannot start a scrub, make a snapshot, add a vdev, or set the ARC. For those
+actions the platform asks ClusterForge, whose agent already runs as root on every Proxmox node.
+ClusterForge runs them from a fixed list (ClusterForge `docs/zfs-actions.md`), and there is no
+free shell.
+
+Setup:
+
+1. In ClusterForge, turn on the plugin **ZFS**. Then create an API token under Settings → API
+   tokens with the purpose **ZFS actions** (scope `zfs`).
+2. In Admin → Plugins → Disk management, fill in **ClusterForge address** (for example
+   `http://192.168.1.20:8080`) and **ClusterForge API token**. Fill in the fingerprint only
+   for https with ClusterForge's own certificate.
+3. Leave **Allow changes** on, as in phase B.
+
+Each node then gets **Show ZFS**, which reads the state through ClusterForge on demand:
+
+| Part | What you can do |
+| --- | --- |
+| Pools | start or stop a scrub; **Expand** (add a mirror/raidz vdev of empty disks); add a log (SLOG, 1 disk or a mirror of 2), cache (L2ARC) or special vdev (mirror); turn autoexpand/autotrim on or off |
+| Devices of a pool | **Add mirror** (attach a disk to a single disk or a mirror), **Replace** (with an empty disk), **Use space** (`zpool online -e` after larger disks), **Remove** (log, cache and spare only) |
+| Datasets | make a snapshot now, a new dataset below it, properties (compression, recordsize, atime, sync, quota) |
+| Snapshots | the newest 50, with **Remove**; **automatic snapshots** per dataset (every hour, day or week, keep N) |
+| ARC | size, hit rate, and the limit (live and in `/etc/modprobe.d/zfs.conf`) |
+
+Every change takes the same steps as in phase B:
+
+1. ClusterForge makes a dry run against the host and returns the exact command and its warnings.
+2. You type the name of what the change touches (the pool, dataset or snapshot, or the node for
+   the ARC) and your password.
+3. Right before running, the platform asks for the dry run again and stops when the command
+   changed. Every run goes to the security log (`disk_change`).
+
+New disks must be empty whole disks. ClusterForge checks that on the host, and nothing passes `-f`.
+
+**Automatic snapshots** (like the periodic snapshot tasks of TrueNAS) are named
+`auto-<every>-<YYYYMMDD-HHMM>` (UTC). Of those names only, the newest *keep* stay, and your own
+snapshots are never removed. One node of the cluster runs them every 5 minutes, only while
+*Allow changes* is on. The schedules are stored in the setting `schijfbeheer_snapshots` (no
+migration). Adding a schedule asks for your password.
+
+**Scrubs**: Proxmox (Debian `zfsutils-linux`) already scrubs every pool once a month. The hourly
+check warns when the last scrub is older than 35 days, and *Start scrub* runs one now.
+
+**No RAM write cache**, on purpose: it loses data on a power cut. Reads are cached by the ARC
+(memory) and optionally by an L2ARC (cache device); synchronous writes can use a SLOG (log
+device). The app itself uses tmpfs for transcodes.
+
 ## API (phase A)
 
 | Method | Path | Returns |
@@ -145,3 +194,18 @@ A dry run is `kind, node, command, confirm_labels, summary, warnings, plan, expi
 *Allow changes* off, all four return 403 `schijfbeheer_writes_off`. A wrong confirmation is 422
 `schijfbeheer_confirm`, a wrong password 401 `schijfbeheer_password` (rate limited per admin), a
 plan that no longer matches the host 409.
+
+## API (phase C)
+
+| Method | Path | Body | Returns |
+| --- | --- | --- | --- |
+| GET | `/api/v1/schijfbeheer/zfs/hosts` | | the hosts ClusterForge has an agent on |
+| GET | `/api/v1/schijfbeheer/zfs/nodes/{node}` | | pools with devices, datasets, snapshots, ARC |
+| POST | `/api/v1/schijfbeheer/zfs/nodes/{node}/plan` | `action, params` | the dry run (`kind: zfs`); run it with `/apply` |
+| GET | `/api/v1/schijfbeheer/snapshot-schedules` | | the automatic snapshots |
+| POST | `/api/v1/schijfbeheer/snapshot-schedules` | `node, dataset, every, keep, recursive, password` | the new schedule |
+| DELETE | `/api/v1/schijfbeheer/snapshot-schedules/{id}` | | 204 |
+
+Errors from ClusterForge have codes starting with `schijfbeheer_cf_`. For example,
+`schijfbeheer_cf_refused` carries ClusterForge's reason in `detail`, and
+`schijfbeheer_cf_failed` carries the last lines of the command output.

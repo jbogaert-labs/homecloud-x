@@ -87,17 +87,24 @@ def _key(settings: Settings) -> bytes:
 
 
 def sign(settings: Settings, plan: Plan) -> str:
-    body = {
-        "kind": plan.kind,
-        "node": plan.node,
-        "method": plan.method,
-        "path": plan.path,
-        "params": plan.params,
-        "command": plan.command,
-        "confirm": plan.confirm,
-        "request": plan.request,
-        "exp": int(time.time()) + PLAN_TTL_S,
-    }
+    return sign_body(
+        settings,
+        {
+            "kind": plan.kind,
+            "node": plan.node,
+            "method": plan.method,
+            "path": plan.path,
+            "params": plan.params,
+            "command": plan.command,
+            "confirm": plan.confirm,
+            "request": plan.request,
+        },
+    )
+
+
+def sign_body(settings: Settings, body: dict[str, Any]) -> str:
+    """A signed, expiring token for `body` (also used for the ZFS actions, zfs.py)."""
+    body = {**body, "exp": int(time.time()) + PLAN_TTL_S}
     raw = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
     mac = hmac.new(_key(settings), raw, hashlib.sha256).digest()
     return (
@@ -407,6 +414,8 @@ def confirmed(expected: list[str], typed: list[str]) -> bool:
 
 async def apply(t: proxmox.Target, body: dict[str, Any]) -> dict[str, Any]:
     """Run a checked, confirmed plan: plan again on a fresh overview, then the API call."""
+    if body.get("kind") not in ("mount", "grow", "pool") or "request" not in body:
+        raise _fail("schijfbeheer_plan_invalid", "Dit plan is niet geldig: maak een nieuw")
     overview = await proxmox.overview(t, fresh=True)
     again = replan(overview, body["request"])
     if (again.method, again.path, again.params) != (body["method"], body["path"], body["params"]):

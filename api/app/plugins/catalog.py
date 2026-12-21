@@ -3963,7 +3963,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "grow a disk of a container and create a ZFS pool from empty disks, each with a dry run, "
         "the command shown first, a typed confirmation and your password.",
         routers=("app.routers.schijfbeheer:router",),
-        tasks=("app.schijfbeheer.monitor:loop",),
+        tasks=("app.schijfbeheer.monitor:loop", "app.schijfbeheer.snapshots:loop"),
         off_by_default=True,
         options=(
             Option(
@@ -4016,6 +4016,31 @@ PLUGINS: tuple[Plugin, ...] = (
                 help_en="Off: Disk management only looks. On: add or grow disks of a CT and "
                 "create ZFS pools (the token then also needs the write role, see the guide). "
                 "Every change asks for a confirmation and your password.",
+            ),
+            Option(
+                key="cf_url",
+                label="Adres van ClusterForge",
+                label_en="ClusterForge address",
+                kind="url",
+                help="Voor scrubs, snapshots, pools uitbreiden, log/cache, datasets en de ARC "
+                "(ClusterForge voert ze uit op de host). Bv. http://192.168.1.20:8080.",
+                help_en="For scrubs, snapshots, growing pools, log/cache, datasets and the ARC "
+                "(ClusterForge runs them on the host). E.g. http://192.168.1.20:8080.",
+            ),
+            Option(
+                key="cf_token",
+                label="API-token van ClusterForge",
+                label_en="ClusterForge API token",
+                kind="secret",
+                help="ClusterForge → Instellingen → API-tokens, doel ZFS-handelingen (cfa_…).",
+                help_en="ClusterForge → Settings → API tokens, purpose ZFS actions (cfa_…).",
+            ),
+            Option(
+                key="cf_fingerprint",
+                label="Vingerafdruk van ClusterForge (https)",
+                label_en="ClusterForge fingerprint (https)",
+                help="Alleen bij https met een eigen certificaat: SHA-256 van het certificaat.",
+                help_en="Only for https with its own certificate: SHA-256 of the certificate.",
             ),
         ),
         permissions=("netwerk", "beheer"),

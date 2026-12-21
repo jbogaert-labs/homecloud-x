@@ -263,14 +263,18 @@ def test_in_de_catalogus():
     p = catalog.by_id()["schijfbeheer"]
     assert p.builtin and p.off_by_default and not p.default_on
     assert p.menu == "systeem" and p.migrations == ()
-    assert p.tasks == ("app.schijfbeheer.monitor:loop",)
+    assert p.tasks == ("app.schijfbeheer.monitor:loop", "app.schijfbeheer.snapshots:loop")
     assert {o.key for o in p.options} == {
         "url",
         "token_id",
         "token_secret",
         "fingerprint",
         "allow_writes",
+        "cf_url",
+        "cf_token",
+        "cf_fingerprint",
     }
+    assert next(o for o in p.options if o.key == "cf_token").kind == "secret"
     assert next(o for o in p.options if o.key == "allow_writes").default is False
     assert next(o for o in p.options if o.key == "token_secret").kind == "secret"
 
@@ -294,6 +298,7 @@ async def test_alleen_voor_beheerders_en_eerst_instellen(client, admin, settings
         "fingerprint": "",
         "writes": False,
         "monitor": {"checked_at": None, "error": None, "error_code": None, "problems": []},
+        "cf": {"configured": False, "url": ""},
     }
     r = await client.get(f"{API}/overview", headers=headers)
     assert r.status_code == 409 and code(r) == "schijfbeheer_not_configured"
@@ -960,3 +965,267 @@ async def test_taak_die_blijft_lopen(fake):
         assert await pve.wait_task(s, "pve1", "not a upid") == {"done": True}
         fake.task_exit = "OK"
         assert await pve.wait_task(s, "pve1", "UPID:pve1:1:") == {"done": True}
+
+
+# --- phase C: ZFS through ClusterForge -------------------------------------------------------
+
+CF_URL, CF_TOKEN = "http://192.168.1.20:8080", "cfa_" + "a" * 39
+
+CF_STATE = {
+    "zfs": True,
+    "pools": [
+        {
+            "name": "tank",
+            "health": "ONLINE",
+            "layout": "mirror",
+            "devices": [{"path": "/dev/disk/by-id/ata-A-part1", "class": "data"}],
+        }
+    ],
+    "datasets": [{"name": "tank"}, {"name": "tank/media"}],
+    "snapshots": [],
+    "arc": {"max": 0},
+    "mem_total": 34359738368,
+}
+
+
+class FakeCf:
+    """A fake ClusterForge ZFS actions API."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, dict | None]] = []
+        self.command = "zpool scrub tank"
+        self.status = 200
+        self.error: dict = {}
+        self.snapshots: list[dict] = []
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        import json as _json
+
+        body = _json.loads(request.content) if request.content else None
+        self.calls.append((request.method, request.url.path, body))
+        if request.headers.get("authorization") != f"Bearer {CF_TOKEN}":
+            return httpx.Response(401, json={"code": "unauthenticated", "message": "no"})
+        if self.status != 200:
+            return httpx.Response(self.status, json=self.error)
+        path = request.url.path
+        if path == "/api/v1/zfs/hosts":
+            return httpx.Response(
+                200, json={"hosts": [{"node": "pve1", "online": True}, {"node": "x y"}]}
+            )
+        if path == "/api/v1/zfs/hosts/pve1" and request.method == "GET":
+            return httpx.Response(200, json={**CF_STATE, "snapshots": self.snapshots})
+        if path == "/api/v1/zfs/hosts/pve1/actions":
+            cmd = self.command
+            if body["action"] == "snapshot_create":
+                p = body["params"]
+                cmd = f"zfs snapshot {p['dataset']}@{p['name']}"
+                if not body["dry_run"]:
+                    self.snapshots.append(
+                        {"name": f"{p['dataset']}@{p['name']}", "created": len(self.snapshots)}
+                    )
+            if body["action"] == "snapshot_destroy" and not body["dry_run"]:
+                self.snapshots = [
+                    s for s in self.snapshots if s["name"] != body["params"]["snapshot"]
+                ]
+            plan = {"command": cmd, "warnings": ["resilver"], "devices": [], "undoable": False}
+            return httpx.Response(
+                200, json={"plan": plan, "dry_run": body["dry_run"], "output": ["done"]}
+            )
+        return httpx.Response(404, json={"code": "not_found", "message": "?"})
+
+    def runs(self) -> list[dict]:
+        return [b for m, p, b in self.calls if m == "POST" and b and not b["dry_run"]]
+
+
+@pytest.fixture
+def fake_cf(monkeypatch):
+    from app.schijfbeheer import cf
+
+    f = FakeCf()
+    monkeypatch.setattr(cf, "_transport", httpx.MockTransport(f))
+    yield f
+
+
+async def test_clusterforge_fouten(fake_cf):
+    from app.schijfbeheer import cf
+
+    t = cf.CfTarget(CF_URL, CF_TOKEN, "")
+    assert await cf.hosts(t) == [{"node": "pve1", "online": True, "problem": ""}]
+    for bad, code in (
+        (cf.CfTarget("", "", ""), "schijfbeheer_cf_not_configured"),
+        (cf.CfTarget("ftp://x", CF_TOKEN, ""), "schijfbeheer_cf_url"),
+        (cf.CfTarget(CF_URL, "secret", ""), "schijfbeheer_cf_token"),
+        (cf.CfTarget(CF_URL, "cfa_" + "b" * 39, ""), "schijfbeheer_cf_auth"),
+    ):
+        with pytest.raises(pve.PveError) as e:
+            await cf.hosts(bad)
+        assert e.value.code == code
+    for status, error, code in (
+        (403, {"code": "forbidden"}, "schijfbeheer_cf_scope"),
+        (404, {"code": "zfs_no_host", "message": "x"}, "schijfbeheer_cf_no_host"),
+        (404, {"code": "not_found"}, "schijfbeheer_cf_off"),
+        (409, {"code": "zfs_host", "message": "agent offline"}, "schijfbeheer_cf_host"),
+        (422, {"code": "zfs_device_in_pool", "message": "in a pool"}, "schijfbeheer_cf_refused"),
+        (
+            502,
+            {"code": "zfs_failed", "message": "exit 1", "output": ["boom"]},
+            "schijfbeheer_cf_failed",
+        ),
+        (500, {}, "schijfbeheer_cf_status"),
+    ):
+        fake_cf.status, fake_cf.error = status, error
+        with pytest.raises(pve.PveError) as e:
+            await cf.state(t, "pve1")
+        assert e.value.code == code, (status, error)
+    with pytest.raises(pve.PveError) as e:
+        await cf.state(t, "../etc")
+    assert e.value.code == "schijfbeheer_not_found"
+
+
+def test_zfs_parameters_schoon():
+    from app.schijfbeheer import zfs
+
+    assert zfs.clean("pool_add", {"pool": "tank", "devices": ["/dev/sdx"], "extra": "x"}) == {
+        "pool": "tank",
+        "devices": ["/dev/sdx"],
+    }
+    for action, params in (
+        ("rm", {}),
+        ("pool_add", {"devices": "/dev/sdx"}),
+        ("arc_max", {"bytes": True}),
+        ("arc_max", {"bytes": -1}),
+        ("dataset_set", {"props": {"a": 1}}),
+        ("snapshot_create", {"recursive": "yes"}),
+    ):
+        with pytest.raises(pve.PveError):
+            zfs.clean(action, params)
+    assert zfs.target_of("arc_max", {}, "pve1") == "pve1"
+    assert zfs.target_of("snapshot_destroy", {"snapshot": "tank@a"}, "pve1") == "tank@a"
+    assert zfs.target_of("dataset_set", {"dataset": "tank/media"}, "pve1") == "tank/media"
+    assert zfs.target_of("pool_add", {"pool": "tank"}, "pve1") == "tank"
+
+
+async def test_zfs_handeling_met_bevestiging(client, admin, rt, fake, fake_cf):
+    headers, _ = admin
+    await enable(client, headers)
+    await configure(client, headers)
+    r = await client.post(
+        f"{API}/zfs/nodes/pve1/plan", json={"action": "scrub_start", "params": {}}, headers=headers
+    )
+    assert r.status_code == 403 and code(r) == "schijfbeheer_writes_off"
+    await configure(client, headers, allow_writes=True, cf_url=CF_URL, cf_token=CF_TOKEN)
+    status = (await client.get(f"{API}/status", headers=headers)).json()
+    assert status["cf"] == {"configured": True, "url": CF_URL} and CF_TOKEN not in str(status)
+    r = await client.get(f"{API}/zfs/hosts", headers=headers)
+    assert r.json() == {"hosts": [{"node": "pve1", "online": True, "problem": ""}]}
+    r = await client.get(f"{API}/zfs/nodes/pve1", headers=headers)
+    assert r.status_code == 200 and r.json()["pools"][0]["name"] == "tank"
+
+    r = await client.post(
+        f"{API}/zfs/nodes/pve1/plan",
+        json={"action": "scrub_start", "params": {"pool": "tank", "junk": 1}},
+        headers=headers,
+    )
+    assert r.status_code == 200, r.text
+    plan = r.json()
+    assert plan["command"] == "zpool scrub tank" and plan["confirm_labels"] == ["tank"]
+    assert plan["warnings"] == ["resilver"] and fake_cf.runs() == []
+    assert fake_cf.calls[-1][2] == {
+        "action": "scrub_start",
+        "params": {"pool": "tank"},
+        "dry_run": True,
+    }
+
+    def apply(confirm, password="", token=plan["plan"]):
+        return client.post(
+            f"{API}/apply",
+            json={"plan": token, "confirm": confirm, "password": password or PASSWORD},
+            headers=headers,
+        )
+
+    assert code(await apply(["tonk"])) == "schijfbeheer_confirm"
+    assert code(await apply(["tank"], "wrong")) == "schijfbeheer_password"
+    # The host changed meanwhile: the dry run gives another command
+    fake_cf.command = "zpool scrub tank2"
+    r = await apply(["tank"])
+    assert r.status_code == 409 and code(r) == "schijfbeheer_plan_changed"
+    assert fake_cf.runs() == []
+    fake_cf.command = "zpool scrub tank"
+    r = await apply(["tank"])
+    assert r.status_code == 200, r.text
+    assert r.json() == {
+        "ok": True,
+        "kind": "zfs",
+        "action": "scrub_start",
+        "command": "zpool scrub tank",
+        "output": ["done"],
+    }
+    assert fake_cf.runs() == [
+        {"action": "scrub_start", "params": {"pool": "tank"}, "dry_run": False}
+    ]
+    # A ZFS plan is not a Proxmox plan and the other way around
+    assert fake.writes == []
+    r = await client.get("/api/v1/admin/security/events?kind=disk_change", headers=headers)
+    assert [e["detail"] for e in r.json()["events"]] == [
+        "zpool scrub tank",
+        "FAILED zpool scrub tank (schijfbeheer_plan_changed)",
+    ]
+
+
+async def test_snapshotschema(client, admin, settings, rt, fake, fake_cf):
+    from datetime import UTC, datetime, timedelta
+
+    from app.schijfbeheer import snapshots
+
+    headers, _ = admin
+    await enable(client, headers)
+    await configure(client, headers, allow_writes=True, cf_url=CF_URL, cf_token=CF_TOKEN)
+    body = {"node": "pve1", "dataset": "tank/media", "every": "daily", "keep": 2}
+    r = await client.post(
+        f"{API}/snapshot-schedules", json={**body, "password": "wrong"}, headers=headers
+    )
+    assert r.status_code == 401
+    for bad in ({"every": "yearly"}, {"keep": 0}, {"dataset": "x y"}):
+        r = await client.post(
+            f"{API}/snapshot-schedules", json={**body, **bad, "password": PASSWORD}, headers=headers
+        )
+        assert r.status_code == 422, bad
+    r = await client.post(
+        f"{API}/snapshot-schedules", json={**body, "password": PASSWORD}, headers=headers
+    )
+    assert r.status_code == 201, r.text
+    sid = r.json()["id"]
+    r = await client.post(
+        f"{API}/snapshot-schedules", json={**body, "password": PASSWORD}, headers=headers
+    )
+    assert r.status_code == 409
+
+    # A manual snapshot never goes away
+    fake_cf.snapshots = [{"name": "tank/media@before-move", "created": -1}]
+    start = datetime(2026, 12, 20, 3, 0, tzinfo=UTC)
+    for day in range(4):
+        assert await snapshots.run_once(settings, start + timedelta(days=day)) == 1
+    # Not due again the same day
+    assert await snapshots.run_once(settings, start + timedelta(days=3, hours=2)) == 0
+    names = [s["name"] for s in fake_cf.snapshots]
+    assert names == [
+        "tank/media@before-move",
+        "tank/media@auto-daily-20261222-0300",
+        "tank/media@auto-daily-20261223-0300",
+    ]
+    r = await client.get(f"{API}/snapshot-schedules", headers=headers)
+    s = r.json()["schedules"][0]
+    assert s["last_error"] is None and s["last_run"].startswith("2026-12-23")
+
+    assert snapshots.to_prune(
+        [{"name": "tank/media@auto-hourly-1", "created": 1}, {"name": "tank/media@auto-daily-1"}],
+        "tank/media",
+        "hourly",
+        0,
+    ) == ["tank/media@auto-hourly-1"]
+
+    r = await client.delete(f"{API}/snapshot-schedules/{sid}", headers=headers)
+    assert r.status_code == 204
+    assert (await client.get(f"{API}/snapshot-schedules", headers=headers)).json() == {
+        "schedules": []
+    }

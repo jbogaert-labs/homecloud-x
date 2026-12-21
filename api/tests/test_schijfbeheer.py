@@ -1103,6 +1103,16 @@ def test_zfs_parameters_schoon():
     assert zfs.target_of("snapshot_destroy", {"snapshot": "tank@a"}, "pve1") == "tank@a"
     assert zfs.target_of("dataset_set", {"dataset": "tank/media"}, "pve1") == "tank/media"
     assert zfs.target_of("pool_add", {"pool": "tank"}, "pve1") == "tank"
+    # Phase D: moving off TrueNAS
+    bind = {"dataset": "oldnas/media", "vmid": 101, "ct_path": "/mnt/media", "read_only": True}
+    assert zfs.clean("ct_bind_mount", {**bind, "x": 1}) == bind
+    for params in ({"vmid": "101"}, {"read_only": "yes"}, {"ct_path": ["/mnt"]}):
+        with pytest.raises(pve.PveError):
+            zfs.clean("ct_bind_mount", params)
+    assert zfs.target_of("ct_bind_mount", {"vmid": 101}, "pve1") == "101"
+    assert zfs.target_of("pool_import", {"pool": "oldnas", "id": "42"}, "pve1") == "oldnas"
+    renamed = {"pool": "tank", "new_name": "oldtank"}
+    assert zfs.target_of("pool_import", renamed, "pve1") == "oldtank"
 
 
 async def test_zfs_handeling_met_bevestiging(client, admin, rt, fake, fake_cf):

@@ -111,6 +111,13 @@ export const WARNINGS = [
   "recordsize_new_files",
   "mountpoint_moves",
   "arc_large",
+  // Phase D: moving off TrueNAS
+  "import_mountpoints",
+  "import_no_upgrade",
+  "pool_degraded",
+  "bind_uid_map",
+  "bind_writable",
+  "bind_restart",
 ] as const;
 
 export function warningText(code: string): string {

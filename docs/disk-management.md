@@ -30,7 +30,7 @@ a fixed list of ZFS actions (no free shell), each with a dry run.
 | B4 | Create a ZFS pool from empty disks | yes, Proxmox API |
 | C5–C8 | Scrubs and snapshots, extending pools and replacing disks, log/cache/ARC, datasets | yes, ClusterForge agent |
 | D9 | Plain or blob storage per library (blob default: an extra SeaweedFS volume on every node) | yes |
-| D10 | Moving data off an existing TrueNAS pool | yes |
+| D10 | Moving data off an existing TrueNAS pool: import the pool, bind a dataset read-only into the container, use the import | yes, ClusterForge agent |
 
 Every write is off until an admin turns it on, shows a dry run with the exact command first, and
 asks for confirmation (for disks: type the serial number). Only empty disks can be chosen for a
@@ -165,6 +165,31 @@ check warns when the last scrub is older than 35 days, and *Start scrub* runs on
 **No RAM write cache**, on purpose: it loses data on a power cut. Reads are cached by the ARC
 (memory) and optionally by an L2ARC (cache device); synchronous writes can use a SLOG (log
 device). The app itself uses tmpfs for transcodes.
+
+## Phase D10: moving off TrueNAS
+
+TrueNAS keeps its data in one ZFS pool. Its disks can move to a Proxmox host as they are, and
+the files then come into the platform with the normal import (Admin → Media → Import). This needs
+the ClusterForge actions `pool_import` and `ct_bind_mount` (ClusterForge `docs/zfs-actions.md`).
+
+1. **In TrueNAS**: Storage → Export/Disconnect the pool. Do not tick *Destroy data*. Shut
+   TrueNAS down and move the disks to the Proxmox host (or pass the HBA to that host).
+2. **Show ZFS** on that node lists the pool under **Moving off TrueNAS**. **Import** runs
+   `zpool import <id>` (with a new name when a pool with that name exists). A pool that TrueNAS
+   did not export is refused: nothing here ever passes `-f`. The pool is not upgraded, so it can
+   still go back to TrueNAS.
+3. Its datasets appear under **Datasets**. **Bind into a container** binds the mountpoint of a
+   dataset into the platform container (`pct set <vmid> -mpN <mountpoint>,mp=<path>,ro=1`), read
+   only by default. Choose a folder below the import folder of the platform, for example
+   `<DATA_ROOT>/import/<user>`. You confirm by typing the CT number.
+4. Import the files with Admin → Media → Import, then check them in the platform. The pool
+   stays as it is; remove the bind mount in Proxmox (Resources → mount point → Detach) when the
+   import is done.
+
+The platform container is unprivileged: user N on the host is user N − 100000 inside it. Files of
+TrueNAS users are therefore only readable inside when they are readable for everyone. If they are
+not, make a dataset copy readable on the host first (for example `chmod -R o+rX` on a snapshot
+clone). The platform never changes owners or modes of the pool itself.
 
 ## API (phase A)
 

@@ -48,8 +48,10 @@ def shop() -> Iterator[str]:
     httpd.server_close()
 
 
-def test_opdracht_met_voorstellen_en_resultaten(browsers, server: Server, user_factory, shop) -> None:
-    fien = user_factory(name="Fien Scraper")
+def test_opdracht_met_voorstellen_en_resultaten(
+    browsers, server: Server, user_factory, shop, webscraper_lan
+) -> None:
+    fien = user_factory("admin", name="Fien Scraper")
     page = browsers.context_as(fien).new_page()
     page.goto("/")
     menu_link(page, "Webscraper").click()

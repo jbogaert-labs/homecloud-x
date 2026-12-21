@@ -43,7 +43,7 @@ from app.config import Settings, get_settings
 from app.db import Session
 from app.dbgate import BoostLock
 from app.media import hooks as media_hooks
-from app.mime import read_head, sniff
+from app.mime import read_head, served, sniff
 from app.models import (
     Blob,
     Comment,
@@ -1811,6 +1811,7 @@ async def send_file(
         mime = sniff(await anyio.to_thread.run_sync(read_head, path), node.name)
     else:
         mime = node.mime or "application/octet-stream"
+    mime = served(mime)  # never script or style on the app's origin
     if any(t in mime for t in ACTIVE_TYPES):
         # Geüploade HTML/SVG mag geen scripts draaien onder het adres van het platform
         headers["Content-Security-Policy"] = "sandbox"

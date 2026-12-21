@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import asyncio
 import ftplib
-import ipaddress
 import json
 import re
 import shutil
@@ -31,6 +30,7 @@ from urllib.parse import unquote, urlsplit
 import anyio
 import httpx
 
+from app import netguard
 from app.downloader import links
 
 USER_AGENT = (
@@ -97,16 +97,13 @@ class Limiter:
 
 
 def private(host: str) -> bool:
-    """Wijst de naam (ook) naar het eigen netwerk?"""
+    """Wijst de naam (ook) naar het eigen netwerk? (also 100.64/10, NAT64 and other wrapped
+    forms: netguard.public)."""
     try:
         infos = socket.getaddrinfo(host, None)
     except OSError:
         return False
-    for info in infos:
-        ip = ipaddress.ip_address(str(info[4][0]).split("%")[0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
-            return True
-    return False
+    return any(not netguard.public(str(info[4][0]).split("%")[0]) for info in infos)
 
 
 def _load(work: Path) -> dict | None:
@@ -183,10 +180,10 @@ async def http(
     """Downloadt url naar work en geeft het klare bestand. FetchError of NotAFile."""
     limiter = limiter or Limiter()
     await anyio.Path(work).mkdir(parents=True, exist_ok=True)
-
-    async def guard(request: httpx.Request) -> None:
-        if not lan and await asyncio.to_thread(private, request.url.host):
-            raise FetchError("private")
+    # A clear error up front; the transport then connects only to checked addresses (also
+    # after a redirect, and without a second DNS answer in between)
+    if not lan and await asyncio.to_thread(private, urlsplit(url).hostname or ""):
+        raise FetchError("private")
 
     try:
         async with httpx.AsyncClient(
@@ -194,7 +191,7 @@ async def http(
             follow_redirects=True,
             max_redirects=10,
             headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"},
-            event_hooks={"request": [guard]},
+            transport=netguard.transport(lan),
             trust_env=False,
         ) as client:
             plan = _load(work)
@@ -209,6 +206,8 @@ async def http(
                     for k in range(len(plan["segs"]))
                 )
             )
+    except netguard.Refused as exc:
+        raise FetchError("private") from exc
     except httpx.TransportError as exc:
         raise FetchError("network", retry=True, detail=type(exc).__name__) from exc
     total = plan.get("total")

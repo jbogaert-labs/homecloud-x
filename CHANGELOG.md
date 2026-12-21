@@ -62,6 +62,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - Uploaded `.js`, `.mjs`, `.css` and `.wasm` files are served as plain text. They were served
   with their real type on the app's own address, so an injected `<script src>` or stylesheet
   link to a download URL would have loaded them under the app's content security policy.
+- *Websites*: a CSS filter with a long run of `[-=` could still make each match attempt scan to
+  the end (polynomial regex, found by CodeQL); an unquoted attribute value no longer holds `[`.
 - *Websites*: a long CSS filter could keep the server busy for minutes (exponential regex
   backtracking, found by CodeQL). Attribute values in a filter are now matched without
   ambiguity, so any filter is checked at once.

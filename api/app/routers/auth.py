@@ -1357,6 +1357,30 @@ async def has_own_password(session: AsyncSession, user: User) -> bool:
     return unset.get(str(user.id)) != user.password_hash
 
 
+async def confirm_identity(
+    session: AsyncSession, user: User, request: Request, password: str, code: str = ""
+) -> None:
+    """Een nieuwe manier om in te loggen (passkey, app-wachtwoord) pas na het wachtwoord, en de
+    2FA-code als die aan staat: een gestolen sessie mag geen blijvende toegang bijmaken. Een fout
+    telt mee voor de blokkade van 2FA. Een account zonder eigen wachtwoord (alleen SSO) heeft
+    niets om te bevestigen."""
+    if not await has_own_password(session, user):
+        return
+    if not password:
+        raise errors.fail(400, "reauth_required", "Bevestig dit met je wachtwoord")
+    if user.totp_secret is not None:
+        if not code.strip():
+            raise errors.fail(400, "totp_required", "Vul ook de code uit je authenticator-app in")
+        if not await second_factor(session, user, request, code.strip(), password):
+            raise errors.fail(400, "bad_password_or_code", "Wachtwoord of code klopt niet")
+        return
+    failures = await start_attempt(session, user, "pogingen")
+    ok = await check_password(user.password_hash, password)
+    await end_attempt(session, user, request, ok, failures, "Fout wachtwoord bij bevestigen")
+    if not ok:
+        raise errors.fail(400, "wrong_current_password", "Je huidige wachtwoord klopt niet")
+
+
 async def mark_no_own_password(session: AsyncSession, user: User, own: bool = False) -> None:
     """Onthoud (own=False) of vergeet (own=True) dat dit account nog geen eigen wachtwoord heeft.
     Commit niet."""

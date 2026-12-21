@@ -5,6 +5,7 @@ import re
 
 import pytest
 
+from tests.factories import PASSWORD
 from tests.test_files import root
 
 pytestmark = pytest.mark.anyio
@@ -16,7 +17,11 @@ def basic(login: str, password: str) -> dict[str, str]:
 
 
 async def app_password(client, headers) -> dict[str, str]:
-    r = await client.post("/api/v1/account/app-passwords", json={"name": "rclone"}, headers=headers)
+    r = await client.post(
+        "/api/v1/account/app-passwords",
+        json={"name": "rclone", "password": PASSWORD},
+        headers=headers,
+    )
     assert r.status_code == 201, r.text
     body = r.json()
     return basic(body["login"], body["password"])

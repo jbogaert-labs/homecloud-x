@@ -674,8 +674,13 @@ export class Api {
   /** App-wachtwoorden voor de Nextcloud-app, rclone en andere WebDAV-clients. */
   appPasswords = () => this.json<AppPassword[]>("/api/v1/account/app-passwords");
   /** Het wachtwoord staat alleen in dit antwoord. */
-  makeAppPassword = (name: string) =>
-    this.send<AppPassword & { password: string; login: string }>("POST", "/api/v1/account/app-passwords", { name });
+  /** password/code: bevestigen met het eigen wachtwoord (en de 2FA-code als die aan staat). */
+  makeAppPassword = (name: string, password = "", code = "") =>
+    this.send<AppPassword & { password: string; login: string }>("POST", "/api/v1/account/app-passwords", {
+      name,
+      password,
+      code,
+    });
   revokeAppPassword = (id: string) => this.send<void>("DELETE", `/api/v1/account/app-passwords/${id}`);
   /** code: uit de authenticator-app of een herstelcode, als 2FA aan staat. Andere sessies worden uitgelogd. */
   changePassword = (current_password: string, new_password: string, code?: string) =>

@@ -8,7 +8,9 @@ poort is alleen voor het LAN.
 Inloggen (bug 5 van 6/12): NTLMv2 met het e-mailadres, de naam (zoals "Jonas") of het deel vóór
 de @, en het **gewone wachtwoord** of een **app-wachtwoord**. Het gewone wachtwoord werkt nadat je
 één keer op de website aanmeldt met SMB aan (haak `password_verified`: de NT-hash, gebonden aan je
-huidige wachtwoord; na een nieuw wachtwoord eerst weer aanmelden).
+huidige wachtwoord; na een nieuw wachtwoord eerst weer aanmelden). Alleen met NAS-toegang SMB (of
+printen via SMB) en zonder 2FA; met 2FA alleen een app-wachtwoord. De NT-hashes staan versleuteld
+(app/sealbox.py).
 Vroeger: NTLMv2 met het e-mailadres en een **app-wachtwoord**. SMB stuurt het wachtwoord niet
 mee, dus de server bewaart bij het maken van een app-wachtwoord ook de NT-hash (haak
 `app_password_created`, alleen als deze plugin aan staat; setting `nas_smb`). Een app-wachtwoord
@@ -49,7 +51,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import plugins
+from app import plugins, sealbox
 from app.config import Settings
 from app.db import get_engine
 from app.models import AppPassword, Setting, User
@@ -171,12 +173,26 @@ def port_of(state: dict) -> int:
 # -- NT-hashes van app-wachtwoorden ---------------------------------------------------------------
 
 
+# De NT-hashes staan versleuteld (app/sealbox.py): een NT-hash is zelf genoeg om in te loggen
+# (pass-the-hash), dus een gelekte database-kopie mag ze niet bruikbaar bevatten.
+SEAL = "nas smb"
+
+
+def _seal(name: str, nt: bytes) -> dict[str, Any]:
+    return sealbox.seal(SEAL, name, nt)
+
+
+def _unseal(name: str, entry: Any) -> bytes | None:
+    return sealbox.unseal(SEAL, name, entry)
+
+
 async def remember(session: AsyncSession, user: User, row: AppPassword, secret: str) -> None:
     """Haak app_password_created: de NT-hash van een nieuw app-wachtwoord bewaren."""
     stored = await session.get(Setting, KEY, populate_existing=True)
     value = dict(stored.value) if stored is not None and isinstance(stored.value, dict) else {}
-    hashes = dict(value.get("hashes") or {})
-    hashes[str(row.id)] = ntlm.nt_hash(secret).hex()
+    # Oude, onversleutelde hashes (van vóór 0.10.1) meteen weg
+    hashes = {k: v for k, v in dict(value.get("hashes") or {}).items() if isinstance(v, dict)}
+    hashes[str(row.id)] = _seal(f"app:{row.id}", ntlm.nt_hash(secret))
     value["hashes"] = hashes
     if stored is None:
         session.add(Setting(key=KEY, value=value))
@@ -188,15 +204,31 @@ async def remember(session: AsyncSession, user: User, row: AppPassword, secret: 
 async def remember_account(session: AsyncSession, user: User, password: str) -> None:
     """Haak password_verified: de NT-hash van het gewone wachtwoord, gebonden aan de huidige
     wachtwoordhash (een nieuw wachtwoord of een reset maakt hem ongeldig). Alleen schrijven als
-    er iets verandert."""
-    nt = ntlm.nt_hash(password).hex()
-    pw = password_print(user.password_hash)
+    er iets verandert.
+
+    Alleen voor wie SMB echt mag gebruiken (NAS-toegang SMB, of printen via SMB) en geen 2FA heeft:
+    met 2FA zou het gewone wachtwoord over SMB die omzeilen (dan een app-wachtwoord)."""
     stored = await session.get(Setting, KEY, populate_existing=True)
     value = dict(stored.value) if stored is not None and isinstance(stored.value, dict) else {}
     accounts = dict(value.get("accounts") or {})
-    if accounts.get(str(user.id)) == {"nt": nt, "pw": pw}:
+    if user.totp_secret is not None or not await _may_use_smb(session, user):
+        if accounts.pop(str(user.id), None) is not None and stored is not None:
+            stored.value = {**value, "accounts": accounts}
+            await session.commit()
         return
-    accounts[str(user.id)] = {"nt": nt, "pw": pw}
+    nt = ntlm.nt_hash(password)
+    pw = password_print(user.password_hash)
+    old = accounts.get(str(user.id))
+    if (
+        isinstance(old, dict)
+        and old.get("pw") == pw
+        and _unseal(f"account:{user.id}", old.get("nt")) == nt
+    ):
+        return
+    accounts = {
+        k: v for k, v in accounts.items() if isinstance(v, dict) and isinstance(v.get("nt"), dict)
+    }
+    accounts[str(user.id)] = {"nt": _seal(f"account:{user.id}", nt), "pw": pw}
     value["accounts"] = accounts
     if stored is None:
         session.add(Setting(key=KEY, value=value))
@@ -210,15 +242,32 @@ async def _hashes_of(session: AsyncSession, user: User) -> list[bytes]:
     value = (stored.value or {}) if stored is not None else {}
     hashes = value.get("hashes", {})
     rows = await session.scalars(select(AppPassword.id).where(AppPassword.user_id == user.id))
-    out = [bytes.fromhex(hashes[str(i)]) for i in rows if str(i) in hashes]
+    out = []
+    for i in rows:
+        # Een oude, onversleutelde hash (van vóór 0.10.1) telt niet meer: maak een nieuw
+        # app-wachtwoord of meld je opnieuw aan op de website
+        nt = _unseal(f"app:{i}", hashes.get(str(i)))
+        if nt is not None:
+            out.append(nt)
     account = (value.get("accounts") or {}).get(str(user.id))
     if (
-        isinstance(account, dict)
-        and account.get("nt")
+        user.totp_secret is None
+        and isinstance(account, dict)
         and account.get("pw") == password_print(user.password_hash)
     ):
-        out.append(bytes.fromhex(account["nt"]))
+        nt = _unseal(f"account:{user.id}", account.get("nt"))
+        if nt is not None:
+            out.append(nt)
     return out
+
+
+async def _may_use_smb(session: AsyncSession, user: User) -> bool:
+    if user.role == "guest" or user.disabled_at is not None:
+        return False
+    if access.level(await access.load(session), user.id, "smb") != "off":
+        return True
+    hook = _print_hook()
+    return hook is not None and bool(await hook.any_printer(session, user.id))
 
 
 async def _find_user(session: AsyncSession, name: str, domain: str) -> User | None:

@@ -18,6 +18,17 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - *Single sign-on → link account*: the link ticket only works in the browser that confirmed the
   link. A ticket sent to someone else as a link can no longer tie their provider login to your
   account.
+- *Transfer*: the download limit could be bypassed with a Range request (`bytes=1-` returned
+  almost the whole file without counting). A Range request now only resumes for free when the
+  same client downloaded that file (counted) in the last 24 hours; otherwise it counts.
+- *Diagrams*: a shared `.diagram` file could run script in the browser of whoever opened it.
+  The editor checked only the id and type of a shape; a number field such as the line width
+  could hold text that ended the SVG attribute and added markup. Every field of a shape and a
+  connection is now checked for its type and range when a file or draft is loaded, and the
+  SVG builders only ever write numbers into number attributes.
+- Uploaded `.js`, `.mjs`, `.css` and `.wasm` files are served as plain text. They were served
+  with their real type on the app's own address, so an injected `<script src>` or stylesheet
+  link to a download URL would have loaded them under the app's content security policy.
 - *Websites*: a long CSS filter could keep the server busy for minutes (exponential regex
   backtracking, found by CodeQL). Attribute values in a filter are now matched without
   ambiguity, so any filter is checked at once.

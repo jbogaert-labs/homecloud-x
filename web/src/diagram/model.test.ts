@@ -6,6 +6,7 @@ import {
   emptyDiagram,
   fromDrawio,
   History,
+  linkSvg,
   makeLink,
   makeShape,
   midpoint,
@@ -15,6 +16,7 @@ import {
   route,
   type Shape,
   shapePath,
+  shapeSvg,
   SHAPE_TYPES,
   simplify,
   wrapText,
@@ -147,5 +149,55 @@ describe("draw.io", () => {
   it("labels zonder HTML; leeg bestand = fout", async () => {
     expect(plainLabel("a<div>b</div>c&nbsp;d")).toBe("a\nb\nc d");
     await expect(fromDrawio("<mxfile></mxfile>")).rejects.toThrow();
+  });
+});
+
+describe("a diagram from someone else cannot add markup (security review MP-02)", () => {
+  const evil = '1"/><foreignObject><iframe srcdoc="<script>alert(1)</script>"></iframe></foreignObject><path d="';
+  const file = (shape: Record<string, unknown>, link: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      format: "platform-diagram",
+      version: 1,
+      pages: [
+        {
+          name: "p",
+          shapes: [{ id: "s1", type: "rect", x: 0, y: 0, w: 100, h: 50, text: "a", fill: "#fff", stroke: "#000", textColor: "#000", fontSize: 14, strokeWidth: 1, dash: false, ...shape }],
+          links: [{ id: "l1", from: { shape: "s1", x: 0, y: 0 }, to: { x: 200, y: 200 }, style: "straight", start: "none", end: "arrow", text: "", stroke: "#000", strokeWidth: 1, dash: false, ...link }],
+        },
+      ],
+    });
+
+  it.each(["x", "y", "w", "h", "fontSize", "strokeWidth"])("a string in the number field %s", (field) => {
+    const d = parseDiagram(file({ [field]: evil }, { strokeWidth: evil }));
+    const page = d.pages[0];
+    const map = new Map(page.shapes.map((s) => [s.id, s]));
+    const svg = shapeSvg(page.shapes[0]) + linkSvg(page.links[0], map) + pageSvg(page);
+    expect(svg).not.toContain("foreignObject");
+    expect(svg).not.toContain("<script");
+    expect(typeof (page.shapes[0] as unknown as Record<string, unknown>)[field]).toBe("number");
+  });
+
+  it("arrow heads, style, align, ids and ends are checked too", () => {
+    const d = parseDiagram(file({ align: evil, id: "s1" }, { start: evil, end: evil, style: evil, from: { shape: "s1", x: evil, y: 0 } }));
+    const page = d.pages[0];
+    const l = page.links[0];
+    expect([l.start, l.end, l.style]).toEqual(["none", "arrow", "orthogonal"]);
+    expect(l.from.x).toBe(0);
+    expect(page.shapes[0].align).toBe("center");
+    expect(pageSvg(page)).not.toContain("foreignObject");
+    // An id that is not a plain id: the shape is left out
+    expect(parseDiagram(file({ id: evil })).pages[0].shapes).toEqual([]);
+  });
+
+  it("the string builders do not trust their input either", () => {
+    const s = { ...makeShape("rect", 0, 0, "x"), strokeWidth: evil, x: evil } as unknown as Shape;
+    expect(shapeSvg(s)).not.toContain("foreignObject");
+    const l = { ...makeLink({ x: 0, y: 0 }, { x: 9, y: 9 }), strokeWidth: evil, end: evil } as unknown as ReturnType<typeof makeLink>;
+    expect(linkSvg(l, new Map())).not.toContain("foreignObject");
+  });
+
+  it("a normal diagram keeps its values", () => {
+    const d = parseDiagram(file({ x: 12.5, fontSize: 18, bold: true, align: "left" }));
+    expect(d.pages[0].shapes[0]).toMatchObject({ x: 12.5, fontSize: 18, bold: true, align: "left", strokeWidth: 1 });
   });
 });

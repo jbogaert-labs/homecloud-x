@@ -2537,11 +2537,12 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Alleen adressen op internet",
                 label_en="Internet addresses only",
                 kind="bool",
-                default=False,
-                help="Aan: de server haalt geen pagina's uit het eigen netwerk (192.168.…, "
-                "localhost) op.",
-                help_en="On: the server does not fetch pages from the local network "
-                "(192.168.…, localhost).",
+                default=True,
+                help="Aan (standaard): de server haalt geen pagina's uit het eigen netwerk "
+                "(192.168.…, localhost) op. Uit: een beheerder mag dat wel; andere gebruikers "
+                "nooit.",
+                help_en="On (default): the server does not fetch pages from the local network "
+                "(192.168.…, localhost). Off: an admin may; other users never.",
             ),
         ),
         permissions=("netwerk", "achtergrond"),
@@ -2575,11 +2576,13 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Alleen adressen op internet",
                 label_en="Internet addresses only",
                 kind="bool",
-                default=False,
-                help="Aan: de server haalt geen pagina's uit het eigen netwerk (192.168.…, "
-                "localhost) op en stuurt er geen webhook naartoe.",
-                help_en="On: the server does not fetch pages from the local network "
-                "(192.168.…, localhost) and sends no webhook there.",
+                default=True,
+                help="Aan (standaard): de server haalt geen pagina's uit het eigen netwerk "
+                "(192.168.…, localhost) op en stuurt er geen webhook naartoe. Uit: een "
+                "beheerder mag dat wel; andere gebruikers nooit.",
+                help_en="On (default): the server does not fetch pages from the local network "
+                "(192.168.…, localhost) and sends no webhook there. Off: an admin may; other "
+                "users never.",
             ),
         ),
         permissions=("netwerk", "achtergrond"),

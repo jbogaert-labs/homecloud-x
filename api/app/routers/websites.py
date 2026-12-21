@@ -136,7 +136,7 @@ async def add(body: WatchIn, user: Me, session: Session) -> dict[str, Any]:
     except ws.WatchError as e:
         raise _fail(e) from None
     if await ws.claim(session, w):
-        await ws.check(session, w, ws.internet_only())
+        await ws.check(session, w, ws.internet_only_for(user.role))
     return ws.public(w, 0)
 
 
@@ -146,7 +146,7 @@ async def test(body: TestIn, user: Me) -> dict[str, Any]:
     try:
         url = ws.clean_url(body.url)
         ws.check_filter(body.filter)
-        content, ctype = await ws.fetch(url, ws.internet_only())
+        content, ctype = await ws.fetch(url, ws.internet_only_for(user.role))
     except ws.WatchError as e:
         if e.code in _STATUS:
             raise _fail(e) from None
@@ -192,7 +192,7 @@ async def remove(watch_id: uuid.UUID, user: Me, session: Session) -> Response:
 async def check_now(watch_id: uuid.UUID, user: Me, session: Session) -> dict:
     w = await _own(session, user, watch_id)
     if await ws.claim(session, w):
-        await ws.check(session, w, ws.internet_only())
+        await ws.check(session, w, ws.internet_only_for(user.role))
     return ws.public(w, (await _counts(session, user.id)).get(w.id, 0))
 
 

@@ -41,7 +41,7 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import ical
+from app import ical, netguard
 from app.config import Settings
 from app.db import get_engine
 from app.models import DavCollection, DavObject
@@ -144,7 +144,9 @@ async def fetch_page(
         headers["If-None-Match"] = etag
     if modified:
         headers["If-Modified-Since"] = modified
-    async with httpx.AsyncClient(timeout=TIMEOUT_S, follow_redirects=False) as client:
+    async with httpx.AsyncClient(
+        timeout=TIMEOUT_S, follow_redirects=False, transport=netguard.transport(allow_lan)
+    ) as client:
         for _ in range(MAX_REDIRECTS + 1):
             await _check_host(url, allow_lan)
             try:

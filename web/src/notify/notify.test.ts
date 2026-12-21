@@ -63,6 +63,13 @@ describe("het meldingencentrum (UX 1-12)", () => {
     );
     expect(noticeText(n("backup", { state: "done", where: "TrueNAS" }))).toBe("Reservekopie gelukt (TrueNAS)");
     expect(noticeText(n("backup", { state: "done" }))).toBe("Reservekopie gelukt");
+    expect(noticeText(n("disk_health", { state: "open", problem: "pool_full", node: "pve1", item: "tank", value: "85" }))).toBe(
+      "ZFS-pool tank op pve1 is voor 85% vol",
+    );
+    expect(noticeText(n("disk_health", { state: "resolved", problem: "node_offline", node: "pve2", item: "pve2" }))).toBe(
+      "Proxmox-node pve2 is weer online",
+    );
+    expect(noticeText(n("disk_health", { state: "open", problem: "iets" }))).toBe("Melding");
   });
 
   it("beschadigde bestanden in media (bugfixronde 1 van 8/12)", () => {

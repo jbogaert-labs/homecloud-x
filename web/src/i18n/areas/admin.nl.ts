@@ -16,6 +16,8 @@ export default {
     updates: "Over & updates",
     // Crashreporter (19/12)
     crash: "Crashreporter",
+    // Schijfbeheer (plugin schijfbeheer, 20/12)
+    disks: "Schijfbeheer",
     plugins: "Plugins",
   },
   keys: {

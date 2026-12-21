@@ -17,6 +17,8 @@ cache van ntfy en gaan via de gsm):
   bereikbaar" (default) als dat eerder gemeld is (bugfixronde 8/12 punt 11);
 - media_damaged: bestanden missen stukken in de opslag (high, zonder namen), en "opgelost" als
   er geen meer zijn (bugfixronde 1 van 8/12, app/media/integrity.py);
+- disk_health: disk management found a failing or worn disk, a degraded or full ZFS pool, an
+  old scrub or an offline Proxmox node (plugin schijfbeheer), and "solved" when it is gone;
 - update: het platform draait een nieuwe commit (info), één keer per commit.
 
 Centraal meldingsysteem (Jonas 8/12, docs/meldingen.md): elke melding met een sleutel krijgt een
@@ -141,6 +143,8 @@ async def refresh_lang(bind) -> str:
 
 def message_of(kind: str, params: dict[str, Any], link: str | None) -> Message | None:
     """Het bericht voor deze melding, of None (persoonlijk of niet voor de beheerder)."""
+    if kind == "disk_health":
+        return _disk_health(params, link)
     if kind == "disk":
         node = str(params.get("node") or "")
         pct = params.get("percent", "?")
@@ -332,10 +336,34 @@ def _weer(params: dict[str, Any], link: str | None) -> Message | None:
     )
 
 
+def _disk_health(params: dict[str, Any], link: str | None) -> Message | None:
+    """Disk management (plugin schijfbeheer): a problem on a Proxmox node, or solved."""
+    from app import notify_text
+
+    problem = str(params.get("problem") or "")
+    if not problem:
+        return None
+    node, item = str(params.get("node") or ""), str(params.get("item") or "")
+    key = f"schijf:{node}:{problem}:{item}"
+    lang = _LANG[0]
+    k, body = notify_text.text("disk_health", params, lang)
+    if k == "unknown":
+        return None
+    title = _t("Media: schijfbeheer", "Media: disk management")
+    if params.get("state") == "resolved":
+        return Message(
+            title, body, 3, ["white_check_mark", "floppy_disk"], link or "/beheer/schijfbeheer", key
+        )
+    prio = notify_text.PRIORITY.get(k, 4)
+    return Message(
+        title, body, prio, ["warning", "floppy_disk"], link or "/beheer/schijfbeheer", key
+    )
+
+
 def resolves(kind: str, params: dict[str, Any]) -> bool:
     """Of dit een "opgelost"-bericht is (alleen sturen als het probleem eerder gemeld is)."""
     return (kind == "backup" and params.get("state") != "failed") or (
-        kind in ("insight", "camera_offline", "weer", "media_damaged")
+        kind in ("insight", "camera_offline", "weer", "media_damaged", "disk_health")
         and params.get("state") == "resolved"
     )
 

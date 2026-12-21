@@ -9,6 +9,18 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+- **Disk management** (plugin `schijfbeheer`, off by default): a new page Admin → Disk
+  management, the first step towards replacing a separate NAS such as TrueNAS. It reads the
+  Proxmox VE API with an audit-only API token and shows, per node, the disks with SMART health and
+  SSD life left, the ZFS pools, the Proxmox storages and the root disk and mount points of every
+  container. Read only: nothing changes on the host. The token is only ever sent to a server whose
+  certificate matches the configured SHA-256 fingerprint. See `docs/disk-management.md`.
+- **Disk management: health check and details.** SMART attributes per disk and, per ZFS pool,
+  the vdev tree with read/write/checksum errors, the scan line and the last scrub. An hourly
+  check notifies the admins (bell, ntfy, mail) of a failing or worn disk, a degraded or 80 % full
+  pool, a scrub older than 35 days or an offline node, and again when it is solved.
+
 ### Security
 - Secrets at rest: the 2FA secret of every account and the secret plugin settings (tokens,
   passwords, API keys) are now stored encrypted in the database (AES-GCM with a key derived

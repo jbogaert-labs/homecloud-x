@@ -17,6 +17,8 @@ const en: Translation<typeof nl> = {
     updates: "About & updates",
     // Crashreporter (19/12)
     crash: "Crash reporter",
+    // Disk management (plugin schijfbeheer, 20/12)
+    disks: "Disk management",
     plugins: "Plugins",
   },
   keys: {

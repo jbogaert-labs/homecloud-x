@@ -25,6 +25,10 @@ Wat er een melding geeft:
   wie de camera mag zien, met een link naar de tijdlijn.
 - camera_offline: voor beheerders, een camera (params camera, id) of de opnemer zelf (recorder)
   is al 5 minuten onbereikbaar (since, reason), of weer bereikbaar (state resolved).
+- disk_health: for admins, disk management (plugin schijfbeheer, app/schijfbeheer/monitor.py)
+  found a problem on a Proxmox node, or it is solved (params state open/resolved, problem
+  disk_failed/disk_worn/pool_state/pool_full/scrub_old/node_offline, node, item, value), with a
+  link to Admin → Disk management.
 - gear: een stuk uitrusting van Sport ging over zijn grens (params name, km, limit;
   app/sport/gear.py), met een link naar /sport/uitrusting;
 - book: een gevolgde schrijver heeft een nieuw boek (plugin boeken; params author, title,
@@ -94,6 +98,7 @@ Kind = Literal[
     "backup",
     "camera",
     "camera_offline",
+    "disk_health",
     "media_damaged",
     "meldingen_stil",
     "upscaler_gpu",

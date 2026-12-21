@@ -3938,6 +3938,72 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("netwerk", "beheer"),
     ),
+    # Disk management (goal: replace TrueNAS with this platform over time;
+    # docs/disk-management.md): Admin → Disk management. Phase A only reads, through the
+    # Proxmox API with an audit-only API token: disks with SMART health, ZFS pools, storages and
+    # the mount points of the containers, plus an hourly check with notifications (kind
+    # disk_health). Off by default; no tables, off = no routes, no task, no JS.
+    Plugin(
+        id="schijfbeheer",
+        category="functie",
+        menu="systeem",
+        name="Schijfbeheer",
+        name_en="Disk management",
+        description="Beheer → Schijfbeheer: de schijven, ZFS-pools, opslag en mount points van "
+        "je Proxmox-servers op één plek, met de SMART-gezondheid en slijtage van elke schijf. "
+        "Elk uur een controle met een melding bij een defecte of versleten schijf, een pool "
+        "die niet in orde of te vol is, een oude scrub of een node die offline is. Leest via de "
+        "Proxmox-API met een token dat alleen mag kijken; wijzigt niets.",
+        description_en="Admin → Disk management: the disks, ZFS pools, storages and mount points "
+        "of your Proxmox servers in one place, with the SMART health and wear of every disk. "
+        "Hourly check with a notification for a failing or worn disk, a pool that is not "
+        "healthy or too full, an old scrub or an offline node. Reads through the Proxmox API "
+        "with a token that can only look; changes nothing.",
+        routers=("app.routers.schijfbeheer:router",),
+        tasks=("app.schijfbeheer.monitor:loop",),
+        off_by_default=True,
+        options=(
+            Option(
+                key="url",
+                label="Adres van Proxmox",
+                label_en="Proxmox address",
+                kind="url",
+                help="Het adres van de webinterface van een node, bv. https://192.168.1.10:8006. "
+                "In een Proxmox-cluster ziet één node alle nodes.",
+                help_en="The web interface address of a node, e.g. https://192.168.1.10:8006. In "
+                "a Proxmox cluster one node sees all nodes.",
+            ),
+            Option(
+                key="token_id",
+                label="Token-ID",
+                label_en="Token ID",
+                help="Bv. media@pve!schijfbeheer. Zie de handleiding voor de rol met alleen "
+                "Sys.Audit, VM.Audit en Datastore.Audit.",
+                help_en="E.g. media@pve!schijfbeheer. See the guide for the role with only "
+                "Sys.Audit, VM.Audit and Datastore.Audit.",
+            ),
+            Option(
+                key="token_secret",
+                label="Token-geheim",
+                label_en="Token secret",
+                kind="secret",
+                help="Proxmox toont het één keer, bij het aanmaken van de token.",
+                help_en="Proxmox shows it once, when you create the token.",
+            ),
+            Option(
+                key="fingerprint",
+                label="Vingerafdruk van het certificaat",
+                label_en="Certificate fingerprint",
+                help="SHA-256, zoals Proxmox hem toont onder node → Systeem → Certificaten "
+                "(pve-ssl.pem). Leeg: alleen met een geldig certificaat. Het token gaat nooit "
+                "naar een server met een ander certificaat.",
+                help_en="SHA-256, as Proxmox shows it under node → System → Certificates "
+                "(pve-ssl.pem). Empty: only with a valid certificate. The token never goes to "
+                "a server with a different certificate.",
+            ),
+        ),
+        permissions=("netwerk", "beheer"),
+    ),
 )
 
 

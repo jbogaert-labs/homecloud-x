@@ -115,6 +115,7 @@ const AREAS: Area[] = [
   "weer",
   "updates",
   "crashreporter",
+  "schijfbeheer",
   "navigatie",
   "budget",
   "webscraper",

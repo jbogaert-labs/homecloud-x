@@ -266,6 +266,7 @@ export default {
       sso_login: "Aangemeld via SSO",
       sso_linked: "SSO gekoppeld",
       sso_unlinked: "SSO ontkoppeld",
+      disk_change: "Schijfwijziging (Proxmox)",
     },
   },
   sso: {

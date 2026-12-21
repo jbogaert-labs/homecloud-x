@@ -76,11 +76,52 @@ be read, the problems stay as they were and the page shows the error.
 | `node_offline` | a Proxmox node is offline | 4 |
 | `scrub_old` | the last scrub ended more than 35 days ago (not while one runs) | 3 |
 
+## Phase B: changes through the Proxmox API
+
+Phase B adds three changes. All of them are **off** until an admin turns on the plugin option
+**Allow changes** (Admin → Plugins → Disk management), and the token then also needs a role that
+may write. In the shell of a Proxmox node:
+
+```sh
+pveum role add MediaDiskWrite -privs "VM.Config.Disk Datastore.AllocateSpace Datastore.Allocate Sys.Modify"
+pveum acl modify / -user media@pve -role MediaDiskWrite
+```
+
+| Change | Button | Proxmox call | Same as on the host |
+| --- | --- | --- | --- |
+| Add a disk to a container | *Add disk* next to the CT | `PUT /nodes/{node}/lxc/{id}/config` (`mpN`) | `pct set <id> -mpN <storage>:<GiB>,mp=<path>,backup=<0\|1>` |
+| Grow a mount point or the root disk | *Grow* next to the mount point | `PUT /nodes/{node}/lxc/{id}/resize` | `pct resize <id> <mpN\|rootfs> +<n>G` |
+| Create a ZFS pool from empty disks | *Create pool* next to the ZFS pools | `POST /nodes/{node}/disks/zfs` | `pvesh create /nodes/<node>/disks/zfs --name … --raidlevel … --devices …` |
+
+Every change goes in two steps:
+
+1. **Dry run.** The server reads a fresh overview and checks the request: the node is online, the
+   CT is on that node, the path is absolute and not a system path (`/`, `/etc`, `/usr`, …) and not
+   in use, the storage is active and may hold container disks (`rootdir`), there is enough free
+   space, a bind mount is never grown, and a new pool uses only disks Proxmox reports as unused,
+   with enough disks for the layout (single 1, mirror 2, raid10 4 and even, raidz 3, raidz2 4,
+   raidz3 5). Nothing changes. The page shows the exact command, the warnings (data on the disks
+   is lost, growing cannot be undone, a single disk has no protection, disks of different sizes,
+   a disk with bad SMART health, a running CT may need a restart, the owner of the new folder in
+   an unprivileged CT) and a signed plan, valid for 10 minutes.
+2. **Run.** The admin types the confirmation (the CT number; for a new pool the **serial number of
+   every disk**) and their own password. The server checks the signature and the confirmation,
+   plans again on a fresh overview (a disk that got used in the meantime stops it), then makes the
+   one API call and waits up to two minutes for the Proxmox task. A failed task returns its exit
+   status. Every run, also a failed one, is written to the security log (kind `disk_change`, with
+   the command).
+
+The platform never chooses a disk, a size or a layout by itself, and there is no delete: removing
+a mount point or destroying a pool stays a manual step on the host.
+
+After adding a mount point to an unprivileged CT, the new folder belongs to root as seen from the
+host. Give it to the app user inside the CT (`chown 10001:10001 <path>`) before using it.
+
 ## API (phase A)
 
 | Method | Path | Returns |
 | --- | --- | --- |
-| GET | `/api/v1/schijfbeheer/status` | settings without the secret, `configured`, `writes: false`, `monitor` (last check, error, open problems) |
+| GET | `/api/v1/schijfbeheer/status` | settings without the secret, `configured`, `writes` (*Allow changes*), `monitor` (last check, error, open problems) |
 | POST | `/api/v1/schijfbeheer/test` | Proxmox version and the nodes |
 | GET | `/api/v1/schijfbeheer/overview` | per node: disks, ZFS pools, storages, containers with mount points (`?fresh=true` skips the 15 s cache) |
 | GET | `/api/v1/schijfbeheer/nodes/{node}/pools/{pool}` | state, status/action text, scan line, last scrub, vdev tree with read/write/checksum errors |
@@ -90,3 +131,17 @@ be read, the problems stay as they were and the page shows the error.
 Admins only. A part the token may not read (for example the disks of one node) returns an error
 for that part only (`errors.disks`, with the missing privilege); the rest still shows. Disk
 `life_left` is Proxmox's `wearout` value: the share of SSD life left, in percent.
+
+## API (phase B)
+
+| Method | Path | Body | Returns |
+| --- | --- | --- | --- |
+| POST | `/api/v1/schijfbeheer/plan/mount` | `node, vmid, storage, size_gib, path, backup` | the dry run |
+| POST | `/api/v1/schijfbeheer/plan/grow` | `node, vmid, key, add_gib` | the dry run |
+| POST | `/api/v1/schijfbeheer/plan/pool` | `node, name, devices[], raidlevel, ashift, compression, add_storage` | the dry run |
+| POST | `/api/v1/schijfbeheer/apply` | `plan, confirm[], password` | `ok, kind, command, done, upid, restart_needed` |
+
+A dry run is `kind, node, command, confirm_labels, summary, warnings, plan, expires_in`. With
+*Allow changes* off, all four return 403 `schijfbeheer_writes_off`. A wrong confirmation is 422
+`schijfbeheer_confirm`, a wrong password 401 `schijfbeheer_password` (rate limited per admin), a
+plan that no longer matches the host 409.

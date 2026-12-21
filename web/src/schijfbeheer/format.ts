@@ -64,3 +64,44 @@ export function flatten<T extends Tree>(nodes: T[], depth = 0, prefix = ""): { v
     return [{ v, depth, path }, ...flatten(v.children as T[], depth + 1, path)];
   });
 }
+
+/** Phase B: the extra role for changes (Admin → Plugins → Disk management → "Allow changes").
+ * VM.Config.Disk + Datastore.AllocateSpace: add or grow a mount point; Sys.Modify +
+ * Datastore.Allocate: create a ZFS pool and add it as storage. */
+export const WRITE_COMMANDS = [
+  'pveum role add MediaDiskWrite -privs "VM.Config.Disk Datastore.AllocateSpace Datastore.Allocate Sys.Modify"',
+  "pveum acl modify / -user media@pve -role MediaDiskWrite",
+].join("\n");
+
+/** The least number of disks per ZFS layout (as app/schijfbeheer/changes.py, RAID_MIN). */
+export const RAID_MIN = { single: 1, mirror: 2, raid10: 4, raidz: 3, raidz2: 4, raidz3: 5 } as const;
+export type RaidLevel = keyof typeof RAID_MIN;
+
+/** Can this layout be made from `count` disks? */
+export function raidFits(level: RaidLevel, count: number): boolean {
+  if (level === "single") return count === 1;
+  if (level === "raid10") return count >= 4 && count % 2 === 0;
+  return count >= RAID_MIN[level];
+}
+
+/** The storages a new mount point can go on: active, and allowed to hold container disks. */
+export function mountStorages<S extends { active: boolean; content: string[] }>(storages: S[]): S[] {
+  return storages.filter((s) => s.active && s.content.includes("rootdir"));
+}
+
+/** Warnings of a plan the page knows a text for (others show as their code). */
+export const WARNINGS = [
+  "mount_restart",
+  "mount_owner",
+  "grow_only",
+  "pool_wipe",
+  "pool_single",
+  "pool_sizes",
+  "pool_bad_disk",
+] as const;
+
+export function warningText(code: string): string {
+  return (WARNINGS as readonly string[]).includes(code)
+    ? t(`schijfbeheer.change.warnings.${code}` as MessageKey)
+    : code;
+}

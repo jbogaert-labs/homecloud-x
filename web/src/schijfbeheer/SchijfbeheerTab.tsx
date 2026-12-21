@@ -1,14 +1,26 @@
-// Admin → Disk management (plugin schijfbeheer, docs/disk-management.md). Phase A only reads:
-// per Proxmox node the disks with SMART health and life left, the ZFS pools, the Proxmox
-// storages and the mount points of every container. Own chunk: with the plugin off the browser
-// loads none of this.
+// Admin → Disk management (plugin schijfbeheer, docs/disk-management.md). Phase A reads: per
+// Proxmox node the disks with SMART health and life left, the ZFS pools, the Proxmox storages and
+// the mount points of every container. Phase B (plugin option "Allow changes"): add or grow a
+// mount point, create a ZFS pool (Changes.tsx). Own chunk: with the plugin off the browser loads
+// none of this.
 
 import { Fragment, type JSX, useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { errorText, fmt, type MessageKey, t } from "../i18n";
 import { Button } from "../ui/Button";
 import { toast } from "../ui/toast";
-import { diskTone, flatten, lifeTone, poolTone, problemText, SETUP_COMMANDS, type Tone, usedShare } from "./format";
+import { type ChangeRequest, ChangeDialog } from "./Changes";
+import {
+  diskTone,
+  flatten,
+  lifeTone,
+  poolTone,
+  problemText,
+  SETUP_COMMANDS,
+  type Tone,
+  usedShare,
+  WRITE_COMMANDS,
+} from "./format";
 import "./schijfbeheer.css";
 
 const API = "/api/v1/schijfbeheer";
@@ -444,7 +456,20 @@ function Storages({ storages }: { storages: Storage[] }): JSX.Element {
   );
 }
 
-function Containers({ containers }: { containers: Container[] }): JSX.Element {
+type Ask = ((req: ChangeRequest) => void) | null;
+
+function Containers({
+  node,
+  containers,
+  storages,
+  ask,
+}: {
+  node: string;
+  containers: Container[];
+  storages: Storage[];
+  ask: Ask;
+}): JSX.Element {
+  const cols = ask ? 6 : 5;
   if (!containers.length) return <p className="muted">{t("schijfbeheer.none")}</p>;
   return (
     <div className="table-wrap">
@@ -456,17 +481,26 @@ function Containers({ containers }: { containers: Container[] }): JSX.Element {
             <th>{t("schijfbeheer.containers.source")}</th>
             <th>{t("schijfbeheer.containers.size")}</th>
             <th>{t("schijfbeheer.containers.backup")}</th>
+            {ask && <th />}
           </tr>
         </thead>
         {containers.map((c) => (
           <tbody key={c.vmid} data-ct={c.vmid}>
             <tr className="schijf-ct">
-              <th colSpan={5} scope="rowgroup">
+              <th colSpan={cols} scope="rowgroup">
                 {t("schijfbeheer.containers.ct", { vmid: String(c.vmid), name: c.name })}{" "}
                 <span className="muted">
                   · {c.status} ·{" "}
                   {c.unprivileged ? t("schijfbeheer.containers.unprivileged") : t("schijfbeheer.containers.privileged")}
                 </span>
+                {ask && (
+                  <>
+                    {" "}
+                    <Button variant="link" onClick={() => ask({ kind: "mount", node, ct: c, storages })}>
+                      {t("schijfbeheer.change.addMount")}
+                    </Button>
+                  </>
+                )}
               </th>
             </tr>
             {c.mounts.map((m) => (
@@ -484,6 +518,15 @@ function Containers({ containers }: { containers: Container[] }): JSX.Element {
                 </td>
                 <td>{m.size_bytes === null ? m.size || "–" : fmt.bytes(m.size_bytes)}</td>
                 <td>{m.backup ? t("schijfbeheer.containers.yes") : t("schijfbeheer.containers.no")}</td>
+                {ask && (
+                  <td className="actions">
+                    {!m.bind && (
+                      <Button onClick={() => ask({ kind: "grow", node, ct: c, mount: m })}>
+                        {t("schijfbeheer.change.grow")}
+                      </Button>
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -493,7 +536,7 @@ function Containers({ containers }: { containers: Container[] }): JSX.Element {
   );
 }
 
-function NodeSection({ n }: { n: NodeView }): JSX.Element {
+function NodeSection({ n, ask }: { n: NodeView; ask: Ask }): JSX.Element {
   const id = `schijf-node-${n.node}`;
   const free = n.disks.filter((d) => d.free).length;
   return (
@@ -512,7 +555,17 @@ function NodeSection({ n }: { n: NodeView }): JSX.Element {
           </h3>
           <PartProblem part="disks" error={n.errors.disks} />
           <Disks node={n.node} disks={n.disks} />
-          <h3>{t("schijfbeheer.parts.pools")}</h3>
+          <h3>
+            {t("schijfbeheer.parts.pools")}
+            {ask && free > 0 && (
+              <>
+                {" "}
+                <Button variant="link" onClick={() => ask({ kind: "pool", node: n.node, disks: n.disks })}>
+                  {t("schijfbeheer.change.createPool")}
+                </Button>
+              </>
+            )}
+          </h3>
           <PartProblem part="pools" error={n.errors.pools} />
           <Pools node={n.node} pools={n.pools} />
           <h3>{t("schijfbeheer.parts.storages")}</h3>
@@ -520,7 +573,7 @@ function NodeSection({ n }: { n: NodeView }): JSX.Element {
           <Storages storages={n.storages} />
           <h3>{t("schijfbeheer.parts.containers")}</h3>
           <PartProblem part="containers" error={n.errors.containers} />
-          <Containers containers={n.containers} />
+          <Containers node={n.node} containers={n.containers} storages={n.storages} ask={ask} />
         </>
       )}
     </section>
@@ -590,6 +643,7 @@ export default function SchijfbeheerTab(): JSX.Element {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [change, setChange] = useState<ChangeRequest | null>(null);
 
   const load = useCallback(async (fresh: boolean) => {
     setBusy(true);
@@ -640,9 +694,21 @@ export default function SchijfbeheerTab(): JSX.Element {
   return (
     <div className="schijfbeheer" data-admin="schijfbeheer">
       <h2 className="schijf-title">
-        {t("schijfbeheer.title")} <span className="badge">{t("schijfbeheer.readOnly")}</span>
+        {t("schijfbeheer.title")}{" "}
+        {status?.writes ? (
+          <span className="badge degraded">{t("schijfbeheer.change.writesOn")}</span>
+        ) : (
+          <span className="badge">{t("schijfbeheer.readOnly")}</span>
+        )}
       </h2>
       <p className="muted">{t("schijfbeheer.intro")}</p>
+      {status?.writes && (
+        <details className="schijf-write-role">
+          <summary>{t("schijfbeheer.change.roleTitle")}</summary>
+          <p>{t("schijfbeheer.change.roleIntro")}</p>
+          <pre className="schijf-commands">{WRITE_COMMANDS}</pre>
+        </details>
+      )}
       {status && !status.configured && <Setup />}
       {status?.configured && (
         <p className="schijf-actions">
@@ -669,7 +735,8 @@ export default function SchijfbeheerTab(): JSX.Element {
       {status?.configured && status.monitor && (
         <MonitorView m={status.monitor} busy={busy} onCheck={() => void checkNow()} />
       )}
-      {data?.nodes.map((n) => <NodeSection key={n.node} n={n} />)}
+      {data?.nodes.map((n) => <NodeSection key={n.node} n={n} ask={status?.writes ? setChange : null} />)}
+      {change && <ChangeDialog req={change} onClose={() => setChange(null)} onDone={() => void load(true)} />}
     </div>
   );
 }

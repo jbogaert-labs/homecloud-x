@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { loadAreas, resetI18nForTests } from "../i18n";
-import { diskTone, flatten, lifeTone, poolTone, problemText, SETUP_COMMANDS, usedShare } from "./format";
+import {
+  diskTone,
+  flatten,
+  lifeTone,
+  mountStorages,
+  poolTone,
+  problemText,
+  raidFits,
+  SETUP_COMMANDS,
+  usedShare,
+  WRITE_COMMANDS,
+  warningText,
+} from "./format";
 
 describe("schijfbeheer", () => {
   it("SMART-gezondheid naar een kleur", () => {
@@ -56,5 +68,37 @@ describe("schijfbeheer", () => {
       "Schijf /dev/nvme0n1 op pve1: nog 7% levensduur",
     );
     expect(problemText({ problem: "iets", node: "", item: "", value: "" })).toBe("iets");
+  });
+
+  it("fase B: welke opbouw past bij hoeveel schijven", () => {
+    expect(raidFits("single", 1)).toBe(true);
+    expect(raidFits("single", 2)).toBe(false);
+    expect(raidFits("mirror", 1)).toBe(false);
+    expect(raidFits("mirror", 3)).toBe(true);
+    expect(raidFits("raid10", 4)).toBe(true);
+    expect(raidFits("raid10", 5)).toBe(false);
+    expect(raidFits("raidz2", 3)).toBe(false);
+    expect(raidFits("raidz3", 5)).toBe(true);
+  });
+
+  it("fase B: opslag voor een mount point en de schrijfrol", () => {
+    const s = [
+      { storage: "a", active: true, content: ["rootdir", "images"] },
+      { storage: "b", active: false, content: ["rootdir"] },
+      { storage: "c", active: true, content: ["iso"] },
+    ];
+    expect(mountStorages(s).map((x) => x.storage)).toEqual(["a"]);
+    expect(WRITE_COMMANDS).toContain("VM.Config.Disk");
+    expect(WRITE_COMMANDS).not.toContain("Sys.PowerMgmt");
+  });
+
+  it("fase B: waarschuwingen in NL en EN", async () => {
+    resetI18nForTests("nl");
+    await loadAreas(["schijfbeheer"]);
+    expect(warningText("pool_wipe")).toContain("verloren");
+    expect(warningText("iets_nieuws")).toBe("iets_nieuws");
+    resetI18nForTests("en");
+    await loadAreas(["schijfbeheer"]);
+    expect(warningText("grow_only")).toContain("cannot be undone");
   });
 });

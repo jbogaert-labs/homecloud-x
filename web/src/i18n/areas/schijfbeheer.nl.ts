@@ -1,9 +1,9 @@
 // Schijfbeheer (plugin schijfbeheer, docs/disk-management.md): Beheer → Schijfbeheer
-// (schijfbeheer/SchijfbeheerTab.tsx). Fase A: alleen kijken.
+// (schijfbeheer/SchijfbeheerTab.tsx, Changes.tsx). Fase A kijkt, fase B wijzigt (change.*).
 export default {
   title: "Schijfbeheer",
   intro:
-    "De schijven, ZFS-pools, opslag en mount points van je Proxmox-servers, met de SMART-gezondheid van elke schijf. Gelezen via de Proxmox-API met een token dat alleen mag kijken: hier verandert niets.",
+    'De schijven, ZFS-pools, opslag en mount points van je Proxmox-servers, met de SMART-gezondheid van elke schijf. Gelezen via de Proxmox-API. Wijzigen kan alleen met "Wijzigingen toestaan" aan bij de plugin, en elke wijziging toont eerst een droogloop.',
   readOnly: "Alleen lezen",
   setupTitle: "Eerst koppelen met Proxmox",
   setupIntro:
@@ -14,7 +14,8 @@ export default {
   testOk: "Verbonden met Proxmox {version}: {nodes}",
   refresh: "Vernieuwen",
   checkedAt: "Gelezen {when}",
-  fingerprintSeen: "Vingerafdruk die de server toont: {fp}. Vergelijk hem met node → Systeem → Certificaten (pve-ssl.pem) in Proxmox en zet hem bij de instellingen van de plugin.",
+  fingerprintSeen:
+    "Vingerafdruk die de server toont: {fp}. Vergelijk hem met node → Systeem → Certificaten (pve-ssl.pem) in Proxmox en zet hem bij de instellingen van de plugin.",
   node: "Node {node}",
   offline: "offline",
   partError: "{part}: {error}",
@@ -69,7 +70,8 @@ export default {
   },
   check: {
     title: "Controle",
-    intro: "Elk uur kijkt het platform naar SMART, slijtage, de toestand en vulling van elke pool, de laatste scrub en of elke node online is. Een nieuw probleem geeft een melding aan de beheerders, en ook als het opgelost is.",
+    intro:
+      "Elk uur kijkt het platform naar SMART, slijtage, de toestand en vulling van elke pool, de laatste scrub en of elke node online is. Een nieuw probleem geeft een melding aan de beheerders, en ook als het opgelost is.",
     now: "Nu controleren",
     last: "Laatste controle {when}",
     never: "Nog niet gecontroleerd",
@@ -99,6 +101,61 @@ export default {
     worst: "Slechtste",
     threshold: "Drempel",
     raw: "Ruw",
+  },
+  change: {
+    writesOn: "Wijzigingen aan",
+    roleTitle: "Rol voor wijzigingen in Proxmox",
+    roleIntro:
+      "Wijzigen vraagt meer rechten dan kijken. Geef de gebruiker van de token deze extra rol (in de shell van een Proxmox-node):",
+    addMount: "Schijf toevoegen",
+    grow: "Vergroten",
+    createPool: "Pool maken",
+    mountTitle: "Schijf toevoegen aan CT {vmid}",
+    growTitle: "{key} van CT {vmid} vergroten",
+    poolTitle: "ZFS-pool maken op {node}",
+    noStorage: "Geen opslag op deze node die containerschijven mag bevatten (inhoud rootdir).",
+    storage: "Opslag",
+    avail: "{size} vrij",
+    sizeGib: "Grootte (GiB)",
+    path: "Pad in de CT",
+    pathHint: "Waar de schijf in de container verschijnt, bv. /mnt/data.",
+    backup: "Meenemen in de back-up van Proxmox (vzdump)",
+    growNow: "{path} is nu {size}.",
+    addGib: "Erbij (GiB)",
+    noFreeDisks: "Geen lege schijven op deze node.",
+    poolName: "Naam van de pool",
+    poolNameHint: "Begint met een letter; letters, cijfers en _ . : -",
+    raid: "Opbouw",
+    raidHint:
+      "mirror: elke schijf een kopie. raidz/raidz2/raidz3: 1, 2 of 3 schijven mogen uitvallen. single: geen bescherming.",
+    raidOption: "{level} (minstens {count})",
+    disks: "Lege schijven",
+    raidNeeds: "{level} vraagt minstens {count} schijven (raid10: een even aantal; single: precies één).",
+    ashiftHint: "12 voor de meeste schijven (4K-sectoren). Achteraf niet te wijzigen.",
+    compression: "Compressie",
+    addStorage: "Meteen toevoegen als opslag in Proxmox",
+    plan: "Droogloop bekijken",
+    back: "Terug",
+    run: "Uitvoeren",
+    dryRun: "Droogloop: er is nog niets veranderd. Dit commando gaat via de Proxmox-API naar de host:",
+    typeToConfirm: "Typ ter bevestiging:",
+    typeCt: "Het nummer van {ct}",
+    typeSerial: "Serienummer van {disk}",
+    password: "Je wachtwoord",
+    expires: "Deze droogloop geldt {minutes} minuten; vlak voor het uitvoeren controleert de server alles opnieuw.",
+    running: "Proxmox is nog bezig; vernieuw straks om het resultaat te zien.",
+    done: "Klaar.",
+    doneRestart: "Klaar. Proxmox voegt de schijf toe bij de volgende herstart van de CT.",
+    warnings: {
+      mount_restart: "De CT draait: lukt toevoegen niet live, dan komt de schijf er pas na een herstart van de CT.",
+      mount_owner:
+        "Onbevoorrechte CT: de nieuwe map is van root op de host. Maak hem in de CT van de gebruiker van de app (bv. chown 10001:10001 <pad>).",
+      grow_only: "Vergroten kan niet ongedaan: Proxmox kan een schijf niet verkleinen.",
+      pool_wipe: "Alles op deze schijven gaat verloren. Dit kan niet ongedaan.",
+      pool_single: "single heeft geen bescherming: valt de schijf uit, dan is alles weg.",
+      pool_sizes: "De schijven zijn niet even groot: de pool gebruikt van elke schijf zoveel als de kleinste.",
+      pool_bad_disk: "Minstens één schijf meldt geen goede SMART-gezondheid.",
+    },
   },
   types: {
     hdd: "HDD",

@@ -122,6 +122,10 @@ class Fake:
             ],
         }
         self.smart_disk: str | None = None
+        # Phase B: what was changed, and how the task ends
+        self.writes: list[tuple[str, str, dict[str, str]]] = []
+        self.task_exit = "OK"
+        self.pending: list[dict] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/api2/json")
@@ -131,7 +135,16 @@ class Fake:
         if request.headers.get("authorization") != f"PVEAPIToken={TOKEN_ID}={SECRET}":
             return httpx.Response(401, json={"data": None, "message": "authentication failure"})
         if request.method != "GET":
-            return httpx.Response(405)
+            form = dict(httpx.QueryParams(request.content.decode()))
+            self.writes.append((request.method, path, form))
+            upid = "UPID:pve1:0001:0002:00000003:task:120:media@pve!schijfbeheer:"
+            return httpx.Response(200, json={"data": upid})
+        if "/tasks/UPID:" in path:
+            return httpx.Response(
+                200, json={"data": {"status": "stopped", "exitstatus": self.task_exit}}
+            )
+        if path.endswith("/pending"):
+            return httpx.Response(200, json={"data": self.pending})
         if self.status:
             return httpx.Response(self.status, json={"data": None})
         for prefix in self.forbid:
@@ -251,7 +264,14 @@ def test_in_de_catalogus():
     assert p.builtin and p.off_by_default and not p.default_on
     assert p.menu == "systeem" and p.migrations == ()
     assert p.tasks == ("app.schijfbeheer.monitor:loop",)
-    assert {o.key for o in p.options} == {"url", "token_id", "token_secret", "fingerprint"}
+    assert {o.key for o in p.options} == {
+        "url",
+        "token_id",
+        "token_secret",
+        "fingerprint",
+        "allow_writes",
+    }
+    assert next(o for o in p.options if o.key == "allow_writes").default is False
     assert next(o for o in p.options if o.key == "token_secret").kind == "secret"
 
 
@@ -704,3 +724,239 @@ def test_teksten_en_ntfy():
     assert m is not None and m.priority == 5 and m.link == "/beheer/schijfbeheer"
     assert m.key == "schijf:pve1:disk_failed:tank"
     assert ntfy_media.resolves("disk_health", off)
+
+
+# --- phase B: changes ------------------------------------------------------------------------
+
+
+async def _overview() -> dict:
+    """The overview the planners get, from the fake (without the HTTP layer)."""
+    return await pve.overview(pve.Target("https://192.168.1.10:8006", TOKEN_ID, SECRET, ""))
+
+
+async def test_plannen_controleren_alles(fake):
+    from app.schijfbeheer import changes
+
+    o = await _overview()
+    p = changes.plan_mount(o, "pve1", 120, "tank", 100, "/mnt/media/", True)
+    assert p.method == "PUT" and p.path == "/nodes/pve1/lxc/120/config"
+    assert p.params == {"mp2": "tank:100,mp=/mnt/media,backup=1"}
+    assert p.command == "pct set 120 -mp2 tank:100,mp=/mnt/media,backup=1"
+    assert p.confirm == ["120"] and p.warnings == ["mount_restart", "mount_owner"]
+    assert changes.plan_mount(o, "pve1", 101, "tank", 1, "/srv", False).warnings == []
+
+    def fails(fn, *args) -> str:
+        with pytest.raises(pve.PveError) as e:
+            fn(o, *args)
+        return e.value.code
+
+    assert fails(changes.plan_mount, "pve2", 120, "tank", 1, "/x", False) == (
+        "schijfbeheer_node_offline"
+    )
+    assert fails(changes.plan_mount, "pve1", 999, "tank", 1, "/x", False) == (
+        "schijfbeheer_ct_not_found"
+    )
+    for bad in ("data", "/a/../etc", "/a b", "//x"):
+        assert fails(changes.plan_mount, "pve1", 120, "tank", 1, bad, False) == "schijfbeheer_path"
+    for reserved in ("/", "/etc", "/usr/local"):
+        assert fails(changes.plan_mount, "pve1", 120, "tank", 1, reserved, False) == (
+            "schijfbeheer_path_reserved"
+        )
+    assert fails(changes.plan_mount, "pve1", 120, "tank", 1, "/data", False) == (
+        "schijfbeheer_path_used"
+    )
+    assert fails(changes.plan_mount, "pve1", 120, "nope", 1, "/x", False) == (
+        "schijfbeheer_storage"
+    )
+    assert fails(changes.plan_mount, "pve1", 120, "tank", 0, "/x", False) == "schijfbeheer_size"
+    # local-zfs has 800 bytes free in the fake
+    assert fails(changes.plan_mount, "pve1", 120, "local-zfs", 1, "/x", False) == (
+        "schijfbeheer_no_space"
+    )
+
+    g = changes.plan_grow(o, "pve1", 120, "mp0", 50)
+    assert g.path == "/nodes/pve1/lxc/120/resize" and g.params == {"disk": "mp0", "size": "+50G"}
+    assert g.command == "pct resize 120 mp0 +50G" and g.warnings == ["grow_only"]
+    assert fails(changes.plan_grow, "pve1", 120, "mp1", 5) == "schijfbeheer_bind"
+    assert fails(changes.plan_grow, "pve1", 120, "mp9", 5) == "schijfbeheer_not_found"
+    assert fails(changes.plan_grow, "pve1", 120, "net0", 5) == "schijfbeheer_not_found"
+
+    pool = changes.plan_pool(o, "pve1", "data2", ["/dev/sda"], "single", 12, "lz4", True)
+    assert pool.method == "POST" and pool.path == "/nodes/pve1/disks/zfs"
+    assert pool.params == {
+        "name": "data2",
+        "devices": "/dev/sda",
+        "raidlevel": "single",
+        "ashift": 12,
+        "compression": "lz4",
+        "add_storage": 1,
+    }
+    assert pool.confirm == ["ZDH0000"]
+    assert pool.warnings == ["pool_wipe", "pool_single", "pool_bad_disk"]
+    assert "--devices /dev/sda" in pool.command
+    args = ("lz4", True)
+    assert fails(changes.plan_pool, "pve1", "tank", ["/dev/sda"], "single", 12, *args) == (
+        "schijfbeheer_pool_exists"
+    )
+    assert fails(changes.plan_pool, "pve1", "1x", ["/dev/sda"], "single", 12, *args) == (
+        "schijfbeheer_pool_name"
+    )
+    assert fails(changes.plan_pool, "pve1", "x", ["/dev/sdb"], "single", 12, *args) == (
+        "schijfbeheer_disk_in_use"
+    )
+    assert fails(changes.plan_pool, "pve1", "x", ["/dev/sda"], "mirror", 12, *args) == (
+        "schijfbeheer_raid_disks"
+    )
+    assert fails(changes.plan_pool, "pve1", "x", ["/dev/sda"], "raid5", 12, *args) == (
+        "schijfbeheer_raid"
+    )
+    assert fails(changes.plan_pool, "pve1", "x", ["/dev/sda"], "single", 20, *args) == (
+        "schijfbeheer_ashift"
+    )
+    assert fails(changes.plan_pool, "pve1", "x", ["/dev/sda", "/dev/sda"], "mirror", 12, *args) == (
+        "schijfbeheer_devices"
+    )
+    assert fails(changes.plan_pool, "pve1", "x", ["/dev/sdz"], "single", 12, *args) == (
+        "schijfbeheer_not_found"
+    )
+    # Planning never changes anything
+    assert fake.writes == []
+
+
+async def test_plan_ondertekend_en_bevestiging(settings, monkeypatch, fake):
+    from app.schijfbeheer import changes
+
+    p = changes.plan_grow(await _overview(), "pve1", 120, "mp0", 5)
+    token = changes.sign(settings, p)
+    body = changes.unsign(settings, token)
+    assert body["command"] == "pct resize 120 mp0 +5G" and body["confirm"] == ["120"]
+    raw, mac = token.split(".")
+    for bad in (raw[:-2] + "AA." + mac, raw + "." + mac[:-2] + "AA", "x", ""):
+        with pytest.raises(pve.PveError) as e:
+            changes.unsign(settings, bad)
+        assert e.value.code == "schijfbeheer_plan_invalid"
+    now = changes.time.time()
+    monkeypatch.setattr(changes.time, "time", lambda: now + changes.PLAN_TTL_S + 1)
+    with pytest.raises(pve.PveError) as e:
+        changes.unsign(settings, token)
+    assert e.value.code == "schijfbeheer_plan_expired"
+
+    assert changes.confirmed(["ZDH0000", "120"], [" zdh0000 ", "120"])
+    assert not changes.confirmed(["ZDH0000"], ["ZDH000"])
+    assert not changes.confirmed(["120"], [])
+
+
+async def test_wijzigen_staat_standaard_uit(client, admin, rt, fake):
+    headers, _ = admin
+    await enable(client, headers)
+    await configure(client, headers)
+    assert (await client.get(f"{API}/status", headers=headers)).json()["writes"] is False
+    body = {"node": "pve1", "vmid": 120, "key": "mp0", "add_gib": 5}
+    r = await client.post(f"{API}/plan/grow", json=body, headers=headers)
+    assert r.status_code == 403 and code(r) == "schijfbeheer_writes_off"
+    r = await client.post(
+        f"{API}/apply", json={"plan": "x.y", "confirm": [], "password": PASSWORD}, headers=headers
+    )
+    assert r.status_code == 403 and code(r) == "schijfbeheer_writes_off"
+    assert fake.writes == []
+
+
+async def test_schijf_toevoegen_met_bevestiging_en_wachtwoord(client, admin, settings, rt, fake):
+    headers, _ = admin
+    await enable(client, headers)
+    await configure(client, headers, allow_writes=True)
+    assert (await client.get(f"{API}/status", headers=headers)).json()["writes"] is True
+    body = {
+        "node": "pve1",
+        "vmid": 120,
+        "storage": "tank",
+        "size_gib": 100,
+        "path": "/mnt/media",
+        "backup": False,
+    }
+    r = await client.post(f"{API}/plan/mount", json=body, headers=headers)
+    assert r.status_code == 200, r.text
+    plan = r.json()
+    assert plan["command"] == "pct set 120 -mp2 tank:100,mp=/mnt/media,backup=0"
+    assert plan["confirm_labels"] == ["CT 120"] and "mount_owner" in plan["warnings"]
+    assert "params" not in plan and fake.writes == []
+
+    def apply(confirm, password, token=plan["plan"]):
+        return client.post(
+            f"{API}/apply",
+            json={"plan": token, "confirm": confirm, "password": password},
+            headers=headers,
+        )
+
+    r = await apply(["121"], PASSWORD)
+    assert r.status_code == 422 and code(r) == "schijfbeheer_confirm"
+    r = await apply(["120"], "wrong")
+    assert r.status_code == 401 and code(r) == "schijfbeheer_password"
+    assert fake.writes == []
+
+    fake.pending = [{"key": "mp2", "pending": "tank:100,mp=/mnt/media,backup=0"}]
+    r = await apply(["120"], PASSWORD)
+    assert r.status_code == 200, r.text
+    assert r.json() == {
+        "ok": True,
+        "kind": "mount",
+        "command": "pct set 120 -mp2 tank:100,mp=/mnt/media,backup=0",
+        "done": True,
+        "upid": None,
+        "restart_needed": True,
+    }
+    assert fake.writes == [
+        ("PUT", "/nodes/pve1/lxc/120/config", {"mp2": "tank:100,mp=/mnt/media,backup=0"})
+    ]
+    r = await client.get("/api/v1/admin/security/events?kind=disk_change", headers=headers)
+    assert r.status_code == 200, r.text
+    events = r.json()["events"]
+    assert [e["detail"] for e in events] == ["pct set 120 -mp2 tank:100,mp=/mnt/media,backup=0"]
+
+
+async def test_pool_maken_en_fouten_bij_uitvoeren(client, admin, rt, fake):
+    headers, _ = admin
+    await enable(client, headers)
+    await configure(client, headers, allow_writes=True)
+    body = {"node": "pve1", "name": "data2", "devices": ["/dev/sda"], "raidlevel": "single"}
+    r = await client.post(f"{API}/plan/pool", json=body, headers=headers)
+    assert r.status_code == 200, r.text
+    plan = r.json()
+    assert plan["confirm_labels"] == ["/dev/sda (ST4000VN008)"]
+    assert plan["summary"]["devices"][0]["serial"] == "ZDH0000"
+
+    # The task fails on the host
+    fake.task_exit = "command 'zpool create' failed: exit code 1"
+    r = await client.post(
+        f"{API}/apply",
+        json={"plan": plan["plan"], "confirm": ["zdh0000"], "password": PASSWORD},
+        headers=headers,
+    )
+    assert r.status_code == 502 and code(r) == "schijfbeheer_task_failed"
+    assert fake.writes[0][0:2] == ("POST", "/nodes/pve1/disks/zfs")
+    assert fake.writes[0][2]["devices"] == "/dev/sda"
+
+    # Meanwhile the disk got used: the plan is no longer valid
+    fake.writes.clear()
+    DISKS[2]["used"] = "LVM"
+    try:
+        r = await client.post(
+            f"{API}/apply",
+            json={"plan": plan["plan"], "confirm": ["ZDH0000"], "password": PASSWORD},
+            headers=headers,
+        )
+    finally:
+        DISKS[2].pop("used")
+    assert r.status_code == 409 and code(r) == "schijfbeheer_disk_in_use"
+    assert fake.writes == []
+    r = await client.get("/api/v1/admin/security/events?kind=disk_change", headers=headers)
+    details = [e["detail"] for e in r.json()["events"]]
+    assert len(details) == 2 and all(d.startswith("FAILED pvesh create") for d in details)
+
+
+async def test_taak_die_blijft_lopen(fake):
+    t = pve.Target("https://192.168.1.10:8006", TOKEN_ID, SECRET, "")
+    async with pve.Session(t) as s:
+        assert await pve.wait_task(s, "pve1", "not a upid") == {"done": True}
+        fake.task_exit = "OK"
+        assert await pve.wait_task(s, "pve1", "UPID:pve1:1:") == {"done": True}

@@ -20,6 +20,12 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   the vdev tree with read/write/checksum errors, the scan line and the last scrub. An hourly
   check notifies the admins (bell, ntfy, mail) of a failing or worn disk, a degraded or 80 % full
   pool, a scrub older than 35 days or an offline node, and again when it is solved.
+- **Disk management: changes through the Proxmox API.** With the new plugin option *Allow
+  changes* (off by default) an admin can add a disk (mount point) to a container, grow a mount
+  point, and create a ZFS pool from empty disks. Every change shows a dry run with the exact
+  command and its warnings first, is checked again against the host right before it runs, and
+  needs a typed confirmation (the CT number, or the serial number of every disk for a new pool)
+  and the admin's password. Every change is written to the security log.
 
 ### Security
 - Secrets at rest: the 2FA secret of every account and the secret plugin settings (tokens,

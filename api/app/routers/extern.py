@@ -88,6 +88,8 @@ _STATUS = {
     "host_key": (409, HOST_KEY_TEXT),
     "too_many": (409, "Te veel verbindingen"),
     "server": (502, "Fout van de server"),
+    "private": (403, "Een server in het eigen netwerk kan alleen een beheerder toevoegen"),
+    "admin_only": (403, "Een NFS-verbinding kan alleen een beheerder toevoegen"),
 }
 
 
@@ -149,9 +151,11 @@ def _data(body: ConnectionIn) -> dict[str, Any]:
 
 async def _get(session, settings: Settings, user: User, cid: str) -> Connection:
     try:
-        return await extern.connection(session, settings, user.id, cid)
+        c = await extern.connection(session, settings, user.id, cid)
     except ExternError as e:
         raise _fail(e) from None
+    c.allow_lan = user.role == "admin"
+    return c
 
 
 def _writable(c: Connection) -> None:
@@ -181,9 +185,19 @@ async def list_connections(user: Me, session: Session, settings: Cfg) -> list[di
     return [c.public() for c in await extern.connections(session, settings, user.id)]
 
 
-def _probe(cid: str, data: dict[str, Any]) -> Connection:
+def _probe(cid: str, data: dict[str, Any], user: User) -> Connection:
     skip = ("clear_password", "clear_key")
-    return Connection(id=cid, **{k: v for k, v in data.items() if k not in skip})
+    c = Connection(id=cid, **{k: v for k, v in data.items() if k not in skip})
+    c.allow_lan = user.role == "admin"
+    return c
+
+
+async def _allowed(data: dict[str, Any], user: User) -> None:
+    """The server of a connection being saved: see extern.guard."""
+    try:
+        await extern.guard(_probe("check", data, user))
+    except ExternError as e:
+        raise _fail(e) from None
 
 
 async def _try(c: Connection) -> tuple[list, str]:
@@ -196,7 +210,7 @@ async def _try(c: Connection) -> tuple[list, str]:
 @router.post("/test")
 async def test_connection(body: TestIn, user: Me, session: Session, settings: Cfg) -> dict:
     data = _data(body)
-    c = _probe(body.id or "test", data)
+    c = _probe(body.id or "test", data, user)
     if body.id:
         old = await _get(session, settings, user, body.id)
         if not c.password and not body.clear_password:
@@ -217,11 +231,15 @@ async def list_shares(body: TestIn, user: Me, session: Session, settings: Cfg) -
         raise fail(422, "extern_invalid", "Alleen voor SMB")
     data = _data(body)
     data["share"] = ""
-    c = _probe(body.id or "shares", data)
+    c = _probe(body.id or "shares", data, user)
     if body.id:
         old = await _get(session, settings, user, body.id)
         if not c.password and not body.clear_password:
             c.password = old.password
+    try:
+        await extern.guard(c)
+    except ExternError as e:
+        raise _fail(e) from None
     b = extern.backend(c)
     try:
         await b.connect()
@@ -238,9 +256,10 @@ async def create_connection(
     body: ConnectionIn, user: Me, session: Session, settings: Cfg, test: bool = True
 ) -> dict:
     data = _data(body)
+    await _allowed(data, user)
     seen = ""
     if test:
-        _, seen = await _try(_probe("test", data))
+        _, seen = await _try(_probe("test", data, user))
     if seen:
         data["host_key"] = seen
     try:
@@ -255,6 +274,7 @@ async def update_connection(
     cid: str, body: ConnectionIn, user: Me, session: Session, settings: Cfg
 ) -> dict:
     data = _data(body)
+    await _allowed(data, user)
     try:
         c = await extern.save(session, settings, user.id, data, cid)
     except ExternError as e:

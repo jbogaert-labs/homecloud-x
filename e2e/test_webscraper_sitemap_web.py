@@ -114,9 +114,9 @@ def _sitemap(shop: str) -> dict:
 
 
 def test_sitemap_plakken_bladeren_en_ophalen(
-    browsers, server: Server, user_factory, shop, tmp_path: Path
+    browsers, server: Server, user_factory, shop, tmp_path: Path, webscraper_lan
 ) -> None:
-    wim = user_factory(name="Wim Regels")
+    wim = user_factory("admin", name="Wim Regels")
     page = browsers.context_as(wim).new_page()
     page.goto("/")
     menu_link(page, "Webscraper").click()
@@ -170,4 +170,11 @@ def test_sitemap_plakken_bladeren_en_ophalen(
     info.value.save_as(target)
     data = json.loads(target.read_text())
     assert data["_id"] == "fietsen" and data["startUrl"] == [f"{shop}/lijst?p=1"]
-    assert [s["id"] for s in data["selectors"]] == ["pagina", "product", "naam", "link", "over", "foto"]
+    assert [s["id"] for s in data["selectors"]] == [
+        "pagina",
+        "product",
+        "naam",
+        "link",
+        "over",
+        "foto",
+    ]

@@ -23,6 +23,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import netguard
 from app.config import Settings
 from app.extern.base import Backend, ExternError, RemoteEntry, clean, join  # noqa: F401
 from app.media.providers.secrets import seal, unseal
@@ -52,6 +53,8 @@ class Connection:
     host_key: str = ""
     password: str = field(default="", repr=False)  # ontsleuteld, alleen in het geheugen
     private_key: str = field(default="", repr=False)
+    # Not stored: set from the role of whoever uses the connection (see guard)
+    allow_lan: bool = field(default=False, repr=False, compare=False)
 
     def public(self) -> dict[str, Any]:
         return {
@@ -190,6 +193,21 @@ async def remove(session: AsyncSession, user_id: uuid.UUID, cid: str) -> None:
     pool.forget(user_id, cid)
 
 
+async def guard(c: Connection) -> None:
+    """Only an admin may connect to a server in the own network, or use NFS at all (NFS trusts
+    the uid the client sends, and the address and privileged port of the platform). Anyone
+    else gets a server on the internet only: otherwise every user could reach the NAS, the
+    router or the database behind the platform, and scan its ports."""
+    if c.allow_lan:
+        return
+    if c.kind == "nfs":
+        raise ExternError("admin_only", "nfs")
+    try:
+        await netguard.addresses(c.host, c.port or 0)
+    except netguard.Refused:
+        raise ExternError("private", "adres") from None
+
+
 def backend(c: Connection) -> Backend:
     """Een (nog niet verbonden) backend voor deze verbinding."""
     if not c.host:
@@ -233,6 +251,7 @@ class Pool:
         item = self._idle.pop(key, None)
         b = item[0] if item else None
         if b is None:
+            await guard(c)
             b = backend(c)
             await b.connect()
         ok = False
@@ -284,6 +303,7 @@ pool = Pool()
 
 async def test(c: Connection) -> tuple[list[RemoteEntry], str]:
     """Verbinden en de startmap lezen; geeft ook de (nieuwe) sleutel van de server."""
+    await guard(c)
     b = backend(c)
     await b.connect()
     try:

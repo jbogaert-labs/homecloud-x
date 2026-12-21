@@ -248,18 +248,37 @@ def _state_cookie(
 LINK_S = 120
 
 
-def new_link_ticket(settings: Settings, user: User) -> str:
+# Het ticket hoort bij de browser die koppelen bevestigde: die krijgt een cookie met een geheim,
+# het ticket de hash ervan. Een ticket in een link naar iemand anders (om diens login bij de
+# provider aan het eigen account te hangen) werkt zo niet.
+LINK_COOKIE = "platform_oidc_link"
+
+
+def _bind(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def new_link_ticket(settings: Settings, user: User, browser: str = "") -> str:
     """Kort geldig bewijs dat deze gebruiker net met wachtwoord (en 2FA) koppelen bevestigde. De
-    browser neemt het mee naar /start (een navigatie, dus zonder Authorization-header)."""
+    browser neemt het mee naar /start (een navigatie, dus zonder Authorization-header); browser
+    is het geheim uit de cookie LINK_COOKIE van die browser."""
     now = int(time.time())
-    body = {"typ": "oidc-link", "sub": str(user.id), "iat": now, "exp": now + LINK_S}
+    body = {
+        "typ": "oidc-link",
+        "sub": str(user.id),
+        "b": _bind(browser),
+        "iat": now,
+        "exp": now + LINK_S,
+    }
     return jwt.encode(body, settings.secret(), algorithm="HS256")
 
 
-def read_link_ticket(settings: Settings, ticket: str) -> str:
+def read_link_ticket(settings: Settings, ticket: str, browser: str | None = None) -> str:
     try:
         body = jwt.decode(ticket, settings.secret(), algorithms=["HS256"])
         if body.get("typ") != "oidc-link":
+            raise OidcError(EXPIRED)
+        if not browser or not secrets.compare_digest(str(body.get("b", "")), _bind(browser)):
             raise OidcError(EXPIRED)
         return str(uuid.UUID(str(body["sub"])))
     except (jwt.PyJWTError, KeyError, ValueError):
@@ -473,7 +492,9 @@ async def start(request: Request, session: Session, settings: Config) -> Respons
     link: str | None = None
     if request.query_params.get("link") is not None:
         try:
-            link = read_link_ticket(settings, str(request.query_params["link"]))
+            link = read_link_ticket(
+                settings, str(request.query_params["link"]), request.cookies.get(LINK_COOKIE)
+            )
         except OidcError as e:
             return _back(e.code, ACCOUNT)
     try:
@@ -665,7 +686,12 @@ async def link_state(user: LoggedInUser, session: Session) -> LinkState:
 
 @router.post("/api/v1/auth/oidc/link", tags=["account"])
 async def link_start(
-    body: LinkIn, request: Request, user: LoggedInUser, session: Session, settings: Config
+    body: LinkIn,
+    request: Request,
+    response: Response,
+    user: LoggedInUser,
+    session: Session,
+    settings: Config,
 ) -> LinkStart:
     """Koppelen bevestigen met het wachtwoord (en de 2FA-code als die aan staat). Geeft het adres
     waar de browser heen gaat; na de provider komt hij terug op /account?sso=sso_linked. Een
@@ -686,7 +712,17 @@ async def link_start(
     else:
         # Zonder eigen wachtwoord is het account er een van SSO, dus al gekoppeld
         raise errors.fail(409, "sso_need_password", "Stel eerst een eigen wachtwoord in")
-    ticket = new_link_ticket(settings, user)
+    browser = secrets.token_urlsafe(24)
+    ticket = new_link_ticket(settings, user, browser)
+    response.set_cookie(
+        LINK_COOKIE,
+        browser,
+        max_age=LINK_S,
+        httponly=True,
+        secure=settings.secure_cookies or request.url.scheme == "https",
+        samesite="strict",
+        path=COOKIE_PATH,
+    )
     return LinkStart(url=f"/api/v1/auth/oidc/start?{urlencode({'link': ticket})}")
 
 

@@ -4,6 +4,7 @@ through the ntfy client or a wger import."""
 
 from __future__ import annotations
 
+import httpcore
 import httpx
 import pytest
 
@@ -126,3 +127,88 @@ async def test_a_user_cannot_import_from_a_wger_in_the_own_network(
     assert r.json()["detail"]["code"] == code
     assert "eigen netwerk" in r.json()["detail"]["message"]
     assert reached == []
+
+
+# --- the pinned transport (security review MP-03, MP-05) -----------------------------------------
+
+
+@pytest.fixture
+def local_server():
+    """A small HTTP server on 127.0.0.1 that answers "intern"."""
+    import http.server
+    import threading
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802 - the stdlib name
+            body = b"intern"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "127.0.0.1",
+        "10.1.2.3",
+        "100.64.0.1",  # shared address space (carrier-grade NAT, Tailscale)
+        "169.254.169.254",
+        "::ffff:127.0.0.1",  # IPv4-mapped
+        "2002:7f00:1::1",  # 6to4 of 127.0.0.1
+        "64:ff9b::a00:1",  # NAT64 of 10.0.0.1
+        "fd00::1",
+        "224.0.0.1",
+        "0.0.0.0",
+    ],
+)
+def test_not_public(address):
+    assert not netguard.public(address)
+
+
+def test_public():
+    assert netguard.public("9.9.9.9") and netguard.public("2620:fe::fe")
+
+
+async def test_the_transport_refuses_the_own_network_and_admins_may(local_server):
+    async with httpx.AsyncClient(transport=netguard.transport(False)) as client:
+        with pytest.raises(netguard.Refused):
+            await client.get(local_server)
+    async with httpx.AsyncClient(transport=netguard.transport(True)) as client:
+        assert (await client.get(local_server)).text == "intern"
+
+
+async def test_the_transport_connects_to_the_address_it_checked(monkeypatch):
+    """DNS rebinding: a name answers with a public address for the check and an internal one
+    later. The transport resolves once and connects to the address it checked."""
+    answers = iter([[(2, 1, 6, "", ("9.9.9.9", 80))], [(2, 1, 6, "", ("127.0.0.1", 80))]])
+
+    async def resolve(host, port, **kw):
+        return next(answers)
+
+    monkeypatch.setattr(netguard.anyio, "getaddrinfo", resolve)
+    seen = []
+
+    async def connect(host, port, **kw):
+        seen.append(host)
+        raise httpcore.ConnectError("test: no network")
+
+    backend = netguard._Backend()
+    monkeypatch.setattr(backend._inner, "connect_tcp", connect)
+    with pytest.raises(httpcore.ConnectError):
+        await backend.connect_tcp("rebind.example.com", 80)
+    assert seen == ["9.9.9.9"]
+    # The second answer (internal) is refused before any connection
+    with pytest.raises(netguard.Refused):
+        await backend.connect_tcp("rebind.example.com", 80)
+    assert seen == ["9.9.9.9"]

@@ -17,8 +17,9 @@ wat er nieuw is, wat veranderde en wat verdween. Daarna:
 - Tijdens het ophalen staat er geen databank-transactie open: eerst alle pagina's, dan in één
   keer bewaren, dan de detailpagina's.
 - Kopteksten (Cookie, Authorization) staan versleuteld in de databank.
-- Plugin-optie `alleen_internet`: dan weigert de server adressen in het eigen netwerk (ook voor
-  de webhook).
+- Addresses in the own network (also for the webhook): only for jobs of an admin, and only when
+  the plugin option `alleen_internet` is off (default on). The check pins the address it
+  validated (app.netguard), so DNS rebinding cannot get past it.
 """
 
 from __future__ import annotations
@@ -37,7 +38,7 @@ import httpx
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import events, notify
+from app import events, netguard, notify
 from app import scraper_extract as sx
 from app import scraper_sitemap as sm
 from app import websites as ws
@@ -461,7 +462,7 @@ def cfg_of(job: ScrapeJob, settings: Settings) -> Cfg:
 def internet_only() -> bool:
     from app import plugins
 
-    return bool(plugins.options_of(plugins.current(), PLUGIN).get("alleen_internet"))
+    return bool(plugins.options_of(plugins.current(), PLUGIN).get("alleen_internet", True))
 
 
 async def fetch(cfg: Cfg, url: str, only: bool, page: int = 1) -> ws.Fetched:
@@ -722,20 +723,16 @@ def flat(it: ScrapeItem) -> dict[str, Any]:
 async def _webhook(cfg: Cfg, payload: dict[str, Any], only: bool) -> str | None:
     """De nieuwe en gewijzigde items naar het webhook-adres (POST, JSON); een foutcode of None."""
 
-    async def guard(request: httpx.Request) -> None:
-        if only and await asyncio.to_thread(ws._private, request.url.host):
-            raise ws.WatchError("private")
-
     try:
         async with httpx.AsyncClient(
             timeout=WEBHOOK_TIMEOUT,
             follow_redirects=False,
             headers={"User-Agent": "platform-webscraper"},
-            event_hooks={"request": [guard]},
+            transport=netguard.transport(not only),
         ) as client:
             r = await client.post(cfg.webhook, json=payload)
-    except ws.WatchError as e:
-        return f"webhook_{e.code}"
+    except netguard.Refused:
+        return "webhook_private"
     except httpx.HTTPError:
         return "webhook_unreachable"
     return f"webhook_status_{r.status_code}" if r.status_code >= 400 else None
@@ -758,7 +755,8 @@ async def execute(
             user_id = job.user_id
             cfg = cfg_of(job, settings)
             at = aware(run.started_at) or now()
-        only = internet_only()
+            role = await ws.role_of(session, job.user_id)
+        only = internet_only() or ws.internet_only_for(role)
         result = await crawl(cfg, only)
         outcome = await _store(maker, cfg, result, at)
         if outcome.status in ("ok", "partial", "empty"):

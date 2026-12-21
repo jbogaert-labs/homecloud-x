@@ -20,6 +20,17 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   hypervisor, another container, cloud metadata). Every request, also each redirect, is
   checked; an admin can still use a server on the LAN, as for podcasts and calendar
   subscriptions.
+- *Websites* and *Web scraper*: watching or scraping a page in the own network is now off by
+  default. With the option *Internet only* switched off, only an admin may reach the LAN;
+  other users never can.
+- Server-side fetches (websites, web scraper and its webhook, podcasts, calendar
+  subscriptions, *Home* web pages, the downloader) now connect to the exact address that was
+  checked. A host name that resolves to a public address at check time and to a private one a
+  moment later (DNS rebinding) can no longer reach the own network. Shared address space
+  (100.64.0.0/10), NAT64 and IPv4 addresses wrapped in IPv6 count as private too.
+- *External storage* and *Mail*: a user who is not an admin can no longer connect to a server in
+  the own network; NFS shares are admin-only. Mail sent through the server's own relay must use
+  the user's own address as sender.
 
 ### Fixed
 - Error messages of the in-browser emulator and of ListenBrainz showed in Dutch in the English

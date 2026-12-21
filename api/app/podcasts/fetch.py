@@ -15,6 +15,8 @@ from urllib.parse import urljoin, urlsplit
 import anyio
 import httpx
 
+from app import netguard
+
 TIMEOUT_S = 20.0
 FEED_MAX_BYTES = 20_000_000
 AUDIO_MAX_BYTES = 2_000_000_000
@@ -61,12 +63,14 @@ class Page:
     modified: str | None
 
 
-def _client() -> httpx.AsyncClient:
+def _client(allow_lan: bool) -> httpx.AsyncClient:
+    # The transport connects only to the address it checked (no DNS rebinding past check_host)
     return httpx.AsyncClient(
         timeout=TIMEOUT_S,
         follow_redirects=False,
         headers={"User-Agent": USER_AGENT},
         trust_env=False,
+        transport=netguard.transport(allow_lan),
     )
 
 
@@ -80,7 +84,7 @@ async def feed(
         headers["If-None-Match"] = etag
     if modified:
         headers["If-Modified-Since"] = modified
-    async with _client() as client:
+    async with _client(allow_lan) as client:
         for _ in range(MAX_REDIRECTS + 1):
             await check_host(url, allow_lan)
             try:
@@ -113,7 +117,7 @@ async def download(url: str, target: Path, *, allow_lan: bool = False) -> tuple[
     """Haalt de audio naar `target` (eerst als .part, dan hernoemd). Geeft (bytes, mime)."""
     url = clean_url(url)
     part = target.with_name(target.name + ".part")
-    async with _client() as client:
+    async with _client(allow_lan) as client:
         for _ in range(MAX_REDIRECTS + 1):
             await check_host(url, allow_lan)
             try:
@@ -149,7 +153,7 @@ async def open_stream(
     """Opent het adres om door te geven (de audio van een aflevering die niet op de server staat,
     of een hoes). De aanroeper sluit het antwoord en de client. FetchError als het niet kan."""
     url = clean_url(url)
-    client = _client()
+    client = _client(allow_lan)
     try:
         for _ in range(MAX_REDIRECTS + 1):
             await check_host(url, allow_lan)

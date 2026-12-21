@@ -78,7 +78,7 @@ from app import websites_text as wt
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
-from app.models import ScrapeItem, ScrapeJob, ScrapeRun
+from app.models import ScrapeItem, ScrapeJob, ScrapeRun, User
 from app.security import CurrentUser
 from app.text import fold
 
@@ -371,6 +371,11 @@ def _run_public(run: ScrapeRun) -> dict[str, Any]:
 
 
 # --- opdrachten ---------------------------------------------------------------------------------
+
+
+def _only(user: User) -> bool:
+    """Internet addresses only, unless an admin asks and the option alleen_internet is off."""
+    return sc.internet_only() or ws.internet_only_for(user.role)
 
 
 @router.get("/jobs")
@@ -702,7 +707,7 @@ async def sitemap_preview(body: SitemapPreviewIn, user: Me) -> dict[str, Any]:
         "tables": {},
     }
     try:
-        page = await ws.fetch_page(url, sc.internet_only(), headers=headers)
+        page = await ws.fetch_page(url, _only(user), headers=headers)
     except ws.WatchError as e:
         return {**out, "error": e.code}
 
@@ -935,7 +940,7 @@ async def preview(body: PreviewIn, user: Me) -> dict[str, Any]:
         )
     except (sc.ScrapeError, sx.SpecError) as e:
         raise _fail(e) from None
-    only = sc.internet_only()
+    only = _only(user)
     content = body.body.replace("{page}", "1") if body.method == "POST" and body.body else None
     out: dict[str, Any] = {
         "error": None,
@@ -1095,7 +1100,7 @@ async def instant(body: InstantIn, user: Me) -> dict[str, Any]:
         kind = "json" if body.html.lstrip()[:1] in ("{", "[") else "html"
     else:
         try:
-            page = await ws.fetch_page(url, sc.internet_only(), headers=headers)
+            page = await ws.fetch_page(url, _only(user), headers=headers)
         except ws.WatchError as e:
             return {**out, "error": e.code}
         text, final, kind = page.text, page.url, _kind(page)

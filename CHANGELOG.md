@@ -10,6 +10,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- Build tooling: Vite 8.4.4 (GHSA-p4f5-76q4-ffq7, a network-exposed development server could run
+  code). Only the development server was affected; the built app is unchanged.
 - *Self-update* (installations without ClusterForge): the update script runs as root but worked
   in folders the app can write (`<data>/updates`, `<data>/backup`). A compromised app could
   have used a symlink there to make root overwrite or take over any file, or have put its own

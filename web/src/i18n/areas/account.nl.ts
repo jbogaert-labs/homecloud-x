@@ -105,6 +105,8 @@ export default {
     webdav: "WebDAV-adres",
     name: "Naam (bijv. TrueNAS of rclone)",
     make: "App-wachtwoord maken",
+    password: "Bevestig met je wachtwoord",
+    code: "Code uit je app (of een herstelcode)",
     madeTitle: "Je nieuwe app-wachtwoord",
     madeText: "Je ziet het maar één keer. Gebruikersnaam: {login}",
     done: "Klaar",

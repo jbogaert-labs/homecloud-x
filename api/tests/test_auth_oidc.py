@@ -155,6 +155,16 @@ async def test_oidc_koppelen_vanuit_account(client, admin, provider):
     assert r.status_code == 400
     assert (await client.post("/api/v1/auth/oidc/link", json={"password": "x"})).status_code == 401
 
+    # Security: het ticket werkt alleen in de browser die bevestigde (cookie), niet als link
+    # die iemand anders opent
+    r = await client.post(
+        "/api/v1/auth/oidc/link", json={"password": ADMIN_PASSWORD}, headers=headers
+    )
+    assert r.status_code == 200, r.text
+    client.cookies.delete("platform_oidc_link", path="/api/v1/auth/oidc")
+    r = await client.get(r.json()["url"])
+    assert r.status_code == 302 and r.headers["location"] == "/account?sso=sso_expired"
+
     r = await link(client, provider, headers, sub="u1", email="ander@adres.be")
     assert r.headers["location"] == "/account?sso=sso_linked"
     assert r.cookies.get("platform_refresh") is None  # al ingelogd: geen nieuwe tokens

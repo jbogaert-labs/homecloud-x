@@ -3,7 +3,7 @@ Nextcloud-koppeling (plugin nextcloud, routers/nc_ocs.py), want CalDAV en de NAS
 gebruiken ze ook.
 
 GET    /api/v1/account/app-passwords
-POST   /api/v1/account/app-passwords {name}  -> 201 (het wachtwoord één keer te zien)
+POST   /api/v1/account/app-passwords {name, password, code?}  -> 201 (wachtwoord één keer)
 DELETE /api/v1/account/app-passwords/{id}    -> 204
 """
 
@@ -13,7 +13,7 @@ import logging
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
@@ -21,6 +21,7 @@ from app import errors, plugins
 from app.db import Session
 from app.models import AppPassword
 from app.nc.auth import new_app_password
+from app.routers.auth import confirm_identity
 from app.security import CurrentUser, hash_token
 
 log = logging.getLogger("app.nc")
@@ -41,6 +42,9 @@ class AppPasswordOut(BaseModel):
 
 class NewAppPassword(BaseModel):
     name: str = Field(min_length=1, max_length=200)
+    # Bevestigen (auth.confirm_identity): het wachtwoord, en de 2FA-code als die aan staat
+    password: str = Field(default="", max_length=1024)
+    code: str = Field(default="", max_length=32)
 
 
 class AppPasswordMade(AppPasswordOut):
@@ -59,10 +63,11 @@ async def list_app_passwords(user: CurrentUser, session: Session) -> list[AppPas
 
 @router.post("/account/app-passwords", status_code=201)
 async def make_app_password(
-    body: NewAppPassword, user: CurrentUser, session: Session
+    body: NewAppPassword, request: Request, user: CurrentUser, session: Session
 ) -> AppPasswordMade:
     if user.role == "guest":
         raise errors.fail(403, "guest", "Een gastaccount heeft geen eigen bestanden")
+    await confirm_identity(session, user, request, body.password, body.code)
     secret = new_app_password()
     row = AppPassword(user_id=user.id, name=body.name.strip(), token_hash=hash_token(secret))
     session.add(row)

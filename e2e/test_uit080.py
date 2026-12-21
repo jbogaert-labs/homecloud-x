@@ -259,6 +259,8 @@ def apps(email: str) -> list[str]:
         "    - paragraph: Nog geen gekoppelde apps.",
         "    - text: Naam (bijv. TrueNAS of rclone)",
         '    - textbox "Naam (bijv. TrueNAS of rclone)"',
+        "    - text: Bevestig met je wachtwoord",
+        '    - textbox "Bevestig met je wachtwoord"',
         '    - button "App-wachtwoord maken" [disabled]',
     ]
 

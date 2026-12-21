@@ -128,7 +128,7 @@ export function Account({
       </section>
       {!user.totp_setup_required && (
         <LazySlot>
-          <PasskeysBlock />
+          <PasskeysBlock askPassword={!(sso && !sso.own_password)} askCode={user.totp_enabled} />
         </LazySlot>
       )}
       {!user.totp_setup_required && (
@@ -140,7 +140,13 @@ export function Account({
           />
           {sso?.enabled && <SsoBlock state={sso} totpEnabled={user.totp_enabled} onChange={loadSso} />}
           <Sessions reload={`${passwordChanged}-${user.totp_enabled}`} />
-          {user.role !== "guest" && <AppPasswords email={user.email} />}
+          {user.role !== "guest" && (
+            <AppPasswords
+              email={user.email}
+              askPassword={!(sso && !sso.own_password)}
+              askCode={user.totp_enabled}
+            />
+          )}
           {user.role !== "guest" && plugins?.has("ntfy") && (
             <LazySlot>
               <NtfyBlock />
@@ -163,9 +169,18 @@ export function Account({
 
 const MIN_PASSWORD = 10;
 
-function AppPasswords({ email }: { email: string }) {
+interface Confirm {
+  /** Het eigen wachtwoord vragen (niet bij een account van alleen SSO, dat heeft er geen). */
+  askPassword: boolean;
+  /** Ook de 2FA-code vragen. */
+  askCode: boolean;
+}
+
+function AppPasswords({ email, askPassword, askCode }: { email: string } & Confirm) {
   const [rows, setRows] = useState<AppPassword[] | null>(null);
   const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [made, setMade] = useState<{ password: string; login: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const origin = window.location.origin;
@@ -186,9 +201,11 @@ function AppPasswords({ email }: { email: string }) {
   async function make(e: FormEvent) {
     e.preventDefault();
     try {
-      const row = await api.makeAppPassword(name.trim());
+      const row = await api.makeAppPassword(name.trim(), password, code.trim());
       setMade({ password: row.password, login: row.login });
       setName("");
+      setPassword("");
+      setCode("");
       await load();
     } catch (err) {
       setError(errorText(err));
@@ -268,7 +285,36 @@ function AppPasswords({ email }: { email: string }) {
         <Field label={t("account.devices.name")}>
           {(c) => <input {...c} value={name} maxLength={200} required onChange={(e) => setName(e.target.value)} />}
         </Field>
-        <Button type="submit" disabled={!name.trim()}>
+        {askPassword && (
+          <Field label={t("account.devices.password")}>
+            {(c) => (
+              <input
+                {...c}
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                required
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            )}
+          </Field>
+        )}
+        {askPassword && askCode && (
+          <Field label={t("account.devices.code")}>
+            {(c) => (
+              <input
+                {...c}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                maxLength={32}
+                required
+                onChange={(e) => setCode(e.target.value)}
+              />
+            )}
+          </Field>
+        )}
+        <Button type="submit" disabled={!name.trim() || (askPassword && !password)}>
           {t("account.devices.make")}
         </Button>
       </form>

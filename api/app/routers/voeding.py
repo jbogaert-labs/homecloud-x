@@ -629,7 +629,9 @@ async def take_over_wger(
 ) -> dict[str, Any]:
     _no_guest(user)
     try:
-        s = await vw.take_over(session, user.id, body.url, body.key, _tz(settings))
+        s = await vw.take_over(
+            session, user.id, body.url, body.key, _tz(settings), allow_lan=user.role == "admin"
+        )
     except w.WgerError as exc:
         await session.rollback()
         raise errors.fail(422, "voeding_wger", f"wger: {exc}") from None

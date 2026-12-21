@@ -63,9 +63,13 @@ export function requestOptions(pk: Json): PublicKeyCredentialRequestOptions {
   };
 }
 
-/** Een passkey toevoegen aan het eigen account. null: de gebruiker brak af. */
-export async function add(name: string): Promise<Passkey | null> {
-  const opts = await api.request<{ state: string; public_key: Json }>("POST", "/api/v1/auth/passkeys/options");
+/** Een passkey toevoegen aan het eigen account, na bevestigen met het wachtwoord (en de 2FA-code
+ * als die aan staat). null: de gebruiker brak af. */
+export async function add(name: string, password = "", code = ""): Promise<Passkey | null> {
+  const opts = await api.request<{ state: string; public_key: Json }>("POST", "/api/v1/auth/passkeys/options", {
+    password,
+    code,
+  });
   const cred = (await navigator.credentials
     .create({ publicKey: creationOptions(opts.public_key) })
     .catch(cancelled)) as PublicKeyCredential | null;

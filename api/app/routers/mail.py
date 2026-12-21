@@ -25,7 +25,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
 
-from app import mail, plugins
+from app import mail, netguard, plugins
 from app.config import Settings, get_settings
 from app.db import Session
 from app.disposition import attachment as disposition
@@ -91,9 +91,40 @@ Me = Annotated[Any, Depends(_user)]
 
 async def _account(session, settings, user, account_id: str) -> mail.Account:
     try:
-        return await mail.account(session, settings, user.id, account_id)
+        a = await mail.account(session, settings, user.id, account_id)
     except mail.MailError as e:
         raise _fail(e) from None
+    await _reachable(session, user, a.email, a.imap_host, a.smtp_host)
+    return a
+
+
+async def _reachable(session, user, email: str, imap_host: str, smtp_host: str) -> None:
+    """Only an admin may point a mail account at a server in the own network. Anyone else may
+    use public mail servers, and the relay the admin set (that is what it is for), but only
+    to send as their own address: a relay that trusts the platform would accept any sender.
+    Without this every user could reach internal hosts (and scan their ports) or send mail
+    as anyone through an internal relay."""
+    if user.role == "admin":
+        return
+    relay = mail.relay_of(await plugins.read(session))
+    relay_host = relay[0].lower() if relay else None
+    for host, is_smtp in ((imap_host, False), (smtp_host, True)):
+        if relay_host and host.strip().lower() == relay_host:
+            if is_smtp and email.strip().lower() != (user.email or "").lower():
+                raise fail(
+                    403,
+                    "mail_relay_sender",
+                    "Via de relay van de beheerder verstuur je alleen met je eigen adres",
+                )
+            continue
+        try:
+            await netguard.addresses(host)
+        except netguard.Refused:
+            raise fail(
+                403,
+                "mail_private",
+                "Een mailserver in het eigen netwerk kan alleen een beheerder instellen",
+            ) from None
 
 
 @router.get("/relay")
@@ -114,6 +145,7 @@ async def add_account(body: AccountIn, user: Me, session: Session, settings: Cfg
     if not body.password:
         raise fail(422, "invalid_input", "Wachtwoord nodig", field="password")
     data = body.model_dump()
+    await _reachable(session, user, body.email, body.imap_host, body.smtp_host)
     probe = mail.Account(id="test", **{**data})
     await _run(mail.folders, probe)  # eerst testen: wie niet kan inloggen, bewaart niets
     try:
@@ -126,8 +158,12 @@ async def add_account(body: AccountIn, user: Me, session: Session, settings: Cfg
 async def update_account(
     account_id: str, body: AccountIn, user: Me, session: Session, settings: Cfg
 ) -> dict:
-    old = await _account(session, settings, user, account_id)
+    try:
+        old = await mail.account(session, settings, user.id, account_id)
+    except mail.MailError as e:
+        raise _fail(e) from None
     data = body.model_dump()
+    await _reachable(session, user, body.email, body.imap_host, body.smtp_host)
     probe = mail.Account(id=old.id, **{**data, "password": body.password or old.password})
     await _run(mail.folders, probe)
     try:

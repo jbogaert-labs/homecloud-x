@@ -176,7 +176,7 @@ main() {
   OLD=$(git -C "$SRC" rev-parse HEAD)
   origin=$(git -C "$SRC" remote get-url origin)
   zeg "Nu: $OLD, bron: $origin" "Now: $OLD, source: $origin"
-  if ! git -C "$SRC" fetch -q --tags origin ||
+  if ! git -C "$SRC" fetch -q --force --tags origin ||
     ! new=$(git -C "$SRC" rev-parse --verify -q "refs/tags/$TAG^{commit}"); then
     zeg "Tag $TAG niet gevonden bij $origin. Er is niets veranderd." "Tag $TAG not found at $origin. Nothing has changed."
     status afgebroken voorbereiden

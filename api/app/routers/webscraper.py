@@ -375,7 +375,7 @@ def _run_public(run: ScrapeRun) -> dict[str, Any]:
 
 def _only(user: User) -> bool:
     """Internet addresses only, unless an admin asks and the option alleen_internet is off."""
-    return sc.internet_only() or ws.internet_only_for(user.role)
+    return sc.internet_only_for(user.role)
 
 
 @router.get("/jobs")

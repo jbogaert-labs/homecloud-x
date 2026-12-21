@@ -465,6 +465,13 @@ def internet_only() -> bool:
     return bool(plugins.options_of(plugins.current(), PLUGIN).get("alleen_internet", True))
 
 
+def internet_only_for(role: str | None) -> bool:
+    """Whether a fetch for a job of someone with this role must stay on the internet. Only an
+    admin may reach the own network, and only when this plugin's option alleen_internet is off
+    (the option of Websites does not count here)."""
+    return internet_only() or role != "admin"
+
+
 async def fetch(cfg: Cfg, url: str, only: bool, page: int = 1) -> ws.Fetched:
     """Eén pagina van de opdracht: GET, of POST met de inhoud ({page} ingevuld)."""
     content = None
@@ -756,7 +763,7 @@ async def execute(
             cfg = cfg_of(job, settings)
             at = aware(run.started_at) or now()
             role = await ws.role_of(session, job.user_id)
-        only = internet_only() or ws.internet_only_for(role)
+        only = internet_only_for(role)
         result = await crawl(cfg, only)
         outcome = await _store(maker, cfg, result, at)
         if outcome.status in ("ok", "partial", "empty"):

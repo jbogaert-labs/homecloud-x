@@ -31,7 +31,7 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import plugins
+from app import diskguard, plugins
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import Node, User
@@ -513,6 +513,13 @@ def sweep(root: Path) -> None:
                 pass
 
 
+def _staged(root: Path) -> int:
+    """Wat er van deze gebruiker al in uploads in stukken staat, in bytes."""
+    if not root.is_dir():
+        return 0
+    return sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
+
+
 def chunk_order(path: Path) -> tuple[int, int | str]:
     return (0, int(path.name)) if path.name.isdigit() else (1, path.name)
 
@@ -592,15 +599,17 @@ async def uploads(
     if method == "PUT":
         room = await files.room_left(session, user)
         await session.commit()
-        so_far = sum(p.stat().st_size for p in transfer.iterdir() if p.is_file())
-        limit = None if room is None else room - so_far
+        # Alle lopende uploads van deze gebruiker samen tellen (niet per upload), en nooit de
+        # schijf vol (app/diskguard.py), ook niet met een onbeperkt quotum
+        so_far = await anyio.to_thread.run_sync(_staged, root)
+        limit = diskguard.limit(room, root, so_far)
         target = transfer / name
         part = transfer / f".{name}.part"
         size = 0
         async with await anyio.open_file(part, "wb") as f:
             async for data in request.stream():
                 size += len(data)
-                if limit is not None and size > limit:
+                if size > limit:
                     await anyio.Path(part).unlink(missing_ok=True)
                     raise DavError(507, "Onvoldoende quotum")
                 await f.write(data)

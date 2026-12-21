@@ -1,9 +1,22 @@
 // De webscraper (plugin webscraper, docs/webscraper.md): types en kleine hulpjes, los te testen.
 
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { type MessageKey, t } from "../i18n";
 
 export const API = "/api/v1/webscraper";
+
+/**
+ * Fetch a job now. A new job with an interval is also due for the scheduler right away, so it may
+ * already have started its first fetch: "already running" (webscraper_running) then means what the
+ * user asked for is under way, not an error.
+ */
+export async function startRun(id: string): Promise<void> {
+  try {
+    await api.request("POST", `${API}/jobs/${id}/run`);
+  } catch (e) {
+    if (!(e instanceof ApiError && e.code === "webscraper_running")) throw e;
+  }
+}
 
 export interface FieldSpec {
   name: string;

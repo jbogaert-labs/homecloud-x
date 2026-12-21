@@ -33,11 +33,11 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import events
+from app import events, netguard
 from app.config import Settings
 from app.db import get_engine
 from app.media.providers.secrets import seal, unseal
-from app.models import NtfyMessage, Setting
+from app.models import NtfyMessage, Setting, User
 
 log = logging.getLogger("platform.ntfy_client")
 KEY = "ntfy_client"
@@ -281,8 +281,11 @@ def parse(line: str) -> dict[str, Any] | None:
     return data
 
 
-async def fetch(settings: Settings, server: dict, topic: str, since: str) -> list[dict]:
-    """De berichten van een topic sinds `since` (een id van de server, of "all")."""
+async def fetch(
+    settings: Settings, server: dict, topic: str, since: str, *, allow_lan: bool
+) -> list[dict]:
+    """De berichten van een topic sinds `since` (een id van de server, of "all"). allow_lan:
+    an address in the own network only for an admin (app/netguard.py)."""
     if server.get("builtin"):
         from app.routers import ntfy as built_in
 
@@ -292,10 +295,12 @@ async def fetch(settings: Settings, server: dict, topic: str, since: str) -> lis
             raise ClientError("not_found") from e
     url = f"{server['url']}/{topic}/json"
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            r = await client.get(
+        async with httpx.AsyncClient(timeout=TIMEOUT, event_hooks=netguard.hooks(allow_lan)) as c:
+            r = await c.get(
                 url, params={"poll": "1", "since": since}, headers=_headers(settings, server)
             )
+    except netguard.Refused as e:
+        raise ClientError("lan") from e
     except httpx.HTTPError as e:
         raise ClientError("unreachable") from e
     if r.status_code in (401, 403):
@@ -305,25 +310,31 @@ async def fetch(settings: Settings, server: dict, topic: str, since: str) -> lis
     return [m for line in r.text.splitlines() if (m := parse(line))]
 
 
-async def check(server: dict) -> None:
+async def check(server: dict, *, allow_lan: bool) -> None:
     """Is de server bereikbaar? (/v1/health; de login test pas het eerste topic.)"""
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            r = await client.get(f"{server['url']}/v1/health")
+        async with httpx.AsyncClient(timeout=TIMEOUT, event_hooks=netguard.hooks(allow_lan)) as c:
+            r = await c.get(f"{server['url']}/v1/health")
+    except netguard.Refused as e:
+        raise ClientError("lan") from e
     except httpx.HTTPError as e:
         raise ClientError("unreachable") from e
     if r.status_code >= 500:
         raise ClientError("server")
 
 
-async def publish(settings: Settings, server: dict, topic: str, body: dict[str, Any]) -> None:
+async def publish(
+    settings: Settings, server: dict, topic: str, body: dict[str, Any], *, allow_lan: bool
+) -> None:
     if server.get("builtin"):
         raise ClientError("builtin")
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-            r = await client.post(
+        async with httpx.AsyncClient(timeout=TIMEOUT, event_hooks=netguard.hooks(allow_lan)) as c:
+            r = await c.post(
                 server["url"], json={"topic": topic, **body}, headers=_headers(settings, server)
             )
+    except netguard.Refused as e:
+        raise ClientError("lan") from e
     except httpx.HTTPError as e:
         raise ClientError("unreachable") from e
     if r.status_code in (401, 403):
@@ -348,6 +359,7 @@ async def refresh_user(
     """Alle abonnementen van een gebruiker ophalen. {new, errors: {sub_id: code}}."""
     state = await mine(session, user_id)
     servers = {s["id"]: s for s in state["servers"]}
+    allow_lan = await session.scalar(select(User.role).where(User.id == user_id)) == "admin"
     new = 0
     errors: dict[str, str] = {}
     for sub in state["subs"]:
@@ -357,7 +369,7 @@ async def refresh_user(
         since = await _since(session, user_id, sub["id"])
         await session.commit()
         try:
-            found = await fetch(settings, server, sub["topic"], since)
+            found = await fetch(settings, server, sub["topic"], since, allow_lan=allow_lan)
         except ClientError as e:
             errors[sub["id"]] = e.code
             continue

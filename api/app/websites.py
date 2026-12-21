@@ -20,11 +20,9 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import ipaddress
 import logging
 import re
 import secrets
-import socket
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -35,7 +33,7 @@ import httpx
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import events, notify
+from app import events, netguard, notify
 from app import websites_text as wt
 from app.config import Settings
 from app.db import get_engine
@@ -187,18 +185,6 @@ async def change(session: AsyncSession, w: WebWatch, data: dict[str, Any]) -> We
 # --- ophalen ------------------------------------------------------------------------------------
 
 
-def _private(host: str) -> bool:
-    try:
-        infos = socket.getaddrinfo(host, None)
-    except OSError:
-        return False
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0].split("%")[0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
-            return True
-    return False
-
-
 def _charset(content_type: str, head: bytes) -> str:
     m = re.search(r"charset=([\w-]+)", content_type, re.IGNORECASE)
     if not m:
@@ -228,10 +214,6 @@ async def fetch_page(
     en kopteksten zoals Cookie of Authorization). WatchError: unreachable, status_<n>, too_big,
     private, kind."""
 
-    async def guard(request: httpx.Request) -> None:
-        if internet_only and await asyncio.to_thread(_private, request.url.host):
-            raise WatchError("private")
-
     sent = {"User-Agent": USER_AGENT, "Accept-Language": "nl,en;q=0.8"}
     if content is not None and content.lstrip()[:1] in ("{", "["):
         sent["Content-Type"] = "application/json"
@@ -241,7 +223,7 @@ async def fetch_page(
             follow_redirects=True,
             max_redirects=10,
             headers={**sent, **(headers or {})},
-            event_hooks={"request": [guard]},
+            transport=netguard.transport(not internet_only),
         ) as client:
             async with client.stream(method, url, content=content) as r:
                 if r.status_code >= 400:
@@ -258,6 +240,8 @@ async def fetch_page(
                         raise WatchError("too_big")
                     chunks.append(chunk)
                 final = str(r.url)
+    except netguard.Refused as e:
+        raise WatchError("private") from e
     except httpx.HTTPError as e:
         raise WatchError("unreachable") from e
     raw = b"".join(chunks)
@@ -372,7 +356,19 @@ async def due(session: AsyncSession) -> list[uuid.UUID]:
 def internet_only() -> bool:
     from app import plugins
 
-    return bool(plugins.options_of(plugins.current(), PLUGIN).get("alleen_internet"))
+    return bool(plugins.options_of(plugins.current(), PLUGIN).get("alleen_internet", True))
+
+
+def internet_only_for(role: str | None) -> bool:
+    """Whether a fetch for someone with this role must stay on the internet. Only an admin may
+    reach the own network, and only when the option alleen_internet is off (default on)."""
+    return internet_only() or role != "admin"
+
+
+async def role_of(session: AsyncSession, user_id: uuid.UUID) -> str | None:
+    from app.models import User
+
+    return await session.scalar(select(User.role).where(User.id == user_id))
 
 
 async def run_round(settings: Settings) -> int:
@@ -382,7 +378,6 @@ async def run_round(settings: Settings) -> int:
         ids = await due(session)
     if not ids:
         return 0
-    only = internet_only()
     gate = asyncio.Semaphore(PARALLEL)
     done = 0
 
@@ -392,6 +387,7 @@ async def run_round(settings: Settings) -> int:
             w = await session.get(WebWatch, watch_id)
             if w is None or w.paused or not await claim(session, w):
                 return
+            only = internet_only_for(await role_of(session, w.user_id))
             await check(session, w, only)
             done += 1
 

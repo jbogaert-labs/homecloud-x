@@ -29,6 +29,11 @@ DOCKERFILE = (ROOT / "Dockerfile").read_text(encoding="utf-8")
 SYNC = "RUN uv sync --frozen --no-dev --no-cache"
 
 
+def _action(step: dict) -> str:
+    """The action of a step without its version (actions are pinned to a commit SHA)."""
+    return str(step.get("uses", "")).split("@")[0]
+
+
 def _runs() -> list[str]:
     """Elke RUN als één regel (de voortzettingen met \\ samengevoegd)."""
     text = DOCKERFILE.replace("\\\n", " ")
@@ -222,7 +227,7 @@ def _poort_kern(script: str) -> list[str]:
 def test_analyse_image_vergelijkt_met_git_diff_zoals_beeld_model():
     job = _job("analyse-image")
     stappen = job["steps"]
-    assert stappen[0]["uses"] == "actions/checkout@v4" and stappen[0]["with"]["fetch-depth"] == 0
+    assert _action(stappen[0]) == "actions/checkout" and stappen[0]["with"]["fetch-depth"] == 0
     i, poort = next((i, s) for i, s in enumerate(stappen) if s.get("id") == "omzet-poort")
     assert poort["if"] == "${{ !cancelled() }}"
     beeld = next(s for s in _job("beeld-model")["steps"] if s.get("id") == "poort")
@@ -248,7 +253,7 @@ def test_analyse_image_zet_de_echte_bron_om_in_analyse_omzetten():
     stappen = job["steps"]
     i, stap = _stap(stappen, "bash infra/single/tests/test_omzetter_echt.sh")
     assert stappen[i - 1].get("id") == "omzet-poort"
-    assert stappen[i + 1]["uses"] == "actions/upload-artifact@v4"
+    assert _action(stappen[i + 1]) == "actions/upload-artifact"
     assert stap["if"] == (
         "${{ !cancelled() && steps.bouw.outcome == 'success' && "
         "steps.omzet-poort.outputs.draaien == 'ja' }}"

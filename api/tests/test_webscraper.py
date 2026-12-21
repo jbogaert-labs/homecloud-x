@@ -595,3 +595,18 @@ async def test_ronde_met_interval(client, admin, settings, rt, web):
             ).all()
         }
     assert len(names) == 10 and "Fiets" not in names and "Bel" in names
+
+
+def test_eigen_netwerk_volgt_alleen_de_optie_van_webscraper(monkeypatch):
+    """Het eigen netwerk: alleen voor een beheerder, en alleen met alleen_internet van de
+    webscraper uit. De optie van Websites telt hier niet (eerst bleef het LAN dicht zolang die
+    aan stond)."""
+    from app import websites as ws
+
+    monkeypatch.setattr(ws, "internet_only", lambda: True)
+    monkeypatch.setattr(sc, "internet_only", lambda: False)
+    assert sc.internet_only_for("admin") is False
+    assert sc.internet_only_for("user") is True
+    assert sc.internet_only_for(None) is True
+    monkeypatch.setattr(sc, "internet_only", lambda: True)
+    assert sc.internet_only_for("admin") is True

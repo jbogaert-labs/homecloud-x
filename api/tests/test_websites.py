@@ -261,3 +261,18 @@ async def test_uit_is_weg(client, admin, rt):
     assert r.status_code == 200 and r.json()["active"] is False
     assert (await client.get(API, headers=headers)).status_code == 404
     assert "websites" not in rt.tasks
+
+
+def test_a_long_css_filter_does_not_hang():
+    """Quoted attribute values could also match as unquoted ones: a long selector backtracked
+    exponentially (about a minute for 28 parts). The filter is user input."""
+    import time
+
+    start = time.monotonic()
+    with pytest.raises(wt.FilterError):
+        wt.compile_filter("a" + '[b=""]' * 200 + "!")
+    assert time.monotonic() - start < 1
+    # Quoted and unquoted values still work
+    flt = wt.compile_filter("a[href=\"/x\"][rel='next'][data-k=v]")
+    root = wt.parse_html('<p><a href="/x" rel="next" data-k="v">ok</a><a href="/y">no</a></p>')
+    assert [wt.element_text([el]) for el in wt.select(root, flt)] == ["ok"]

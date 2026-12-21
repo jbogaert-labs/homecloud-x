@@ -39,6 +39,7 @@ import httpx
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import netguard
 from app.models import (
     BodyWeight,
     WorkoutExercise,
@@ -177,6 +178,10 @@ def check_base(base: str) -> str:
     return out
 
 
+# Shown after "wger: " (the error code is workouts_wger or voeding_wger)
+LAN = "een wger in het eigen netwerk kan alleen een beheerder overnemen"
+
+
 def transport() -> httpx.AsyncBaseTransport | None:
     """Tests vervangen deze functie."""
     return None
@@ -201,6 +206,8 @@ class Wger:
                 timeout=TIMEOUT,
                 follow_redirects=False,
             )
+        except netguard.Refused as exc:
+            raise WgerError(LAN) from exc
         except httpx.TimeoutException as exc:
             raise WgerError("wger antwoordt niet op tijd") from exc
         except httpx.HTTPError as exc:
@@ -441,12 +448,17 @@ async def take_over(
     key: str,
     tz: ZoneInfo,
     photo: PhotoSink | None = None,
+    *,
+    allow_lan: bool,
 ) -> Summary:
-    """photo: bewaart een foto uit de galerij (naam, bytes) en geeft het id van het bestand."""
+    """photo: bewaart een foto uit de galerij (naam, bytes) en geeft het id van het bestand.
+    allow_lan: a wger in the own network only for an admin (app/netguard.py)."""
     if not key.strip():
         raise WgerError("geen API-sleutel")
     out = Summary()
-    async with httpx.AsyncClient(transport=transport()) as client:
+    async with httpx.AsyncClient(
+        transport=transport(), event_hooks=netguard.hooks(allow_lan)
+    ) as client:
         api = Wger(client, base, key.strip())
         try:
             ver = await api.get("/api/v2/version/")

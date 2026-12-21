@@ -10,6 +10,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- *Self-update* (installations without ClusterForge): the update script runs as root but worked
+  in folders the app can write (`<data>/updates`, `<data>/backup`). A compromised app could
+  have used a symlink there to make root overwrite or take over any file, or have put its own
+  `.env` into the backup used for a rollback. The script now touches those folders only as the
+  app user, and keeps `.env` and the commit in a backup folder owned by root.
 - *Crash reporter → Report on GitHub*: the prefilled public bug report no longer contains the
   address of your server, private IP addresses or the node name (they become
   `media.example.com`, `192.168.0.x` and `node`).

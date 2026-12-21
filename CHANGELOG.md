@@ -9,6 +9,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Fixed
+
+- **Self-update: a tag moved upstream no longer blocks the update.** `zelfupdate.sh` now fetches with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag"), so the update stopped with "tag not found" and nothing changed.
+
 ## [0.10.1] - 2026-12-21
 
 ### Added

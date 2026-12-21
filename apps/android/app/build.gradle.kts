@@ -110,7 +110,7 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     // Navigatie (0.6.0): de kaart, ook offline uit een PMTiles-bestand (pmtiles://file://)
-    implementation("org.maplibre.gl:android-sdk:12.3.0")
+    implementation("org.maplibre.gl:android-sdk:13.8.0")
     // Navigatie in Android Auto (0.7.0): Car App Library, NavigationTemplate
     implementation("androidx.car.app:app:1.4.0")
 

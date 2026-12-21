@@ -41,9 +41,51 @@ async def run(settings: Settings) -> None:
                 sealed += 1
         await session.commit()
         options = await plugins.seal_stored_secrets(session)
-    if sealed or options:
+        from app.nas import smb
+
+        hashes = await smb.convert_stored(session, to_sealed=True)
+    if sealed or options or hashes:
         log.warning(
-            "Geheimen versleuteld in de database: %d 2FA-geheim(en), %d plugin-geheim(en)",
+            "Geheimen versleuteld in de database: %d 2FA-geheim(en), %d plugin-geheim(en), "
+            "%d SMB-hash(es)",
             sealed,
             options,
+            hashes,
         )
+
+
+async def unseal_all(settings: Settings) -> int:
+    """Before a database downgrade (app.cli db-downgrade): every sealed secret back in the plain
+    form that versions before 0.10.1 read. Without this an older version cannot check a 2FA code
+    (login fails), nor read plugin secrets or SMB hashes. The next start of this version seals
+    them again (run). Returns how many values changed."""
+    maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
+    count = 0
+    async with maker() as session:
+        rows = (
+            await session.execute(
+                select(User.id, User.totp_secret, User.totp_pending).where(
+                    (User.totp_secret.is_not(None)) | (User.totp_pending.is_not(None))
+                )
+            )
+        ).all()
+        for user_id, secret, pending in rows:
+            for column, value in ((User.totp_secret, secret), (User.totp_pending, pending)):
+                if value is None or not totp.is_sealed(value):
+                    continue
+                plain = totp.reveal(value)
+                if plain is None:
+                    continue
+                await session.execute(
+                    update(User)
+                    .where(User.id == user_id, column == value)
+                    .values({column.key: plain})
+                    .execution_options(synchronize_session=False)
+                )
+                count += 1
+        await session.commit()
+        count += await plugins.unseal_stored_secrets(session)
+        from app.nas import smb
+
+        count += await smb.convert_stored(session, to_sealed=False)
+    return count

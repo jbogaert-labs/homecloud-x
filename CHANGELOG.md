@@ -16,6 +16,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   copy of the database alone (a backup, a dump) no longer reveals them. Restoring the database
   on an installation with a different app secret means 2FA must be reset
   (`python -m app.cli reset-account`) and plugin secrets entered again.
+  `python -m app.cli db-downgrade` first decrypts these secrets and the SMB hashes again, so
+  a rollback to an older version keeps 2FA login, plugin settings and SMB sign-in working.
 - *Account*: creating an app password or adding a passkey now asks for your password (and the
   2FA code when 2FA is on). A stolen session can no longer add a lasting way to sign in.
 - *Nextcloud login flow* and *printing* (IPP): a wrong password now counts towards the

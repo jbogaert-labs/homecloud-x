@@ -930,6 +930,11 @@ def _downgrade(settings: Settings, revision: str, yes: bool) -> int:
 
     async def run() -> tuple[int, bool]:
         try:
+            # Older versions read 2FA secrets, plugin secrets and SMB hashes only unsealed
+            # (app/seal_at_rest.py); this version seals them again at its next start
+            from app import seal_at_rest
+
+            await seal_at_rest.unseal_all(settings)
             return await db_downgrade(settings, revision, drop_rule_items=drop)
         finally:
             await get_engine(settings).dispose()

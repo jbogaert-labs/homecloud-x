@@ -214,6 +214,25 @@ async def seal_stored_secrets(session: AsyncSession) -> int:
     return count
 
 
+async def unseal_stored_secrets(session: AsyncSession) -> int:
+    """Before a database downgrade: sealed secrets back to plain text, the form older versions
+    read (app/seal_at_rest.py). Returns the number."""
+    state = await read(session, fresh=True)
+    count = 0
+    for plugin in catalog.PLUGINS:
+        saved = (state.get(plugin.id) or {}).get("options")
+        if not isinstance(saved, dict):
+            continue
+        changed = dict(saved)
+        for o in plugin.options:
+            if o.kind == "secret" and isinstance(saved.get(o.key), dict):
+                changed[o.key] = reveal_secret(plugin.id, o.key, saved[o.key])
+                count += 1
+        if changed != saved:
+            await store(session, plugin.id, options=changed)
+    return count
+
+
 def hooks(state: dict[str, dict[str, Any]], point: str) -> list[tuple[str, Any]]:
     """De haken van één punt van plugins die aan staan, als (plugin-id, object). Pas hier
     geïmporteerd; een haak die niet laadt, wordt overgeslagen en gelogd (richtlijn 8)."""

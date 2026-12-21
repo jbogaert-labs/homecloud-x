@@ -8,7 +8,8 @@ DELETE /api/vaultx-sync/v1/snapshots/{id}      → 204 | 404 | 409 (de nieuwste)
 PUT    /api/vaultx-sync/v1/viewer              text/html → 200
 GET    /api/vaultx-sync/v1/viewer?exp=&sig=    → de viewer (sandbox), getekend adres
 
-Voor ingelogde gebruikers (niet de gast):
+Alleen voor beheerders (de snapshot is de versleutelde kluis van wie VaultX beheert; een
+getekend adres ernaartoe mag niet bij elke gebruiker belanden):
 GET    /api/v1/vaultx                          → {snapshots, viewer, viewer_url, last}
 
 Bugfixronde 8/12 punt 12: elke poging van VaultX komt in het log ("VaultX-snapshot ontvangen" of
@@ -35,7 +36,7 @@ from app import errors, plugins, vaultx
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import Setting
-from app.security import CurrentUser
+from app.security import AdminUser
 
 router = APIRouter(tags=["vaultx"])
 Config = Annotated[Settings, Depends(get_settings)]
@@ -265,11 +266,9 @@ async def get_viewer(settings: Config, exp: int = 0, sig: str = ""):
 
 
 @router.get("/api/v1/vaultx")
-async def status(user: CurrentUser, session: Session, settings: Config):
-    """Wat er op media staat, voor de pagina VaultX (niet voor een gast), met de laatste poging
+async def status(user: AdminUser, session: Session, settings: Config):
+    """Wat er op media staat, voor de pagina VaultX (alleen beheerders), met de laatste poging
     van VaultX."""
-    if user.role == "guest":
-        raise errors.fail(403, "forbidden", "Niet voor een gast")
     found = [_public(m) for m in await vaultx.snapshots(settings)]
     viewer = await anyio.Path(vaultx.viewer_path(settings)).is_file()
     row = await session.get(Setting, LAST_KEY)

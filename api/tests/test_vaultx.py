@@ -93,6 +93,9 @@ async def test_viewer_in_sandbox(people, client, rt):  # noqa: F811
     status = (await client.get("/api/v1/vaultx", headers=p["jonas"])).json()
     assert status["viewer"] and len(status["snapshots"]) == 1
     assert (await client.get("/api/v1/vaultx", headers=p["gijs"])).status_code == 403
+    # Security: een gewone gebruiker krijgt geen (getekend adres naar de) kluis
+    r = await client.get("/api/v1/vaultx", headers=p["bas"])
+    assert r.status_code == 403 and "sig=" not in r.text
     page = await client.get(status["viewer_url"])
     assert page.status_code == 200
     assert page.headers["content-security-policy"].startswith("sandbox allow-scripts")

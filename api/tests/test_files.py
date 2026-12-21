@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app import storage
+from app import mime, storage
 from app.db import get_engine
 from app.models import Blob, Node, Version
 from app.routers.files import collect_garbage
@@ -312,6 +312,34 @@ async def test_html_draait_geen_scripts(client, admin):
     assert r.headers["content-security-policy"] == "sandbox"
     r = await client.get(f"/api/v1/files/{foto['id']}/content", headers=headers)
     assert "content-security-policy" not in r.headers
+
+
+@pytest.mark.anyio
+async def test_scripts_en_stijlen_komen_als_tekst(client, admin):
+    """An uploaded .js or .css is never served as script or style on the app's origin
+    (security review MP-04): the CSP trusts 'self', so a <script src> to the download URL would
+    run. As text/plain with nosniff the browser refuses it; the stored type stays."""
+    headers, _ = admin
+    root_id = (await root(client, headers))["folder"]["id"]
+    for name, body in [
+        ("p.js", b"alert(1)"),
+        ("p.mjs", b"export default 1"),
+        ("s.css", b"body{color:red}"),
+    ]:
+        node = (await put(client, headers, root_id, name, body)).json()
+        assert node["mime"] in ("text/javascript", "text/css")
+        r = await client.get(f"/api/v1/files/{node['id']}/content", headers=headers)
+        assert r.status_code == 200 and r.content == body
+        assert r.headers["content-type"] == "text/plain; charset=utf-8"
+        assert r.headers["x-content-type-options"] == "nosniff"
+        link = await client.post(f"/api/v1/files/{node['id']}/download-link", headers=headers)
+        url = link.json()["url"]
+        r = await client.get(url)
+        assert r.status_code == 200 and r.headers["content-type"] == "text/plain; charset=utf-8"
+    assert mime.served("application/wasm") == mime.PLAIN
+    assert mime.served("application/x-javascript") == mime.PLAIN
+    assert mime.served("image/png") == "image/png"
+    assert mime.served(None) == "application/octet-stream"
 
 
 @pytest.mark.anyio

@@ -56,8 +56,10 @@ De app kan geen Docker aansturen (en hoort dat niet te kunnen). Daarom:
    de app. Een tag wordt nagekeken met `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$` (geen opties of paden).
 3. `zelfupdate.sh`:
    1. **voorbereiden**: `git fetch --tags`; de tag moet bestaan, anders *afgebroken* (niets veranderd);
-   2. **backup**: `.env`, de commit van nu en een volledige kopie van `platform.db` (sqlite3 backup
-      via de draaiende app) naar `<data>/backup/zelfupdate-<tijd>/`; de laatste 3 blijven;
+   2. **backup**: `.env` en de commit van nu naar `$PLATFORM_ROOT/backup/zelfupdate-<tijd>/` (van
+      root), een volledige kopie van `platform.db` (sqlite3 backup via de draaiende app) naar
+      `<data>/backup/zelfupdate-<tijd>/`; de laatste 3 blijven. Alles in `<data>` leest en schrijft
+      het script als de app-gebruiker (uid 10001, `setpriv`), nooit als root;
    3. **bijwerken**: install.sh **van de nieuwe versie** met `PLATFORM_SRC_REF=<tag>` (install.sh
       maakt zelf ook nog zijn gewone reservekopie);
    4. **controle**: `/health` moet binnen 3 minuten antwoorden en de code moet op de tag staan;

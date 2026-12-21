@@ -66,6 +66,11 @@ PADEN = [
 LATER: tuple[str, ...] = ()
 
 
+def _action(step: dict) -> str:
+    """The action of a step without its version (actions are pinned to a commit SHA)."""
+    return str(step.get("uses", "")).split("@")[0]
+
+
 def _stappen() -> list[dict]:
     return yaml.safe_load(CI.read_text())["jobs"]["beeld-model"]["steps"]
 
@@ -82,7 +87,7 @@ SET_CACHE = {"path": "${{ runner.temp }}/beeld/set", "key": f"beeld-set-${{{{ {T
 def _cache_stappen() -> tuple[dict, dict]:
     """De twee stappen van actions/cache in beeld-model: ophalen en bewaren, in die volgorde."""
     cache = [s for s in _stappen() if "cache" in str(s.get("uses", ""))]
-    assert [s["uses"] for s in cache] == ["actions/cache/restore@v4", "actions/cache/save@v4"]
+    assert [_action(s) for s in cache] == ["actions/cache/restore", "actions/cache/save"]
     return cache[0], cache[1]
 
 
@@ -97,19 +102,21 @@ def test_alleen_push_en_pull_request_en_alleen_de_set_in_de_cache():
     assert "cache:" not in regels and "enable-cache" not in regels
     stappen = _stappen()
     ophalen, _ = _cache_stappen()
-    # Dezelfde action en versie als elders in ci.yml (actions/cache, v4). Hier ophalen en bewaren
-    # apart (de review van de reparatie, R1); elke andere job houdt actions/cache@v4
+    # The same action and version as elsewhere in ci.yml (actions/cache, pinned to one commit).
+    # Restore and save are separate here (review of the fix, R1); every other job keeps
+    # actions/cache
     for naam, j in doc["jobs"].items():
-        gebruikt = {s["uses"] for s in j.get("steps", []) if "actions/cache" in s.get("uses", "")}
+        gebruikt = {_action(s) for s in j.get("steps", []) if "actions/cache" in s.get("uses", "")}
         if naam == "beeld-model":
-            assert gebruikt == {"actions/cache/restore@v4", "actions/cache/save@v4"}
+            assert gebruikt == {"actions/cache/restore", "actions/cache/save"}
         else:
-            assert gebruikt <= {"actions/cache@v4"}, naam
-    assert set(re.findall(r"uses: (actions/cache\S*)", CI.read_text())) == {
-        "actions/cache@v4",
-        "actions/cache/restore@v4",
-        "actions/cache/save@v4",
+            assert gebruikt <= {"actions/cache"}, naam
+    assert set(re.findall(r"uses: (actions/cache\S*)@", CI.read_text())) == {
+        "actions/cache",
+        "actions/cache/restore",
+        "actions/cache/save",
     }
+    assert len(set(re.findall(r"uses: actions/cache\S*@(\S+)", CI.read_text()))) == 1
     assert ophalen["with"] == SET_CACHE
     # alleen als beeld.tsv er is (een voorstel krijgt geen cache), en als de job draait
     assert ophalen["if"] == (
@@ -138,12 +145,12 @@ def test_de_foto_s_gaan_direct_na_set_in_de_cache_ook_als_de_job_rood_eindigt():
         " && steps.set-cache.outputs.cache-hit != 'true' && " + TSV_HASH + " != '' }}"
     )
     # geen post-stap die op een groene job wacht, in deze job
-    assert not any(s.get("uses") == "actions/cache@v4" for s in stappen)
+    assert not any(_action(s) == "actions/cache" for s in stappen)
 
 
 def test_de_poort_kijkt_naar_git_diff_en_de_tekst_van_de_pr():
     stappen = _stappen()
-    assert stappen[0]["uses"] == "actions/checkout@v4" and stappen[0]["with"]["fetch-depth"] == 0
+    assert _action(stappen[0]) == "actions/checkout" and stappen[0]["with"]["fetch-depth"] == 0
     poort = stappen[1]
     assert poort["id"] == "poort"
     assert poort["env"]["PR_TEKST"] == "${{ github.event.pull_request.body }}"
@@ -286,7 +293,7 @@ def test_de_tijd_van_de_job_draagt_ook_het_rapport_van_int8():
 
 def test_het_verslag_en_als_laatste_het_blok_kort():
     stappen = _stappen()
-    upload = [s for s in stappen if s.get("uses") == "actions/upload-artifact@v4"]
+    upload = [s for s in stappen if _action(s) == "actions/upload-artifact"]
     assert len(upload) == 1 and "always()" in upload[0]["if"]
     assert "uit1/meta.json" in upload[0]["with"]["path"]
     laatste = stappen[-1]

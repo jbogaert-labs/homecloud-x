@@ -46,7 +46,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 import anyio
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -1055,8 +1055,38 @@ async def get_file(
     node = await session.get(Node, node_id)
     if node is None or node.deleted_at is not None or node.kind != "file":
         raise fail(404, "taken_file_not_found", "Dat bestand staat niet meer in Bestanden")
+    if not await _may_read_attachment(session, user, it.col, node):
+        raise fail(404, "taken_file_not_found", "Dat bestand staat niet meer in Bestanden")
     await session.close()
     return await files_router.send_file(node, settings, None, inline)
+
+
+async def _may_read_attachment(session, user: User, c: DavCollection, node: Node) -> bool:
+    """A reference in a task is not a permission. The reader may open the file when Bestanden
+    lets them (own file or a share), or when it is an attachment of this list: the attachments
+    of a shared list are in Taken/<list> in the Bestanden of whoever added them (POST
+    .../files). Any other file of someone else is refused, however its id got into the task."""
+    from app.routers import files as files_router
+
+    try:
+        await files_router.get_access(session, user, node.id, "read")
+        return True
+    except HTTPException:
+        pass
+    owner = await session.get(User, node.owner_id)
+    if owner is None or owner.root_id is None:
+        return False
+    if owner.id != c.owner_id and owner.id not in await reminders.recipients(session, c):
+        return False
+    chain = await files_router.ancestors(session, node)
+    # root / Taken / <list> / file
+    return (
+        len(chain) == 4
+        and chain[0].id == owner.root_id
+        and chain[1].kind == "dir"
+        and chain[1].name == store.FILES_ROOT
+        and all(n.deleted_at is None for n in chain)
+    )
 
 
 @router.delete("/tasks/{task_id}/files/{node_id}", response_model=TaskOut)

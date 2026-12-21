@@ -596,10 +596,13 @@ async def store_object(
     if_match: str | None = None,
     if_none_match: str | None = None,
     sync: bool = False,
+    own_files: bool = False,
 ) -> tuple[bool, str]:
     """Bewaart een agenda-item of contact (PUT, en de web-app via routers/agenda.py) en commit.
     Geeft (nieuw, etag); DavError als het niet mag. sync: het verversen van een abonnement
-    (app.subscriptions); anders is een abonnement alleen lezen."""
+    (app.subscriptions); anders is een abonnement alleen lezen. own_files: the text comes from
+    Taken itself (taken.store.write), which may add references to files in Bestanden; from
+    anywhere else only the references the stored item already had are kept."""
     if access_of(c) == "read" and not sync:
         raise DavError(403, SUBSCRIPTION if c.source_url else SHARED_READ, "d:need-privileges")
     if not ical.looks_like(data, c.kind):
@@ -619,6 +622,9 @@ async def store_object(
             403, "Dit soort item past niet in deze agenda", "c:supported-calendar-component"
         )
     existing = await live_object(session, c, name)
+    if c.kind == "calendar" and not own_files:
+        had = ical.platform_nodes(existing.data) if existing is not None else set()
+        data = ical.keep_platform_nodes(data, had)
     current = existing.etag if existing is not None else None
     if not match_header(if_match, current):
         raise DavError(412, "Het item is intussen gewijzigd")

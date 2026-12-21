@@ -96,8 +96,8 @@ def shop() -> Iterator[str]:
     httpd.server_close()
 
 
-def test_snel_scrapen(browsers, server: Server, user_factory, shop) -> None:
-    jan = user_factory(name="Jan Snel")
+def test_snel_scrapen(browsers, server: Server, user_factory, shop, webscraper_lan) -> None:
+    jan = user_factory("admin", name="Jan Snel")
     context = browsers.context_as(jan)
     page = context.new_page()
     page.goto("/")

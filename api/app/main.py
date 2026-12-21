@@ -38,6 +38,7 @@ from app import (
     photometa,
     plugins,
     previews,
+    seal_at_rest,
     tmpclean,
     toolslots,
 )
@@ -679,6 +680,11 @@ async def lifespan(app: FastAPI):
     # Beheer → Crashreporter: fouten vanaf hier bewaren (app/crashreporter.py)
     crashreporter.install(settings.data_dir, settings.node_name)
     await upgrade(settings)
+    # Oude onversleutelde geheimen (2FA, plugins) versleutelen (app/seal_at_rest.py)
+    try:
+        await seal_at_rest.run(settings)
+    except Exception:  # noqa: BLE001 - dan blijven ze nog even onversleuteld; alles werkt
+        log.exception("Geheimen versleutelen bij het starten mislukt")
     # Op PostgreSQL: de triggers van 0013 er (Settings.analyse_on), vóór alles wat de analyse
     # aanmeldt (de backfills, de rijen, de monitor). Op SQLite niets
     await analyse_pgcheck.check(settings)

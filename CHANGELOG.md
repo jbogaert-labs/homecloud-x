@@ -10,6 +10,14 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- Secrets at rest: the 2FA secret of every account and the secret plugin settings (tokens,
+  passwords, API keys) are now stored encrypted in the database (AES-GCM with a key derived
+  from the app secret). Existing values are encrypted at the first start of this version. A
+  copy of the database alone (a backup, a dump) no longer reveals them. Restoring the database
+  on an installation with a different app secret means 2FA must be reset
+  (`python -m app.cli reset-account`) and plugin secrets entered again.
+  `python -m app.cli db-downgrade` first decrypts these secrets and the SMB hashes again, so
+  a rollback to an older version keeps 2FA login, plugin settings and SMB sign-in working.
 - *Account*: creating an app password or adding a passkey now asks for your password (and the
   2FA code when 2FA is on). A stolen session can no longer add a lasting way to sign in.
 - *Nextcloud login flow* and *printing* (IPP): a wrong password now counts towards the

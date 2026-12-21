@@ -186,6 +186,56 @@ def _unseal(name: str, entry: Any) -> bytes | None:
     return sealbox.unseal(SEAL, name, entry)
 
 
+def _convert(value: dict[str, Any], to_sealed: bool) -> tuple[dict[str, Any], int]:
+    """The stored hashes with every entry sealed (to_sealed) or as plain hex, the format of
+    versions before 0.10.1. Entries that cannot be converted are dropped."""
+    count = 0
+
+    def one(name: str, entry: Any) -> Any:
+        nonlocal count
+        if to_sealed and isinstance(entry, str):
+            try:
+                nt = bytes.fromhex(entry)
+            except ValueError:
+                return None
+            count += 1
+            return _seal(name, nt)
+        if not to_sealed and isinstance(entry, dict):
+            nt = _unseal(name, entry)
+            if nt is None:
+                return None
+            count += 1
+            return nt.hex()
+        return entry
+
+    hashes = {}
+    for k, v in dict(value.get("hashes") or {}).items():
+        new = one(f"app:{k}", v)
+        if new is not None:
+            hashes[k] = new
+    accounts = {}
+    for k, v in dict(value.get("accounts") or {}).items():
+        if not isinstance(v, dict):
+            continue
+        new = one(f"account:{k}", v.get("nt"))
+        if new is not None:
+            accounts[k] = {**v, "nt": new}
+    return {**value, "hashes": hashes, "accounts": accounts}, count
+
+
+async def convert_stored(session: AsyncSession, *, to_sealed: bool) -> int:
+    """Seal plain NT hashes at start-up, or unseal them all before a database downgrade to a
+    version that only reads plain hex. Returns how many entries changed."""
+    stored = await session.get(Setting, KEY, populate_existing=True)
+    if stored is None or not isinstance(stored.value, dict):
+        return 0
+    value, count = _convert(stored.value, to_sealed)
+    if count:
+        stored.value = value
+        await session.commit()
+    return count
+
+
 async def remember(session: AsyncSession, user: User, row: AppPassword, secret: str) -> None:
     """Haak app_password_created: de NT-hash van een nieuw app-wachtwoord bewaren."""
     stored = await session.get(Setting, KEY, populate_existing=True)

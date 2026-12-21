@@ -52,3 +52,21 @@ def unseal(purpose: str, name: str, entry: Any, settings: Settings | None = None
         return _aead(settings or get_settings(), purpose).decrypt(nonce, ct, name.encode())
     except (KeyError, ValueError, binascii.Error, InvalidTag):
         return None
+
+
+def seal_text(purpose: str, name: str, value: bytes, settings: Settings | None = None) -> str:
+    """Compact: base64url (zonder =) van nonce + versleuteld, voor een kolom met een vaste lengte.
+    20 bytes worden 64 tekens."""
+    nonce = os.urandom(12)
+    ct = _aead(settings or get_settings(), purpose).encrypt(nonce, value, name.encode())
+    return base64.urlsafe_b64encode(nonce + ct).decode().rstrip("=")
+
+
+def unseal_text(
+    purpose: str, name: str, text: str, settings: Settings | None = None
+) -> bytes | None:
+    try:
+        raw = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+        return _aead(settings or get_settings(), purpose).decrypt(raw[:12], raw[12:], name.encode())
+    except (ValueError, binascii.Error, InvalidTag):
+        return None

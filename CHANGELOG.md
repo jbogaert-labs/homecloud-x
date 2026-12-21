@@ -19,6 +19,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   `PLATFORM_LIVE_CLUSTER=false` turns it off. SQLite is unchanged.
 
 ### Security
+- *SSO for the client apps*: after signing in at the provider, the browser now asks "Sign in to
+  the app as …?" before a one-time code goes to the Android or desktop app. A link crafted by
+  someone else could otherwise hand a code for your account to their app without a click when
+  you were still signed in at the provider. Cancel sends `sso_cancelled` to the app.
 - *Passkeys*: new setting `PASSKEY_RP_ID` (`PLATFORM_PASSKEY_RP_ID`). Set to the public domain,
   passkeys are only created and accepted for that host name, whatever Host header a request
   carries. Empty keeps the old behaviour (the host name of the request).

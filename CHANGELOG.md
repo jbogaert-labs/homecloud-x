@@ -10,6 +10,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- Build tooling: Vite 8.4.4 (GHSA-p4f5-76q4-ffq7, a network-exposed development server could run
+  code). Only the development server was affected; the built app is unchanged.
 - *Crash reporter → Report on GitHub*: the prefilled public bug report no longer contains the
   address of your server, private IP addresses or the node name (they become
   `media.example.com`, `192.168.0.x` and `node`).

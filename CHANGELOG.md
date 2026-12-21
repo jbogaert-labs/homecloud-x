@@ -10,6 +10,43 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- Uploads in chunks (Nextcloud clients, WebDAV) and `curl` uploads to *Transfer* could fill the
+  disk: chunked uploads were checked against the quota one upload at a time, `curl` uploads not
+  at all, and users without a quota had no limit. All running chunked uploads of a user now count
+  together, `curl` uploads respect the quota, and no upload may leave less than 1 GiB free on the
+  disk.
+- Build tooling: Vite 8.4.4 (GHSA-p4f5-76q4-ffq7, a network-exposed development server could run
+  code). Only the development server was affected; the built app is unchanged.
+- *Self-update* (installations without ClusterForge): the update script runs as root but worked
+  in folders the app can write (`<data>/updates`, `<data>/backup`). A compromised app could
+  have used a symlink there to make root overwrite or take over any file, or have put its own
+  `.env` into the backup used for a rollback. The script now touches those folders only as the
+  app user, and keeps `.env` and the commit in a backup folder owned by root.
+- *VaultX snapshots*: the page and its signed download link are now for admins only. Before,
+  every signed-in user could download the encrypted vault snapshot.
+- *NFS shares*: `..` at the top of a mounted share no longer leads into the owner's whole file
+  tree. The file handle now carries the share, and its rules (allowed addresses, read-only) are
+  checked on every request; with *Shares only* on, handles outside a share are refused.
+- *Single sign-on → link account*: the link ticket only works in the browser that confirmed the
+  link. A ticket sent to someone else as a link can no longer tie their provider login to your
+  account.
+- *Transfer*: the download limit could be bypassed with a Range request (`bytes=1-` returned
+  almost the whole file without counting). A Range request now only resumes for free when the
+  same client downloaded that file (counted) in the last 24 hours; otherwise it counts.
+- *Diagrams*: a shared `.diagram` file could run script in the browser of whoever opened it.
+  The editor checked only the id and type of a shape; a number field such as the line width
+  could hold text that ended the SVG attribute and added markup. Every field of a shape and a
+  connection is now checked for its type and range when a file or draft is loaded, and the
+  SVG builders only ever write numbers into number attributes.
+- Uploaded `.js`, `.mjs`, `.css` and `.wasm` files are served as plain text. They were served
+  with their real type on the app's own address, so an injected `<script src>` or stylesheet
+  link to a download URL would have loaded them under the app's content security policy.
+- *Websites*: a long CSS filter could keep the server busy for minutes (exponential regex
+  backtracking, found by CodeQL). Attribute values in a filter are now matched without
+  ambiguity, so any filter is checked at once.
+- *Sync*: the private key of the sync identity was briefly readable for other users of the
+  host while it was written (created with the default umask, then restricted). It is now
+  created with mode 600.
 - *Crash reporter → Report on GitHub*: the prefilled public bug report no longer contains the
   address of your server, private IP addresses or the node name (they become
   `media.example.com`, `192.168.0.x` and `node`).
@@ -37,6 +74,13 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   cleared.
 
 ### Fixed
+- *Webscraper*: *Save and fetch* on a new job could stop with "This job is already running",
+  because the scheduler had already started the first fetch of the new job. That now counts as
+  started, and the page opens the job.
+- *Search*: the time budget of a search (180 ms) now counts from the start of the request, and
+  the last round (names only) gets only what is left of it. Before, the permission checks and an
+  overrun of the first round came on top, which pushed slow searches just past 200 ms on
+  PostgreSQL.
 - Error messages of the in-browser emulator and of ListenBrainz showed in Dutch in the English
   app: they had no English text yet.
 - *Photos*: the timeline month list (`GET /photos/months`) got slower in 0.10.0 on large

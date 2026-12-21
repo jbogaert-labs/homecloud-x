@@ -142,7 +142,7 @@ def test_zoek_perf_pg_meet_paragraaf_4_4_op_postgresql():
     # Dezelfde test als in zoek-perf, niet een kopie
     zp = [re.sub(r"\\\n\s*", "", b) for _, b in _runs(job("zoek-perf"))]
     assert any("tests/search/test_perf_100k.py" in b for b in zp)
-    assert "name: zoek-perf-pg" in tekst and "uses: actions/upload-artifact@v4" in tekst
+    assert "name: zoek-perf-pg" in tekst and "uses: actions/upload-artifact@" in tekst
     stappen = [i for i, line in enumerate(regels) if re.match(r"^      - ", line)]
     laatste = "\n".join(regels[stappen[-1] :])
     assert "name: Samenvatting" in laatste and 'echo "=== kort ==="' in laatste

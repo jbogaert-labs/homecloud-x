@@ -10,6 +10,12 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- *Websites*: a long CSS filter could keep the server busy for minutes (exponential regex
+  backtracking, found by CodeQL). Attribute values in a filter are now matched without
+  ambiguity, so any filter is checked at once.
+- *Sync*: the private key of the sync identity was briefly readable for other users of the
+  host while it was written (created with the default umask, then restricted). It is now
+  created with mode 600.
 - *Crash reporter → Report on GitHub*: the prefilled public bug report no longer contains the
   address of your server, private IP addresses or the node name (they become
   `media.example.com`, `192.168.0.x` and `node`).

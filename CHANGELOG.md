@@ -9,6 +9,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-21
+
 ### Added
 - **Live updates across cluster nodes**: on PostgreSQL every live event (SSE) also goes to the
   other nodes and processes through `LISTEN/NOTIFY` (`app/livebridge.py`), so an upload on one

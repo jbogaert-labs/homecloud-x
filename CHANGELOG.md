@@ -10,6 +10,9 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 ## [Unreleased]
 
 ### Security
+- *Transfer*: the download limit could be bypassed with a Range request (`bytes=1-` returned
+  almost the whole file without counting). A Range request now only resumes for free when the
+  same client downloaded that file (counted) in the last 24 hours; otherwise it counts.
 - *Diagrams*: a shared `.diagram` file could run script in the browser of whoever opened it.
   The editor checked only the id and type of a shape; a number field such as the line width
   could hold text that ended the SVG attribute and added markup. Every field of a shape and a

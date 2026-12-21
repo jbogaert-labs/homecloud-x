@@ -31,6 +31,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - *External storage* and *Mail*: a user who is not an admin can no longer connect to a server in
   the own network; NFS shares are admin-only. Mail sent through the server's own relay must use
   the user's own address as sender.
+- *Office*: after signing out on another device, an open document editor of that login could
+  reconnect for up to 15 more seconds. A permission check that was still running while the
+  sign-out happened stored its stale "allowed" answer in the cache that the sign-out had just
+  cleared.
 
 ### Fixed
 - Error messages of the in-browser emulator and of ListenBrainz showed in Dutch in the English

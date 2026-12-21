@@ -1467,7 +1467,9 @@ jobs:
       - name: Platform-image starten en controleren
         if: matrix.name == 'platform'
         run: |
-          docker run -d --name platform-ci -p 8080:8080 platform-platform:ci
+          # A fixed one-time setup code, so the first admin can be made below (app/setupcode.py)
+          docker run -d --name platform-ci -p 8080:8080 -e PLATFORM_SETUP_CODE=ci-setup-code \
+            platform-platform:ci
           for _ in $(seq 1 30); do curl -fs -o /dev/null localhost:8080/health && break; sleep 1; done
           curl -fsS localhost:8080/ | grep -q '<div id="root">'
           curl -fsS localhost:8080/bestanden | grep -q '<div id="root">'
@@ -1491,7 +1493,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8080/internal/office/callback)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/internal/office/doc/x)" = 404
           curl -fsS -X POST localhost:8080/api/v1/auth/setup -H 'Content-Type: application/json' \
-            -d '{"email":"ci@example.com","display_name":"CI","password":"lang-genoeg-wachtwoord"}' \
+            -d '{"email":"ci@example.com","display_name":"CI","password":"lang-genoeg-wachtwoord","setup_code":"ci-setup-code"}' \
             | grep -q access_token
       - name: Logs van de platform-container
         if: always() && matrix.name == 'platform'

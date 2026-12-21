@@ -549,3 +549,19 @@ def read_head(path) -> bytes:
             return f.read(HEAD)
     except FileNotFoundError:
         return b""
+
+
+# A type that a browser loads as script or style from a <script>, <link> or import, even when
+# the response says "attachment" or carries a sandbox CSP. User content is served on the app's
+# own origin, which the CSP trusts ('self'), so it never gets such a type: as text/plain,
+# nosniff makes the browser refuse it as script or style. The stored type stays as it is.
+SCRIPTABLE = ("javascript", "ecmascript", "css", "wasm", "jscript", "livescript")
+PLAIN = "text/plain; charset=utf-8"
+
+
+def served(mime: str | None) -> str:
+    """The type to serve user content with (see SCRIPTABLE)."""
+    value = (mime or "application/octet-stream").lower()
+    if any(t in value for t in SCRIPTABLE):
+        return PLAIN
+    return mime or "application/octet-stream"

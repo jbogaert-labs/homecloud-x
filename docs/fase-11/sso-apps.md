@@ -32,7 +32,12 @@ mee kan houden.
    (`/api/v1/auth/oidc/callback`). Het platform wisselt de code bij Authentik, zoekt of maakt
    de gebruiker (koppeling op `sub`, niet op e-mail) en maakt een **eenmalige app-code**
    (60 s geldig, één keer te gebruiken).
-4. Het platform stuurt de browser naar de app:
+   Eerst toont de browser een vraag van het platform: "Wil je je in de Android-app aanmelden
+   als …?" (Aanmelden / Annuleren, `POST /api/v1/auth/oidc/app-confirm`). Zonder die klik gaat
+   er geen code naar de app: een link die iemand anders maakte (met de challenge van zijn eigen
+   app) geeft zo geen code voor jouw account, ook niet als je nog bij Authentik bent ingelogd.
+   Annuleren stuurt `error=sso_cancelled` naar de app.
+4. Na "Aanmelden" stuurt het platform de browser naar de app:
    - Android: `platform://auth?code=…&state=…` (intent-filter op een eigen scheme in de app);
    - desktop: `http://127.0.0.1:<poort>/auth?code=…&state=…` (de app luistert even op een
      willekeurige poort op loopback, zoals RFC 8252 voorschrijft).

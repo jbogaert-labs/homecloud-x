@@ -280,7 +280,17 @@ def _pair() -> tuple[str, str]:
     return verifier, base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
 
-async def app_sso(client, provider, params: dict, **claims):
+def _ticket(page) -> str:
+    import re
+
+    found = re.search(r'name=ticket value="([^"]+)"', page.text)
+    assert found, page.text
+    return found.group(1)
+
+
+async def app_sso(client, provider, params: dict, answer: str | None = "yes", **claims):
+    """Start, provider, callback; on success the confirm page (MP-16) and, with answer, the
+    post of that page (yes or no)."""
     r = await client.get("/api/v1/auth/oidc/start", params=params)
     assert r.status_code == 302
     location = r.headers["location"]
@@ -289,8 +299,13 @@ async def app_sso(client, provider, params: dict, **claims):
     query = parse_qs(urlsplit(location).query)
     provider["nonce"] = query["nonce"][0]
     provider["claims"] = claims
-    return await client.get(
+    r = await client.get(
         "/api/v1/auth/oidc/callback", params={"code": "de-code", "state": query["state"][0]}
+    )
+    if r.status_code != 200 or answer is None:
+        return r
+    return await client.post(
+        "/api/v1/auth/oidc/app-confirm", data={"ticket": _ticket(r), "answer": answer}
     )
 
 
@@ -306,7 +321,7 @@ async def test_oidc_app_android(client, admin, provider):
     assert query["error"] == ["sso_not_linked"] and "code" not in query
     await link(client, provider, headers, sub="u1")
     r = await app_sso(client, provider, params, sub="u1", email=email, email_verified=True)
-    assert r.status_code == 302
+    assert r.status_code == 303
     target = r.headers["location"]
     assert target.startswith("platform://auth?")
     query = parse_qs(urlsplit(target).query)
@@ -333,6 +348,38 @@ async def test_oidc_app_android(client, admin, provider):
     )
     assert got.status_code == 200, got.text
     assert got.json()["user"]["email"] == email and got.json()["refresh_token"]
+
+
+async def test_oidc_app_eerst_bevestigen(client, admin, provider):
+    """Security (MP-16): na de provider stuurt de browser de code niet meteen naar de app, maar
+    toont hij eerst de vraag. Een link van iemand anders (met de challenge van zijn eigen app)
+    geeft zo zonder klik geen code; nee gaat terug naar de app met een fout."""
+    headers, tokens = admin
+    await configure(client, headers)
+    email = tokens["user"]["email"]
+    await link(client, provider, headers, sub="u1")
+    _, challenge = _pair()
+    params = {"app": "android", "challenge": challenge, "state": "app-state-123"}
+    page = await app_sso(
+        client, provider, params, answer=None, sub="u1", email=email, email_verified=True
+    )
+    assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
+    assert "platform://" not in page.text and "code=" not in page.text
+    csp = page.headers["content-security-policy"]
+    assert "frame-ancestors 'none'" in csp and "form-action 'self' platform:" in csp
+    assert page.headers["cache-control"] == "no-store"
+    no = await client.post(
+        "/api/v1/auth/oidc/app-confirm", data={"ticket": _ticket(page), "answer": "no"}
+    )
+    query = parse_qs(urlsplit(no.headers["location"]).query)
+    assert no.headers["location"].startswith("platform://auth?")
+    assert query["error"] == ["sso_cancelled"] and "code" not in query
+    # Een vervalst of ander ticket: terug naar de website, niets naar de app
+    bad = await client.post(
+        "/api/v1/auth/oidc/app-confirm", data={"ticket": "x.y.z", "answer": "yes"}
+    )
+    assert bad.status_code == 302 and bad.headers["location"].startswith("/")
+    assert sso_code(bad) == "sso_expired"
 
 
 async def test_oidc_app_desktop_en_fouten(client, admin, provider):

@@ -41,6 +41,9 @@ down), and SSO never turns that off.
   login works too. Unlinking is possible only after that.
 - The platform's 2FA does not apply to SSO: turn on MFA in Authentik.
 - A blocked account stays blocked.
+- When an app (Android, desktop) logs in via SSO, the platform first shows a confirmation page
+  ("Log in to the app as ...?") before the code goes back to the app. "No" sends the app
+  `error=sso_cancelled`; the page expires after 5 minutes.
 
 Links from before this rule (the first login then linked by e-mail address) stay.
 

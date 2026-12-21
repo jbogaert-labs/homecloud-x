@@ -435,6 +435,24 @@ its connection and another node takes the next round. Who is busy now:
 fetching the client apps (`data/apps`) and cleaning up interrupted uploads; they do no double work that
 can do harm.
 
+## Live updates on every node
+
+Every event (a new file, a finished preview, a new share) goes with `pg_notify` on the channel
+`platform_live` to every node and every process (`app/livebridge.py`); every node listens on its
+own connection (`LISTEN`). That way someone connected through another node also sees it live, and
+the folder ETags of WebDAV stay correct on every node. No Redis needed.
+
+- **Too large** (more than about 8 KB, e.g. a big bulk action): on the other nodes the
+  connections of those users drop; the app reconnects and reloads everything.
+- **Database failover**: the nodes reconnect (waiting up to 30 s); after that every open
+  connection reloads once. In the log: `Luisteren naar de andere nodes onderbroken` and
+  `Weer verbonden met de andere nodes`.
+- **Checking** on the primary: `SELECT pid, client_addr, query FROM pg_stat_activity WHERE
+  application_name = 'platform-live';` shows two connections per app process: one that listens
+  and one that sends.
+- **Off**: `PLATFORM_LIVE_CLUSTER=false` (then again only within the process, as before this
+  version).
+
 ## What is on a node
 
 | What | Where | By whom |

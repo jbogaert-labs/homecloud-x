@@ -9,7 +9,16 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-21
+
 ### Added
+- **Live updates across cluster nodes**: on PostgreSQL every live event (SSE) also goes to the
+  other nodes and processes through `LISTEN/NOTIFY` (`app/livebridge.py`), so an upload on one
+  node shows up live for someone connected through another, and WebDAV folder ETags stay right
+  on every node. No Redis needed. Events too large for `NOTIFY` (over ~8 KB, e.g. big bulk
+  actions) make those users' connections on the other nodes reconnect and reload; after a lost
+  database connection every connection reloads once. On by default with PostgreSQL;
+  `PLATFORM_LIVE_CLUSTER=false` turns it off. SQLite is unchanged.
 - **Disk management** (plugin `schijfbeheer`, off by default): a new page Admin → Disk
   management, the first step towards replacing a separate NAS such as TrueNAS. It reads the
   Proxmox VE API with an audit-only API token and shows, per node, the disks with SMART health and
@@ -49,6 +58,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   you add or remove in the platform stays in the platform.
 
 ### Security
+- *SSO for the client apps*: after signing in at the provider, the browser now asks "Sign in to
+  the app as …?" before a one-time code goes to the Android or desktop app. A link crafted by
+  someone else could otherwise hand a code for your account to their app without a click when
+  you were still signed in at the provider. Cancel sends `sso_cancelled` to the app.
 - *Passkeys*: new setting `PASSKEY_RP_ID` (`PLATFORM_PASSKEY_RP_ID`). Set to the public domain,
   passkeys are only created and accepted for that host name, whatever Host header a request
   carries. Empty keeps the old behaviour (the host name of the request).

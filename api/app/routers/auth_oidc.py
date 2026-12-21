@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import html
 import logging
 import re
 import secrets
@@ -55,14 +56,15 @@ from urllib.parse import urlencode, urlsplit
 
 import httpx
 import jwt
-from fastapi import APIRouter, Depends, Request, Response
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Depends, Form, Request, Response
+from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app import errors, securitylog
 from app.config import Settings, get_settings
 from app.db import Session
+from app.errors import wants_english
 from app.media.providers.secrets import seal, unseal
 from app.models import Setting, User
 from app.routers.auth import (
@@ -369,6 +371,89 @@ def _to_app(app: dict, code: str | None = None, error: str | None = None) -> Red
     return resp
 
 
+# Security (MP-16): after a successful SSO login for a client app, the browser first shows a page
+# that asks whether to sign in to the app, instead of sending the code to the app at once. A link
+# that someone else crafted (with their own app's challenge) would otherwise hand a code for the
+# victim's account to whatever catches platform:// or the loopback port, without any click, when
+# the victim is still signed in at the provider.
+CONFIRM_S = 300
+CONFIRM_TEXT = {
+    "nl": {
+        "title": "Aanmelden in de app",
+        "ask": "Wil je je in de {app} aanmelden als <b>{who}</b>?",
+        "warn": "Doe dit alleen als je dat zelf net in de app op dit toestel hebt gestart.",
+        "yes": "Aanmelden",
+        "no": "Annuleren",
+        "android": "Android-app",
+        "desktop": "desktop-app",
+    },
+    "en": {
+        "title": "Sign in to the app",
+        "ask": "Do you want to sign in to the {app} as <b>{who}</b>?",
+        "warn": "Only do this if you just started it yourself in the app on this device.",
+        "yes": "Sign in",
+        "no": "Cancel",
+        "android": "Android app",
+        "desktop": "desktop app",
+    },
+}
+CANCELLED = "sso_cancelled"
+
+
+def new_confirm_ticket(settings: Settings, app: dict, user_id: uuid.UUID, label: str) -> str:
+    now = int(time.time())
+    body = {"typ": "oidc-app-confirm", "app": app, "sub": str(user_id), "l": label, "iat": now}
+    body["exp"] = now + CONFIRM_S
+    return jwt.encode(body, settings.secret(), algorithm="HS256")
+
+
+def read_confirm_ticket(settings: Settings, ticket: str) -> tuple[dict, uuid.UUID, str]:
+    try:
+        body = jwt.decode(ticket, settings.secret(), algorithms=["HS256"])
+        if body.get("typ") != "oidc-app-confirm" or not isinstance(body.get("app"), dict):
+            raise OidcError(APP_BAD)
+        app = body["app"]
+        if app.get("a") not in APPS:
+            raise OidcError(APP_BAD)
+        return app, uuid.UUID(str(body["sub"])), str(body["l"])
+    except (jwt.PyJWTError, KeyError, ValueError):
+        raise OidcError(APP_BAD) from None
+
+
+def confirm_page(request: Request, ticket: str, app: dict, who: str) -> HTMLResponse:
+    """The question before the code goes to the app; a plain form on this origin."""
+    lang = "en" if wants_english(request) else "nl"
+    w = CONFIRM_TEXT[lang]
+    ask = w["ask"].format(app=w[app["a"]], who=html.escape(who))
+    body = (
+        f"<!doctype html><html lang={lang}><head><meta charset=utf-8>"
+        '<meta name=viewport content="width=device-width,initial-scale=1">'
+        f"<title>{w['title']}</title></head><body><main><h1>{w['title']}</h1>"
+        f"<p>{ask}</p><p>{w['warn']}</p>"
+        '<form method=post action="/api/v1/auth/oidc/app-confirm">'
+        f'<input type=hidden name=ticket value="{html.escape(ticket)}">'
+        f"<button type=submit name=answer value=yes>{w['yes']}</button> "
+        f"<button type=submit name=answer value=no>{w['no']}</button>"
+        "</form></main></body></html>"
+    )
+    # form-action also covers the redirect after the post: to the app's own scheme or loopback
+    csp = (
+        "default-src 'none'; form-action 'self' platform: http://127.0.0.1:*; "
+        "frame-ancestors 'none'; base-uri 'none'"
+    )
+    resp = HTMLResponse(
+        body,
+        headers={
+            "Content-Security-Policy": csp,
+            "Cache-Control": "no-store",
+            "X-Frame-Options": "DENY",
+            "Referrer-Policy": "no-referrer",
+        },
+    )
+    resp.delete_cookie(COOKIE, path=COOKIE_PATH)
+    return resp
+
+
 def new_app_code(settings: Settings, user_id: uuid.UUID, challenge: str, label: str) -> str:
     now = int(time.time())
     body = {
@@ -609,9 +694,11 @@ async def callback(request: Request, session: Session, settings: Config) -> Resp
         resp.delete_cookie(COOKIE, path=COOKIE_PATH)
         return resp
     if app is not None:
-        # Een app: een eenmalige code terug naar de app (die wisselt hem in met haar verifier)
+        # Een app: eerst bevestigen (MP-16), dan een eenmalige code terug naar de app (die wisselt
+        # hem in met haar verifier)
         await session.commit()
-        return _to_app(app, code=new_app_code(settings, user.id, app["c"], label))
+        ticket = new_confirm_ticket(settings, app, user.id, label)
+        return confirm_page(request, ticket, app, user.display_name or user.email)
     resp = _back()
     resp.delete_cookie(COOKIE, path=COOKIE_PATH)
     device = f"{device_label(request.headers.get('user-agent'))} ({label})"[:200]
@@ -620,6 +707,29 @@ async def callback(request: Request, session: Session, settings: Config) -> Resp
     await securitylog.record(
         session, "sso_login", user_id=user.id, email=user.email, ip=client_ip(request), detail=label
     )
+    return resp
+
+
+@router.post("/api/v1/auth/oidc/app-confirm")
+async def app_confirm(
+    request: Request,
+    session: Session,
+    settings: Config,
+    ticket: Annotated[str, Form(max_length=4000)],
+    answer: Annotated[str, Form(max_length=10)] = "",
+) -> Response:
+    """The answer on the confirm page: yes sends a one-time code to the app, no an error."""
+    try:
+        app, user_id, label = read_confirm_ticket(settings, ticket)
+    except OidcError:
+        return _back(EXPIRED)
+    if answer != "yes":
+        return _to_app(app, error=CANCELLED)
+    user = await session.get(User, user_id)
+    if user is None or user.disabled_at is not None:
+        return _to_app(app, error=FAILED)
+    resp = _to_app(app, code=new_app_code(settings, user.id, app["c"], label))
+    resp.status_code = 303
     return resp
 
 

@@ -57,9 +57,10 @@ from app.db import get_engine
 from app.models import AppPassword, Setting, User
 from app.nas import access, ntlm
 from app.nas.shares import only_shares as shares_only
-from app.nas.vfs import Entry, IdVfs, VfsError
+from app.nas.vfs import Entry, IdVfs, Room, VfsError
 from app.nc.auth import dav_limiter
 from app.security import password_print
+from app.storage import BlobStore
 
 log = logging.getLogger("app.nas.smb")
 
@@ -359,11 +360,15 @@ def _like(text: str) -> str:
 # -- toestand -----------------------------------------------------------------------------------
 
 
+MAX_SPOOL = 1024**3  # een print-opdracht
+
+
 @dataclass
 class Pending:
     tmp: Path
     fd: int
     size: int
+    room: Room
 
 
 @dataclass
@@ -388,6 +393,7 @@ class Spool:
     fd: int
     printer: str
     title: str
+    room: Room
     size: int = 0
 
 
@@ -939,14 +945,20 @@ class Connection:
     async def create_print(self, m: Message, sess: SmbSession, printer: str,
                            raw: str) -> tuple[bytes, int]:  # fmt: skip
         """Elke CREATE op een print-share is een nieuwe opdracht (een spoolbestand)."""
-        fd, name = await anyio.to_thread.run_sync(
-            lambda: tempfile.mkstemp(prefix="smbprint-"))  # fmt: skip
+        folder = Path(BlobStore(self.settings.blob_dir).tmp)
+        room = Room(folder, top=MAX_SPOOL)
+
+        def spool() -> tuple[int, str]:
+            folder.mkdir(parents=True, exist_ok=True)
+            return tempfile.mkstemp(prefix="smbprint-", dir=folder)
+
+        fd, name = await anyio.to_thread.run_sync(spool)
         title = raw.replace("\\", "/").rsplit("/", 1)[-1]
         entry = Entry(name=title or printer, is_dir=False, size=0,
                       mtime=datetime.now().astimezone(), id=uuid.uuid4())  # fmt: skip
         fid = self.next_id()
         h = Handle(fid, sess.id, m.tree_id, entry, None, writable=True,
-                   spool=Spool(Path(name), fd, printer, title))  # fmt: skip
+                   spool=Spool(Path(name), fd, printer, title, room))  # fmt: skip
         self.handles[fid] = h
         body = struct.pack(
             "<HBBI32sQQII16sII", 89, 0, 0, 2, _times(entry), 0, 0, ATTR_ARCHIVE, 0,
@@ -981,8 +993,12 @@ class Connection:
         if p is not None:
             if not keep:
                 await anyio.to_thread.run_sync(os.ftruncate, p.fd, 0)
+                p.room.shrink(0)
                 p.size = 0
             return p
+        room = await vfs.room_of(h.entry.id)
+        if keep:
+            await room.need(h.entry.size)
         tmp = vfs.new_temp()
         if keep and h.entry.size:
             blob, _ = await vfs.content_of(h.entry.id)
@@ -990,7 +1006,7 @@ class Connection:
         else:
             await anyio.Path(tmp).touch()
         fd = await anyio.to_thread.run_sync(os.open, str(tmp), os.O_RDWR)
-        p = Pending(tmp, fd, os.fstat(fd).st_size)
+        p = Pending(tmp, fd, os.fstat(fd).st_size, room)
         self.pending[h.entry.id] = p
         h.blob = None
         return p
@@ -1113,11 +1129,13 @@ class Connection:
         data = m.data[data_off : data_off + length]
         if h.spool is not None:
             spool = h.spool
+            await spool.room.need(offset + len(data))
             await anyio.to_thread.run_sync(os.pwrite, spool.fd, data, offset)
             spool.size = max(spool.size, offset + len(data))
             return struct.pack("<HHIIHH", 17, 0, len(data), 0, 0, 0)
         vfs = await self.vfs(sess)
         p = await self._pending(vfs, h, keep=True)
+        await p.room.need(offset + len(data))
         await anyio.to_thread.run_sync(os.pwrite, p.fd, data, offset)
         p.size = max(p.size, offset + len(data))
         h.dirty = True
@@ -1333,7 +1351,9 @@ class Connection:
                 raise SmbError(INVALID_PARAMETER)
             size = struct.unpack_from("<Q", data, 0)[0]
             p = await self._pending(vfs, h, keep=size > 0)
+            await p.room.need(size)
             await anyio.to_thread.run_sync(os.ftruncate, p.fd, size)
+            p.room.shrink(size)
             p.size = size
             h.dirty = True
             return done

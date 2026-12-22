@@ -34,7 +34,7 @@ from app import plugins
 from app.config import Settings
 from app.db import get_engine
 from app.nas import access
-from app.nas.vfs import Entry, Vfs, VfsError
+from app.nas.vfs import Entry, Room, Vfs, VfsError
 
 log = logging.getLogger("app.nas.sftp")
 
@@ -124,6 +124,7 @@ class _Handle:
     write: bool
     fd: int
     tmp: Path | None = None
+    room: Room | None = None
     size: int = 0
     dirty: bool = False
     mtime: datetime | None = field(default=None)
@@ -213,15 +214,18 @@ class _Files(asyncssh.SFTPServer):
             raise asyncssh.SFTPNoSuchFile("Niet gevonden")
         if entry is not None and pflags & asyncssh.FXF_EXCL:
             raise asyncssh.SFTPFileAlreadyExists("Bestaat al")
-        tmp = self.vfs.new_temp()
         keep = entry is not None and not pflags & asyncssh.FXF_TRUNC
+        room = await self._do(self.vfs.room(where))
+        if keep and entry is not None:
+            await self._do(room.need(entry.size))
+        tmp = self.vfs.new_temp()
         if keep:
             blob, _ = await self._do(self.vfs.content(where))
             await anyio.to_thread.run_sync(shutil.copyfile, blob, tmp)
         fd = await anyio.to_thread.run_sync(os.open, str(tmp), os.O_RDWR)
         size = os.fstat(fd).st_size
         # Nieuw of leeggemaakt: dat is al een wijziging (ook als er niets geschreven wordt)
-        return _Handle(where, True, fd, tmp=tmp, size=size, dirty=not keep)
+        return _Handle(where, True, fd, tmp=tmp, room=room, size=size, dirty=not keep)
 
     async def read(self, file_obj: object, offset: int, size: int) -> bytes:
         h = _handle(file_obj)
@@ -231,6 +235,8 @@ class _Files(asyncssh.SFTPServer):
         h = _handle(file_obj)
         if not h.write:
             raise asyncssh.SFTPPermissionDenied("Alleen lezen geopend")
+        assert h.room is not None
+        await self._do(h.room.need(offset + len(data)))
         await anyio.to_thread.run_sync(os.pwrite, h.fd, data, offset)
         h.size = max(h.size, offset + len(data))
         h.dirty = True
@@ -247,7 +253,10 @@ class _Files(asyncssh.SFTPServer):
     async def fsetstat(self, file_obj: object, attrs: asyncssh.SFTPAttrs) -> None:
         h = _handle(file_obj)
         if h.write and attrs.size is not None:
+            assert h.room is not None
+            await self._do(h.room.need(attrs.size))
             await anyio.to_thread.run_sync(os.ftruncate, h.fd, attrs.size)
+            h.room.shrink(attrs.size)
             h.size, h.dirty = attrs.size, True
 
     async def close(self, file_obj: object) -> None:

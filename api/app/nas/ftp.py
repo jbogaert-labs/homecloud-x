@@ -612,21 +612,27 @@ class _Session:
             await self.reply(550, "Alleen lezen")
             return
         target = self.path(arg)
+        room = await self.vfs.room(target)
         got = await self._data("Stuur maar")
         if got is None:
             return
         reader, writer = got
         tmp = self.vfs.new_temp()
+        size = 0
         f = await anyio.to_thread.run_sync(open, tmp, "wb")
         try:
             try:
                 while chunk := await reader.read(CHUNK):
+                    size += len(chunk)
+                    await room.need(size)
                     await anyio.to_thread.run_sync(f.write, chunk)
             finally:
                 f.close()
             await self._finish(writer)
             await self.vfs.put(target, tmp)
         except VfsError:
+            await anyio.Path(tmp).unlink(missing_ok=True)
+            await self._finish(writer)
             raise
         except (ConnectionError, ssl.SSLError):
             await anyio.Path(tmp).unlink(missing_ok=True)

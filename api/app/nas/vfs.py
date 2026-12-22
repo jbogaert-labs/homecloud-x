@@ -20,6 +20,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from weakref import WeakSet
 
 import anyio
 import anyio.to_thread
@@ -27,7 +28,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import errors
+from app import diskguard, errors
 from app.config import Settings
 from app.db import get_engine
 from app.models import Node, User
@@ -89,6 +90,45 @@ def _from_http(e: HTTPException) -> VfsError:
 def _from_dav(e: dav.DavError) -> VfsError:
     kinds = {404: "not_found", 409: "not_found", 403: "denied", 405: "exists", 412: "exists"}
     return VfsError(kinds.get(e.status, "invalid"), e.message)
+
+
+CHECK_BYTES = 16 * 1024 * 1024  # zoveel erbij, dan de vrije schijf opnieuw meten
+
+
+class Room:
+    """Hoe groot een tijdelijk bestand mag worden: bij elke WRITE en elke nieuwe grootte gevraagd,
+    niet pas bij het sluiten. Alles wat voor dezelfde eigenaar tegelijk open staat, telt samen
+    voor zijn quotum; de vrije schijf (app/diskguard.py) geldt ook zonder quotum."""
+
+    _open: WeakSet[Room] = WeakSet()
+
+    def __init__(
+        self, path: Path, owner: uuid.UUID | None = None, quota: int | None = None, top: int = 0
+    ) -> None:
+        self.path, self.owner, self.quota, self.top = path, owner, quota, top
+        self.size = 0  # gevraagd en goedgekeurd
+        self._checked = 0  # tot hier is de schijf gemeten
+        Room._open.add(self)
+
+    async def need(self, size: int) -> None:
+        """Mag het bestand (tot) size bytes groot zijn? Anders VfsError no_room."""
+        if size <= self.size:
+            return
+        if self.top and size > self.top:
+            raise VfsError("no_room", "Bestand is te groot")
+        if self.quota is not None:
+            others = sum(r.size for r in Room._open if r.owner == self.owner and r is not self)
+            if others + size > self.quota:
+                raise VfsError("no_room", "Onvoldoende quotum")
+        if size > self._checked:
+            disk = await anyio.to_thread.run_sync(diskguard.room, self.path)
+            if size - self.size > disk:
+                raise VfsError("no_room", "De schijf is vol")
+            self._checked = size + min(CHECK_BYTES, disk - (size - self.size))
+        self.size = max(self.size, size)
+
+    def shrink(self, size: int) -> None:
+        self.size = self._checked = min(self.size, size)
 
 
 def parts_of(path: str) -> list[str]:
@@ -225,6 +265,20 @@ class Vfs:
         fd, name = tempfile.mkstemp(dir=self.blobs.tmp, prefix="nas-")
         os.close(fd)
         return Path(name)
+
+    async def _room(self, session: AsyncSession, owner_id: uuid.UUID | None) -> Room:
+        owner = await session.get(User, owner_id)
+        if owner is None:
+            raise VfsError("not_found")
+        left = await files.room_left(session, owner)
+        return Room(Path(self.blobs.tmp), owner.id, left, self.settings.max_upload_bytes or 0)
+
+    async def room(self, path: str) -> Room:
+        """De ruimte voor nieuwe inhoud op path: die van de eigenaar van de map."""
+        self._write()
+        async with self._session() as (session, user):
+            parent, _ = await dav.parent_and_name(session, user, parts_of(path))
+            return await self._room(session, parent.owner_id)
 
     async def put(self, path: str, tmp: Path, mtime: datetime | None = None) -> Entry:
         """Zet het tijdelijke bestand tmp als bestand op path (bestaat het al, dan wordt de oude
@@ -381,6 +435,13 @@ class IdVfs(Vfs):
                 return _entry(node)
         finally:
             await anyio.Path(tmp).unlink(missing_ok=True)
+
+    async def room_of(self, node_id: uuid.UUID) -> Room:
+        """De ruimte voor nieuwe inhoud van dit bestand: die van zijn eigenaar."""
+        self._write()
+        async with self._session() as (session, user):
+            node = await self._live(session, user, node_id, "write")
+            return await self._room(session, node.owner_id)
 
     async def replace(self, node_id: uuid.UUID, tmp: Path) -> Entry:
         """Nieuwe inhoud voor dit bestand (de oude wordt een versie; een leeg bestand niet)."""

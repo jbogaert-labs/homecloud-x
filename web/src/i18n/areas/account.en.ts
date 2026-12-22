@@ -20,13 +20,13 @@ const en: Translation<typeof nl> = {
     startToday: "Open Today as the first page after signing in (in this browser)",
   },
   totp: {
-    title: "Two-step verification (2FA)",
+    title: "Two-factor authentication (2FA)",
     intro:
       "With 2FA you need, besides your password, a code from an app on your phone when signing in, such as Aegis, Google Authenticator or 1Password. Turn this on before the platform can be reached from outside.",
     turnOn: "Turn on 2FA",
     scan: "1. Scan this QR code with your authenticator app.",
     qrAlt: "QR code for your authenticator app",
-    manual: "Scanning does not work? Enter this key by hand:",
+    manual: "Scanning does not work? Enter this key manually:",
     openApp: "Setting up on this phone? Open in your authenticator app",
     code: "2. Enter the code the app shows now",
     password: "3. Your password, to confirm",
@@ -71,7 +71,7 @@ const en: Translation<typeof nl> = {
   },
   sessions: {
     title: "Devices and sessions",
-    help: "This is where you are signed in. If you do not recognise a device, sign it out and change your password.",
+    help: "This is where you are signed in. If you do not recognize a device, sign it out and change your password.",
     device: "Device",
     ip: "IP address",
     lastActive: "Last active",

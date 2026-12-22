@@ -4,10 +4,11 @@ Leest ci.yml als tekst, zoals test_media_ci.py en test_zoek_ci.py:
 
 - de job draait alleen als git diff een wijziging ziet in de omzetter, tokenizer.py, onnxw.py,
   models.lock of wat de job zelf meet (tools/beeld, de tests beeld_echt en hun lijsten), of als de
-  PR een regel "beeld-model: ja" heeft; alleen bij een push of een PR (niet wekelijks of handmatig); de bron nooit in een cache, de
-  foto's van beeld.tsv wel (sinds CI op f16ed5a: actions/cache/restore@v4 vóór BZ4 set en
-  actions/cache/save@v4 direct erna, op de sha256 van beeld.tsv, alleen als die er is; bewaren
-  ook als de job daarna rood eindigt, maar alleen na een goede set);
+  PR een regel "beeld-model: ja" heeft; alleen bij een push of een PR (niet wekelijks of
+  handmatig); de bron nooit in een cache, de foto's van beeld.tsv wel (sinds CI op f16ed5a:
+  actions/cache/restore@v4 vóór BZ4 set en actions/cache/save@v4 direct erna, op de sha256 van
+  beeld.tsv, alleen als die er is; bewaren ook als de job daarna rood eindigt, maar alleen na een
+  goede set);
 - de tekst van de PR komt via env binnen, nooit als expressie in een script;
 - de omzetter start zoals de dienst analyse-omzetten (compose van X2a);
 - BZ1, BZ2, BZ3, BZ4, BZ6 en BZ7 hebben elk een stap; de tests met marker beeld_echt draaien

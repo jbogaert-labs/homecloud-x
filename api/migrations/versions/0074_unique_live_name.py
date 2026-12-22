@@ -73,13 +73,16 @@ def rename_twins(bind) -> int:
             i = 1
             while True:
                 new = numbered(name, i)
-                free = new.lower() not in taken and not bind.execute(
-                    sa.text(
-                        "SELECT 1 FROM node WHERE parent_id = :p AND deleted_at IS NULL "
-                        "AND lower(name) = lower(:n)"
-                    ),
-                    {"p": parent_id, "n": new},
-                ).first()
+                free = (
+                    new.lower() not in taken
+                    and not bind.execute(
+                        sa.text(
+                            "SELECT 1 FROM node WHERE parent_id = :p AND deleted_at IS NULL "
+                            "AND lower(name) = lower(:n)"
+                        ),
+                        {"p": parent_id, "n": new},
+                    ).first()
+                )
                 if free:
                     break
                 i += 1

@@ -116,7 +116,7 @@ async def _record(
             await session.commit()
         _written[key] = (outcome, now)
     except Exception:  # noqa: BLE001
-        log.warning("%s: niet bijgehouden wie de ronde draaide", name, exc_info=True)
+        log.warning("%s: not recorded who ran the round", name, exc_info=True)
 
 
 def latest(settings: Settings, name: str) -> dict | None:
@@ -135,7 +135,7 @@ async def _lock(settings: Settings, name: str) -> AsyncIterator[bool]:
         got = bool(await conn.scalar(text("SELECT pg_try_advisory_lock(:k)"), {"k": key}))
         await conn.commit()
         if not got:
-            log.debug("%s: een andere node is bezig", name)
+            log.debug("%s: another node is busy", name)
         try:
             yield got
         finally:
@@ -144,4 +144,4 @@ async def _lock(settings: Settings, name: str) -> AsyncIterator[bool]:
                     await conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": key})
                     await conn.commit()
                 except Exception:  # noqa: BLE001 - de verbinding sluit, en dan is het slot ook vrij
-                    log.warning("%s: slot niet netjes vrijgegeven", name)
+                    log.warning("%s: lock not released cleanly", name)

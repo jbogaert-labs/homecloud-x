@@ -180,7 +180,7 @@ def _auto(
             rt.settings if rt is not None else get_settings(), state, seen
         )
     except Exception:
-        log.exception("plugin %s: %s geeft geen waarde", plugin.id, option.auto)
+        log.exception("plugin %s: %s returns no value", plugin.id, option.auto)
         return None
     return str(found) if found not in ("", None) else None
 
@@ -275,13 +275,13 @@ async def install_plugin(
         await plugins.store(
             session, plugin.id, installed=True, enabled=True, installed_at=plugins.now_iso()
         )
-        log.info("Plugin %s geïnstalleerd door %s", plugin.id, admin.email)
+        log.info("Plugin %s installed by %s", plugin.id, admin.email)
         return await _one(request, session, plugin)
     await plugins.store(
         session, plugin.id, state="installing", error=None, started_at=plugins.now_iso()
     )
     install.start(settings, plugin)
-    log.info("Plugin %s: downloaden gestart door %s", plugin.id, admin.email)
+    log.info("Plugin %s: download started by %s", plugin.id, admin.email)
     response.status_code = 202
     return await _one(request, session, plugin)
 
@@ -308,7 +308,7 @@ async def upload_plugin(
         session, plugin.id, state="installing", error=None, started_at=plugins.now_iso()
     )
     install.start(settings, plugin, path)
-    log.info("Plugin %s: installeren uit upload door %s", plugin.id, admin.email)
+    log.info("Plugin %s: install from upload by %s", plugin.id, admin.email)
     return await _one(request, session, plugin)
 
 
@@ -321,7 +321,7 @@ async def enable_plugin(
     if not state[plugin.id].get("installed"):
         raise fail(409, "plugin_not_installed", "Installeer deze plugin eerst", plugin=plugin.id)
     await plugins.store(session, plugin.id, enabled=True)
-    log.info("Plugin %s aangezet door %s", plugin.id, admin.email)
+    log.info("Plugin %s turned on by %s", plugin.id, admin.email)
     return await _one(request, session, plugin)
 
 
@@ -331,7 +331,7 @@ async def disable_plugin(
 ) -> PluginOut:
     plugin = _plugin(plugin_id)
     await plugins.store(session, plugin.id, enabled=False)
-    log.info("Plugin %s uitgezet door %s", plugin.id, admin.email)
+    log.info("Plugin %s turned off by %s", plugin.id, admin.email)
     return await _one(request, session, plugin)
 
 
@@ -355,7 +355,7 @@ async def set_options(
             saved[key] = plugins.seal_secret(plugin.id, key, saved[key])
     _own_host_free(plugin, saved, request)
     await plugins.store(session, plugin.id, options=saved)
-    log.info("Plugin %s: instellingen bewaard door %s", plugin.id, admin.email)
+    log.info("Plugin %s: settings saved by %s", plugin.id, admin.email)
     return await _one(request, session, plugin)
 
 
@@ -399,5 +399,5 @@ async def remove_plugin(
     )
     if plugin.asset is not None:
         install.remove_files(settings, plugin.id)
-    log.info("Plugin %s verwijderd door %s", plugin.id, admin.email)
+    log.info("Plugin %s deleted by %s", plugin.id, admin.email)
     return await _one(request, session, plugin)

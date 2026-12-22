@@ -120,7 +120,7 @@ class Runtime:
             except Exception as e:  # noqa: BLE001 - een plugin mag de kern niet laten vallen
                 self.failures[plugin_id] = f"Taak {ref}: {e}"
                 log.exception(
-                    "Plugin %s: taak %s faalde; opnieuw over %ss", plugin_id, ref, RETRY_S
+                    "Plugin %s: task %s failed; restarting in %ss", plugin_id, ref, RETRY_S
                 )
             finally:
                 if timer is not None:
@@ -130,7 +130,7 @@ class Runtime:
     def _clear(self, plugin_id: str, failure: str) -> None:
         if self.failures.get(plugin_id) == failure:
             self.failures.pop(plugin_id, None)
-            log.info("Plugin %s: taak draait weer", plugin_id)
+            log.info("Plugin %s: task running again", plugin_id)
 
     def _start_tasks(self, plugin: catalog.Plugin) -> None:
         self.tasks[plugin.id] = [
@@ -162,20 +162,20 @@ class Runtime:
                         self._mount(plugin)
                         self._start_tasks(plugin)
                         self.failures.pop(plugin.id, None)
-                        log.info("Plugin %s gekoppeld", plugin.id)
+                        log.info("Plugin %s mounted", plugin.id)
                     except Exception as e:  # noqa: BLE001
                         self._unmount(plugin.id)
                         self.failures[plugin.id] = f"Koppelen mislukt: {e}"
                         # Toch als gekoppeld onthouden: niet elke ronde opnieuw proberen. Een
                         # herstart, of uit en weer aan, probeert opnieuw.
                         self.routes[plugin.id] = []
-                        log.exception("Plugin %s: koppelen mislukt", plugin.id)
+                        log.exception("Plugin %s: mounting failed", plugin.id)
                 elif not want and plugin.id in mounted:
                     self._unmount(plugin.id)
                     await self._stop_tasks(plugin.id)
                     self.routes.pop(plugin.id, None)
                     self.failures.pop(plugin.id, None)
-                    log.info("Plugin %s losgekoppeld", plugin.id)
+                    log.info("Plugin %s unmounted", plugin.id)
 
     async def refresh(self) -> None:
         maker = async_sessionmaker(get_engine(self.settings), expire_on_commit=False)
@@ -191,13 +191,13 @@ class Runtime:
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - de volgende ronde opnieuw
-                log.warning("Plugins: stand lezen mislukt", exc_info=True)
+                log.warning("Plugins: reading the state failed", exc_info=True)
 
     async def start(self) -> None:
         try:
             await self.refresh()
         except Exception:  # noqa: BLE001 - zonder stand: de standaard uit de catalogus
-            log.exception("Plugins: stand lezen bij het starten mislukt; standaard gebruikt")
+            log.exception("Plugins: reading the state at startup failed; defaults used")
             await self.sync(plugins.effective(None))
         self._loop = asyncio.create_task(self._watch(), name="plugins")
 

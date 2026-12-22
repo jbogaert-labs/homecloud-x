@@ -522,7 +522,7 @@ async def test_een_fout_in_de_haak_houdt_de_scan_niet_tegen(net, client, monkeyp
     await scanner.tick(net.settings)
     await jobs.run_pending(net.settings, lane="media_scan")
     assert NEPHAVEN in await items(net.settings, library_id)
-    assert "haak na de scan" in caplog.text
+    assert "hook after the scan" in caplog.text
     [job] = await lookup_jobs(net.settings, "queued")  # de haak van M8 liep toch
     assert job.payload == {"library_id": library_id}
 

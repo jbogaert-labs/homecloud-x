@@ -672,11 +672,11 @@ async def test_geen_wachtwoorden_of_tokens_in_het_log(client, admin, caplog):
     await refresh(client, other)
     await client.delete(f"{SESSIONS}/{family(other)}", headers=headers)
 
-    assert "heeft het wachtwoord gewijzigd" in caplog.text
-    assert "heeft een nieuw wachtwoord ingesteld" in caplog.text
+    assert "changed the password" in caplog.text
+    assert "set a new password for user" in caplog.text
     # Zonder 2FA is een fout wachtwoord hier geen foute 2FA-poging
-    assert "Fout wachtwoord bij wachtwoord wijzigen van gebruiker" in caplog.text
-    assert "2FA-poging" not in caplog.text
+    assert "Wrong password on password change of user" in caplog.text
+    assert "2FA attempt" not in caplog.text
     for secret in hidden:
         assert secret not in caplog.text
 

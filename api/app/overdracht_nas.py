@@ -185,7 +185,7 @@ async def count_read(
                 {"title": t.title, "event": "download", "name": node.name},
                 link=f"/overdracht/{t.id}",
             )
-    log.info("overdracht: %s via %s gedownload vanaf %s", node.name, via, ip)
+    log.info("transfer: %s downloaded via %s from %s", node.name, via, ip)
 
 
 class TransferVfs(Vfs):

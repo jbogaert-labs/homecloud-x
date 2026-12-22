@@ -365,7 +365,7 @@ async def test_de_app_start_met_een_kapotte_bron(tmp_path, monkeypatch, caplog):
     async with _gestart(tmp_path, monkeypatch) as s:
         await _bouw_klaar()
         assert places.get(s) is None
-    _meldt(caplog, "Plaatsnamen: niet geladen")
+    _meldt(caplog, "Place names: not loaded")
 
 
 async def test_de_app_bouwt_bij_de_start(tmp_path, monkeypatch, caplog):
@@ -374,7 +374,7 @@ async def test_de_app_bouwt_bij_de_start(tmp_path, monkeypatch, caplog):
     async with _gestart(tmp_path, monkeypatch) as s:
         await _bouw_klaar()
         assert places.get(s).lookup(52.0907, 5.1214).name == "Utrecht"
-    _meldt(caplog, "Plaatsnamen geladen: 7 plaatsen, 4 landen (5 vlakken)")
+    _meldt(caplog, "Place names loaded: 7 places, 4 countries (5 areas)")
 
 
 async def test_plaatsen_uit_bouwt_niets_bij_de_start(tmp_path, monkeypatch):

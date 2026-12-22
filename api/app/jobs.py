@@ -531,7 +531,7 @@ async def execute(settings: Settings, job: Claimed) -> None:
         raise
     except Defer as e:
         # Nu niet, straks wel: terug in de rij, en deze poging telt niet
-        log.info("Achtergrondtaak %s (%s) wacht %g s: %s", job.id, job.type, e.seconds, e)
+        log.info("Background job %s (%s) waits %g s: %s", job.id, job.type, e.seconds, e)
         with anyio.CancelScope(shield=True):
             await _requeue(settings, job, after=e.seconds)
         return
@@ -547,7 +547,7 @@ async def execute(settings: Settings, job: Claimed) -> None:
             error = describe(e)
         final = kind is None or job.attempts >= job.max_attempts
         log.warning(
-            "Achtergrondtaak %s (%s) mislukt, poging %d van %d: %s",
+            "Background job %s (%s) failed, attempt %d of %d: %s",
             job.id,
             job.type,
             job.attempts,
@@ -582,8 +582,8 @@ async def _stopped(settings: Settings, job: Claimed) -> None:
             await _requeue(settings, job)
         except Exception:  # noqa: BLE001 - zie hierboven
             log.warning(
-                "Achtergrondtaak %s (%s) bij het stoppen niet terug in de rij; hij blijft op "
-                "running tot de volgende start",
+                "Background job %s (%s) not back in the queue when stopping; it stays running "
+                "until the next start",
                 job.id,
                 job.type,
                 exc_info=True,
@@ -632,7 +632,7 @@ async def _dead(settings: Settings, kind: Kind, payload: dict[str, Any], error: 
     try:
         await kind.on_dead(settings, payload, error)  # type: ignore[misc]
     except Exception:  # noqa: BLE001 - de taak staat al op failed; dit is bijzaak
-        log.exception("Afhandelen van een definitief mislukte taak ging mis")
+        log.exception("Handling a job that failed for good went wrong")
 
 
 async def run_one(settings: Settings, at: datetime | None = None, lane: str | None = None) -> bool:
@@ -747,7 +747,7 @@ class Runner:
                     await execute(self.settings, job)
                     continue
             except Exception:  # noqa: BLE001 - bijv. de database even weg; zo meteen opnieuw
-                log.exception("Achtergrondtaken: oppakken of afronden mislukt")
+                log.exception("Background jobs: picking up or finishing failed")
             with anyio.move_on_after(POLL):
                 await self._wake.wait()
 
@@ -789,7 +789,7 @@ async def stop_runners(runners: list[Runner]) -> None:
 
 async def _remove_old(settings: Settings) -> None:
     if removed := await remove_old(settings):
-        log.info("%s oude achtergrondtaken opgeruimd", removed)
+        log.info("%s old background jobs cleaned up", removed)
 
 
 housekeeping("jobs.remove_old", _remove_old, HOUSEKEEPING)
@@ -807,7 +807,7 @@ async def _checkpoint(settings: Settings) -> None:
     found = await asyncio.to_thread(wal_truncate, path)
     if found.busy:
         log.info(
-            "WAL-checkpoint van het uur bezet: busy=%d log=%d done=%d",
+            "Hourly WAL checkpoint busy: busy=%d log=%d done=%d",
             found.busy,
             found.log,
             found.done,
@@ -832,7 +832,7 @@ async def run_housekeeping(settings: Settings, last: dict[str, float] | None = N
         try:
             await item.run(settings)
         except Exception:  # noqa: BLE001 - opruimen mag de app nooit stoppen
-            log.exception("Opruimwerk %s mislukt", item.name)
+            log.exception("Clean-up work %s failed", item.name)
         ran.append(item.name)
         if stopping():
             # Het stopsein, geslikt door dit opruimwerk (of vervangen door een fout bij zijn

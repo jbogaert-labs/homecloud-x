@@ -339,7 +339,7 @@ async def change(db: AsyncSession, body: AdminSearchPatch) -> None:
             # _wake wekt de rij al vóór de commit; dan ziet hij nog de oude run_after en pakt hij
             # de pomp pas bij zijn rondje (jobs.POLL, 5 s) op. Nu staat hij op nu.
             jobs.kick(lanes)
-        log.info("Zoeken: achtergrondwerk %s", "gepauzeerd" if body.paused else "weer aan")
+        log.info("Search: background job %s", "gepauzeerd" if body.paused else "weer aan")
     # De schakelaars van X1, X2 en X3 werken in deze transactie (search.hooks); hier vast
     for part, value in switches.items():
         await hooks.admin_switch(part, db, value)
@@ -369,9 +369,9 @@ async def _run_fts(settings: Settings, what: str) -> None:
     try:
         times = await rebuild.rebuild(get_engine(settings), what=what, after_chunk=between)
         if times:
-            log.info("Zoeken: de index is herbouwd in %d stuk(ken)", len(times))
+            log.info("Search: the index was rebuilt in %d chunk(s)", len(times))
     except Exception:  # noqa: BLE001 - de app blijft draaien; zoeken gaat met LIKE verder
-        log.exception("Zoeken: herbouwen van de index mislukt")
+        log.exception("Search: rebuilding the index failed")
 
 
 def _fts_running(settings: Settings) -> bool:
@@ -402,7 +402,7 @@ async def start_rebuild(db: AsyncSession, settings: Settings, what: RebuildWhat)
             raise errors.fail(409, "not_built", "Geen FTS-index op deze database")
         await db.commit()
         start_fts(settings, what)
-        log.info("Zoeken: herbouw van de index gestart (%s)", what)
+        log.info("Search: index rebuild started (%s)", what)
         return
     # De herbouw van photometa zelf, ook als er tegelijk een van de index loopt (die toont GET
     # eerst)
@@ -427,7 +427,7 @@ async def start_rebuild(db: AsyncSession, settings: Settings, what: RebuildWhat)
     await _store(db, rebuild={"what": what, "started_at": _iso(now())})
     await photometa.kick(db)
     await db.commit()
-    log.info("Zoeken: herbouw gestart (%s)", what)
+    log.info("Search: rebuild started (%s)", what)
 
 
 def _running() -> Exception:
@@ -495,7 +495,7 @@ async def retry(db: AsyncSession) -> int:
     # Zoals change() bij Hervatten: _wake wekt al vóór de commit, en dan ziet de worker nog de
     # oude run_after en pakt hij de pomp pas bij zijn rondje (jobs.POLL, 5 s) op
     jobs.kick(lanes)
-    log.info("Zoeken: %d mislukte stap(pen) opnieuw in de rij", len(retried))
+    log.info("Search: %d failed step(s) queued again", len(retried))
     return len(retried)
 
 
@@ -568,7 +568,7 @@ async def on_start(settings: Settings) -> None:
         conn = await db.connection()
         building = await search_engine.rebuilding(conn)
     if building and not _fts_running(settings):
-        log.info("Zoeken: een onderbroken herbouw van de index gaat verder")
+        log.info("Search: an interrupted index rebuild continues")
         start_fts(settings, "text")
     _spawn(_progress_loop(settings, events.hub), "search.progress")
 

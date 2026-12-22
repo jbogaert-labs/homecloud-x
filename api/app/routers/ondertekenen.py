@@ -209,7 +209,7 @@ async def _run(request: dict) -> dict:
                 raise errors.fail(504, "sign_timeout", "Dit duurde te lang") from None
             raise
     if proc.returncode != 0:
-        log.warning("ondertekenen: het werk stopte met %s: %s", proc.returncode, err[-500:])
+        log.warning("signing: the job stopped with %s: %s", proc.returncode, err[-500:])
         raise errors.fail(*WORK_ERRORS["pdf_unreadable"])
     answer = json.loads(out)
     code = answer.get("error") if isinstance(answer, dict) else "invalid_input"

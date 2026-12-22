@@ -89,4 +89,4 @@ async def record(
                 )
             await own.commit()
     except Exception:  # noqa: BLE001 - het log breekt het verzoek nooit
-        log.exception("beveiligingslog: %s niet bewaard", kind)
+        log.exception("security log: %s not saved", kind)

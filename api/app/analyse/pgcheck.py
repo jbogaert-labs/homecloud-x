@@ -79,7 +79,7 @@ async def check(settings: Settings) -> bool:
     pg_triggers_seen(settings.db_url, not gone)
     if gone:
         log.error(
-            "analyse blijft uit op PostgreSQL: de triggers van 0013 ontbreken of staan uit: %s",
+            "analysis stays off on PostgreSQL: the triggers of 0013 are missing or disabled: %s",
             ", ".join(gone),
         )
     return not gone

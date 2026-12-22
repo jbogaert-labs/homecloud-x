@@ -270,7 +270,7 @@ class _PgCancel:
                     finally:
                         self._stil.set()
             except Exception:  # noqa: BLE001 - de grens van statement_timeout blijft
-                log.debug("pg_cancel_backend lukte niet")
+                log.debug("pg_cancel_backend failed")
             await asyncio.sleep(PG_HERHAAL_MS / 1000)
 
     def done(self) -> None:
@@ -286,7 +286,7 @@ class _PgCancel:
                 async with asyncio.timeout(WACHT_S):
                     await self._stil.wait()
         except TimeoutError:
-            log.debug("pg_cancel_backend bleef onderweg")
+            log.debug("pg_cancel_backend stayed pending")
         finally:
             self.done()
 

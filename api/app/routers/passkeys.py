@@ -98,7 +98,7 @@ def rp_id(request: Request) -> str:
     if not fixed:
         return host
     if host != fixed:
-        log.info("passkey geweigerd: host %s hoort niet bij %s", host, fixed)
+        log.info("passkey refused: host %s does not belong to %s", host, fixed)
         raise errors.fail(400, "passkey_invalid", INVALID)
     return fixed
 
@@ -169,7 +169,7 @@ async def add_passkey(
             rp_id(request),
         )
     except wa.WebAuthnError as exc:
-        log.info("passkey toevoegen geweigerd voor %s: %s", user_id, exc)
+        log.info("adding passkey refused for %s: %s", user_id, exc)
         raise errors.fail(400, "passkey_invalid", INVALID) from exc
     count = await session.scalar(
         select(func.count()).select_from(Passkey).where(Passkey.user_id == user_id)
@@ -245,7 +245,7 @@ async def passkey_login(
         challenge = wa.open_state(settings.secret(), body.state, "get")
         credential_id = wa.unb64url(body.id)
     except wa.WebAuthnError as exc:
-        log.info("passkey-login geweigerd: %s", exc)
+        log.info("passkey sign-in refused: %s", exc)
         raise errors.fail(400, "passkey_invalid", INVALID) from exc
     key = await session.scalar(select(Passkey).where(Passkey.credential_id == credential_id))
     if key is None:
@@ -273,7 +273,7 @@ async def passkey_login(
             stored_count=key.sign_count,
         )
     except wa.WebAuthnError as exc:
-        log.info("passkey-login geweigerd voor %s: %s", user.id, exc)
+        log.info("passkey sign-in refused for %s: %s", user.id, exc)
         await session.commit()
         await securitylog.record(
             session, "login_failed", user_id=user.id, email=user.email, ip=ip, detail="passkey"

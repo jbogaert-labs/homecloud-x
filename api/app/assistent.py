@@ -766,7 +766,7 @@ async def chat(
     except AssistError as e:
         yield _event("error", code=e.code, message=e.message, **e.params)
     except Exception:  # noqa: BLE001
-        log.exception("Assistent: onverwachte fout")
+        log.exception("Assistant: unexpected error")
         yield _event("error", code="server", message="Er ging iets mis. Probeer het opnieuw.")
     finally:
         if entered:
@@ -828,7 +828,7 @@ async def _stream(cfg: Config, body: dict[str, Any]) -> AsyncIterator[bytes]:
             async with c.stream("POST", cfg.url + "/api/chat", json=body) as r:
                 if r.status_code != 200:
                     text = (await r.aread()).decode(errors="replace")[:300]
-                    log.warning("Ollama gaf %s: %s", r.status_code, text)
+                    log.warning("Ollama returned %s: %s", r.status_code, text)
                     if r.status_code == 503:
                         # De wachtrij van Ollama zelf is vol (ook ClusterForge gebruikt hem)
                         raise AssistError(

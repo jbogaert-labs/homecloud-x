@@ -118,7 +118,7 @@ async def _safe(settings: Settings, node: Node) -> bool:
     path = BlobStore(settings.blob_dir).path(node.blob_id)
     verdict = await inspect.check(settings, path, _ext(node.name), node.blob_id)
     if not verdict.ok:
-        log.info("office: invoercontrole weigert een bestand (%s)", verdict.reason)
+        log.info("office: input check refuses a file (%s)", verdict.reason)
     return verdict.ok
 
 
@@ -299,7 +299,7 @@ async def save_now(node_id: uuid.UUID, user: CurrentUser, session: Session) -> d
     except HTTPException:
         raise
     except Exception:  # noqa: BLE001 - DS onbereikbaar of een vreemd antwoord
-        log.warning("office: forcesave voor de knop mislukt")
+        log.warning("office: forcesave for the button failed")
         raise errors.fail(503, "office_unavailable", UNAVAILABLE) from None
     return {}
 

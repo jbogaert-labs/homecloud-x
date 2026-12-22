@@ -225,7 +225,7 @@ async def download_one(
     except (fetch.FetchError, OSError) as exc:
         ep.download_error = str(exc)[:300] or "Downloaden mislukt"
         await session.commit()
-        log.warning("podcasts: %s downloaden: %s", ep.id, exc)
+        log.warning("podcasts: downloading %s: %s", ep.id, exc)
         return False
     ep.file, ep.file_size, ep.downloaded_at, ep.download_error = (
         name,
@@ -292,12 +292,12 @@ async def tick(settings: Settings) -> tuple[int, int]:
                 try:
                     new += await refresh(session, feed, allow_lan=admin)
                 except PodcastError as exc:
-                    log.info("podcasts: %s verversen: %s", feed.url, exc)
+                    log.info("podcasts: refreshing %s: %s", feed.url, exc)
             budget = DOWNLOADS_PER_ROUND - downloads
             if budget > 0:
                 downloads += await sync_feed(session, settings, feed, budget, allow_lan=admin)
     if new or downloads:
-        log.info("podcasts: %d nieuwe afleveringen, %d gedownload", new, downloads)
+        log.info("podcasts: %d new episodes, %d downloaded", new, downloads)
     return new, downloads
 
 
@@ -311,7 +311,7 @@ async def serve(settings: Settings) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - de volgende ronde probeert het opnieuw
-            log.exception("podcasts: een ronde mislukte")
+            log.exception("podcasts: a round failed")
         try:
             await asyncio.wait_for(wake.wait(), CHECK_EVERY_S)
         except TimeoutError:

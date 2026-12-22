@@ -349,7 +349,7 @@ class Folder:
         await flush(force=True)
         self.scanned = True
         if changes:
-            log.info("sync %s: %s wijziging(en) gescand", self.cfg.id, changes)
+            log.info("sync %s: %s change(s) scanned", self.cfg.id, changes)
             self.announce()
             self.wake_pull.set()
         return changes

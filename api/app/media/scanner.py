@@ -166,7 +166,7 @@ async def _scanned(settings: Settings, library_id: uuid.UUID) -> None:
         try:
             await hook(settings, library_id)
         except Exception:  # noqa: BLE001 - de scan zelf is gelukt
-            log.exception("haak na de scan van %s", library_id)
+            log.exception("hook after the scan of %s", library_id)
 
 
 def _maker(settings: Settings) -> async_sessionmaker[AsyncSession]:
@@ -1488,7 +1488,7 @@ async def _publish(
     try:
         users = await media_library.watchers(session, library)
     except Exception:  # een event mag de scan niet laten mislukken
-        log.exception("ontvangers van media.library")
+        log.exception("receivers of media.library")
         return
     events.publish(
         users,
@@ -1561,7 +1561,7 @@ async def _loop(settings: Settings) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:
-            log.exception("de lus van de scanner")
+            log.exception("the scanner loop")
         await asyncio.sleep(max(0.05, settings.media_scan_tick))
 
 

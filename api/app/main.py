@@ -359,7 +359,7 @@ def log_path(path: str) -> str:
 def _note_slow(scope, status: int, waited: float) -> None:
     if waited >= SLOW_S and scope.get("method") in ("GET", "HEAD"):
         log.warning(
-            "Traag antwoord: %s %s → %s na %.1f s",
+            "Slow answer: %s %s → %s after %.1f s",
             scope["method"],
             log_path(scope["path"]),
             status,
@@ -659,7 +659,7 @@ async def _office_start(app: FastAPI, settings: Settings) -> None:
     office_runtime.bind(app, settings)
     if state.problem:
         state.health = "misconfigured"
-        log.error("Office staat uit: %s", state.problem)
+        log.error("Office is off: %s", state.problem)
         return
     state.health = "starting"
     await office_health.start(app)
@@ -683,7 +683,7 @@ async def lifespan(app: FastAPI):
     RateLimiter.enabled = settings.rate_limits
     toolslots.configure_slots(settings)
     if not settings.rate_limits:
-        log.warning("Rate limits staan uit (PLATFORM_RATE_LIMITS=false): alleen voor tests")
+        log.warning("Rate limits are off (PLATFORM_RATE_LIMITS=false): for tests only")
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     # Beheer → Crashreporter: fouten vanaf hier bewaren (app/crashreporter.py)
     crashreporter.install(settings.data_dir, settings.node_name)
@@ -692,7 +692,7 @@ async def lifespan(app: FastAPI):
     try:
         await seal_at_rest.run(settings)
     except Exception:  # noqa: BLE001 - dan blijven ze nog even onversleuteld; alles werkt
-        log.exception("Geheimen versleutelen bij het starten mislukt")
+        log.exception("Encrypting secrets at startup failed")
     # Op PostgreSQL: de triggers van 0013 er (Settings.analyse_on), vóór alles wat de analyse
     # aanmeldt (de backfills, de rijen, de monitor). Op SQLite niets
     await analyse_pgcheck.check(settings)
@@ -720,20 +720,20 @@ async def lifespan(app: FastAPI):
     try:
         await office_convert.clean_tmp(settings)
     except Exception:  # noqa: BLE001 - dan blijven ze nog even staan
-        log.exception("Tussenbestanden van een vorige keer opruimen mislukt")
+        log.exception("Cleaning up temporary files from a previous run failed")
     await jobs.recover(settings)
     try:
         await previews.enqueue_missing(settings)
     except Exception:  # noqa: BLE001 - zonder previews werkt de rest gewoon
-        log.exception("Previews klaarzetten voor bestaande bestanden mislukt")
+        log.exception("Queueing previews for existing files failed")
     try:
         await previews.enqueue_outdated(settings)
     except Exception:  # noqa: BLE001 - zie hierboven
-        log.exception("Verouderde previews klaarzetten mislukt")
+        log.exception("Queueing outdated previews failed")
     try:
         await photometa.enqueue_backfill(settings)
     except Exception:  # noqa: BLE001 - zonder opnamedatums werkt de rest gewoon
-        log.exception("Metadata van bestaande foto's klaarzetten mislukt")
+        log.exception("Queueing metadata of existing photos failed")
     # Zoeken en foto's (fase 6): de backfills van de pakketten (tekst, hash, plaatsen); zonder
     # aanmelding gebeurt er niets. Een fout komt in het log, de app start gewoon
     await search_hooks.backfill(settings)
@@ -771,14 +771,14 @@ async def lifespan(app: FastAPI):
         from app import nassync
 
         nas_task = asyncio.create_task(nassync.loop(settings), name="nas-sync")
-    log.info("Platform %s gestart (%s), data in %s", __version__, settings.mode, settings.data_dir)
+    log.info("Platform %s started (%s), data in %s", __version__, settings.mode, settings.data_dir)
     # Nog geen beheerder: de eenmalige setup-code in het log (installatietest 14/12)
     try:
         from app import setupcode
 
         await setupcode.announce(settings)
     except Exception:  # noqa: BLE001 - zonder code in het log werkt install.sh / de CLI nog
-        log.exception("De setup-code klaarzetten mislukt")
+        log.exception("Preparing the setup code failed")
     # Staat de event loop stil, dan zegt de log waarom (app/loopwatch.py; 8/12)
     watch = loopwatch.start()
     with _streams_end_on_signal(app):
@@ -805,7 +805,7 @@ async def lifespan(app: FastAPI):
         split_task.cancel()
     await plugin_runtime.stop()
     await certs.stop()
-    log.info("Platform %s gestopt", __version__)
+    log.info("Platform %s stopped", __version__)
 
 
 def api_docs_on(settings: Settings | None = None) -> bool:

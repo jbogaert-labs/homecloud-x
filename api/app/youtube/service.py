@@ -192,7 +192,7 @@ async def run_list(settings: Settings, payload: dict[str, Any]) -> None:
             await enqueue(session, user, vid, folder, str(video.get("title") or ""), kind=kind,
                           sponsor=bool(payload.get("sponsor")), commit=False)  # fmt: skip
         await session.commit()
-    log.info("youtube: lijst %s, %d video's klaargezet", payload["list"], len(found["videos"]))
+    log.info("youtube: playlist %s, %d videos queued", payload["list"], len(found["videos"]))
 
 
 async def enqueue(
@@ -301,7 +301,7 @@ async def run(settings: Settings, payload: dict[str, Any]) -> None:
             finally:
                 await anyio.Path(tmp).unlink(missing_ok=True)
             _publish(payload, "done", node=str(node.id), name=node.name, kind=kind)
-            log.info("youtube: %s als %s bewaard", payload["video"], kind)
+            log.info("youtube: %s saved as %s", payload["video"], kind)
     finally:
         await anyio.to_thread.run_sync(lambda: shutil.rmtree(folder_dir, ignore_errors=True))
 

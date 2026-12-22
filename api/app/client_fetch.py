@@ -141,7 +141,7 @@ async def fetch(settings: Settings) -> list[str]:
             names = await _fetch_channel(http, repo, tag, apps_dir(settings, channel))
             got += [f"{sub}/{n}" if sub else n for n in names]
     if got:
-        log.info("client-apps opgehaald: %s", ", ".join(got))
+        log.info("client apps fetched: %s", ", ".join(got))
     return got
 
 
@@ -172,7 +172,7 @@ async def _fetch_channel(http: httpx.AsyncClient, repo: str, tag: str, where: Pa
         ):
             # Nooit een oudere app over een nieuwere (14/12: een werkbranch zette Android
             # 0.7.2 in de release terwijl 0.8.0 er al was): de vorige blijft staan
-            log.warning("client-app %s %s overgeslagen: %s is nieuwer", name, version, have)
+            log.warning("client app %s %s skipped: %s is newer", name, version, have)
             continue
         if version is not None:
             known[name] = version
@@ -211,7 +211,7 @@ def record(settings: Settings, error: str | None) -> None:
         at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         _write_json(folder / "status.json", {"at": at, "error": (error or "")[:300] or None})
     except OSError as exc:
-        log.warning("status van client-apps niet bewaard: %s", exc)
+        log.warning("state of the client apps not saved: %s", exc)
 
 
 def status(settings: Settings) -> dict:
@@ -228,6 +228,6 @@ async def loop(settings: Settings) -> None:
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - de volgende ronde opnieuw
-            log.warning("client-apps ophalen mislukte: %s", exc)
+            log.warning("fetching client apps failed: %s", exc)
             record(settings, str(exc))
         await asyncio.sleep(ROUND_S)

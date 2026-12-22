@@ -193,7 +193,7 @@ async def make_source(settings: Settings, kind: str, seed: int, seconds: int, he
         part.unlink(missing_ok=True)
         raise RuntimeError(f"synth gaf een leeg bestand ({final.name})")
     os.replace(part, final)
-    log.info("belastingtest: bron %s gemaakt (%d MB)", final.name, final.stat().st_size >> 20)
+    log.info("load test: source %s made (%d MB)", final.name, final.stat().st_size >> 20)
     return final
 
 
@@ -791,7 +791,7 @@ class Watch:
             self.samples.procs = max(self.samples.procs, count)
             if count > MAX_PROCS:
                 self.run.stop_reason = f"{count} ffmpeg-processen (hooguit {MAX_PROCS})"
-                log.warning("belastingtest gestopt: %s", self.run.stop_reason)
+                log.warning("load test stopped: %s", self.run.stop_reason)
                 self.stop.set()
                 return
             with contextlib.suppress(TimeoutError):
@@ -1131,12 +1131,12 @@ def start(
                 )  # fmt: skip
             run.state = "stopped" if run.stop_reason else "done"
             for line in run.report.get("summary", []):
-                log.info("belastingtest: %s", line)
+                log.info("load test: %s", line)
         except asyncio.CancelledError:
             run.state = "stopped"
             raise
         except Exception as exc:
-            log.exception("belastingtest mislukt")
+            log.exception("load test failed")
             run.state = "failed"
             run.report = {"error": exc.__class__.__name__, "passed": False}
         finally:

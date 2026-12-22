@@ -98,13 +98,13 @@ async def start(app, settings: Settings) -> MediaState:
     # client.connect weigeren, en de gezondheid draait niet, zodat de reden blijft staan.
     client.bind(settings.media_socket, "" if problem else settings.media_key())
     if problem is not None:
-        log.warning("mediaworker: %s", problem)
+        log.warning("media worker: %s", problem)
         state.set_worker("down", problem)
     elif state.mode == "local":
         try:
             app.state.media_local = await local.start(settings)
         except Exception as exc:  # de app start ook zonder worker
-            log.warning("lokale mediaworker start niet: %s", exc)
+            log.warning("local media worker does not start: %s", exc)
             state.set_worker("down", str(exc)[:200])
     app.state.media_health = health.start(app, settings) if problem is None else None
     app.state.media_scanner = scanner.start(app, settings)
@@ -219,14 +219,14 @@ def begin_stop(app) -> int:
         if tuner is not None:
             tuner.stop_all()
     except Exception:
-        log.exception("live tv stoppen bij het stoppen")
+        log.exception("stopping live TV when stopping")
     try:
         closed = sessions.close_all()
     except Exception:  # stoppen gaat altijd door
-        log.exception("mediasessies sluiten bij het stoppen")
+        log.exception("closing media sessions when stopping")
         return 0
     if closed:
-        log.info("%s mediasessies gesloten bij het stoppen", closed)
+        log.info("%s media sessions closed when stopping", closed)
     return closed
 
 

@@ -228,7 +228,7 @@ async def _fallback(session: AsyncSession, video: Node, why: str) -> None:
     from app import plugins
     from app.arr import whisper
 
-    log.info("arr: vertalen van de ondertitel van %s lukte niet (%s)", video.name, why)
+    log.info("arr: translating the subtitle of %s failed (%s)", video.name, why)
     if not plugins.on("whisper"):
         return
     conf = await whisper.load(session)
@@ -332,7 +332,7 @@ async def run_translate(settings: Settings, payload: dict[str, Any]) -> None:
                 job.result_node_id = placed.id
                 job.reason = None
         await session.commit()
-        log.info("arr: ondertitel %s voor %s (vertaald)", target, video.name)
+        log.info("arr: subtitle %s for %s (translated)", target, video.name)
 
 
 jobs.register(JOB, run_translate, lane="media_net", timeout=30 * 60.0, rank=5, max_attempts=2)

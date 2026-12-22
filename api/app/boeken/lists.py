@@ -479,7 +479,7 @@ async def sync_due(session: AsyncSession) -> list[uuid.UUID]:
                     entry["synced_at"] = (
                         now - timedelta(hours=SYNC_HOURS - RETRY_HOURS)
                     ).isoformat()
-                    log.info("boeken: lijst %s: %s", entry["name"], exc)
+                    log.info("books: list %s: %s", entry["name"], exc)
                     continue
                 seen = set(entry["seen"])
                 queued = {r[0] for r in entry["pending"] if r and isinstance(r[0], str)}

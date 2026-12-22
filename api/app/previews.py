@@ -215,7 +215,7 @@ async def _front(settings: Settings, keys: list[str]) -> None:
             if await jobs.to_front(session, keys):
                 await session.commit()
     except Exception:  # noqa: BLE001 - naar voren zetten is bijzaak
-        log.warning("Taken naar voren zetten mislukte", exc_info=True)
+        log.warning("Moving jobs forward failed", exc_info=True)
 
 
 def root(blobs: BlobStore) -> Path:
@@ -473,7 +473,7 @@ async def _launch() -> Forkserver | None:
             start_new_session=True,
         )
     except OSError as e:
-        log.warning("Forkserver voor previews start niet (%s): elk voorbeeld een eigen proces", e)
+        log.warning("Forkserver for previews does not start (%s): each preview its own process", e)
         return None
     return Forkserver(proc)
 
@@ -499,7 +499,7 @@ async def _forkserver() -> Forkserver | None:
     if now < server.restart_after:
         return None
     server.restart_after = now + RESTART_SECONDS  # wie tegelijk komt, wacht hier niet op
-    log.warning("Forkserver voor previews gestopt (%s): opnieuw starten", server.proc.returncode)
+    log.warning("Forkserver for previews stopped (%s): restarting", server.proc.returncode)
     await server.close()
     new = await _launch()
     if new is None:
@@ -884,7 +884,7 @@ async def _after_large(maker: async_sessionmaker[AsyncSession], sha: str) -> Non
             with anyio.move_on_after(LARGE_HOOK_S) as scope:
                 await fn(maker, sha)
             if scope.cancelled_caught:
-                log.warning("previews.large te traag: gestopt na %s s", LARGE_HOOK_S)
+                log.warning("previews.large too slow: stopped after %s s", LARGE_HOOK_S)
         except Exception:
             log.exception("previews.large")
 
@@ -1072,7 +1072,7 @@ async def heal(settings: Settings, sha: str) -> bool:
                 blob.preview_meta = meta
                 await jobs.enqueue(session, LARGE_TYPE, {"sha": sha}, key=large_key(sha))
             await session.commit()
-    log.warning("Preview van %s was niet compleet op schijf; staat opnieuw klaar", sha[:12])
+    log.warning("Preview of %s was not complete on disk; queued again", sha[:12])
     return True
 
 

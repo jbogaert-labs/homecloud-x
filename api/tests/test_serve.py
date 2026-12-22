@@ -336,7 +336,7 @@ async def test_https_poort_bezet_http_werkt_door(tmp_path, monkeypatch, caplog):
             assert certs.listener_error is None
             # Ook in de log, net als de fout (info van "platform" komt daar niet)
             assert any(
-                r.levelname == "WARNING" and "weer open" in r.getMessage() for r in caplog.records
+                r.levelname == "WARNING" and "open again" in r.getMessage() for r in caplog.records
             )
             response = await asyncio.to_thread(https_get, port, "/health")
             assert response.startswith("HTTP/1.1 200")

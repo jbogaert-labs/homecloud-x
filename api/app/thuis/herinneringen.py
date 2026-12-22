@@ -209,7 +209,7 @@ async def sync_agenda(session: AsyncSession, settings: Settings, user_id: uuid.U
             await caldav.store_object(session, settings, c, name, data, sync=True)
         except caldav.DavError:
             await session.rollback()
-            log.warning("thuis: afspraak %s niet bewaard", name)
+            log.warning("home: appointment %s not saved", name)
 
 
 async def sync_agenda_soon(settings: Settings, user_id: uuid.UUID) -> None:
@@ -223,7 +223,7 @@ async def sync_agenda_soon(settings: Settings, user_id: uuid.UUID) -> None:
             async with maker() as session:
                 await sync_agenda(session, settings, user_id)
         except Exception:  # noqa: BLE001
-            log.exception("thuis: agenda niet bijgewerkt")
+            log.exception("home: calendar not updated")
 
     task = asyncio.get_running_loop().create_task(run())
     _tasks.add(task)
@@ -253,7 +253,7 @@ async def sync_all(settings: Settings) -> None:
                 await sync_agenda(session, settings, user_id)
             except Exception:  # noqa: BLE001
                 await session.rollback()
-                log.exception("thuis: agenda van %s niet bijgewerkt", user_id)
+                log.exception("home: calendar of %s not updated", user_id)
 
 
 async def loop(settings: Settings) -> None:
@@ -269,7 +269,7 @@ async def loop(settings: Settings) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001
-            log.exception("thuis: ronde mislukt")
+            log.exception("home: round failed")
         await asyncio.sleep(ROUND_S)
 
 

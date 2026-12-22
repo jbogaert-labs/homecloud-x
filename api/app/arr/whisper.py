@@ -308,7 +308,7 @@ async def tick(settings: Settings, *, force: bool = False) -> int:
                 if src is not None and subfill.can(eng, src.lang, conf.target):
                     await subfill.queue(session, c.node.id, src, conf.target)
                     translated += 1
-                    log.info("arr: ondertitel van %s wordt vertaald", c.node.name)
+                    log.info("arr: the subtitle of %s is being translated", c.node.name)
                     continue
             if added >= room:
                 continue
@@ -322,6 +322,6 @@ async def tick(settings: Settings, *, force: bool = False) -> int:
                 )
             )
             added += 1
-            log.info("arr: Whisper-ondertitels in de rij voor %s", c.node.name)
+            log.info("arr: Whisper subtitles queued for %s", c.node.name)
         await session.commit()
         return added + translated

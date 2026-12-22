@@ -235,7 +235,7 @@ async def run_batch(settings: Settings, shas: list[str]) -> dict[str, Outcome]:
         if deferred is not None:
             raise deferred from None
         code = exc.code if isinstance(exc, client.AnalyseFailed) else "internal"
-        log.warning("beeld: embed_image mislukt (%s)", code)
+        log.warning("image search: embed_image failed (%s)", code)
         for sha in todo:
             outcomes[sha] = Outcome("failed", code)
         return outcomes
@@ -369,7 +369,7 @@ async def warm(settings: Settings, user_id: uuid.UUID) -> bool:
         )
         return True
     except (client.AnalyseDown, client.AnalyseBusy, client.AnalyseFailed, vt.VecFileError) as exc:
-        log.info("beeld: opwarmen lukte niet (%s)", type(exc).__name__)
+        log.info("image search: warming up failed (%s)", type(exc).__name__)
         return False
     finally:
         os.close(fd)

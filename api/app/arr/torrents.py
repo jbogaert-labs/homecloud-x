@@ -247,7 +247,7 @@ async def search(
     errors: dict[str, BaseException] = {}
     for name, result in zip(names, results, strict=True):
         if isinstance(result, BaseException):
-            log.warning("torrents: zoeken bij %s faalt: %s", name, result)
+            log.warning("torrents: searching at %s fails: %s", name, result)
             errors[name] = result
         else:
             raw.extend(result)
@@ -303,7 +303,7 @@ async def start(
     if request is not None:
         tell_request(request)
     where = library.name if library is not None else folder.name if folder is not None else "?"
-    log.info("torrents: %s gekozen voor %s", row.release, where)
+    log.info("torrents: %s chosen for %s", row.release, where)
     return row
 
 
@@ -377,7 +377,7 @@ async def _fail(session: AsyncSession, row: TorrentDownload, reason: str) -> Non
             await session.commit()
             tell_request(request)
     await session.commit()
-    log.info("torrents: %s mislukt: %s", row.release, reason)
+    log.info("torrents: %s failed: %s", row.release, reason)
     await _tell(session, row, "failed")
 
 
@@ -440,7 +440,7 @@ async def _import(session: AsyncSession, row: TorrentDownload) -> None:
     row.reason = None
     row.updated_at = row.done_at = _now()
     await session.commit()
-    log.info("torrents: %s geïmporteerd in %s", row.release, where)
+    log.info("torrents: %s imported into %s", row.release, where)
     await _tell(session, row, "done", where)
     if row.request_id is not None:
         request = await session.get(TorrentRequest, row.request_id)
@@ -471,7 +471,7 @@ async def follow(
         except (qbit.QBitError, asyncio.CancelledError):
             raise
         except Exception:  # noqa: BLE001 - één download houdt de rest niet tegen
-            log.exception("torrents: %s volgen mislukte", row.release)
+            log.exception("torrents: following %s failed", row.release)
             await session.rollback()
 
 
@@ -523,7 +523,7 @@ async def _follow_one(
         row.reason = f"klaarzetten mislukt: {exc.strerror or exc}"[:200]
         row.updated_at = now
         await session.commit()
-        log.warning("torrents: %s klaarzetten mislukt: %s", row.release, exc)
+        log.warning("torrents: queueing %s failed: %s", row.release, exc)
         return
     await q.delete([torrent.hash], files=False)
     if source is not None:
@@ -564,7 +564,7 @@ async def leftovers(session: AsyncSession, settings: Settings) -> None:
             return  # er loopt een import: volgende ronde
         row.updated_at = now
         await session.commit()
-        log.info("torrents: rest van %s opnieuw naar de import", row.release)
+        log.info("torrents: rest of %s back to the import", row.release)
         return
 
 

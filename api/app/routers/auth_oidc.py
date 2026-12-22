@@ -538,7 +538,7 @@ async def find_user(session, settings: Settings, conf: dict, claims: dict) -> Us
         session, email, name, secrets.token_urlsafe(32), "user", settings.default_quota_bytes
     )
     await mark_no_own_password(session, user)
-    log.warning("Inloggen via %s: nieuw account %s", conf.get("label") or "OIDC", user.id)
+    log.warning("Sign-in via %s: new account %s", conf.get("label") or "OIDC", user.id)
     links[sub] = str(user.id)
     await _put(session, LINKS, links)
     return user
@@ -672,7 +672,7 @@ async def callback(request: Request, session: Session, settings: Config) -> Resp
             raise OidcError(DISABLED)
     except OidcError as e:
         await session.rollback()
-        log.info("inloggen via OIDC: %s", e.code)
+        log.info("sign-in via OIDC: %s", e.code)
         if e.code not in (OFF, EXPIRED):  # zonder geldige state: geen echte poging
             await securitylog.record(
                 session, "login_failed", ip=client_ip(request), detail=f"sso: {e.code}"
@@ -816,7 +816,7 @@ async def link_start(
     elif await has_own_password(session, user):
         failures = await start_attempt(session, user, "pogingen")
         ok = await check_password(user.password_hash, body.password)
-        await end_attempt(session, user, request, ok, failures, "Fout wachtwoord bij koppelen")
+        await end_attempt(session, user, request, ok, failures, "Wrong password on linking")
         if not ok:
             raise errors.fail(400, "wrong_current_password", "Je huidige wachtwoord klopt niet")
     else:

@@ -125,13 +125,13 @@ async def test_elke_poging_in_het_log_en_op_de_pagina(people, client, rt, caplog
     r = await put(client, a, snap("1"), headers={"Authorization": "Bearer geheim-fout-token"})
     assert r.status_code == 401
     text = caplog.text
-    assert "VaultX-snapshot geweigerd: ongeldig token" in text and "geheim-fout-token" not in text
+    assert "VaultX snapshot refused: ongeldig token" in text and "geheim-fout-token" not in text
     last = (await client.get("/api/v1/vaultx", headers=people["jonas"])).json()["last"]
     assert last["ok"] is False and last["error"] == "ongeldig token" and a in last["what"]
     # Dezelfde weigering meteen opnieuw: niet nog eens (VaultX probeert een paar keer)
     caplog.clear()
     await put(client, a, snap("1"), headers={"Authorization": "Bearer geheim-fout-token"})
-    assert "geweigerd" not in caplog.text
+    assert "refused" not in caplog.text
 
     # Opslaan mislukt (geen rechten op de map): 500 en de reden in het log en op de pagina
     def kapot(settings):
@@ -141,7 +141,7 @@ async def test_elke_poging_in_het_log_en_op_de_pagina(people, client, rt, caplog
         m.setattr(vaultx, "folder", kapot)
         with pytest.raises(PermissionError):
             await put(client, a, snap("1"))
-    assert "VaultX-snapshot" in caplog.text and "opslaan mislukt" in caplog.text
+    assert "VaultX snapshot" in caplog.text and "saving failed" in caplog.text
     last = (await client.get("/api/v1/vaultx", headers=people["jonas"])).json()["last"]
     assert last["ok"] is False and "PermissionError" in last["error"]
 

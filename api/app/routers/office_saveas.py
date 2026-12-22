@@ -197,7 +197,7 @@ async def save_as(
             raise no_room(target.owner, user.id) from None
         raise errors.fail(413, "office_too_large", TOO_LARGE) from None
     except saving.DownloadError:
-        log.warning("office: ophalen van een kopie (opslaan als) mislukt")
+        log.warning("office: fetching a copy (save as) failed")
         raise errors.fail(503, "office_unavailable", UNAVAILABLE) from None
     try:
         placed = await place_file(

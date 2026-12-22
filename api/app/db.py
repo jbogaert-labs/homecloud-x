@@ -183,7 +183,7 @@ def _connect_with_retry(dialect: Any, _record: Any, cargs: Any, cparams: dict[st
             if not _down_since:
                 _down_since.append(start)
                 log.warning(
-                    "Database niet bereikbaar (%s: %s); opnieuw proberen, hooguit %.0f s",
+                    "Database not reachable (%s: %s); retrying, at most %.0f s",
                     type(exc).__name__,
                     exc,
                     CONNECT_RETRY_S,
@@ -192,7 +192,7 @@ def _connect_with_retry(dialect: Any, _record: Any, cargs: Any, cparams: dict[st
             wait = min(wait * 2, _RETRY_MAX)
             continue
         if _down_since:
-            log.warning("Database weer bereikbaar na %.1f s", time.monotonic() - _down_since[0])
+            log.warning("Database reachable again after %.1f s", time.monotonic() - _down_since[0])
             _down_since.clear()
         return conn
 

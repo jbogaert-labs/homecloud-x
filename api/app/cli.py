@@ -307,8 +307,8 @@ async def reset_account(
         # het verzoek gebruikt
         await reset_totp(session, user, keep=None)
         log.warning(
-            "reset-account: account %s (%s) gereset vanaf de commandoregel (%s); tijdelijk "
-            "wachtwoord geldig tot %s",
+            "reset-account: account %s (%s) reset from the command line (%s); temporary password "
+            "valid until %s",
             user.email,
             user.id,
             "met een code van de inlogpagina" if code else "op e-mailadres",

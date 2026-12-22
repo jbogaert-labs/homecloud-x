@@ -163,7 +163,7 @@ async def _supervise(worker: LocalWorker) -> None:
         if loop.time() - began >= STABLE_S:
             delay = BACKOFF_FIRST
         log.warning(
-            "lokale mediaworker %s stopte (code %s); opnieuw over %g s", worker.pid, code, delay
+            "local media worker %s stopped (code %s); restarting in %g s", worker.pid, code, delay
         )
         await _pause(delay)
         delay = min(delay * 2, BACKOFF_MAX)
@@ -172,10 +172,10 @@ async def _supervise(worker: LocalWorker) -> None:
         try:
             worker.process = await _launch(worker.settings, worker.socket, worker.key)
         except Exception as exc:  # het volgende rondje probeert het later weer
-            log.warning("lokale mediaworker start niet opnieuw: %s", exc)
+            log.warning("local media worker does not restart: %s", exc)
             continue
         worker.restarts += 1
-        log.info("lokale mediaworker opnieuw gestart (pid %s)", worker.pid)
+        log.info("local media worker restarted (pid %s)", worker.pid)
 
 
 async def _end(process: asyncio.subprocess.Process) -> None:

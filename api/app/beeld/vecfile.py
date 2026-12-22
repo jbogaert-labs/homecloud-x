@@ -180,7 +180,7 @@ async def build(
             .values(built_gen=gen, built_rows=count, built_at=now())
         )
         await db.commit()
-    log.info("beeld: bestand gemaakt met %d foto's", count)
+    log.info("image search: file made with %d photos", count)
     return Built(count, gen, final)
 
 

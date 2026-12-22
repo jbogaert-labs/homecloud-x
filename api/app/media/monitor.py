@@ -102,7 +102,7 @@ def provider_notices(at: datetime | None = None, tmdb: dict | None = None) -> li
     try:
         found = providers.status()
     except Exception:  # de meldingen breken /beheer nooit
-        log.exception("de staat van de providers")
+        log.exception("the state of the providers")
         return []
     out = []
     for name in providers.PROVIDERS:

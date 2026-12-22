@@ -109,7 +109,7 @@ async def read_or_none(maker: Any) -> dict[str, dict[str, Any]] | None:
         async with maker() as session:
             return await read(session)
     except (TimeoutError, OSError, SQLAlchemyError) as e:
-        log.warning("plugins: stand lezen mislukt (%s); volgende ronde opnieuw", e)
+        log.warning("plugins: reading the state failed (%s); next round again", e)
         return None
 
 
@@ -305,7 +305,7 @@ def hooks(state: dict[str, dict[str, Any]], point: str) -> list[tuple[str, Any]]
             try:
                 out.append((plugin.id, getattr(importlib.import_module(module), name)))
             except Exception:
-                log.exception("plugin %s: haak %s laadt niet", plugin.id, ref)
+                log.exception("plugin %s: hook %s does not load", plugin.id, ref)
     return out
 
 
@@ -432,7 +432,7 @@ def own_hosts() -> dict[str, Any]:
         try:
             found[name] = getattr(importlib.import_module(module), attr)
         except Exception:
-            log.exception("plugin %s: haak %s laadt niet", plugin.id, ref)
+            log.exception("plugin %s: hook %s does not load", plugin.id, ref)
     _hosts_for[:] = [_cache, force, found]
     return found
 
@@ -487,9 +487,7 @@ def state_dir(settings: Settings, name: str) -> Path:
     spare.mkdir(parents=True, exist_ok=True)
     if name not in _spare_noted:
         _spare_noted.add(name)
-        log.warning(
-            "Map %s niet schrijfbaar voor het platform; plugin-bestanden staan in %s", main, spare
-        )
+        log.warning("Folder %s not writable for the platform; plugin files are in %s", main, spare)
     return spare
 
 
@@ -500,7 +498,7 @@ def prepare_dirs(settings: Settings, plugin: Any) -> None:
         try:
             state_dir(settings, name)
         except OSError as e:
-            log.error("Plugin %s: map %s niet klaar te zetten: %s", plugin.id, name, e)
+            log.error("Plugin %s: folder %s cannot be prepared: %s", plugin.id, name, e)
 
 
 def asset_dir(settings: Settings, plugin_id: str, version: str | None = None) -> Path | None:

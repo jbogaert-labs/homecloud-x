@@ -173,7 +173,7 @@ async def serve(settings: Settings) -> None:
             _write_status(settings, "fout", str(e))
             wait = RETRY_S
         except (httpx.HTTPError, OSError, ValueError) as e:
-            log.warning("Vertalen (eigen motor): ophalen mislukt: %s", e)
+            log.warning("Translate (own engine): fetching failed: %s", e)
             _write_status(settings, "fout", "Downloaden lukte niet (geen verbinding?)")
             wait = RETRY_S
         await asyncio.sleep(wait)

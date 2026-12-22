@@ -330,10 +330,10 @@ async def test_de_lus_en_het_log(tmp_path, monkeypatch, caplog):
     assert task.done() and monitor.status() is monitor.OFF and monitor._task is None
     lines = [r.getMessage() for r in caplog.records if r.name == "platform.analyse"]
     assert lines == [
-        "analyse down: " + monitor.TEXT["no_socket"],
-        "analyse bereikbaar (was down)",
-        f"analyse models_missing: een model ontbreekt of klopt niet: {SFACE}",
-        "analyse down: " + monitor.TEXT["no_socket"],
+        "analysis down: " + monitor.TEXT["no_socket"],
+        "analysis reachable (was down)",
+        f"analysis models_missing: een model ontbreekt of klopt niet: {SFACE}",
+        "analysis down: " + monitor.TEXT["no_socket"],
     ]
     assert all(fake.key not in line for line in lines)
 

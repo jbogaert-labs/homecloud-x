@@ -359,6 +359,6 @@ async def watch(settings: Settings) -> None:
             raise
         except Exception as e:  # noqa: BLE001
             if time.monotonic() > quiet_until:
-                log.warning("camera: bewegingen niet opgehaald: %s", e)
+                log.warning("camera: motion events not fetched: %s", e)
                 quiet_until = time.monotonic() + 600
         await asyncio.sleep(POLL_S)

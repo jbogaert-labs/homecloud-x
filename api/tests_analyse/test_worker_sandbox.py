@@ -348,4 +348,4 @@ async def test_geen_merkvector_en_geen_zoektekst_in_log_fout_of_stderr(proefwork
     for spoor in _sporen():
         assert spoor not in alles, spoor
     # Wat er wel staat: dat er een regel was, en hoe lang
-    assert "een regel op stderr" in caplog.text
+    assert "a line on stderr" in caplog.text

@@ -457,7 +457,7 @@ async def test_een_statisch_pad_met_dubbele_slash(world, ds, caplog):
         assert ds.seen[-1].method == method
         assert ds.seen[-1].url.raw_path == sent.encode(), path
         assert (b"cross-origin-resource-policy", b"same-origin") in start["headers"]
-    assert not [r for r in caplog.records if "pad geweigerd" in r.getMessage()]
+    assert not [r for r in caplog.records if "path refused" in r.getMessage()]
     # De service worker met '//': die van de app, DS ziet het verzoek niet
     before = len(ds.seen)
     messages = await asgi("GET", f"/office/{V}//document_editor_service_worker.js", [])
@@ -748,19 +748,19 @@ async def test_logregel_bij_een_geweigerd_pad(world, ds, caplog, monkeypatch):
     caplog.set_level(logging.WARNING, logger="platform.office")
     r = await world.client.get(f"/office/{V}/info/info.json?geheim=1")
     assert r.status_code == 404
-    lines = [rec.getMessage() for rec in caplog.records if "pad geweigerd" in rec.getMessage()]
-    assert lines == [f"office: pad geweigerd geen GET /office/{V}/info/info.json"]
+    lines = [rec.getMessage() for rec in caplog.records if "path refused" in rec.getMessage()]
+    assert lines == [f"office: path refused geen GET /office/{V}/info/info.json"]
     caplog.clear()
     r = await world.client.get(PAGE, headers=office(s.a, Sec_Fetch_Dest="document"))
     assert r.status_code == 404
-    assert any("pad geweigerd page GET" in rec.getMessage() for rec in caplog.records)
+    assert any("path refused page GET" in rec.getMessage() for rec in caplog.records)
     # Hooguit zoveel per minuut
     caplog.clear()
     monkeypatch.setattr(proxy, "REFUSED_LOG_PER_MINUTE", 3)
     proxy._refused_log.clear()
     for i in range(6):
         await world.client.get(f"/office/{V}/onbekend{i}")
-    assert len([r for r in caplog.records if "pad geweigerd" in r.getMessage()]) == 3
+    assert len([r for r in caplog.records if "path refused" in r.getMessage()]) == 3
 
 
 async def test_via_de_nep_ds_van_o2(world):

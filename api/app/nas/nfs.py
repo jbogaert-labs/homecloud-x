@@ -399,7 +399,7 @@ class Server:
             for _ in range(_FAIL_TAIL.get(proc, 0) if prog == NFS_PROG else 0):
                 body.u32(0)
         except Exception:
-            log.exception("nfs: fout in %s", name)
+            log.exception("nfs: error in %s", name)
             body = Writer().u32(SERVERFAULT)
             for _ in range(_FAIL_TAIL.get(proc, 0) if prog == NFS_PROG else 0):
                 body.u32(0)
@@ -521,20 +521,20 @@ class Server:
         path = r.string(1024).strip("/")
         transfer = await self._transfer(path, peer) if path else None
         if transfer is not None:
-            log.info("nfs: %s koppelt overdracht /%s", peer, path)
+            log.info("nfs: %s mounts transfer /%s", peer, path)
             w.u32(OK).opaque(transfer.folder_id.bytes + transfer.id.bytes)
             w.u32(1).u32(1)
             return
         share = await self._share(path, peer) if path else None
         if share is not None:
             node_id, owner = share
-            log.info("nfs: %s koppelt share /%s als %s", peer, path, owner.email)
+            log.info("nfs: %s mounts share /%s as %s", peer, path, owner.email)
             # De handle draagt de share mee: ".." en elke volgende handle blijven erin
             w.u32(OK).opaque(node_id.bytes + owner.id.bytes + node_id.bytes)
             w.u32(1).u32(1)
             return
         if shares.only_shares():  # plugin nas-shares, "Alleen shares": niet de hele boom
-            log.info("nfs: koppelen van /%s geweigerd voor %s (alleen shares)", path, peer)
+            log.info("nfs: mounting /%s refused for %s (shares only)", path, peer)
             w.u32(ACCES)
             return
         if path.lower() == "platform":  # /platform = / (bug 6 van 6/12)
@@ -552,10 +552,10 @@ class Server:
             or level == "off"
             or not _allowed(self.clients, peer, user.email)
         ):
-            log.info("nfs: koppelen van /%s geweigerd voor %s", path, peer)
+            log.info("nfs: mounting /%s refused for %s", path, peer)
             w.u32(ACCES)
             return
-        log.info("nfs: %s koppelt /%s (%s)", peer, user.email, level)
+        log.info("nfs: %s mounts /%s (%s)", peer, user.email, level)
         w.u32(OK).opaque(user.root_id.bytes + user.id.bytes)
         w.u32(1).u32(1)  # auth_flavors: [AUTH_UNIX]
 
@@ -809,7 +809,7 @@ class Server:
         try:
             await vfs.replace(node_id, p.tmp)
         except VfsError as e:
-            log.warning("nfs: neerzetten van %s mislukt: %s", node_id, e)
+            log.warning("nfs: storing %s failed: %s", node_id, e)
             raise NfsError(_VFS_STATUS.get(e.kind, IO)) from None
 
     async def n_commit(self, r: Reader, w: Writer, peer: str) -> None:
@@ -1039,8 +1039,12 @@ async def start(
                 lambda: _PortmapUdp(server), local_addr=(host or "0.0.0.0", pmap_port)
             )
         except OSError as exc:
-            log.warning("nfs: portmapper op poort %s lukt niet (%s); NFS werkt alleen met "
-                        "port= en mountport= in de mount-opties", pmap_port, exc)  # fmt: skip
+            log.warning(
+                "nfs: portmapper on port %s fails (%s); NFS only works with port= and "
+                "mountport= in the mount options",
+                pmap_port,
+                exc,
+            )
     return listener, server
 
 
@@ -1078,7 +1082,7 @@ async def serve(settings: Settings) -> None:
                     settings, wanted, clients, pmap_port=extra[0], address=extra[1]
                 )
                 port, current = wanted, extra
-                log.info("nfs: luistert op poort %s", port)
+                log.info("nfs: listening on port %s", port)
             elif server is not None:
                 server.clients = clients
             await asyncio.sleep(CHECK_S)

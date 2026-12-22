@@ -157,7 +157,7 @@ async def add(
                 await own.execute(delete(Notification).where(Notification.at < now - KEEP))
             await own.commit()
     except Exception:  # noqa: BLE001 - een melding breekt het verzoek nooit
-        log.exception("melding %s niet bewaard", kind)
+        log.exception("notification %s not saved", kind)
         return
     events.publish(users, "notification", {"kind": kind})
     _plugins_after(session, users, kind, params or {}, link)
@@ -195,7 +195,7 @@ async def forget_kind(session: AsyncSession, kind: str, match) -> int:
             await own.commit()
             return len(ids)
     except Exception:  # noqa: BLE001
-        log.exception("meldingen %s opruimen mislukt", kind)
+        log.exception("cleaning up notifications %s failed", kind)
         return 0
 
 
@@ -219,7 +219,7 @@ def _plugins_after(
         try:
             work = hook(state, session.bind, users, kind, params, link)
         except Exception:  # noqa: BLE001 - een plugin breekt een melding nooit
-            log.exception("plugin %s: haak notification_added faalt", plugin_id)
+            log.exception("plugin %s: hook notification_added fails", plugin_id)
             continue
         if work is None:
             continue
@@ -228,7 +228,7 @@ def _plugins_after(
             try:
                 await work
             except Exception:  # noqa: BLE001
-                log.exception("plugin %s: na melding %s mislukt", plugin_id, kind)
+                log.exception("plugin %s: after notification %s failed", plugin_id, kind)
 
         task = asyncio.get_running_loop().create_task(run())
         _after.add(task)
@@ -281,7 +281,7 @@ async def new_device(
             )
         )
     except Exception:  # noqa: BLE001
-        log.exception("melding new_device: log niet gelezen")
+        log.exception("notification new_device: log not read")
         return
     if not seen:
         from app.useragent import UNKNOWN, device_parts

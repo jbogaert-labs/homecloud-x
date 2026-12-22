@@ -341,7 +341,7 @@ async def run(settings: Settings, job: Job, url: str, email: str, password: str)
         job.state = "failed"
         job.message = str(exc)
     except Exception:  # noqa: BLE001 - de stand moet altijd eindigen
-        log.exception("FitTrackee overnemen mislukte")
+        log.exception("Importing FitTrackee failed")
         job.state = "failed"
         job.message = "onverwachte fout (zie het logboek van het platform)"
     finally:

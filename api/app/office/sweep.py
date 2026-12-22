@@ -72,7 +72,7 @@ async def _loop() -> None:
         try:
             await run_once()
         except Exception:  # noqa: BLE001 - de ronde blijft draaien
-            log.exception("office: de ronde mislukte")
+            log.exception("office: the round failed")
 
 
 async def run_once() -> int:
@@ -99,7 +99,7 @@ async def run_once() -> int:
         try:
             await _one(eng, key, cfg)
         except Exception:  # noqa: BLE001 - de andere sessies gaan door
-            log.exception("office: de ronde voor één sessie mislukte")
+            log.exception("office: the round for one session failed")
     await _prune()
     return len(keys)
 
@@ -147,7 +147,7 @@ async def _ds(call, what: str):
     try:
         return await call
     except Exception:  # noqa: BLE001 - DS weg of een vreemd antwoord: de volgende ronde
-        log.warning("office: %s mislukt", what)
+        log.warning("office: %s failed", what)
         return None
 
 
@@ -157,7 +157,7 @@ def _close_tunnels(key: str, user_id: uuid.UUID) -> None:
         try:
             close_for(key, user_id)
         except Exception:  # noqa: BLE001
-            log.exception("office: tunnels sluiten mislukt")
+            log.exception("office: closing tunnels failed")
 
 
 async def _one(eng, key: str, cfg: OfficeConfig) -> None:
@@ -188,7 +188,7 @@ async def _one(eng, key: str, cfg: OfficeConfig) -> None:
     in_tunnel = {sessions.ds_uid(settings, u) for u in sessions.office().tunnels.get(key, {})}
     still = [uid for uid in row.banned if uid in row.connected or uid in in_tunnel]
     if still:
-        log.warning("office: iemand zonder recht nog in de editor; de sessie stopt")
+        log.warning("office: someone without access still in the editor; the session stops")
         await _ds(eng.checkpoint(key, "stop"), "forcesave bij stoppen")
         await _ds(eng.drop(key, None), "drop bij stoppen")
         return
@@ -225,7 +225,7 @@ async def _rights(eng, row: _Row) -> None:
         wanted = {uid: m for uid, m in row.members.items() if uid not in row.banned}
         for uid in row.connected:
             if uid not in row.members:
-                log.info("office: een onbekende gebruiker in de editor")
+                log.info("office: an unknown user in the editor")
         allowed = await sessions.writers(session, node, wanted.values())
         await session.commit()
     lost = {uid: m for uid, m in wanted.items() if m not in allowed}
@@ -263,7 +263,7 @@ async def _info(eng, row: _Row, now: datetime) -> None:
     try:
         users = await eng.present(row.key)
     except Exception:  # noqa: BLE001 - DS weg: geen conclusie
-        log.warning("office: info mislukt")
+        log.warning("office: info failed")
         return
     key = row.key
 

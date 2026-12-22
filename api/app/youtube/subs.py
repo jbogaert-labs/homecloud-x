@@ -90,7 +90,7 @@ async def check_user(settings: Settings, session: AsyncSession, row: Setting, us
         try:
             data = await service.channel(settings, sub["channel"])
         except service.YoutubeError as exc:
-            log.warning("youtube: feed van %s: %s", sub["channel"], exc)
+            log.warning("youtube: feed of %s: %s", sub["channel"], exc)
             continue
         _cache[sub["channel"]] = (time.monotonic(), data)
         seen = list(sub.get("seen") or [])
@@ -132,7 +132,7 @@ async def tick(settings: Settings) -> int:
             made += await check_user(settings, session, row, user)
             await session.commit()
     if made:
-        log.info("youtube: %d nieuwe video's van abonnementen klaargezet", made)
+        log.info("youtube: %d new videos from subscriptions queued", made)
     return made
 
 
@@ -153,5 +153,5 @@ async def loop(settings: Settings) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - de volgende ronde probeert het opnieuw
-            log.exception("youtube: een ronde abonnementen mislukte")
+            log.exception("youtube: a subscriptions round failed")
         await asyncio.sleep(CHECK_EVERY)

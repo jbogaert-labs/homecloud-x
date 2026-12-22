@@ -408,5 +408,5 @@ async def delete(cam: str, body: PeriodIn, admin: AdminUser, session: Session) -
         json={"from": frm, "to": to},
         timeout=60,
     )
-    log.info("camera: %s stukken van %s verwijderd door een beheerder", out.get("deleted"), cam)
+    log.info("camera: %s segments of %s deleted by an administrator", out.get("deleted"), cam)
     return out

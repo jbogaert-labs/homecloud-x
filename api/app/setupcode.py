@@ -97,10 +97,10 @@ async def announce(settings: Settings) -> str | None:
         code = await current(session, settings)
     if code:
         log.warning(
-            "Nog geen beheerder. Setup-code / setup code: %s  (open de site en vul hem in bij"
-            " het aanmaken van de beheerder / enter it when creating the admin account)",
+            "No administrator yet. Setup code: %s (open the site and enter it when creating the "
+            "administrator account)",
             code,
         )
     elif disabled(settings):
-        log.warning("PLATFORM_SETUP_CODE=uit: de eerste bezoeker wordt beheerder (alleen tests)")
+        log.warning("PLATFORM_SETUP_CODE=off: the first visitor becomes administrator (tests only)")
     return code

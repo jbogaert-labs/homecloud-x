@@ -241,7 +241,7 @@ class Stream:
             self.keys[init.key] = gen
             self.inits[gen] = init.data
             if gen > 1:
-                log.info("mediasessie %s: een andere stsd, generatie %d", self.session.id, gen)
+                log.info("media session %s: a different stsd, generation %d", self.session.id, gen)
             self._signal.fire()
         return gen
 
@@ -309,7 +309,7 @@ class Stream:
         if error is not None:
             n = min(max(producer.next, producer.start), count - 1)
             log.warning(
-                "mediasessie %s: run vanaf %d faalde bij %d (%s)",
+                "media session %s: run from %d failed at %d (%s)",
                 self.session.id,
                 producer.start,
                 n,
@@ -410,7 +410,7 @@ class Stream:
         except asyncio.CancelledError:
             raise
         except Exception:  # een fout van de app zelf: nooit een hangende sessie
-            log.exception("mediasessie %s: herstart", self.session.id)
+            log.exception("media session %s: restart", self.session.id)
         finally:
             self._signal.fire()
 
@@ -480,7 +480,9 @@ class Stream:
         tries = self.attempts.get(n, 0) + 1
         self.attempts[n] = tries
         if tries >= ATTEMPTS:
-            log.warning("mediasessie %s: segment %d mislukt na %d runs", self.session.id, n, tries)
+            log.warning(
+                "media session %s: segment %d failed after %d runs", self.session.id, n, tries
+            )
             self.failed[n] = exc
             return
         self.schedule(n)  # één nieuwe poging op hetzelfde segment (Keuze 46)
@@ -520,7 +522,9 @@ class Stream:
         if self.timeouts >= TIMEOUTS_MAX:
             from app.media import sessions
 
-            log.info("mediasessie %s: %d keer media_timeout, dicht", self.session.id, TIMEOUTS_MAX)
+            log.info(
+                "media session %s: media_timeout %d times, closed", self.session.id, TIMEOUTS_MAX
+            )
             sessions.close(self.session)
         return media_errors.timeout()
 
@@ -566,7 +570,7 @@ class Stream:
                     from app.media import sessions
 
                     native_reloads += 1
-                    log.info("mediasessie %s: native HLS, een nieuwe init: dicht", self.session.id)
+                    log.info("media session %s: native HLS, a new init: closed", self.session.id)
                     sessions.close(self.session)
                     raise media_errors.session_gone()
                 self.timeouts = 0
@@ -920,7 +924,7 @@ async def open(session: Session, plan: Plan) -> StreamInfo:
         await _drop(st)
         raise
     log.info(
-        "mediasessie %s: %s, %d segmenten, vanaf %d", session.id, plan.mode, layout.count, start
+        "media session %s: %s, %d segments, from %d", session.id, plan.mode, layout.count, start
     )
     return _info(st)
 
@@ -954,7 +958,7 @@ async def close(session: Session) -> None:
     if st is None:
         return
     await st.shutdown()
-    log.info("mediasessie %s: stroom dicht", session.id)
+    log.info("media session %s: stream closed", session.id)
 
 
 def get(session: Session) -> Stream | None:

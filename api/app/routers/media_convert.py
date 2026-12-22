@@ -316,7 +316,7 @@ async def _run(job: Job, settings: Settings, user_id: uuid.UUID) -> None:
         await anyio.to_thread.run_sync(shutil.rmtree, job.work, True)
         raise
     except Exception as exc:  # noqa: BLE001 - de opdracht faalt, de server niet
-        log.warning("omzetten mislukt: %s", exc)
+        log.warning("conversion failed: %s", exc)
         job.state = "failed"
         job.error = _reason(exc)
         await anyio.to_thread.run_sync(shutil.rmtree, job.work, True)

@@ -185,11 +185,11 @@ async def system_info(
     try:  # de meldingen van office (O5); een fout daarin mag /beheer niet breken
         notices.extend(await office_monitor.notices(office_state(request.app), session))
     except Exception:
-        log.exception("Meldingen van office konden niet worden opgehaald")
+        log.exception("Office notifications could not be fetched")
     try:  # de meldingen van media (fase 5, M10 vult ze); net zo: /beheer breekt er niet op
         notices.extend(await media_monitor.notices(request.app, session))
     except Exception:
-        log.exception("Meldingen van media konden niet worden opgehaald")
+        log.exception("Media notifications could not be fetched")
     sqlite = settings.db_url.startswith("sqlite")
     info = SystemInfo(
         version=_version_label(settings),

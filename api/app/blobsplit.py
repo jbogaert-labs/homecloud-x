@@ -261,7 +261,7 @@ async def _move(
         # ze leeg of half zijn. Stuk: weg, en de gewone weg (kopiëren en neerzetten)
         seen = _ident(dest)
         if not await anyio.to_thread.run_sync(_intact, dest, sha):
-            log.warning("blobsplit: %s in %s is stuk; opnieuw kopiëren", sha, folder.name)
+            log.warning("blobsplit: %s in %s is broken; copying again", sha, folder.name)
             async with blobs.lock:
                 if _ident(dest) != seen:
                     return False  # intussen veranderd: de volgende ronde
@@ -357,7 +357,7 @@ async def run(session: AsyncSession, blobs: BlobStore, default: int = 3) -> dict
             if await _move(session, blobs, sha, folder, default):
                 out[_key(blobs, folder)] += 1
         except OSError as exc:
-            log.warning("blobsplit: %s niet naar %s: %s", sha, folder.name, exc)
+            log.warning("blobsplit: %s not to %s: %s", sha, folder.name, exc)
     now = time.time()
     for root in (blobs.root, *others):
         out["weg"] += await anyio.to_thread.run_sync(_purge, root, now)
@@ -371,7 +371,7 @@ async def loop(settings: Settings) -> None:
     maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
     blobs = BlobStore(settings.blob_dir)
     default = settings.blob_default_copies
-    log.info("blobsplit: aan, standaard %d kopieën", default)
+    log.info("blobsplit: on, %d copies by default", default)
     try:
         while True:
             _wake.clear()
@@ -383,7 +383,7 @@ async def loop(settings: Settings) -> None:
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - de volgende ronde opnieuw
-                log.exception("blobsplit: ronde mislukt")
+                log.exception("blobsplit: round failed")
             try:
                 await asyncio.wait_for(_wake.wait(), ROUND_S)
                 await asyncio.sleep(SOON_S)  # wie meer bibliotheken wijzigt, één ronde

@@ -266,11 +266,9 @@ async def run(settings: Settings, payload: dict[str, Any]) -> None:
     async with maker() as session:
         await iptv_conf.store_last(session, last)
     if last["error"] or last["guide_error"]:
-        log.warning("live tv bijwerken: %s", last["error"] or last["guide_error"])
+        log.warning("live TV update: %s", last["error"] or last["guide_error"])
     else:
-        log.info(
-            "live tv bijgewerkt: %s kanalen, %s programma's", last["channels"], last["programmes"]
-        )
+        log.info("live TV updated: %s channels, %s programs", last["channels"], last["programmes"])
 
 
 async def enqueue(session: AsyncSession) -> bool:

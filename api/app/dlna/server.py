@@ -232,7 +232,7 @@ class Server:
         except (ConnectionError, asyncio.IncompleteReadError, TimeoutError):
             return
         except Exception:
-            log.exception("dlna: verzoek van %s mislukt", peer)
+            log.exception("dlna: request from %s failed", peer)
         finally:
             with contextlib.suppress(Exception):
                 writer.close()
@@ -583,7 +583,9 @@ async def serve(settings: Settings) -> None:
                 err = ssdp_task.exception()
                 if err is not None:
                     log.warning(
-                        "dlna: ssdp gestopt (%s); alleen nog via %s", err, server and server.base
+                        "dlna: ssdp stopped (%s); only via %s from now on",
+                        err,
+                        server and server.base,
                     )
                 ssdp_task = None
             await asyncio.sleep(CHECK_S)

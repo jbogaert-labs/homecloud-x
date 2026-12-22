@@ -205,7 +205,7 @@ async def _call(settings: Settings, args: wire.RankArgs, fd: int) -> Any:
             raise errors.fail(
                 409, "beeld_no_vector", "Van deze foto is nog geen beeld bekend"
             ) from None
-        log.warning("beeld: rank mislukt (%s)", exc.code)
+        log.warning("image search: rank failed (%s)", exc.code)
         raise Fallback("slow") from None
 
 

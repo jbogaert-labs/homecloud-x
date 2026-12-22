@@ -102,7 +102,7 @@ async def checkpoint(settings: Settings) -> bool:
     found = await wal_truncate_retry(path, CHECKPOINT_BUDGET)
     if found.busy:
         log.warning(
-            "checkpoint na de migratie niet gelukt: busy=%d log=%d done=%d",
+            "checkpoint after the migration failed: busy=%d log=%d done=%d",
             found.busy,
             found.log,
             found.done,

@@ -75,7 +75,7 @@ async def test_een_kapotte_places_sqlite_geeft_geen_plaatsen_en_geen_fout(
     assert {status for status, _fout in keten} == {"done"}, keten
     # Eén regel in het log, zonder plek of plaats
     regels = [r.getMessage() for r in caplog.records if r.name == "platform.geo"]
-    kapot = [r for r in regels if "places.sqlite is niet te lezen" in r]
+    kapot = [r for r in regels if "places.sqlite cannot be read" in r]
     assert len(kapot) == 1, regels
     for geheim in ("52.3", "4.88", "Amsterdam"):
         assert all(geheim not in r for r in regels), (geheim, regels)
@@ -103,7 +103,7 @@ async def test_kapot_zonder_bronnen_wordt_opzij_gezet(settings, plaatsen, caplog
     assert sorted(p.name for p in pad.parent.glob("places.sqlite*")) == ["places.sqlite.kapot"]
     assert places.get(settings) is None
     regels = [r.getMessage() for r in caplog.records if r.name == "platform.geo"]
-    assert any("places.sqlite is kapot" in r for r in regels), regels
+    assert any("places.sqlite is broken" in r for r in regels), regels
 
 
 @pytest.mark.parametrize(
@@ -126,7 +126,7 @@ async def test_een_vlak_dat_niet_uit_te_pakken_is(settings, plaatsen, caplog, ri
     p = places.get(settings)
     assert p.lookup(52.0907, 5.1214) == places.NIETS
     assert places.get(settings) is None
-    assert sum("places.sqlite is niet te lezen" in r.getMessage() for r in caplog.records) == 1
+    assert sum("places.sqlite cannot be read" in r.getMessage() for r in caplog.records) == 1
 
 
 async def test_de_start_bouwt_een_kapotte_places_sqlite_opnieuw(tmp_path, monkeypatch, caplog):
@@ -148,7 +148,7 @@ async def test_de_start_bouwt_een_kapotte_places_sqlite_opnieuw(tmp_path, monkey
             assert load.heel(pad)
             assert places.get(s).lookup(52.0907, 5.1214).name == "Utrecht"
         regels = [r.getMessage() for r in caplog.records if r.name == "platform.geo"]
-        assert sum("places.sqlite is kapot (quick_check)" in r for r in regels) == 1, regels
+        assert sum("places.sqlite is broken (quick_check)" in r for r in regels) == 1, regels
     finally:
         places.forget()
 

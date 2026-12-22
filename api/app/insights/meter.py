@@ -277,7 +277,7 @@ class Meter:
             return await asyncio.wait_for(asyncio.shield(self.disk_job), 2.0)
         except TimeoutError:
             log.warning(
-                "Inzichten: de vrije ruimte van %s antwoordt niet binnen 2 s",
+                "Insights: the free space of %s does not answer within 2 s",
                 self.settings.data_dir,
             )
             return {}
@@ -319,5 +319,5 @@ async def serve(settings: Settings) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - één ronde mislukt: de volgende probeert opnieuw
-            log.exception("Inzichten: meten mislukt")
+            log.exception("Insights: measuring failed")
         await asyncio.sleep(EVERY_S)

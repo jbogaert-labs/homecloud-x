@@ -320,7 +320,7 @@ async def test_een_haak_die_faalt_stopt_niets(world, monkeypatch, caplog):
     monkeypatch.setattr(convert, "on_healthy", broken)
     assert await world.check(0) == "ok"
     assert world.calls == ["kick"]
-    assert "haak bij weer gezond mislukt" in caplog.text
+    assert "hook on healthy again failed" in caplog.text
 
 
 @pytest.mark.anyio
@@ -463,7 +463,7 @@ async def test_font_herstart_niet_gezien(world, caplog):
     assert await world.check(health.SETTLING_SECONDS - 1) == "starting"
     assert await world.check(health.SETTLING_SECONDS) == "ok"
     assert await world.check(health.SETTLING_SECONDS + 30) == "ok"
-    warned = [r for r in caplog.records if "font-herstart" in r.getMessage()]
+    warned = [r for r in caplog.records if "font restart" in r.getMessage()]
     assert len(warned) == 1 and warned[0].levelname == "WARNING"
     # Weg en terug: opnieuw tellen
     await world.control.post("/__fake/kill")

@@ -105,11 +105,11 @@ def unpack(source: Path) -> int:
         try:
             libarchive.read(volumes if len(volumes) > 1 else first, entry, zip_too=True)
         except libarchive.ArchiveError as exc:
-            log.warning("uitpakken: %s overgeslagen (%s)", first.name, exc)
+            log.warning("unpacking: %s skipped (%s)", first.name, exc)
             for f in target.glob(".*.deel"):
                 f.unlink(missing_ok=True)
             continue
         done.write_text("\n".join(p.name for p in new) + "\n")
         made += len(new)
-        log.info("uitpakken: %s gaf %d bestand(en)", first.name, len(new))
+        log.info("unpacking: %s gave %d file(s)", first.name, len(new))
     return made

@@ -291,19 +291,19 @@ class _Server(asyncssh.SSHServer):
             async with maker() as session:
                 t = await overdracht_nas.login(session, username, password, str(peer[0]))
             if t is None:
-                log.info("sftp: overdracht %s geweigerd vanaf %s", username, peer[0])
+                log.info("sftp: transfer %s refused from %s", username, peer[0])
                 return False
             self.conn.set_extra_info(nas_user=(t.owner_id, "read"), nas_transfer=t)
-            log.info("sftp: overdracht %s ingelogd vanaf %s", username, peer[0])
+            log.info("sftp: transfer %s signed in from %s", username, peer[0])
             return True
         async with maker() as session:
             got = await access.login(session, username, password, str(peer[0]), "sftp")
         if got is None:
-            log.info("sftp: inloggen geweigerd voor %s vanaf %s", username, peer[0])
+            log.info("sftp: sign-in refused for %s from %s", username, peer[0])
             return False
         user, level = got
         self.conn.set_extra_info(nas_user=(user.id, level))
-        log.info("sftp: %s ingelogd vanaf %s (%s)", user.email, peer[0], level)
+        log.info("sftp: %s signed in from %s (%s)", user.email, peer[0], level)
         return True
 
 
@@ -353,7 +353,7 @@ async def serve(settings: Settings) -> None:
                     await server.wait_closed()
                 server = await start(settings, wanted)
                 port = wanted
-                log.info("sftp: luistert op poort %s", port)
+                log.info("sftp: listening on port %s", port)
             await asyncio.sleep(CHECK_S)
     finally:
         if server is not None:

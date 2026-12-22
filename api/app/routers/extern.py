@@ -237,17 +237,15 @@ async def list_shares(body: TestIn, user: Me, session: Session, settings: Cfg) -
         if not c.password and not body.clear_password:
             c.password = old.password
     try:
-        await extern.guard(c)
+        b = await extern.connect(c)
     except ExternError as e:
         raise _fail(e) from None
-    b = extern.backend(c)
     try:
-        await b.connect()
         shares = [e.name for e in await b.list("/")]
     except ExternError as e:
         raise _fail(e) from None
     finally:
-        await b.close()
+        await extern.close(b)
     return {"shares": shares}
 
 
@@ -350,15 +348,17 @@ async def read_file(
     c = await _get(session, settings, user, cid)
     where = _path(c, path)
     await session.commit()
-    b = extern.backend(c)
     try:
-        await b.connect()
+        b = await extern.connect(c)
+    except ExternError as e:
+        raise _fail(e) from None
+    try:
         entry = await b.stat(where)
     except ExternError as e:
-        await extern._close(b)
+        await extern.close(b)
         raise _fail(e) from None
     if entry.is_dir:
-        await extern._close(b)
+        await extern.close(b)
         raise _fail(ExternError("is_dir"))
     start = 0
     rng = request.headers.get("range", "")
@@ -387,7 +387,7 @@ async def read_file(
             async for chunk in b.read(where, start):
                 yield chunk
         finally:
-            await extern._close(b)
+            await extern.close(b)
 
     return StreamingResponse(body(), status_code=status, media_type=kind, headers=headers)
 

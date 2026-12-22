@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import copy
+import dataclasses
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -193,23 +194,36 @@ async def remove(session: AsyncSession, user_id: uuid.UUID, cid: str) -> None:
     pool.forget(user_id, cid)
 
 
-async def guard(c: Connection) -> None:
-    """Only an admin may connect to a server in the own network, or use NFS at all (NFS trusts
-    the uid the client sends, and the address and privileged port of the platform). Anyone
-    else gets a server on the internet only: otherwise every user could reach the NAS, the
-    router or the database behind the platform, and scan its ports."""
+async def guard(c: Connection) -> str:
+    """The address to connect to. Only an admin may connect to a server in the own network, or
+    use NFS at all (NFS trusts the uid the client sends, and the address and privileged port of
+    the platform). Anyone else gets a server on the internet only: otherwise every user could
+    reach the NAS, the router or the database behind the platform, and scan its ports. The
+    address that was checked is the one that is used, so the name cannot point somewhere else
+    a moment later."""
     if c.allow_lan:
-        return
+        return c.host
     if c.kind == "nfs":
         raise ExternError("admin_only", "nfs")
     try:
-        await netguard.addresses(c.host, c.port or 0)
+        return (await netguard.addresses(c.host, c.port or 0))[0]
     except netguard.Refused:
         raise ExternError("private", "adres") from None
 
 
-def backend(c: Connection) -> Backend:
-    """Een (nog niet verbonden) backend voor deze verbinding."""
+async def connect(c: Connection) -> Backend:
+    """A connected backend. The only way to a server: every connection passes the guard here."""
+    b = _backend(dataclasses.replace(c, host=await guard(c)))
+    try:
+        await b.connect()
+    except BaseException:
+        _close_later(b)
+        raise
+    return b
+
+
+def _backend(c: Connection) -> Backend:
+    """Een (nog niet verbonden) backend voor deze verbinding; gebruik connect."""
     if not c.host:
         raise ExternError("invalid", "adres")
     if c.kind == "sftp":
@@ -251,9 +265,13 @@ class Pool:
         item = self._idle.pop(key, None)
         b = item[0] if item else None
         if b is None:
-            await guard(c)
-            b = backend(c)
-            await b.connect()
+            b = await connect(c)
+        else:
+            try:
+                await guard(c)  # the role of the user may have changed since
+            except BaseException:
+                _close_later(b)
+                raise
         ok = False
         try:
             yield b
@@ -276,15 +294,15 @@ class Pool:
             for key, (b, at) in list(self._idle.items()):
                 if now - at > IDLE_S:
                     self._idle.pop(key, None)
-                    await _close(b)
+                    await close(b)
 
     async def close_all(self) -> None:
         items, self._idle = list(self._idle.values()), {}
         for b, _ in items:
-            await _close(b)
+            await close(b)
 
 
-async def _close(b: Backend) -> None:
+async def close(b: Backend) -> None:
     try:
         await asyncio.wait_for(b.close(), 5)
     except Exception:  # noqa: BLE001 - weg is weg
@@ -293,7 +311,7 @@ async def _close(b: Backend) -> None:
 
 def _close_later(b: Backend) -> None:
     try:
-        asyncio.get_running_loop().create_task(_close(b))
+        asyncio.get_running_loop().create_task(close(b))
     except RuntimeError:
         pass
 
@@ -303,11 +321,9 @@ pool = Pool()
 
 async def test(c: Connection) -> tuple[list[RemoteEntry], str]:
     """Verbinden en de startmap lezen; geeft ook de (nieuwe) sleutel van de server."""
-    await guard(c)
-    b = backend(c)
-    await b.connect()
+    b = await connect(c)
     try:
         entries = await b.list(join(c.path, "/"))
         return entries, str(getattr(b, "seen_host_key", "") or "")
     finally:
-        await _close(b)
+        await close(b)

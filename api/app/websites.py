@@ -71,7 +71,7 @@ USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/131.0 Safari/537.36"
 )
-URL = re.compile(r"^https?://[^\s/]+[^\s]*$", re.IGNORECASE)
+URL = re.compile(r"^https?://[^\s/]\S*$", re.IGNORECASE)
 
 
 class WatchError(Exception):

@@ -202,7 +202,7 @@ def _css_compound(text: str) -> Test:
 def _css(text: str) -> Selector:
     out: Selector = []
     for alt in text.split(","):
-        tokens = re.sub(r"\s*>\s*", " > ", alt.strip()).split()
+        tokens = alt.replace(">", " > ").split()
         if not tokens:
             raise FilterError(text)
         chain: list[Step] = []
@@ -221,8 +221,8 @@ def _css(text: str) -> Selector:
     return out
 
 
-_XSTEP = re.compile(r"(//|/)(\*|[a-zA-Z][\w-]*)((?:\[[^\]]+\])*)")
-_XPRED = re.compile(r"\[([^\]]+)\]")
+_XSTEP = re.compile(r"(//|/)(\*|[a-zA-Z][\w-]*)((?:\[[^\[\]]+\])*)")
+_XPRED = re.compile(r"\[([^\[\]]+)\]")
 _XATTR = re.compile(r"^@([\w-]+)\s*=\s*(\"[^\"]*\"|'[^']*')$")
 _XCONTAINS = re.compile(r"^contains\(\s*@([\w-]+)\s*,\s*(\"[^\"]*\"|'[^']*')\s*\)$")
 _XHAS = re.compile(r"^@([\w-]+)$")

@@ -24,7 +24,8 @@ import asyncio
 import logging
 import re
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -76,18 +77,28 @@ def lead_of(data: str, starts_at: datetime) -> timedelta | None:
     return min(max(max(leads), timedelta(0)), MAX_LEAD)
 
 
-def remind_at(o: DavObject, subscription: bool, starts: datetime | None = None) -> datetime | None:
+def remind_at(
+    o: DavObject, subscription: bool, starts: datetime | None = None, tz: str | None = None
+) -> datetime | None:
     """Wanneer de herinnering voor o gaat (voor de keer die om `starts` begint, standaard de
-    eerste), of None als hij er geen krijgt."""
+    eerste), of None als hij er geen krijgt. tz: de tijdzone van de server (settings.timezone).
+
+    Een afspraak van een hele dag begint om middernacht in die zone, niet om 00:00 UTC (zo
+    bewaart ical.when een datum): anders kwam TRIGGER:-PT6H 1 tot 2 uur te laat (bugaudit L7)."""
     if o.starts_at is None or o.component != "VEVENT":
         return None
     if starts is None:
         if recur.repeats(o.data):
             return None
         starts = aware(o.starts_at)
-    lead = lead_of(o.data, starts)
+    all_day = bool(ALL_DAY.search(o.data))
+    if all_day and tz:
+        utc = starts.astimezone(UTC)
+        if utc.time() == time(0):
+            starts = datetime.combine(utc.date(), time(0), tzinfo=ZoneInfo(tz))
+    lead = lead_of(o.data, starts)  # na het verschuiven: een vaste TRIGGER-tijd blijft gelijk
     if lead is None:
-        if subscription or ALL_DAY.search(o.data):
+        if subscription or all_day:
             return None
         lead = DEFAULT_LEAD
     return starts - lead
@@ -196,7 +207,8 @@ async def _repeating(session: AsyncSession, settings: Settings, now: datetime) -
             for t in times
             if t.start > now - GRACE
             and (done is None or t.start > done)
-            and (at := remind_at(o, c.source_url is not None, t.start)) is not None
+            and (at := remind_at(o, c.source_url is not None, t.start, settings.timezone))
+            is not None
             and at <= now
         ]
         if not due:
@@ -244,7 +256,7 @@ async def _run_once(settings: Settings, now: datetime) -> int:
             )
         ).all()
         for o, c in rows:
-            at = remind_at(o, subscription=c.source_url is not None)
+            at = remind_at(o, c.source_url is not None, tz=settings.timezone)
             if at is None or at > now:
                 continue
             claimed = await session.execute(

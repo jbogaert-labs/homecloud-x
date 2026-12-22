@@ -701,6 +701,12 @@ interface Preview {
 
 const COLS = ["date", "amount", "inflow", "outflow", "sign", "payee", "notes", "category"] as const;
 
+/** The column index for the import, or -1 when the column is set to "none". */
+export function columnOf(value: string | undefined): number {
+  const n = value === undefined || value === "" ? NaN : Number(value);
+  return Number.isInteger(n) && n >= 0 ? n : -1;
+}
+
 function ImportDialog({ data, account, onClose }: { data: BookData; account: Account; onClose(done: boolean): void }): JSX.Element {
   const [text, setText] = useState<string | null>(null);
   const [csv, setCsv] = useState(false);
@@ -736,14 +742,19 @@ function ImportDialog({ data, account, onClose }: { data: BookData; account: Acc
     setBusy(true);
     setError(null);
     try {
-      const r = await send<{ added: number; skipped: number }>("POST", bookUrl(data.book.id, `/accounts/${account.id}/import`), {
+      const r = await send<{ added: number; skipped: number; unreadable?: number }>("POST", bookUrl(data.book.id, `/accounts/${account.id}/import`), {
         text,
         format: csv ? "csv" : "auto",
-        mapping: csv ? Object.fromEntries(COLS.map((c) => [c, mapping[c] ? Number(mapping[c]) : null])) : null,
+        // -1: the column is explicitly off, so the server does not fill in its own guess
+        mapping: csv ? Object.fromEntries(COLS.map((c) => [c, columnOf(mapping[c])])) : null,
         order: csv ? order : "",
         cleared,
       });
-      toast(t("budget.import.done", { added: r.added, skipped: r.skipped }));
+      toast(
+        r.unreadable
+          ? t("budget.import.doneUnreadable", { added: r.added, skipped: r.skipped, unreadable: r.unreadable })
+          : t("budget.import.done", { added: r.added, skipped: r.skipped }),
+      );
       onClose(true);
     } catch (err) {
       setError(errorText(err));

@@ -341,7 +341,8 @@ def parse_date(value: Any, order: str = "dmy") -> date | None:
     s = str(value).strip()
     if not s:
         return None
-    m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})", s)
+    # JJJJ-MM-DD, of JJJJMMDD zonder scheidingsteken (de CSV van ING Nederland, bugaudit M11)
+    m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})", s) or re.fullmatch(r"(\d{4})(\d{2})(\d{2})", s)
     if m:
         y, mo, d = (int(x) for x in m.groups())
     else:

@@ -366,7 +366,10 @@ async def import_file(
     a = await _account(session, b, account_id)
     try:
         rows = imports.parse(body.format, body.text, body.mapping, body.order)
-        return await imports.import_rows(session, b, a, rows, body.cleared)
+        stats = await imports.import_rows(session, b, a, rows, body.cleared)
+        if unreadable := getattr(rows, "unreadable", 0):
+            stats["unreadable"] = unreadable
+        return stats
     except (imports.ImportFailed, store.Invalid) as e:
         raise fail(422, "budget_import", str(e)) from None
 

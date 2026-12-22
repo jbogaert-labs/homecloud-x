@@ -1,0 +1,211 @@
+/* Disk usage (plugin schijfgebruik). The colours per file type are the validated order of the
+   charts in Insights (insights/insights.css), light and dark chosen separately. */
+.du-page {
+  --t-image: #257de0;
+  --t-video: #f47230;
+  --t-audio: #00b894;
+  --t-pdf: #f2a600;
+  --t-document: #ee7fac;
+  --t-spreadsheet: #008a17;
+  --t-presentation: #6a4ce2;
+  --t-other: #8a8f98;
+}
+:root[data-theme="dark"] .du-page {
+  --t-image: #338ced;
+  --t-video: #e76624;
+  --t-audio: #00a888;
+  --t-pdf: #d28e05;
+  --t-document: #e24d8b;
+  --t-spreadsheet: #0aac23;
+  --t-presentation: #9887ef;
+  --t-other: #7d828b;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .du-page {
+    --t-image: #338ced;
+    --t-video: #e76624;
+    --t-audio: #00a888;
+    --t-pdf: #d28e05;
+    --t-document: #e24d8b;
+    --t-spreadsheet: #0aac23;
+    --t-presentation: #9887ef;
+    --t-other: #7d828b;
+  }
+}
+.t-image {
+  --t: var(--t-image);
+}
+.t-video {
+  --t: var(--t-video);
+}
+.t-audio {
+  --t: var(--t-audio);
+}
+.t-pdf {
+  --t: var(--t-pdf);
+}
+.t-document {
+  --t: var(--t-document);
+}
+.t-spreadsheet {
+  --t: var(--t-spreadsheet);
+}
+.t-presentation {
+  --t: var(--t-presentation);
+}
+.t-other {
+  --t: var(--t-other);
+}
+.t-folder {
+  --t: var(--line-strong);
+}
+.du-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+  margin: var(--space-4) 0 var(--space-3);
+  overflow-wrap: anywhere;
+}
+.du-path > .muted {
+  margin-inline-start: var(--space-3);
+}
+.du-map {
+  position: relative;
+  width: 100%;
+  margin: var(--space-3) 0;
+}
+/* The transparent border is the 2px gap between two blocks */
+.du-block {
+  position: absolute;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--t, var(--line)) 45%, var(--surface)) padding-box;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: start;
+}
+button.du-block {
+  cursor: pointer;
+}
+button.du-block:hover {
+  background-color: color-mix(in srgb, var(--t) 65%, var(--surface));
+}
+button.du-block:focus-visible {
+  outline-offset: -3px;
+  z-index: 1;
+}
+.du-block.t-folder {
+  background-color: var(--surface-2);
+}
+button.du-block.t-folder:hover {
+  background-color: var(--hover);
+}
+.du-rest {
+  --t: var(--line);
+}
+.du-inner {
+  position: absolute;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--t) 45%, var(--surface)) padding-box;
+}
+.du-label {
+  position: absolute;
+  inset: 2px 4px auto 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.du-size {
+  opacity: 0.8;
+}
+.du-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.du-key {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 3px;
+  background: var(--t);
+  vertical-align: -1px;
+}
+.du-page .num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.du-name {
+  overflow-wrap: anywhere;
+  min-width: 10rem;
+}
+.du-name small {
+  display: block;
+}
+.du-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.du-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+.du-bar select {
+  width: auto;
+  max-width: 100%;
+}
+.du-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  gap: var(--space-5);
+}
+.du-bars {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.du-bars a {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  padding: var(--space-2) 0;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.du-bars a:hover {
+  background: var(--hover);
+}
+.du-line {
+  flex: 0 0 100%;
+}
+.du-track {
+  display: block;
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--t);
+}

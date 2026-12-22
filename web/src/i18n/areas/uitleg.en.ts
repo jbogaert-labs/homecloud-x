@@ -211,6 +211,13 @@ const en: Translation<typeof nl> = {
       where: "Websites → Chrome extension (key); Admin → Plugins → Website changes.",
       trouble: "Error on a website: unreachable, an error from the site, or your filter finds nothing.\nPages that only show their content with JavaScript look empty to the server (no browser runs).",
     },
+    schijfgebruik: {
+      title: "Disk usage",
+      what: "Shows what takes up the space, like QDirStat: a map, the largest files and folders, and the usage per type and age.",
+      how: "The server adds up the sizes per folder along your whole tree; every block on the map is as large as its share.\nYour own files count with their real size, as for your storage space. What is in the trash does not count here.\nThe Server tab (administrators) reads the disk itself: hard links count once, other disks are left out.",
+      where: "Disk usage in the main menu (Files); Admin → Plugins → Disk usage.",
+      trouble: "The space is not freed: empty the trash first.\nReading the server stops after 25 seconds; open a folder to read it separately.",
+    },
     budget: {
       title: "Budget",
       what: "An envelope budget like Actual Budget: every euro that comes in gets a job (an envelope or category), and each month shows what is left in every envelope.",

@@ -63,6 +63,7 @@ export const APPS: readonly AppDef[] = [
   { id: "overdracht", to: "/overdracht", label: "shell.nav.transfer", icon: "send", cat: "bestanden", section: "transfer", who: "own", plugins: ["overdracht"] },
   { id: "downloader", to: "/downloader", label: "shell.nav.downloader", icon: "download", cat: "bestanden", section: "downloader", who: "own", plugins: ["downloader"] },
   { id: "sync", to: "/sync", label: "shell.nav.sync", icon: "sync", cat: "bestanden", section: "files", who: "own", plugins: ["sync"] },
+  { id: "disk-usage", to: "/schijfgebruik", label: "shell.nav.diskUsage", icon: "chart", cat: "bestanden", section: "disk-usage", who: "own", plugins: ["schijfgebruik"] },
   { id: "ondertekenen", to: "/ondertekenen", label: "shell.nav.sign", icon: "pen", cat: "bestanden", section: "sign", who: "own", plugins: ["ondertekenen"] },
   { id: "documenten", to: "/thuis/documenten", label: "shell.nav.thuis.documents", icon: "lock", cat: "bestanden", section: "documents", who: "own", plugins: ["thuis-documenten"] },
   { id: "mail", to: "/mail", label: "shell.nav.mail", icon: "mail", cat: "communicatie", section: "messages", who: "own", plugins: ["mail"] },

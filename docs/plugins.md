@@ -319,6 +319,9 @@ Each piece was a PR of its own:
 36. **Nutrition** (`voeding`, built in, on, 13-12): the nutrition part of wger, Nutrition tab in Sport.
     Diary with totals against goals, foods (own, Open Food Facts, barcode), plans with goals and fixed
     meals, overview, importing from wger. Migration 0064. See `docs/voeding.md`.
+37. **Disk usage** (`schijfgebruik`, built in, on): replaces QDirStat. A map of the space your files
+    take, the largest files and folders, usage per type and age, removing older versions, and for
+    administrators the disk of the server. No migration, no task. See `docs/schijfgebruik.md`.
 
 ## Deliberately not
 

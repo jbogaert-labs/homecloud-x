@@ -2251,6 +2251,23 @@ PLUGINS: tuple[Plugin, ...] = (
     # aantal kopieën (app/blobinfo.py). Rechtsklik "Opslag" in Bestanden; eigen chunk. Geen
     # migratie, geen taak. Uit = geen route, geen menu-item.
     Plugin(
+        id="schijfgebruik",
+        category="functie",
+        menu="bestanden",
+        name="Schijfgebruik",
+        name_en="Disk usage",
+        description="Zie wat de ruimte inneemt, zoals met QDirStat: een kaart waarin elk blok zo "
+        "groot is als de map of het bestand, de grootste mappen en bestanden, en het gebruik per "
+        "soort en per leeftijd. Meteen opruimen: naar de prullenbak of oude versies weg. "
+        "Beheerders zien ook de schijf van de server zelf.",
+        description_en="See what takes up the space, like QDirStat: a map in which every block is "
+        "as large as the folder or file, the largest folders and files, and the usage per type "
+        "and per age. Clean up right away: to the trash, or remove old versions. Administrators "
+        "also see the disk of the server itself.",
+        routers=("app.routers.schijfgebruik:router",),
+        permissions=("bestanden-lezen", "bestanden-schrijven"),
+    ),
+    Plugin(
         id="blobinfo",
         category="functie",
         menu="bestanden",

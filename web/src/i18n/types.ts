@@ -61,6 +61,7 @@ import type thuis from "./areas/thuis.nl";
 import type netwerk from "./areas/netwerk.nl";
 import type weer from "./areas/weer.nl";
 import type updates from "./areas/updates.nl";
+import type schijfgebruik from "./areas/schijfgebruik.nl";
 import type schijfbeheer from "./areas/schijfbeheer.nl";
 import type navigatie from "./areas/navigatie.nl";
 import type budget from "./areas/budget.nl";
@@ -158,6 +159,8 @@ export type Area =
   | "camera"
   // Websites volgen (plugin websites): de pagina /websites
   | "websites"
+  // Disk usage (plugin schijfgebruik): the page /schijfgebruik
+  | "schijfgebruik"
   // AI-assistent (plugin assistent): de knop en het chatpaneel
   | "assistent"
   // Jarvis (plugin jarvis): de assistent met spraak
@@ -325,6 +328,7 @@ export interface Dictionaries {
   games: typeof games;
   camera: typeof camera;
   websites: typeof websites;
+  schijfgebruik: typeof schijfgebruik;
   assistent: typeof assistent;
   jarvis: typeof jarvis;
   nasshare: typeof nasshare;

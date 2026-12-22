@@ -9,9 +9,20 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+
+- **Disk usage** (plugin `schijfgebruik`): see what takes up the space, like QDirStat. A map in which every block is as large as the folder or file, the largest files and folders, usage per type, format and age, and cleaning up: move to the trash or remove older versions. Administrators can also look at the disk of the server (read only). See `docs/schijfgebruik.md`.
+- **Notification centre: silence threshold per channel.** Each channel can have its own number of hours before it is reported as quiet.
+
+### Changed
+
+- **About & updates** shows the commit a build was made from, instead of only the tag.
+
 ### Fixed
 
 - **Self-update: a tag moved upstream no longer blocks the update.** `zelfupdate.sh` now fetches with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag"), so the update stopped with "tag not found" and nothing changed.
+- **Sessions**: the web app renews the access token before it expires, so requests no longer fail first and retry.
+- **Background tasks**: a cancelled round is shown as stopped instead of failed.
 
 ## [0.10.1] - 2026-12-21
 
@@ -183,7 +194,6 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   the possible RAW names through the index.
 - A plugin setting changed under *Admin → Plugins* could briefly fall back to the old value
   (up to 5 seconds) when a background task read the settings at the same moment.
-- *Webscraper → Quick scrape* with the bookmarklet received nothing since the COOP header came
   in: the page it opens now goes without `Cross-Origin-Opener-Policy`, so the page you scrape can
   hand it over.
 - A new version that came out right after the first visit was taken without the *New version

@@ -209,6 +209,13 @@ const nl = {
       where: "Websites → Chrome-extensie (sleutel); Beheer → Plugins → Websites volgen.",
       trouble: "Foutmelding bij een website: niet bereikbaar, een fout van de site, of je filter vindt niets.\nPagina's die alleen met JavaScript hun inhoud tonen, ziet de server leeg (er draait geen browser).",
     },
+    schijfgebruik: {
+      title: "Schijfgebruik",
+      what: "Toont wat de ruimte inneemt, zoals QDirStat: een kaart, de grootste bestanden en mappen, en het gebruik per soort en leeftijd.",
+      how: "De server telt de groottes per map op langs je hele boom; elk blok op de kaart is zo groot als zijn deel.\nJe eigen bestanden tellen met hun echte grootte, zoals voor je opslagruimte. Wat in de prullenbak ligt, telt hier niet mee.\nHet tabblad Server (beheerders) leest de schijf zelf: harde links tellen één keer, andere schijven niet mee.",
+      where: "Schijfgebruik in het hoofdmenu (Bestanden); Beheer → Plugins → Schijfgebruik.",
+      trouble: "De ruimte komt niet vrij: leeg eerst de prullenbak.\nHet lezen van de server stopt na 25 seconden; open dan een map om die apart te lezen.",
+    },
     budget: {
       title: "Budget",
       what: "Een envelopbudget zoals Actual Budget: elke euro die binnenkomt, geef je een taak (een envelop of categorie), en je ziet per maand wat er nog in elke envelop zit.",

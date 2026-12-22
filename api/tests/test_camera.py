@@ -98,6 +98,24 @@ def test_ffmpeg_opdrachten():
     assert "fps=2" in det[det.index("-filter_complex") + 1]
 
 
+def test_adressen_van_de_camera_zelf(tmp_path):
+    """Een camera kiest niet waarheen de opnemer gaat: enkel bekende schema's, altijd zijn host."""
+    o = op.Onvif("10.0.0.6", 80, "u", "p")
+    assert o.own("rtsp://192.168.9.9:554/s1?a=1") == "rtsp://10.0.0.6:554/s1?a=1"
+    assert o.own("rtsp://10.0.0.6/s1") == "rtsp://10.0.0.6/s1"
+    assert op.Onvif("fe80::1", 80, "", "").own("http://x/a") == "http://[fe80::1]/a"
+    for bad in ("file:///etc/passwd", "concat:/a|/b", "", "rtsp://[x", "http:///x"):
+        assert o.own(bad) == ""
+    assert o.own("rtsp://10.0.0.6/s1", ("http", "https")) == ""
+    for bad in ("concat:/a", "/etc/passwd", "gopher://x/"):
+        with pytest.raises(ValueError):
+            op._input(bad)
+    for url in ("rtsp://x/1", "http://x/1"):
+        cmd = op._input(url)
+        allowed = cmd[cmd.index("-protocol_whitelist") + 1].split(",")
+        assert cmd.index("-protocol_whitelist") < cmd.index("-i") and "file" not in allowed
+
+
 def test_beweging():
     size = op.DETECT_W * op.DETECT_H
     still = bytes([100]) * size

@@ -618,8 +618,13 @@ def _input(url: str) -> list[str]:
     scheme = urlsplit(url).scheme.lower()
     if scheme in ("rtsp", "rtsps"):
         # TCP: geen verloren pakketten (grijze vlekken) over wifi; timeout in microseconden
-        return ["-rtsp_transport", "tcp", "-timeout", "10000000", "-i", url]
-    return ["-rw_timeout", "10000000", "-i", url]
+        allowed = ["-protocol_whitelist", "rtsp,rtp,srtp,udp,tcp,tls,crypto"]
+        return [*allowed, "-rtsp_transport", "tcp", "-timeout", "10000000", "-i", url]
+    if scheme not in SCHEMES:
+        raise ValueError(f"stream-adres: {scheme or 'geen schema'} mag niet")
+    # Enkel het netwerk: een afspeellijst van de camera kan zo geen lokaal bestand openen
+    allowed = ["-protocol_whitelist", "http,https,tcp,tls,crypto"]
+    return [*allowed, "-rw_timeout", "10000000", "-i", url]
 
 
 def record_cmd(url: str, cam: str, segment_s: int = SEGMENT_S) -> list[str]:
@@ -741,10 +746,23 @@ def ws_security(user: str, password: str, now: datetime, nonce: bytes) -> str:
     )
 
 
+# Eén antwoord hoogstens zo groot, en nooit een doorverwijzing volgen
+ONVIF_MAX = 2 * 1024 * 1024
+
+
+class _Direct(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_a: Any, **_k: Any) -> None:
+        return None
+
+
+OPENER = urllib.request.build_opener(_Direct)
+
+
 class Onvif:
     def __init__(
         self, host: str, port: int, user: str, password: str, timeout: float = ONVIF_TIMEOUT
     ) -> None:
+        self.host = host
         self.where = host_port(host, port)
         self.device = f"http://{self.where}/onvif/device_service"
         self.user = user
@@ -768,8 +786,8 @@ class Onvif:
             headers={"Content-Type": "application/soap+xml; charset=utf-8"},
         )  # fmt: skip
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:  # noqa: S310 - beheerder
-                return ET.fromstring(r.read())
+            with OPENER.open(req, timeout=self.timeout) as r:
+                return ET.fromstring(r.read(ONVIF_MAX))
         except urllib.error.HTTPError as e:
             reason = ""
             with contextlib.suppress(Exception):
@@ -830,7 +848,23 @@ class Onvif:
         except OnvifError:
             raise
         media = next(iter(_all(root, "Media")), None)
-        return _text(media, "XAddr") or self.device
+        return self.own(_text(media, "XAddr"), ("http", "https")) or self.device
+
+    def own(self, url: str, schemes: tuple[str, ...] = SCHEMES) -> str:
+        """Een adres dat de camera zelf opgeeft: enkel een bekend schema, en altijd op de camera
+        zelf (sommige geven een verkeerd IP-adres; de login gaat zo nooit naar een ander)."""
+        try:
+            parts = urlsplit(url.strip())
+            port = parts.port
+        except ValueError:
+            return ""
+        if parts.scheme.lower() not in schemes or not parts.hostname:
+            return ""
+        host = host_port(self.host, port or 0)
+        if not port:
+            host = host.removesuffix(":0")
+        login = parts.netloc.rpartition("@")[0]
+        return urlunsplit(parts._replace(netloc=f"{login}@{host}" if login else host))
 
     def info(self) -> dict[str, str]:
         try:
@@ -871,14 +905,14 @@ class Onvif:
                     f'<GetStreamUri xmlns="http://www.onvif.org/ver10/media/wsdl">{setup}'
                     f"<ProfileToken>{escape(token)}</ProfileToken></GetStreamUri>",
                 )
-                item["stream_uri"] = _text(r, "Uri")
+                item["stream_uri"] = self.own(_text(r, "Uri"))
             with contextlib.suppress(OnvifError):
                 r = self.call(
                     media,
                     '<GetSnapshotUri xmlns="http://www.onvif.org/ver10/media/wsdl">'
                     f"<ProfileToken>{escape(token)}</ProfileToken></GetSnapshotUri>",
                 )
-                item["snapshot_uri"] = _text(r, "Uri")
+                item["snapshot_uri"] = self.own(_text(r, "Uri"), ("http", "https"))
             out.append(item)
         if not out:
             raise OnvifError("ONVIF: de camera gaf geen profielen")

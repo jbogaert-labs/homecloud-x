@@ -49,6 +49,13 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   `X.Y.Z`, `X.Y` and `latest`.
 - **Repository checks**: the organisation's shared workflow checks for Dutch text in the English
   version and for dead links on every pull request.
+- **Alerts on server problems (standalone, off by default)** (`api/app/systeemwacht.py`): with
+  `PLATFORM_ALERT_WATCH=true` the app checks the status of `/beheer` every minute (database,
+  storage folder, background jobs, HTTPS). A problem that stays for 3 minutes notifies the admins
+  once (bell, push via ntfy, mail) and again when it is resolved; with the database down it goes
+  straight to the central ntfy and `PLATFORM_ALERT_MAIL`. `PLATFORM_ALERT_HEARTBEAT_URL` pings
+  healthchecks.io or Uptime Kuma, for when the whole server is down. In a cluster ClusterForge
+  does this; the watch does nothing there. See *Configuration*.
 
 ### Fixed
 

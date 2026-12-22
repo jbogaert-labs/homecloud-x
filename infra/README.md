@@ -129,5 +129,9 @@ ETags reach every node through PostgreSQL `LISTEN/NOTIFY` (`api/app/livebridge.p
 default with PostgreSQL, `PLATFORM_LIVE_CLUSTER=false` turns it off): an upload on node 1 shows
 up live for someone connected through node 2.
 
-Not yet in this step (phase 1 part 2): offsite backups (pgBackRest and restic), alerts by email or
-push, and the failover test itself.
+Alerts about nodes and databases in the cluster come from ClusterForge, not from the platform.
+The platform's own system watch (`PLATFORM_ALERT_WATCH`, see *Configuration*) is for a standalone
+server and does nothing in the cluster.
+
+Not yet in this step (phase 1 part 2): offsite backups (pgBackRest and restic) and the failover
+test itself.

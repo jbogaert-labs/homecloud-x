@@ -22,7 +22,7 @@ ROUTES = (
 
 def test_manifest():
     p = catalog.by_id()["mediabeheer"]
-    assert p.builtin and p.default_on and len(p.routers) == 5
+    assert p.builtin and p.old_default_on and len(p.routers) == 5
     assert catalog.by_id()["tpb"].requires == ("mediabeheer",)
 
 

@@ -115,8 +115,17 @@ In the `setting` table, key `plugins` (no migration needed):
  "sport": {"installed": true, "enabled": false}}
 ```
 
-A plugin without a row gets the catalogue default: **built-in plugins installed and on by default**
-(so nothing changes on update), plugins with download not installed by default.
+A plugin without a row gets the catalogue default (`Plugin.default_on`): built-in plugins are
+installed; the **stable** ones are on, except `off_by_default` and `OFF_ON_NEW_INSTALL` (the
+download and IPTV plugins); **experimental** ones are off, except `EXPERIMENTAL_ON_NEW_INSTALL`
+(About & updates). Plugins with a download are not installed by default.
+
+Up to 0.10.1 every built-in plugin was on by default (`Plugin.old_default_on`). So that an update
+never turns anything off, `plugins.keep_old_defaults` runs once per database before the plugins
+start (marker: setting `plugins_defaults`): on an installation that has a user, it writes a row
+with `enabled: true` for every plugin that was on by default then and is off by default now. A new
+installation (no user yet) keeps the new defaults. `PLATFORM_PLUGIN_DEFAULTS=aan` uses the old
+defaults everywhere (the API and e2e test suites set it).
 
 Every process keeps the state in memory and rereads it every `CACHE_S` (5 s); whoever changes
 something attaches right away in their own process. On another cluster node it takes at most 5 s. The

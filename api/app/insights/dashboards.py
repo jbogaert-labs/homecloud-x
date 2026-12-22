@@ -319,7 +319,7 @@ STANDARD: tuple[Standard, ...] = (
                 split="type",
                 hours=YEAR,
             ),
-            # 7-12 (Jonas: Inzichten uitbreiden): prullenbak, oude versies en delen
+            # 7-12 (Inzichten uitbreiden): prullenbak, oude versies en delen
             _t(
                 "trash",
                 "In de prullenbak",

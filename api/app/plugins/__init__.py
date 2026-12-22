@@ -29,13 +29,14 @@ from typing import Annotated, Any
 from urllib.parse import urlsplit
 
 from fastapi import Depends
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import errors
 from app.config import Settings
-from app.db import get_session
-from app.models import Setting
+from app.db import get_engine, get_session
+from app.models import Setting, User
 from app.plugins import catalog
 
 log = logging.getLogger("app.plugins")
@@ -45,6 +46,9 @@ CACHE_S = 5.0
 
 # "uit" of "aan": alle plugins, ongeacht de stand (Settings.plugins_force, het perf-budget)
 force = ""
+# True: the old defaults (every built-in plugin on; Settings.plugin_defaults="aan", the tests)
+# (set again from Settings at the start; the environment covers processes without a Runtime)
+all_defaults = os.environ.get("PLATFORM_PLUGIN_DEFAULTS", "") == "aan"
 _cache: dict[str, dict[str, Any]] | None = None
 _read_at = 0.0
 # Counts every store(): a read() that was already running when a write happened no longer puts
@@ -55,7 +59,8 @@ _lock = asyncio.Lock()
 
 
 def _default(plugin: catalog.Plugin) -> dict[str, Any]:
-    return {"installed": plugin.builtin, "enabled": plugin.default_on}
+    enabled = plugin.old_default_on if all_defaults else plugin.default_on
+    return {"installed": plugin.builtin, "enabled": enabled}
 
 
 def effective(raw: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
@@ -126,6 +131,60 @@ async def store(session: AsyncSession, plugin_id: str, **changes: Any) -> dict[s
         _cache, _read_at = value, time.monotonic()
         _stored += 1
         return effective(value)[plugin_id]
+
+
+# Marks that keep_old_defaults ran on this database (setting key; value {"version": n})
+DEFAULTS_KEY = "plugins_defaults"
+DEFAULTS_VERSION = 2
+
+
+async def keep_old_defaults(settings: Settings) -> list[str]:
+    """Once per database, before the plugins start: on an installation that is already in use
+    (it has a user), pin every plugin that was on by default before 0.10.2 (old_default_on) and
+    is off by default now, so an update never turns off something that was running. A new
+    installation (no user yet) gets the new defaults. Returns the pinned plugin ids."""
+    global _cache, _read_at, _stored, all_defaults
+    all_defaults = settings.plugin_defaults == "aan"
+    if all_defaults:
+        return []  # nothing changes; the marker waits for a start with the new defaults
+    maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
+    pinned: list[str] = []
+    async with _lock, maker() as session:
+        marker = await session.get(Setting, DEFAULTS_KEY)
+        done = (
+            marker.value.get("version", 0)
+            if marker is not None and isinstance(marker.value, dict)
+            else 0
+        )
+        if done >= DEFAULTS_VERSION:
+            return pinned
+        in_use = bool(await session.scalar(select(func.count()).select_from(User)))
+        row = await session.get(Setting, KEY, populate_existing=True)
+        value = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
+        if in_use:
+            for plugin in catalog.PLUGINS:
+                if not plugin.old_default_on or plugin.default_on:
+                    continue
+                current = value.get(plugin.id)
+                current = current if isinstance(current, dict) else {}
+                if "enabled" not in current:  # still on the default: keep it on
+                    value[plugin.id] = {**current, "installed": True, "enabled": True}
+                    pinned.append(plugin.id)
+        if pinned:
+            if row is None:
+                session.add(Setting(key=KEY, value=value))
+            else:
+                row.value = value
+        if marker is None:
+            session.add(Setting(key=DEFAULTS_KEY, value={"version": DEFAULTS_VERSION}))
+        else:
+            marker.value = {"version": DEFAULTS_VERSION}
+        await session.commit()
+        if pinned:
+            _cache, _read_at = value, time.monotonic()
+            _stored += 1
+            log.info("plugins: kept on after the update (old default): %s", ", ".join(pinned))
+    return pinned
 
 
 def on(plugin_id: str) -> bool:

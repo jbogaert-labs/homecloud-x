@@ -1,6 +1,6 @@
 # OPNsense (plugin `opnsense`)
 
-As of 7-12-2026. Request from Jonas ("other things to move over"): "ability to export the config
+As of 7-12-2026. Request ("other things to move over"): "ability to export the config
 and import it into the opnsense system". Built as a plugin: export the config of the OPNsense
 firewall and keep it with versions, compare, import and restore.
 
@@ -86,4 +86,4 @@ notification "Reservekopie mislukt (OPNsense: …)" with a link to /opnsense.
 - Tests: `api/tests/test_opnsense.py` (against a fake OPNsense, also the web interface, and the
   same format as `openssl enc`), `e2e/test_opnsense.py`.
 
-Not tested against a real OPNsense (the sandbox has none): Jonas tests.
+Not tested against a real OPNsense (the sandbox has none): to be tested by hand.

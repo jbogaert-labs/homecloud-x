@@ -197,6 +197,8 @@ class Server:
             "PLATFORM_ENVIRONMENT": "e2e",
             # De eerste beheerder zonder setup-code van de console (app/setupcode.py)
             "PLATFORM_SETUP_CODE": "uit",
+            # Every built-in plugin on, as the tests expect (a new installation has fewer)
+            "PLATFORM_PLUGIN_DEFAULTS": "aan",
             **self.extra_env,
         }
 

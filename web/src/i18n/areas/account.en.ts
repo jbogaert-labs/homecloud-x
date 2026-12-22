@@ -27,6 +27,7 @@ const en: Translation<typeof nl> = {
     scan: "1. Scan this QR code with your authenticator app.",
     qrAlt: "QR code for your authenticator app",
     manual: "Scanning does not work? Enter this key by hand:",
+    openApp: "Setting up on this phone? Open in your authenticator app",
     code: "2. Enter the code the app shows now",
     password: "3. Your password, to confirm",
     enable: "Turn on",

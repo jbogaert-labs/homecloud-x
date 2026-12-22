@@ -1,6 +1,6 @@
 # Navigation (plugin `navigatie`)
 
-An own GPS in the platform, phase 1 of 3 (Jonas, 8/12/2026). Code: `api/app/navigatie/`,
+An own GPS in the platform, phase 1 of 3 (8/12/2026). Code: `api/app/navigatie/`,
 `api/app/routers/navigatie.py`, `web/src/navigatie/`, route server `infra/valhalla/`. Tests:
 `api/tests/test_navigatie.py`, `web/src/navigatie/navigatie.test.ts`.
 

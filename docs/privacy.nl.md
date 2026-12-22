@@ -13,6 +13,7 @@ een plugin of instelling die je kunt uitzetten:
 | Functie | Dienst |
 |---|---|
 | Over & updates (releases nakijken) | GitHub-API (`api.github.com`), als een beheerder de pagina opent |
+| Client-apps (de Android-, desktop- en tv-apps op de pagina *Apps*) | GitHub-API en downloads van releases (`api.github.com`, `github.com`), bij de start en elke 6 uur |
 | HTTPS-certificaten | Let's Encrypt |
 | Info over films, series en muziek | TMDB, MusicBrainz, Cover Art Archive, Open Library |
 | Ondertitels | OpenSubtitles en andere bronnen die je aanzet |

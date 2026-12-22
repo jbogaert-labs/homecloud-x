@@ -27,7 +27,7 @@ PAGE = """<!doctype html><html><head><title>Winkel</title><style>.x{}</style>
 
 def test_manifest():
     p = catalog.by_id()["websites"]
-    assert p.builtin and p.default_on and p.migrations == ("0046", "0075")
+    assert p.builtin and p.old_default_on and p.migrations == ("0046", "0075")
     assert p.tasks == ("app.websites:loop",)
     assert "app.routers.websites:compat_router" in p.routers
 

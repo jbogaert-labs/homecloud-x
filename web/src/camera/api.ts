@@ -20,7 +20,7 @@ export interface Camera {
   /** Geen beeld meer van de opnemer (sinds, Unix-seconden, als bekend) */
   offline?: boolean;
   offline_since?: number | null;
-  /** Wat de opnames van deze camera innemen, en hoeveel dagen hij ze bewaart (Jonas 8-12) */
+  /** Wat de opnames van deze camera innemen, en hoeveel dagen hij ze bewaart (8-12) */
   bytes?: number;
   retention_days?: number | null;
   /** Buiten zijn schema: neemt nu niet op en let niet op beweging (opnemer 1.3.0) */

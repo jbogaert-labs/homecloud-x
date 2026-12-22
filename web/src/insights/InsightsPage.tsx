@@ -1,5 +1,5 @@
 // De route /inzichten/:id? (plugin inzichten, docs/inzichten.md): links de dashboards, rechts
-// het gekozen dashboard met zijn tegels. Jonas 8-12 ("inzichten naar beheer"): voor een beheerder
+// het gekozen dashboard met zijn tegels. 8-12 ("inzichten naar beheer"): voor een beheerder
 // staat het in Beheer → Inzichten (/beheer/inzichten/:id?, AdminInsights); /inzichten stuurt een
 // beheerder daarheen, met de query (Analyseren in Inzichten: ?bron=). Een gewone gebruiker houdt
 // /inzichten, zonder plek in het menu (Bestanden → Analyseren in Inzichten, Ga naar). Bovenaan

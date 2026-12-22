@@ -74,7 +74,7 @@ export default {
     webhookTest: "Webhook proberen",
     webhookOk: "De webhook antwoordde",
   },
-  // Opnames beheren (Recordings.tsx, Jonas 8-12, opnemer 1.2.0)
+  // Opnames beheren (Recordings.tsx, 8-12, opnemer 1.2.0)
   recordings: {
     title: "Opnames",
     usage: { one: "{size} aan opnames, bewaard {n} dag", other: "{size} aan opnames, bewaard {n} dagen" },

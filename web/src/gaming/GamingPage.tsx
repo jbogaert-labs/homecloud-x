@@ -1,7 +1,7 @@
 // /gaming (plugin gaming, docs/gaming.md): spellen streamen van je Sunshine-pc's naar de browser
 // met Moonlight Web, een losse container (infra/gaming).
 //
-// Jonas 8-12: Moonlight Web staat ingebed in de pagina (iframe), met de knop Volledig scherm. De
+// 8-12: Moonlight Web staat ingebed in de pagina (iframe), met de knop Volledig scherm. De
 // aanvulling van het platform in de container (infra/gaming/platform/platform.js) zet de muis
 // standaard op Relative en het scherm vol bij de eerste klik in het beeld (de muis zit dan vast),
 // en opent een spel in hetzelfde kader. Toetsen als Esc en Alt+Tab naar het spel sturen

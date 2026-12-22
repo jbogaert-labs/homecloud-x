@@ -7,7 +7,7 @@ export default {
   camera_not_found: { en: "Unknown camera" },
   camera_media: { en: "Not found" },
   camera_token: { en: "The camera recorder refuses the token" },
-  // Opnames beheren (Jonas 8-12, opnemer 1.2.0)
+  // Opnames beheren (8-12, opnemer 1.2.0)
   camera_old: { en: "Update the camera recorder (infra/camera, version 1.2.0 or newer)" },
   camera_period: { en: "Pick a stretch of at most {hours} hours" },
   camera_no_recording: { en: "No recordings in that stretch" },

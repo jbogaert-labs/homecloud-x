@@ -31,7 +31,7 @@ ACCOUNT = {
 
 def test_manifest():
     p = catalog.by_id()["mail"]
-    assert p.builtin and p.default_on and p.routers == ("app.routers.mail:router",)
+    assert p.builtin and p.old_default_on and p.routers == ("app.routers.mail:router",)
 
 
 def _mail(html: bool = False) -> bytes:

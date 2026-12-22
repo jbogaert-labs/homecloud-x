@@ -1,4 +1,4 @@
-// /opnsense (plugin opnsense, docs/opnsense.md; Jonas 7-12 "export nemen van config en importeren
+// /opnsense (plugin opnsense, docs/opnsense.md; 7-12 "export nemen van config en importeren
 // opnsense"): de config van de firewall met versies. Alleen voor beheerders. Bovenaan de
 // verbinding (of hoe je die instelt), dan de versies met per versie downloaden, vergelijken,
 // terugzetten, vastzetten, een notitie, naar Bestanden en verwijderen.

@@ -222,8 +222,18 @@ class Plugin:
 
     @property
     def default_on(self) -> bool:
-        """Zonder rij in de stand: ingebouwd = geïnstalleerd en aan (behalve off_by_default:
-        geïnstalleerd maar uit), met download = niet."""
+        """Without a row in the state: on for a built-in, stable plugin (installed, and enabled
+        unless off_by_default or in OFF_ON_NEW_INSTALL). Experimental plugins are installed but
+        off, except EXPERIMENTAL_ON_NEW_INSTALL; a plugin with a download is not installed.
+        Existing installations keep what they had: plugins.keep_old_defaults pins the old
+        default (old_default_on) once, before the first start with these defaults."""
+        if not self.old_default_on or self.id in OFF_ON_NEW_INSTALL:
+            return False
+        return not self.experimental or self.id in EXPERIMENTAL_ON_NEW_INSTALL
+
+    @property
+    def old_default_on(self) -> bool:
+        """The default up to 0.10.1: every built-in plugin on, except off_by_default."""
         return self.builtin and not self.off_by_default
 
 
@@ -261,6 +271,17 @@ STABLE: frozenset[str] = frozenset(
         "ntfy",
     }
 )
+
+# Stable, but off on a new installation: downloading media (torrent search, the *arr
+# automation, yt-dlp, music downloads) and IPTV are opt-in, so a fresh install only brings
+# files, photos, calendar and media playback. An admin turns them on in Admin → Plugins.
+OFF_ON_NEW_INSTALL: frozenset[str] = frozenset(
+    {"tpb", "mediabeheer", "lidarr", "youtube", "iptv", "downloader"}
+)
+
+# Experimental, but on for a new installation: About & updates tells the admin about new
+# (security) releases, which a fresh install should not miss.
+EXPERIMENTAL_ON_NEW_INSTALL: frozenset[str] = frozenset({"updates"})
 
 # De plugins, in de volgorde van /beheer. Elke ombouw van een bestaande feature voegt hier zijn
 # regel toe (docs/plugins.md, "Volgorde van het werk").

@@ -1,4 +1,4 @@
-// Mijn bestanden per bibliotheek (plugin blobinfo). Jonas 8-12, na de blokken bovenaan (#381):
+// Mijn bestanden per bibliotheek (plugin blobinfo). 8-12, na de blokken bovenaan (#381):
 // "iedere bibliotheek apart zoals onderaan mijn bestanden maar met grote hoeveelheid files enzo
 // bij, die ik bibliotheek per bibliotheek kan open en dichtvouwen en herrangschikken. lijsten
 // moeten blijven zoals ze vroeger waren allemaal onder elkaar". Dus niets meer bovenaan: elke

@@ -119,19 +119,19 @@ export const LIMITS = {
   // 113,5 KB: de tabbladbalk (testronde 8/12): de apps per categorie voor het mega-menu
   // (nav/apps.ts), favorieten, de balk passend maken (nav/fit.ts), de onderbalk op een telefoon
   // en typen opvangen tot de launcher er staat (gemeten 113,3); de launcher zelf laadt lazy
-  // 114,5 KB: Jonas 8-12, Werkplaats werd Studio en Tools: de vijftien editors staan per soort in
+  // 114,5 KB: 8-12, Werkplaats werd Studio en Tools: de vijftien editors staan per soort in
   // het menu Studio (apps en namen), Games kreeg de tabbladen Bibliotheek en Streamen (gemeten
   // 114,2); Inzichten in Beheer laadt lazy
   // 115 KB: Home Assistant en Eigen homepage (plugins home-assistant en homepage, bugfixronde
   // 8/12 punt 18): twee routes, twee menu-items en een icoon; samen met het Meldingscentrum
   // gemeten 114,76 (wat ruimte voor het schommelen van de hashes); de pagina laadt lazy
-  // 115,5 KB: Jonas 8-12: Camera's een eigen tabblad, Video weer Films en Series (drie routes en
+  // 115,5 KB: 8-12: Camera's een eigen tabblad, Video weer Films en Series (drie routes en
   // twee menu-items), Tools één link met tabbladen (de rij staat op elke tool-pagina en laadt met
   // die pagina; in de eerste lading de hub in de balk en het kleine gebied toolstabs in de routes),
   // gemeten 115,2; de pagina's laden lazy
   // 115,6 KB: Weer (plugin weer, 8-12): route, menu-item, Ctrl+K-regel en de tekst van een
   // melding (gemeten 115,3); de pagina, de radar en de Start-tegel zijn eigen chunks
-  // 115,8 KB: de AI-assistent kijkt mee met wat een pagina van de server laadt (Jonas 8-12,
+  // 115,8 KB: de AI-assistent kijkt mee met wat een pagina van de server laadt (8-12,
   // "pagina meesturen via de API"): watchJson in api.ts en het uitzetten ervan in de schil
   // (gemeten 115,59); de rest zit in het chunk van de assistent
   // 116,0 KB: Navigatie (plugin navigatie, 8-12): route, menu-item en Ctrl+K-regel (gemeten
@@ -183,7 +183,7 @@ export const LIMITS = {
   // de regel in het menu; de pagina laadt pas bij het kiezen
   // 52,5 KB: bugfixronde 1 van 8/12 (punt 4): je bibliotheken met grootte en kopieën bovenaan
   // Mijn bestanden; alleen de lazy import en de plek, het paneel is een eigen chunk (blobinfo)
-  // 54 KB: Jonas 8-12, elke bibliotheek een eigen sectie met de gewone lijst (gemeten 53,4 KB): de
+  // 54 KB: 8-12, elke bibliotheek een eigen sectie met de gewone lijst (gemeten 53,4 KB): de
   // lijst van een bibliotheek als sectie en welke bibliotheken je hebt (blobinfo/sections.ts); de
   // kopregels, in- en uitklappen en herschikken zijn een eigen chunk (LibrarySections)
   filesRoute: 54 * KB,

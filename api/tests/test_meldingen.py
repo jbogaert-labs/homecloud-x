@@ -22,7 +22,7 @@ T0 = 1765180000
 
 def test_manifest():
     p = catalog.by_id()["meldingen"]
-    assert p.builtin and p.default_on and p.migrations == ("0059",)
+    assert p.builtin and p.old_default_on and p.migrations == ("0059",)
     assert p.tasks == ("app.meldingen:loop",) and p.menu == "communicatie"
 
 

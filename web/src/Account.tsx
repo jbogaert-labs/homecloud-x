@@ -712,6 +712,10 @@ function TotpOff({ onEnabled }: { onEnabled: (codes: string[]) => void }) {
     <form className="stack" onSubmit={enable}>
       <p>{t("account.totp.scan")}</p>
       <img className="qr" alt={t("account.totp.qrAlt")} src={setup.qr} />
+      {/* On the phone itself there is nothing to scan: the otpauth link opens the app */}
+      <p>
+        <a href={setup.uri}>{t("account.totp.openApp")}</a>
+      </p>
       <p className="muted">
         {t("account.totp.manual")} <code>{groups(setup.secret)}</code>
       </p>

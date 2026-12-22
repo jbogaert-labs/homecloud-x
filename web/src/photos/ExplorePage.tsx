@@ -1,4 +1,4 @@
-// /fotos/ontdekken: bladeren door je foto's zoals "Ontdekken" in Immich (idee J4 van Jonas,
+// /fotos/ontdekken: bladeren door je foto's zoals "Ontdekken" in Immich (idee J4 van de eigenaar,
 // 30-11-2026). Drie rijen, allemaal uit wat er al is:
 // - Personen: je personen met de meeste foto's (GET /people; gezichten van fase 6);
 // - Plaatsen: waar de meeste foto's genomen zijn (GET /photos/places), naar zoeken met dat filter;

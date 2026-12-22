@@ -27,6 +27,9 @@ services:
       PLATFORM_SECURE_COOKIES: ${SECURE_COOKIES:-false}
       PLATFORM_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       PLATFORM_DEFAULT_LOCALE: ${DEFAULT_LOCALE:-}
+      # Media (movies, series, music, live transcoding) and text recognition of scans run in a
+      # local worker inside this container. MEDIA_ENABLED=false in .env turns them off
+      PLATFORM_MEDIA_ENABLED: ${MEDIA_ENABLED:-true}
     volumes:
       - platform-data:/data
 

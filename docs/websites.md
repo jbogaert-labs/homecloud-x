@@ -1,6 +1,6 @@
 # Following websites (plugin `websites`)
 
-As of 7-12-2026. Request from Jonas: replace changedetection.io. Fetch websites every so often,
+As of 7-12-2026. Request: replace changedetection.io. Fetch websites every so often,
 keep the versions, show and track the differences, and preferably work with the Chrome extension
 of changedetection.io (or an own extension that can do more later).
 

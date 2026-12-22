@@ -72,7 +72,7 @@ def test_in_de_catalogus():
     p = catalog.by_id()["extern"]
     assert (
         p.builtin
-        and p.default_on
+        and p.old_default_on
         and p.routers
         == (
             "app.routers.extern_transfers:router",

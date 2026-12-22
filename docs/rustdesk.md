@@ -1,7 +1,7 @@
 # Remote: RustDesk (plugin `rustdesk`)
 
-Request from Jonas (6-12): a RustDesk tab for remote control through the web client. Same
-approach as Gaming (Jonas' choice 7-12): the heavy work in separate containers, the platform
+Request (6-12): a RustDesk tab for remote control through the web client. Same
+approach as Gaming (the maintainer's choice 7-12): the heavy work in separate containers, the platform
 shows the tab.
 
 ## Structure
@@ -15,7 +15,7 @@ shows the tab.
   Tab **Remote** (`/op-afstand`, not for guests): status, ID server/relay/key with copy buttons,
   button **Open web client** (own window) and a link to the downloads.
 
-## RustDesk in the browser (Jonas 7-12)
+## RustDesk in the browser (7-12)
 
 RustDesk's official web client with your own server is part of the paid Pro version, and a WASM
 build cannot do plain TCP/UDP. So: the free RustDesk desktop client in a container with a virtual

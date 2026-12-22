@@ -2,7 +2,7 @@
 
 A new tab **Network** in the top menu (7-12). Both plugins are on by default; not for guests.
 
-Since 7-12 (Jonas: "both tabs may be merged into 1") **Network** is one page (`/netwerk`,
+Since 7-12 ("both tabs may be merged into 1") **Network** is one page (`/netwerk`,
 `netwerk/NetwerkPage.tsx`) with the speed test and the site check below each other, each only when
 its plugin is on. The old addresses show the same page.
 

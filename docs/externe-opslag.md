@@ -1,6 +1,6 @@
 # External storage (plugin `extern`)
 
-As of 8-12-2026 (bugfix round 1: SMB 3.1.1, fetching shares, SMB error codes). Wish from Jonas:
+As of 8-12-2026 (bugfix round 1: SMB 3.1.1, fetching shares, SMB error codes). Wish:
 in Files a tab next to *Shared with me* to connect to SMB, (S)FTP and NFS (WebDAV since
 22-12-2026), store the connection
 and see and edit the files as in Files, within the permissions you have on the server.
@@ -31,7 +31,7 @@ This is the **client side**. The servers (the platform itself as NAS) are the pl
 
 | Kind | How | Remark |
 |---|---|---|
-| SMB | **own** SMB2/3 client (`app/extern/smb.py`): dialects 2.0.2, 2.1, 3.0, 3.0.2 and **3.1.1** (8-12: preauth integrity SHA-512, keys from the preauth hash); NTLMv2 in SPNEGO; signing (HMAC-SHA256 / AES-CMAC); encryption (AES-128-GCM with 3.1.1, AES-128-CCM with 3.0.x) when share or session requires it; **empty share = the whole server** (Jonas 7-12): `/` shows the disk shares via srvsvc NetrShareEnum on IPC$, `/<share>/…` works in that share | no Kerberos |
+| SMB | **own** SMB2/3 client (`app/extern/smb.py`): dialects 2.0.2, 2.1, 3.0, 3.0.2 and **3.1.1** (8-12: preauth integrity SHA-512, keys from the preauth hash); NTLMv2 in SPNEGO; signing (HMAC-SHA256 / AES-CMAC); encryption (AES-128-GCM with 3.1.1, AES-128-CCM with 3.0.x) when share or session requires it; **empty share = the whole server** (7-12): `/` shows the disk shares via srvsvc NetrShareEnum on IPC$, `/<share>/…` works in that share | no Kerberos |
 | SFTP | asyncssh (the same library as the server `nas-sftp`) | the server key is remembered the first time; afterwards the connection refuses another one (like `ssh`) |
 | FTP/FTPS | ftplib (standard library) in a thread; MLSD, otherwise LIST (unix and DOS) | FTPS: certificate fingerprint remembered before the password goes; plain FTP sends the password unencrypted |
 | NFS | **own** NFSv3 client over TCP (`app/extern/nfs.py`), AUTH_SYS | MOUNT port via the portmapper (111), otherwise the same port as NFS. An unprivileged LXC cannot mount: the app speaks NFS itself |

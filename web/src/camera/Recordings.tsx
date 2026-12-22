@@ -1,4 +1,4 @@
-// Opnames beheren op /camera (Jonas 8-12, opnemer 1.2.0; docs/camera.md): per dag de stukken
+// Opnames beheren op /camera (8-12, opnemer 1.2.0; docs/camera.md): per dag de stukken
 // opname met afspelen, downloaden en naar Bestanden kopiëren, en voor de beheerder vastzetten (de
 // opnemer ruimt het dan niet op) en verwijderen. Daaronder een eigen stuk kiezen (van/tot) en de
 // lijst van alle dagen met wat ze innemen. Bovenaan schijfgebruik en bewaartijd van de camera.

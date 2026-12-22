@@ -28,7 +28,7 @@ async def rt(settings, client):
 
 def test_manifest():
     by = catalog.by_id()
-    assert by["netwerk-snelheid"].default_on and by["netwerk-sitecheck"].default_on
+    assert by["netwerk-snelheid"].old_default_on and by["netwerk-sitecheck"].old_default_on
     assert not by["netwerk-snelheid"].requires
 
 

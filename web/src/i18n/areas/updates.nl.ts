@@ -50,7 +50,7 @@ export default {
   updateTitle: "Bijwerken naar {tag}?",
   updateText: "Eerst komt er een back-up van de database en de instellingen. Daarna wordt de nieuwe versie gebouwd en gestart; het platform is een paar minuten weg. Mislukt de controle daarna, dan zet de server automatisch de vorige versie en de back-up terug.",
   updateConfirm: "Bijwerken",
-  noUpdater: "Bijwerken met één klik kan hier nog niet: draai install.sh één keer opnieuw, dan zet het de zelfupdate klaar.",
+  noUpdater: "Bijwerken met één klik hoort bij de volledige installatie. Installatie met één regel: draai hetzelfde installatiecommando opnieuw, of docker compose pull && docker compose up -d in de map met compose.yaml (/opt/media). Volledige installatie: draai install.sh één keer opnieuw, dan zet het de zelfupdate klaar.",
   originDiffers: "Let op: de server haalt de code bij {origin}, de releases komen van {repo}. Een tag die daar ontbreekt, laat de update stoppen vóór er iets verandert.",
   status: "Laatste update",
   states: {

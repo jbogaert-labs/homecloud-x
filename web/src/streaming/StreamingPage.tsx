@@ -1,6 +1,6 @@
 // /streaming (plugin streaming, docs/streaming.md): bekende streamingdiensten vanuit Media.
 //
-// Wat kan en wat niet (Jonas 19-12):
+// Wat kan en wat niet (19-12):
 // - Netflix, Prime Video, Apple TV, Disney+, YouTube en YouTube Music verbieden inbedden
 //   (X-Frame-Options / frame-ancestors) en spelen hun video alleen met DRM in hun eigen site of
 //   app. Die openen in een eigen venster (een gewone link met target _blank: nooit tegengehouden

@@ -1,4 +1,4 @@
-// De tabbladen van Bestanden (Jonas 7-12: "Gedeeld met mij" is geen hoofdtab meer maar een
+// De tabbladen van Bestanden (7-12: "Gedeeld met mij" is geen hoofdtab meer maar een
 // tabblad bij Bestanden): Mijn bestanden, Gedeeld met mij en Gedeeld door mij, elk een eigen
 // adres, Externe opslag als de plugin extern aan staat en Synchroniseren als de plugin sync aan
 // staat. Gasten zien ze niet: die hebben geen eigen bestanden en delen zelf niets.

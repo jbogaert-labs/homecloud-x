@@ -7,7 +7,7 @@
 //   bij het installeren de schil op en mag niet met de eerste weergave concurreren.
 // - Een nieuwe versie wacht tot de gebruiker "Vernieuwen" kiest (applyUpdate), of tot er een
 //   goed moment is: een andere pagina of even niets doen, en niets dat openstaat (autoUpdate.ts,
-//   Jonas 8-12). Nam een ander tabblad de nieuwe versie al, dan herlaadt "Vernieuwen" gewoon.
+//   8-12). Nam een ander tabblad de nieuwe versie al, dan herlaadt "Vernieuwen" gewoon.
 //   Wisselt de browser niet meteen naar de nieuwe worker, dan nooit herladen terwijl hij nog
 //   wisselt: eerst uitschrijven (switchVersion in autoUpdate.ts).
 // - Een build met VITE_SW=off schrijft elke worker uit en gooit de caches weg (de noodknop).

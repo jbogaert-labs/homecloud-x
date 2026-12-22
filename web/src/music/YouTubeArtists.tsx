@@ -1,4 +1,4 @@
-// Muziek → YouTube → Artiesten (Jonas 7-12, 8-12): een kanaal openen zoals op YouTube (de
+// Muziek → YouTube → Artiesten (7-12, 8-12): een kanaal openen zoals op YouTube (de
 // kanaalnaam in de zoekresultaten aanklikken, een artiest zoeken of een link plakken), zijn albums
 // en afspeellijsten zien en een hele lijst met één knop downloaden, of meerdere tegelijk. Een
 // geplakte link naar een afspeellijst toont alleen die lijst. De server maakt

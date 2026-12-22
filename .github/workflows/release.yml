@@ -1,7 +1,7 @@
 # Release van jbogaert-labs/media (sinds 20/12 de bron van alle ontwikkeling; de oude dev-repo
 # is archief en publiceert niets meer hierheen).
 #
-# Draait alleen als Jonas in de webinterface van jbogaert-labs/media een release publiceert
+# Draait alleen als de eigenaar in de webinterface van jbogaert-labs/media een release publiceert
 # (Releases → Draft a new release → tag vX.Y.Z → Publish). Deze workflow maakt nooit zelf een
 # release. Twee eigen jobs (niet public-release.yml van de org):
 #   image: controleert CHANGELOG.md (## [X.Y.Z]) en bouwt de Dockerfile in de root naar
@@ -56,9 +56,11 @@ jobs:
         run: |
           name="ghcr.io/${GITHUB_REPOSITORY,,}"
           v=${TAG#v}
-          tags="$name:$v"
+          # Every tag with and without a "v" (0.10.2 and v0.10.2), as people copy it from the
+          # release title or from the docs
+          tags="$name:$v $name:v$v"
           if [ "$PRE" != true ]; then
-            tags="$tags $name:${v%.*} $name:latest"
+            tags="$tags $name:${v%.*} $name:v${v%.*} $name:latest"
           fi
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "tags=$tags" >> "$GITHUB_OUTPUT"

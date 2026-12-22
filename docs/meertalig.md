@@ -1,6 +1,6 @@
 # Multilingual (13/12)
 
-Request from Jonas: the app and the documentation multilingual, first Dutch and English; a
+Request: the app and the documentation multilingual, first Dutch and English; a
 language per user, a default language per installation, English as the default for the public
 release; more languages later with only a translation file.
 

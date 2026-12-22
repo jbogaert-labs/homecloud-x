@@ -366,7 +366,7 @@ const BUILT_IN: BrowserAction[] = [
     },
   },
   {
-    // Opslag (plugin blobinfo, Jonas 7-12): de blobs van een bestand of map, met grootte en
+    // Opslag (plugin blobinfo, 7-12): de blobs van een bestand of map, met grootte en
     // aantal kopieën. Eigen chunk met eigen woordenboek
     id: "blobInfo",
     labelKey: "browser.actions.blobInfo",

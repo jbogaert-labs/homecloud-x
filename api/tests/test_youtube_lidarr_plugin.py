@@ -16,11 +16,11 @@ ADMIN = "/api/v1/admin/plugins"
 def test_manifest(monkeypatch):
     monkeypatch.undo()  # conftest haalt de taken van ingebouwde plugins weg voor de tests
     yt = catalog.by_id()["youtube"]
-    assert yt.builtin and yt.default_on
+    assert yt.builtin and yt.old_default_on
     assert yt.routers == ("app.routers.youtube:router",)
     assert yt.tasks == ("app.youtube.subs:serve",)
     lid = catalog.by_id()["lidarr"]
-    assert lid.builtin and lid.default_on and lid.routers == ()
+    assert lid.builtin and lid.old_default_on and lid.routers == ()
 
 
 @pytest.fixture

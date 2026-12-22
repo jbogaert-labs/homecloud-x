@@ -14,7 +14,7 @@ export const SEARCH_INPUT_ID = "zoekveld";
 export const SUGGEST_LIST_ID = "zoek-suggesties";
 
 /** Ctrl+F, op een Mac Cmd+F: de focus naar het zoekveld (sinds 1-12 in plaats van Ctrl+K, op
- * vraag van Jonas; het zoeken van de browser zelf blijft via het menu van de browser). */
+ * vraag van de eigenaar; het zoeken van de browser zelf blijft via het menu van de browser). */
 export const SEARCH_KEY = "mod+f";
 
 /** De map waarin je zoekt: op Bestanden (/map/<id>) die map, anders null (overal). In de hoofdmap

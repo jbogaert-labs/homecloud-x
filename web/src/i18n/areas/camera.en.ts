@@ -77,7 +77,7 @@ const en: Translation<typeof nl> = {
     webhookTest: "Try the webhook",
     webhookOk: "The webhook answered",
   },
-  // Managing recordings (Recordings.tsx, Jonas 8-12, recorder 1.2.0)
+  // Managing recordings (Recordings.tsx, 8-12, recorder 1.2.0)
   recordings: {
     title: "Recordings",
     usage: { one: "{size} of recordings, kept {n} day", other: "{size} of recordings, kept {n} days" },

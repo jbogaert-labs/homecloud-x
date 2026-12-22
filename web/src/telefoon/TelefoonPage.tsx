@@ -1,4 +1,4 @@
-// /telefoon (plugin telefoon, Jonas 18-12 "zoals KDE Connect"): je gekoppelde telefoons. Per
+// /telefoon (plugin telefoon, 18-12 "zoals KDE Connect"): je gekoppelde telefoons. Per
 // telefoon: de stand, de telefoon bedienen (rinkelen, muziek, volume, klembord, link openen),
 // bestanden via de cloud heen en weer, en zijn meldingen. Daaronder de afstandsbediening voor wat
 // er in een ander tabblad of een app speelt, met Verder kijken en albums om af te spelen.

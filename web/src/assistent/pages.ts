@@ -1,4 +1,4 @@
-// De routekaart van de assistent (Jonas 8-12, docs/assistent.md): welke onderdelen deze gebruiker
+// De routekaart van de assistent (8-12, docs/assistent.md): welke onderdelen deze gebruiker
 // heeft, met hun naam en adres. Het model navigeert met een naam (ga_naar "Agenda"); wij zoeken het
 // adres op. Zo verzint het geen adressen meer (de vorige versie stuurde naar /bestanden, dat niet
 // bestaat: Bestanden is "/"). Eén bron voor het menu en voor de assistent: nav/apps.ts, plus de

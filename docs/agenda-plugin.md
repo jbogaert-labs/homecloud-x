@@ -1,11 +1,11 @@
 # Calendar as a plugin
 
-As of 1-12-2026, thread "Include the calendar app as a plugin". Request from Jonas: include the
+As of 1-12-2026, thread "Include the calendar app as a plugin". Request: include the
 separate Calendar app (wger cluster, `http://192.168.1.172:5269`, with an ICS feed on `/ics`) in
-the platform as a plugin (docs/plugins.md). Afterwards Jonas/ClusterForge removes the separate
+the platform as a plugin (docs/plugins.md). Afterwards the maintainer/ClusterForge removes the separate
 app.
 
-The separate app has no users (one calendar), and the feed `/ics` is public without login. Jonas
+The separate app has no users (one calendar), and the feed `/ics` is public without login. The maintainer
 uses it in the calendar plugin of his homepage.
 
 ## 1. The plugin `agenda`
@@ -85,7 +85,7 @@ python -m app.cli agenda-import <e-mail address> http://192.168.1.172:5269/ics [
 
 Tests: `tests/test_agenda_overnemen.py`.
 
-## The switch (for Jonas)
+## The switch (for the maintainer)
 
 1. After the update: /agenda → Connect → Take over, with `http://192.168.1.172:5269/ics`.
 2. Check that everything is there; share the calendar if needed.

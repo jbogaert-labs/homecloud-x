@@ -52,8 +52,8 @@ function Install-Platform {
             Write-Host (T "Install Docker Desktop from https://www.docker.com/products/docker-desktop/ and run this command again." "Installeer Docker Desktop van https://www.docker.com/products/docker-desktop/ en voer dit commando opnieuw uit.") -ForegroundColor Yellow
             return
         }
-        $answer = Read-Host (T "Install Docker Desktop now with winget? [y/N]" "Docker Desktop nu installeren met winget? [j/N]")
-        if ($answer -match '^(y|yes|j|ja)$') {
+        $answer = Read-Host (T "Install Docker Desktop now with winget? [Y/n]" "Docker Desktop nu installeren met winget? [J/n]")
+        if ($answer -notmatch '^(n|no|nee)$') {
             winget install -e --id Docker.DockerDesktop --accept-package-agreements --accept-source-agreements
             Write-Host (T "Docker Desktop is installed. Start it (and restart Windows if it asks), then run this command again." "Docker Desktop is klaar. Start het (en herstart Windows als het dat vraagt) en voer dit commando daarna opnieuw uit.") -ForegroundColor Yellow
         } else {
@@ -135,7 +135,7 @@ function Install-Platform {
     Push-Location $dir
     try {
         docker compose pull
-        if ($LASTEXITCODE -ne 0) { Write-Host (T "Error: docker compose pull failed." "Fout: docker compose pull mislukte.") -ForegroundColor Red; return }
+        if ($LASTEXITCODE -ne 0) { Write-Host (T "Error: could not download the image (see the Docker message above). Check the internet connection, then run the same command again." "Fout: kon het image niet binnenhalen (zie de melding van Docker hierboven). Controleer de internetverbinding en voer hetzelfde commando opnieuw uit.") -ForegroundColor Red; return }
         docker compose up -d
         if ($LASTEXITCODE -ne 0) { Write-Host (T "Error: docker compose up failed." "Fout: docker compose up mislukte.") -ForegroundColor Red; return }
         # VIRUSSCAN=uit: stop a ClamAV container from before (naming it enables its profile once)

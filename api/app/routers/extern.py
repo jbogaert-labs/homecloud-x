@@ -43,7 +43,7 @@ from app import extern, mime
 from app.config import Settings, get_settings
 from app.db import Session
 from app.disposition import attachment as disposition
-from app.errors import fail
+from app.errors import fail, secret_again
 from app.extern import Connection, ExternError, join
 from app.models import User
 from app.nas.vfs import IdVfs, VfsError
@@ -200,6 +200,16 @@ async def _allowed(data: dict[str, Any], user: User) -> None:
         raise _fail(e) from None
 
 
+def _password_again(old: Connection, new: Connection, body: ConnectionIn) -> None:
+    """Het bewaarde wachtwoord gaat niet mee naar een ander adres of een server met een andere
+    sleutel. (Een privesleutel gaat nooit naar de server, die mag blijven.)"""
+    if body.password or body.clear_password or not old.password:
+        return
+    moved = (old.host, old.port, old.kind) != (new.host, new.port, new.kind)
+    if moved or (body.forget_host_key and old.host_key):
+        raise secret_again("password")
+
+
 async def _try(c: Connection) -> tuple[list, str]:
     try:
         return await extern.test(c)
@@ -213,6 +223,7 @@ async def test_connection(body: TestIn, user: Me, session: Session, settings: Cf
     c = _probe(body.id or "test", data, user)
     if body.id:
         old = await _get(session, settings, user, body.id)
+        _password_again(old, c, body)
         if not c.password and not body.clear_password:
             c.password = old.password
         if not c.private_key and not body.clear_key:
@@ -234,6 +245,7 @@ async def list_shares(body: TestIn, user: Me, session: Session, settings: Cfg) -
     c = _probe(body.id or "shares", data, user)
     if body.id:
         old = await _get(session, settings, user, body.id)
+        _password_again(old, c, body)
         if not c.password and not body.clear_password:
             c.password = old.password
     try:
@@ -273,6 +285,8 @@ async def update_connection(
 ) -> dict:
     data = _data(body)
     await _allowed(data, user)
+    old = await _get(session, settings, user, cid)
+    _password_again(old, _probe(cid, data, user), body)
     try:
         c = await extern.save(session, settings, user.id, data, cid)
     except ExternError as e:

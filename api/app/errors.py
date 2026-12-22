@@ -129,6 +129,16 @@ class ItemResult(BaseModel):
     node: Any = None
 
 
+def secret_again(field: str) -> HTTPException:
+    """Een bewaard wachtwoord of geheim gaat niet vanzelf mee naar een andere server."""
+    return fail(
+        422,
+        "secret_again",
+        "Vul het wachtwoord of geheim opnieuw in: het adres of de sleutel van de server wijzigt",
+        field=field,
+    )
+
+
 def item_fail(id: uuid.UUID, code: str, message: str, **params: Any) -> ItemResult:
     return ItemResult(id=id, ok=False, code=code, message=message, params=params or None)
 

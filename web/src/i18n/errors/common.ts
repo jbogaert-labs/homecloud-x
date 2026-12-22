@@ -23,6 +23,7 @@ export default {
   not_media: { en: "Only photos and videos can be added" },
   already: { en: "This is already there" },
   account_disabled: { en: "Your account has been blocked; ask your administrator" },
+  secret_again: { en: "Enter the password or secret again: the address or the key of the server changes" },
   invalid_input: { en: "Invalid input" },
   not_logged_in: { en: "You are not logged in" },
   guest: {

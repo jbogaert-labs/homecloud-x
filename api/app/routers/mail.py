@@ -29,7 +29,7 @@ from app import mail, netguard, plugins
 from app.config import Settings, get_settings
 from app.db import Session
 from app.disposition import attachment as disposition
-from app.errors import fail
+from app.errors import fail, secret_again
 from app.security import CurrentUser
 
 router = APIRouter(prefix="/api/v1/mail", tags=["mail"])
@@ -163,6 +163,9 @@ async def update_account(
     except mail.MailError as e:
         raise _fail(e) from None
     data = body.model_dump()
+    servers = ("imap_host", "imap_port", "smtp_host", "smtp_port", "smtp_security")
+    if not body.password and any(getattr(old, k) != data[k] for k in servers):
+        raise secret_again("password")
     await _reachable(session, user, body.email, body.imap_host, body.smtp_host)
     probe = mail.Account(id=old.id, **{**data, "password": body.password or old.password})
     await _run(mail.folders, probe)

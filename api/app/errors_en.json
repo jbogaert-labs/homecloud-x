@@ -492,6 +492,7 @@
 "search_busy": "Searching is busy right now; try again in a moment",
 "search_query_too_long": "Your search is too long",
 "search_rebuild_running": "The search index is already being rebuilt",
+"secret_again": "Enter the password or secret again: the address or the key of the server changes",
 "self": "No need to share with yourself: it is already yours",
 "session_not_found": "Session not found",
 "setup_code_wrong": "The setup code is not correct. You find it at the end of the installation or in the app log (docker compose logs platform).",

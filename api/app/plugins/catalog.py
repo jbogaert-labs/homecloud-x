@@ -96,6 +96,9 @@ class Option:
     default: str | int | bool = ""
     help: str = ""
     help_en: str = ""
+    # Bij een geheim dat naar een server gaat: de instellingen die bepalen naar welke. Wijzigt er
+    # een, dan moet het geheim opnieuw ingevuld worden (routers/plugins.py)
+    goes_to: tuple[str, ...] = ()
     # "module:functie" die (settings, stand, host in de adresbalk) krijgt en teruggeeft wat er
     # geldt als het veld leeg blijft; Beheer → Plugins toont het grijs in het lege veld
     auto: str = ""
@@ -1725,6 +1728,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Token (alleen schrijven)",
                 label_en="Token (publish only)",
                 kind="secret",
+                goes_to=("url",),
                 help="Leeg: NTFY_TOKEN uit de omgeving (ClusterForge zet het).",
                 help_en="Empty: NTFY_TOKEN from the environment (set by ClusterForge).",
             ),
@@ -1789,6 +1793,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Token om te sturen",
                 label_en="Publish token",
                 kind="secret",
+                goes_to=("server",),
                 help="Een token van die server dat mag sturen (ntfy token add).",
                 help_en="A token of that server that may publish (ntfy token add).",
             ),
@@ -1911,6 +1916,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Token (lezen)",
                 label_en="Token (read)",
                 kind="secret",
+                goes_to=("url",),
                 help="Een token dat de kanalen mag lezen. Leeg: NTFY_READ_TOKEN uit de omgeving.",
                 help_en="A token that may read the channels. Empty: NTFY_READ_TOKEN.",
             ),
@@ -2645,6 +2651,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Token van de opnemer",
                 label_en="Recorder token",
                 kind="secret",
+                goes_to=("recorder_url",),
                 help="Hetzelfde als CAMERA_TOKEN van de opnemer.",
                 help_en="The same as the recorder's CAMERA_TOKEN.",
             ),
@@ -3126,6 +3133,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Long-lived token",
                 label_en="Long-lived token",
                 kind="secret",
+                goes_to=("ha_url",),
                 help="In Home Assistant: je profiel → Beveiliging → Long-lived access tokens.",
                 help_en="In Home Assistant: your profile → Security → Long-lived access tokens.",
             ),
@@ -3376,6 +3384,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Token van de spraakdienst",
                 label_en="Speech service token",
                 kind="secret",
+                goes_to=("url",),
                 help="SPRAAK_TOKEN in infra/spraak/.env.",
                 help_en="SPRAAK_TOKEN in infra/spraak/.env.",
             ),
@@ -3720,6 +3729,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="API-geheim (secret)",
                 label_en="API secret",
                 kind="secret",
+                goes_to=("url", "verify_tls"),
                 help="Staat in het bestand dat OPNsense geeft bij een nieuwe API-sleutel.",
                 help_en="In the file OPNsense gives you with a new API key.",
             ),
@@ -3866,6 +3876,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Wachtwoord van de container",
                 label_en="Container password",
                 kind="secret",
+                goes_to=("address", "url"),
                 help="PASSWORD in infra/browser/.env (BROWSER_PASSWORD). Het platform logt "
                 "ermee in; je typt het zelf nooit.",
                 help_en="PASSWORD in infra/browser/.env (BROWSER_PASSWORD). The platform logs "
@@ -4012,6 +4023,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Token-geheim",
                 label_en="Token secret",
                 kind="secret",
+                goes_to=("url", "fingerprint"),
                 help="Proxmox toont het één keer, bij het aanmaken van de token.",
                 help_en="Proxmox shows it once, when you create the token.",
             ),
@@ -4054,6 +4066,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="API-token van ClusterForge",
                 label_en="ClusterForge API token",
                 kind="secret",
+                goes_to=("cf_url", "cf_fingerprint"),
                 help="ClusterForge → Instellingen → API-tokens, doel ZFS-handelingen (cfa_…).",
                 help_en="ClusterForge → Settings → API tokens, purpose ZFS actions (cfa_…).",
             ),

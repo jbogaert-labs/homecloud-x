@@ -178,7 +178,7 @@ async def test_meldingen_per_mail_via_de_relay(client, admin, settings, rt, monk
 
     headers, _ = admin
     seen: list = []
-    monkeypatch.setattr(mail, "_smtp", lambda host, port, mode: (host, port, mode))
+    monkeypatch.setattr(mail, "_smtp", lambda host, port, mode, lan: (host, port, mode))
     monkeypatch.setattr(
         mail, "_deliver", lambda server, msg, rcpt, login=None: seen.append((server, msg, rcpt))
     )

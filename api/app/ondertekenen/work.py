@@ -394,44 +394,40 @@ def signature_der(key, md: str, data: bytes, raw: bytes) -> bytes:
     raise Fail("eid_unsupported")
 
 
-def _public_url(url: str) -> bool:
-    """Alleen een adres op het internet (geen LAN of localhost): de URL komt uit een certificaat
-    dat de browser stuurde."""
-    import ipaddress
-    import socket
-    from urllib.parse import urlsplit
-
-    u = urlsplit(url)
-    if u.scheme not in ("http", "https") or not u.hostname:
-        return False
-    try:
-        infos = socket.getaddrinfo(u.hostname, u.port or (443 if u.scheme == "https" else 80))
-    except (OSError, UnicodeError):
-        return False
-    try:
-        return bool(infos) and all(ipaddress.ip_address(i[4][0]).is_global for i in infos)
-    except ValueError:
-        return False
-
-
 def _fetch_issuer(url: str, cache: Path | None) -> bytes | None:
+    """Het certificaat van de uitgever. Alleen van een adres op het internet: de URL komt uit een
+    certificaat dat de browser stuurde (app/netguard.py)."""
     import httpx
+
+    from app import netguard
 
     key = hashlib.sha256(url.encode()).hexdigest()
     if cache is not None:
         hit = cache / f"{key}.der"
         if hit.is_file():
             return hit.read_bytes()
-    if not _public_url(url):
+    if not url.lower().startswith(("http://", "https://")):
         return None
     try:
-        with httpx.Client(timeout=FETCH_TIMEOUT, follow_redirects=False) as client:
-            r = client.get(url)
-    except httpx.HTTPError:
+        with (
+            httpx.Client(
+                timeout=FETCH_TIMEOUT,
+                follow_redirects=False,
+                trust_env=False,
+                transport=netguard.sync_transport(),
+            ) as client,
+            client.stream("GET", url) as r,
+        ):
+            if r.status_code != 200:
+                return None
+            data = b""
+            for chunk in r.iter_bytes():
+                data += chunk
+                if len(data) > MAX_CERT_BYTES:
+                    return None
+    except (httpx.HTTPError, httpx.InvalidURL):
         return None
-    if r.status_code != 200 or len(r.content) > MAX_CERT_BYTES:
-        return None
-    return r.content
+    return data
 
 
 def _issuer_der(raw: bytes) -> bytes | None:

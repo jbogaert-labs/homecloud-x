@@ -339,7 +339,7 @@ async def fetch(
             raise ClientError("not_found") from e
     url = f"{server['url']}/{topic}/json"
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, event_hooks=netguard.hooks(allow_lan)) as c:
+        async with httpx.AsyncClient(timeout=TIMEOUT, **netguard.guarded(allow_lan)) as c:
             r = await c.get(
                 url, params={"poll": "1", "since": since}, headers=_headers(settings, server)
             )
@@ -357,7 +357,7 @@ async def fetch(
 async def check(server: dict, *, allow_lan: bool) -> None:
     """Is de server bereikbaar? (/v1/health; de login test pas het eerste topic.)"""
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, event_hooks=netguard.hooks(allow_lan)) as c:
+        async with httpx.AsyncClient(timeout=TIMEOUT, **netguard.guarded(allow_lan)) as c:
             r = await c.get(f"{server['url']}/v1/health")
     except netguard.Refused as e:
         raise ClientError("lan") from e
@@ -373,7 +373,7 @@ async def publish(
     if server.get("builtin"):
         raise ClientError("builtin")
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, event_hooks=netguard.hooks(allow_lan)) as c:
+        async with httpx.AsyncClient(timeout=TIMEOUT, **netguard.guarded(allow_lan)) as c:
             r = await c.post(
                 server["url"], json={"topic": topic, **body}, headers=_headers(settings, server)
             )

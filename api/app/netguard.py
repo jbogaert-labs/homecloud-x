@@ -14,8 +14,12 @@ address it checked. So a DNS name that answers with a public address for the che
 internal one for the connection (DNS rebinding) cannot get through. Every redirect is a new
 connection and is checked the same way. TLS still verifies the certificate for the host name.
 
-`hooks(allow_lan)` (event hooks, check before connecting) is kept for clients that cannot take
-a transport; prefer `transport`.
+`hooks(allow_lan)` (event hooks) refuses before the request leaves, on top of `transport`; it is
+not enough on its own. `connect` is the same for code that opens a socket in a thread (mail,
+FTP), `sync_transport` for httpx.Client.
+
+Every module that opens a connection is on a list in tests/test_outgoing.py, with the reason why
+its address is safe. A new one fails that test until it uses this module or is added there.
 """
 
 from __future__ import annotations
@@ -71,8 +75,12 @@ async def addresses(host: str, port: int = 0) -> list[str]:
     host = host.strip("[]")
     try:
         infos = await anyio.getaddrinfo(host, port or None, type=socket.SOCK_STREAM)
-    except OSError as exc:
+    except (OSError, UnicodeError) as exc:
         raise Refused(f"{host} cannot be resolved") from exc
+    return _all_public(host, infos)
+
+
+def _all_public(host: str, infos: Any) -> list[str]:
     found = list(dict.fromkeys(str(info[4][0]) for info in infos))
     if not found:
         raise Refused(f"{host} cannot be resolved")
@@ -80,6 +88,39 @@ async def addresses(host: str, port: int = 0) -> list[str]:
         if not public(ip):
             raise Refused(f"{host} is an address in the own network")
     return found
+
+
+def addresses_sync(host: str, port: int = 0) -> list[str]:
+    """`addresses` for code in a thread or a process of its own."""
+    host = host.strip("[]")
+    try:
+        infos = socket.getaddrinfo(host, port or None, type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError) as exc:
+        raise Refused(f"{host} cannot be resolved") from exc
+    return _all_public(host, infos)
+
+
+def connect(host: str, port: int, timeout: float | None, allow_lan: bool) -> socket.socket:
+    """socket.create_connection, but only to a checked public address without allow_lan."""
+    if allow_lan:
+        return socket.create_connection((host, port), timeout)
+    last: OSError | None = None
+    for ip in addresses_sync(host, port):
+        try:
+            return socket.create_connection((ip, port), timeout)
+        except OSError as exc:
+            last = exc
+    assert last is not None
+    raise last
+
+
+async def in_lan(host: str) -> bool:
+    """Does the name point (also) into the own network? Unknown names do not."""
+    try:
+        infos = await anyio.getaddrinfo(host.strip("[]"), None, type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        return False
+    return any(not public(str(info[4][0])) for info in infos)
 
 
 async def check_host(host: str) -> None:
@@ -120,6 +161,38 @@ class _Backend(httpcore.AsyncNetworkBackend):
         await self._inner.sleep(seconds)
 
 
+class _SyncBackend(httpcore.NetworkBackend):
+    """_Backend for httpx.Client."""
+
+    def __init__(self) -> None:
+        self._inner = httpcore.SyncBackend()
+
+    def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
+        last: Exception | None = None
+        for ip in addresses_sync(host, port):
+            try:
+                return self._inner.connect_tcp(ip, port, timeout, local_address, socket_options)
+            except (httpcore.ConnectError, httpcore.ConnectTimeout) as exc:
+                last = exc
+        assert last is not None
+        raise last
+
+    def connect_unix_socket(self, path, timeout=None, socket_options=None):
+        raise Refused("no local sockets")
+
+    def sleep(self, seconds: float) -> None:
+        self._inner.sleep(seconds)
+
+
+def sync_transport() -> httpx.HTTPTransport:
+    """The transport for an httpx.Client that may only reach public addresses."""
+    out = httpx.HTTPTransport()
+    out._pool = httpcore.ConnectionPool(
+        ssl_context=httpx.create_ssl_context(), network_backend=_SyncBackend()
+    )
+    return out
+
+
 class GuardedTransport(httpx.AsyncHTTPTransport):
     """httpx.AsyncHTTPTransport that only connects to checked public addresses."""
 
@@ -152,6 +225,11 @@ async def _guard(request: httpx.Request) -> None:
     except Refused as exc:
         exc.request = request
         raise
+
+
+def guarded(allow_lan: bool) -> dict[str, Any]:
+    """The arguments for httpx.AsyncClient: the transport and the hooks together."""
+    return {"transport": transport(allow_lan), "event_hooks": hooks(allow_lan)}
 
 
 def hooks(allow_lan: bool) -> dict[str, list[Callable[[Any], Awaitable[None]]]]:

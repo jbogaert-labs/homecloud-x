@@ -135,7 +135,7 @@ function Install-Platform {
     Push-Location $dir
     try {
         docker compose pull
-        if ($LASTEXITCODE -ne 0) { Write-Host (T "Error: docker compose pull failed." "Fout: docker compose pull mislukte.") -ForegroundColor Red; return }
+        if ($LASTEXITCODE -ne 0) { Write-Host (T "Error: could not download the image (see the Docker message above). Check the internet connection, then run the same command again." "Fout: kon het image niet binnenhalen (zie de melding van Docker hierboven). Controleer de internetverbinding en voer hetzelfde commando opnieuw uit.") -ForegroundColor Red; return }
         docker compose up -d
         if ($LASTEXITCODE -ne 0) { Write-Host (T "Error: docker compose up failed." "Fout: docker compose up mislukte.") -ForegroundColor Red; return }
         # VIRUSSCAN=uit: stop a ClamAV container from before (naming it enables its profile once)

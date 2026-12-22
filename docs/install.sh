@@ -206,7 +206,12 @@ setup_virusscan() {
 
 start_platform() {
   zeg "== Starting" "== Starten"
-  (cd "$DIR" && $SUDO docker compose pull && $SUDO docker compose up -d)
+  (cd "$DIR" && $SUDO docker compose pull) || fail "$(en_nl \
+    "could not download the image (see the Docker message above). Check the internet connection (and a proxy, if any), then run the same command again." \
+    "kon het image niet binnenhalen (zie de melding van Docker hierboven). Controleer de internetverbinding (en een proxy, als die er is) en voer hetzelfde commando opnieuw uit.")"
+  (cd "$DIR" && $SUDO docker compose up -d) || fail "$(en_nl \
+    "could not start the platform (see the Docker message above). Details: cd $DIR && docker compose logs platform" \
+    "kon het platform niet starten (zie de melding van Docker hierboven). Details: cd $DIR && docker compose logs platform")"
   # VIRUSSCAN=uit: a ClamAV container from before keeps running otherwise (naming the service
   # enables its profile for this one command)
   if [ "$VIRUSSCAN_ON" = 0 ]; then

@@ -45,7 +45,9 @@ def test_manifest():
     p = catalog.by_id()["camera"]
     assert p.builtin and not p.default_on and p.off_by_default
     assert p.tasks == ("app.camera:watch",) and not p.migrations
-    assert {o.key for o in p.options} == {"recorder_url", "token"}
+    assert {o.key for o in p.options} == {
+        "recorder_url", "token", "webhook_url", "webhook_token"
+    }  # fmt: skip
 
 
 def test_camera_instellingen():

@@ -2731,6 +2731,25 @@ PLUGINS: tuple[Plugin, ...] = (
                 help="Hetzelfde als CAMERA_TOKEN van de opnemer.",
                 help_en="The same as the recorder's CAMERA_TOKEN.",
             ),
+            Option(
+                key="webhook_url",
+                label="Webhook bij beweging",
+                label_en="Webhook on motion",
+                kind="url",
+                help="Leeg = uit. Krijgt een POST met JSON bij elke beweging van de camera's waar "
+                "de webhook aanstaat (bv. voor Home Assistant).",
+                help_en="Empty = off. Gets a POST with JSON on every motion of the cameras that "
+                "have the webhook on (e.g. for Home Assistant).",
+            ),
+            Option(
+                key="webhook_token",
+                label="Token voor de webhook",
+                label_en="Webhook token",
+                kind="secret",
+                goes_to=("webhook_url",),
+                help="Mag leeg. Gaat mee als Authorization: Bearer.",
+                help_en="May be empty. Sent as Authorization: Bearer.",
+            ),
         ),
         permissions=("netwerk", "achtergrond"),
         off_by_default=True,

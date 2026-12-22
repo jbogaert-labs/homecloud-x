@@ -201,6 +201,7 @@ _RULES: list[tuple[str, str]] = [
     (r"(.+): ONVIF-adres ongeldig", r"\1: invalid ONVIF address"),
     (r"(.+): stand moet een van (.+) zijn", r"\1: mode must be one of \2"),
     (r"id (.+) staat er twee keer", r"id \1 is there twice"),
+    (r"(.+): schema: dagen en uren nodig", r"\1: schedule: pick days and times"),
     (r"hoogstens 64 camera's", "at most 64 cameras"),
     (r"ONVIF: gebruiker of wachtwoord klopt niet", "ONVIF: user name or password is wrong"),
     (

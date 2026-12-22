@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Default (English): every language without its own folder gets these. Dutch: values-nl -->
+    <string name="app_name" translatable="false">Platform</string>
     <string name="lock_title">Unlock Platform</string>
     <string name="lock_unlock">Unlock</string>
     <string name="lock_section">Security</string>

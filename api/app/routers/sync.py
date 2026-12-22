@@ -32,7 +32,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app import plugins
+from app import plugins, vertaal
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -78,6 +78,20 @@ async def _status(session) -> dict[str, Any]:
 
 
 # -- overzicht ------------------------------------------------------------------------------------
+
+
+def _english(request: Request, status: dict | None) -> dict | None:
+    """A folder's errors in English for an English client (stored in Dutch, vertaal.py)."""
+    if not status:
+        return status
+    return {
+        **status,
+        "error": vertaal.for_request(request, status.get("error")) or "",
+        "errors": [
+            {**e, "error": vertaal.for_request(request, e.get("error"))}
+            for e in status.get("errors") or []
+        ],
+    }
 
 
 @router.get("")
@@ -136,7 +150,7 @@ async def overview(user: Me, session: Session, settings: Cfg, request: Request) 
             "devices": [x for x in (f.devices or []) if x in mine], "paused": f.paused,
             "rescan_s": f.rescan_s, "ignore_delete": f.ignore_delete, "ignore": f.ignore,
             "max_conflicts": f.max_conflicts, "order": f.order,
-            "status": folder_status.get(f.folder_id),
+            "status": _english(request, folder_status.get(f.folder_id)),
         })  # fmt: skip
     pending_devices = [
         {"device_id": k, **v}

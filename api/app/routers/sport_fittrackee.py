@@ -12,10 +12,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
-from app import errors
+from app import errors, vertaal
 from app.config import Settings, get_settings
 from app.routers.photos import owner_only
 from app.security import CurrentUser
@@ -48,17 +48,28 @@ class FtState(BaseModel):
     finished_at: datetime | None
 
 
+def _state(request: Request, view: dict) -> FtState:
+    """The state, with the stored Dutch texts in English for an English client (vertaal.py)."""
+    view = {
+        **view,
+        "message": vertaal.for_request(request, view["message"]) or "",
+        "errors": [vertaal.for_request(request, e) or e for e in view["errors"]],
+    }
+    return FtState(**view)
+
+
 @router.get("")
-async def ft_state(user: CurrentUser) -> FtState | None:
+async def ft_state(user: CurrentUser, request: Request) -> FtState | None:
     owner_only(user)
     job = fittrackee.JOBS.get(user.id)
-    return FtState(**job.view()) if job else None
+    return _state(request, job.view()) if job else None
 
 
 @router.post("", status_code=202)
 async def ft_start(
     body: FtIn,
     user: CurrentUser,
+    request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> FtState:
     owner_only(user)
@@ -68,4 +79,4 @@ async def ft_start(
         job = fittrackee.start(settings, user.id, body.url, body.email, body.password)
     except fittrackee.FtError as exc:
         raise errors.fail(422, "sport_ft_url", f"FitTrackee: {exc}") from None
-    return FtState(**job.view())
+    return _state(request, job.view())

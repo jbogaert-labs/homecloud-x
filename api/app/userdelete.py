@@ -86,6 +86,35 @@ async def _drop_shares(session: AsyncSession, user_id: uuid.UUID) -> None:
         announce(receivers - {user_id}, "share.deleted", share_id, node_id)
 
 
+# Gedeelde instellingen met een deel per gebruiker: {sleutel: pad naar het dict met user-id's}
+_SHARED_SETTINGS = (("websites_keys", ()), ("nas_smb", ("accounts",)))
+
+
+async def _drop_settings(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Alle instellingen van de gebruiker (bugaudit M2). Een rij per gebruiker heeft zijn id in
+    de sleutel (menu:, media_prefs:, blobinfo_layout:, weer:u:, workouts:, de e-reader, Taken,
+    YouTube ...): een UUID komt nergens anders voor, dus elke sleutel met dat id is van hem. Zo
+    hoeft een nieuwe module zich niet aan te melden. Bleef weer:u:<id> staan, dan bleef hij
+    ontvanger van de weermeldingen en mislukte de melding voor iedereen. Uit de gedeelde rijen
+    (Websites, SMB) gaat zijn deel."""
+    await session.execute(delete(Setting).where(Setting.key.contains(str(user_id))))
+    for key, path in _SHARED_SETTINGS:
+        row = await session.get(Setting, key)
+        if row is None or not isinstance(row.value, dict):
+            continue
+        value = dict(row.value)
+        inner = value
+        for part in path:
+            inner = inner.get(part) if isinstance(inner, dict) else None
+        if isinstance(inner, dict) and str(user_id) in inner:
+            inner = {k: v for k, v in inner.items() if k != str(user_id)}
+            if path:
+                value[path[0]] = inner
+            else:
+                value = inner
+            row.value = value
+
+
 async def _drop_uploads(session: AsyncSession, settings: Settings, user_id: uuid.UUID) -> None:
     from app.routers.files import user_lock
     from app.routers.uploads import _drop
@@ -197,12 +226,7 @@ async def run(settings: Settings, payload: dict[str, Any]) -> None:
         )
         if left:
             raise jobs.JobError(f"Er staan nog {left} bestanden of mappen; zo meteen opnieuw")
-        # Zijn vastgepinde apps (tabbladbalk, routers/menu.py): een rij per gebruiker
-        await session.execute(delete(Setting).where(Setting.key == f"menu:{user_id}"))
-        # Zijn voorkeuren voor media per profiel (routers/media_profiles.py)
-        await session.execute(delete(Setting).where(Setting.key == f"media_prefs:{user_id}"))
-        # De volgorde en dichtgeklapte blokken van zijn bibliotheken (routers/blobinfo.py)
-        await session.execute(delete(Setting).where(Setting.key == f"blobinfo_layout:{user_id}"))
+        await _drop_settings(session, user_id)
         await session.execute(
             delete(User).where(User.id == user_id).execution_options(synchronize_session=False)
         )

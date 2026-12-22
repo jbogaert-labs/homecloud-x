@@ -2846,6 +2846,9 @@ class BudgetSchedule(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     notes: Mapped[str] = mapped_column(Text, default="", server_default="")
     source: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # De dag van de maand waarop de reeks valt (bugaudit M1): na een kortere maand (31 januari →
+    # 28 februari) gaat ze daarna weer naar de 31e. None: nog niet gezet (die van next_date)
+    day_of_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class ShopList(Base):

@@ -7,9 +7,20 @@ import uuid
 import pytest
 from sqlalchemy import func, select
 
-from app import events, jobs, userdelete
+from app import events, jobs, notify, userdelete
 from app.events import Hub
-from app.models import Album, Blob, Job, Node, Setting, Share, Upload, User, Version
+from app.models import (
+    Album,
+    Blob,
+    Job,
+    Node,
+    Notification,
+    Setting,
+    Share,
+    Upload,
+    User,
+    Version,
+)
 from tests.factories import create_album, maker
 from tests.test_files import blob_files, check_refs, mkdir, put, root
 from tests.test_public import new_link
@@ -70,6 +81,9 @@ async def test_alles_weg_en_blobs_vrijgegeven(client, admin, settings, hub):
         )
         # De volgorde van haar bibliotheken in Bestanden (plugin blobinfo): weg met haar
         session.add(Setting(key=f"blobinfo_layout:{anna}", value={"order": ["outside"]}))
+        # Haar weervoorkeuren en haar deel van een gedeelde rij (bugaudit M2): ook weg
+        session.add(Setting(key=f"weer:u:{anna}", value={"meldingen": True}))
+        session.add(Setting(key="websites_keys", value={anna: {"hash": "x"}, piet: {"hash": "y"}}))
         await session.commit()
     before = await check_refs(settings)
     assert len(before) == 4  # a v1, a v2, gedeeld (ref_count 2), weg
@@ -95,6 +109,13 @@ async def test_alles_weg_en_blobs_vrijgegeven(client, admin, settings, hub):
     assert await count(settings, Version) == 0
     assert await count(settings, Setting, Setting.key == f"menu:{anna}") == 0
     assert await count(settings, Setting, Setting.key == f"blobinfo_layout:{anna}") == 0
+    assert await count(settings, Setting, Setting.key == f"weer:u:{anna}") == 0
+    async with maker(settings)() as session:
+        assert (await session.get(Setting, "websites_keys")).value == {piet: {"hash": "y"}}
+    # Een melding aan een verwijderde gebruiker laat de anderen niet in de steek
+    async with maker(settings)() as session:
+        await notify.add(session, [uuid.UUID(anna), uuid.UUID(piet)], "weer")
+    assert await count(settings, Notification, Notification.user_id == uuid.UUID(piet)) >= 1
     after = await check_refs(settings)  # ref_count klopt en de bestanden op schijf ook
     assert list(after.values()) == [1]  # alleen Jonas' kopie
     assert len(blob_files(settings)) == 1

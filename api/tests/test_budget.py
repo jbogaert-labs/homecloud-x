@@ -658,3 +658,21 @@ async def test_uit_is_weg(client, admin, rt):
     r = await client.post("/api/v1/admin/plugins/budget/disable", headers=headers)
     assert r.status_code == 200, r.text
     assert (await client.get(f"{B}/books", headers=headers)).status_code == 404
+
+
+def test_vaste_transactie_op_de_31e_blijft_op_de_31e():
+    """Bugaudit M1: na februari bleef een reeks op de 31e op de 28e hangen."""
+    from app.models import BudgetSchedule
+    from app.thuis.kinds import next_on_or_after
+
+    s = BudgetSchedule(next_date=date(2027, 1, 31), every=1, unit="month")
+    seen = []
+    for _ in range(4):
+        s.next_date = schedules.advance(s)
+        seen.append(s.next_date)
+    assert seen == [date(2027, 2, 28), date(2027, 3, 31), date(2027, 4, 30), date(2027, 5, 31)]
+    y = BudgetSchedule(next_date=date(2028, 2, 29), every=1, unit="year")
+    y.next_date = schedules.advance(y)
+    y.next_date = schedules.advance(y)
+    assert y.next_date == date(2030, 2, 28)
+    assert next_on_or_after(date(2027, 1, 31), 1, "month", date(2027, 3, 1)) == date(2027, 3, 31)

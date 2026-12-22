@@ -78,7 +78,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import events
-from app.models import Notification, SecurityEvent
+from app.models import Notification, SecurityEvent, User
 
 log = logging.getLogger("platform.notify")
 
@@ -144,6 +144,12 @@ async def add(
         return
     try:
         async with AsyncSession(session.bind, expire_on_commit=False) as own:
+            # Alleen gebruikers die (nog) bestaan: één verwijderde gebruiker in de lijst liet
+            # anders de hele groep mislukken op de foreign key (bugaudit M2)
+            known = set(await own.scalars(select(User.id).where(User.id.in_(users))))
+            users = [u for u in users if u in known]
+            if not users:
+                return
             now = datetime.now(UTC)
             for user_id in users:
                 own.add(

@@ -1169,6 +1169,9 @@ async def _fill_schedule(session, b, s: BudgetSchedule, body: ScheduleIn) -> Non
     p = await store.payee(session, b, body.payee)
     s.name, s.account_id, s.category_id = body.name.strip(), a.id, cat
     s.payee_id = p.id if p else None
+    if s.next_date != body.next_date:
+        # Een nieuwe datum van de gebruiker is ook de nieuwe dag van de maand van de reeks
+        s.day_of_month = body.next_date.day
     s.amount, s.next_date, s.every, s.unit = body.amount, body.next_date, body.every, body.unit
     s.auto, s.active, s.notes = body.auto, body.active, body.notes
 

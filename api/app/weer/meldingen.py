@@ -104,7 +104,22 @@ async def recipients(
 ) -> dict[uuid.UUID, dict[str, Any]]:
     from app.models import User
 
-    out = {uid: p for uid, p in users.items() if p.get("meldingen")}
+    wanted = [uid for uid, p in users.items() if p.get("meldingen")]
+    # Alleen bestaande, niet-geblokkeerde gebruikers (bugaudit M2)
+    active = (
+        set(
+            (
+                await session.execute(
+                    select(User.id).where(User.id.in_(wanted), User.disabled_at.is_(None))
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if wanted
+        else set()
+    )
+    out = {uid: users[uid] for uid in wanted if uid in active}
     admins = (
         (
             await session.execute(

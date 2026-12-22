@@ -897,6 +897,7 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
         })}
       </nav>
       <PageTitle
+        actionsRow
         actions={
           folderId === null ? (
             <>

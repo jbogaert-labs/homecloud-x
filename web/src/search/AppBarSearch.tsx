@@ -21,6 +21,11 @@ import { ariaKeys, folderOf, MAX_QUERY, SEARCH_INPUT_ID, SEARCH_KEY, SUGGEST_LIS
 import type { ComboState } from "./combo";
 import type { SuggestProps } from "./Suggest";
 
+/** A touch screen without a mouse (a phone): keyboard shortcuts mean nothing there. */
+function touchOnly(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches;
+}
+
 type SuggestView = ComponentType<SuggestProps>;
 let loading: Promise<SuggestView> | null = null;
 
@@ -91,7 +96,11 @@ export function AppBarSearch(): JSX.Element {
         aria-activedescendant={combo.active ?? undefined}
         aria-label={t("shell.search.label")}
         aria-keyshortcuts={ariaKeys(isMacPlatform())}
-        placeholder={t(folder ? "shell.search.placeholderFolder" : "shell.search.placeholder", { keys: formatCombo(SEARCH_KEY) })}
+        placeholder={
+          touchOnly()
+            ? t(folder ? "shell.search.placeholderFolderTouch" : "shell.search.placeholderTouch")
+            : t(folder ? "shell.search.placeholderFolder" : "shell.search.placeholder", { keys: formatCombo(SEARCH_KEY) })
+        }
         maxLength={MAX_QUERY}
         enterKeyHint="search"
         autoComplete="off"

@@ -164,6 +164,9 @@ export default {
     label: "Zoeken",
     placeholder: "Zoeken ({keys})",
     placeholderFolder: "Zoeken in deze map ({keys})",
+    // On a touch screen without a keyboard: no shortcut in the field (review 22/12)
+    placeholderTouch: "Zoeken",
+    placeholderFolderTouch: "Zoeken in deze map",
     key: "Naar het zoekveld",
   },
   account: {

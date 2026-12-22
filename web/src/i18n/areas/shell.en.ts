@@ -149,6 +149,9 @@ const en: Translation<typeof nl> = {
     label: "Search",
     placeholder: "Search ({keys})",
     placeholderFolder: "Search this folder ({keys})",
+    // On a touch screen without a keyboard: no shortcut in the field (review 22/12)
+    placeholderTouch: "Search",
+    placeholderFolderTouch: "Search this folder",
     key: "Go to the search field",
   },
   account: {

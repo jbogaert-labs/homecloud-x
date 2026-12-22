@@ -318,6 +318,7 @@ export default function PhotosPage({ params }: RouteProps): JSX.Element {
   return (
     <main ref={root} className="wide photos-page">
       <PageTitle
+        actionsRow
         actions={
           archive || folder ? (
             <>

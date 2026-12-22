@@ -206,7 +206,7 @@ async def test_migratie_gelijk_aan_het_model(settings):
 
 def test_in_de_catalogus():
     p = catalog.by_id()["opnsense"]
-    assert p.builtin and p.default_on and p.migrations == ("0055",)
+    assert p.builtin and p.old_default_on and p.migrations == ("0055",)
     assert p.tasks == ("app.opnsense.backup:loop",)
     assert {o.key for o in p.options} >= {"url", "api_key", "api_secret", "interval_hours"}
     assert next(o for o in p.options if o.key == "api_secret").kind == "secret"

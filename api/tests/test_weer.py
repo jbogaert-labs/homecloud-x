@@ -21,7 +21,7 @@ Z = regels.ZONE
 
 def test_manifest():
     p = catalog.by_id()["weer"]
-    assert p.builtin and p.default_on and p.migrations == ()
+    assert p.builtin and p.old_default_on and p.migrations == ()
     assert p.routers == ("app.routers.weer:router",) and p.tasks == ("app.weer.dienst:loop",)
     assert p.menu == "thuis"
 

@@ -695,6 +695,11 @@ async def lifespan(app: FastAPI):
     certs = CertManager(settings)
     await certs.start()
     # Plugins (docs/plugins.md): alleen wat aan staat, wordt geïmporteerd en gekoppeld
+    # An update never turns off a plugin that was on by default before (catalog.default_on)
+    try:
+        await plugins.keep_old_defaults(settings)
+    except Exception:  # noqa: BLE001 - tried again at the next start
+        log.exception("Plugins: keeping the old defaults failed")
     plugin_runtime = PluginRuntime(app, settings)
     app.state.plugins = plugin_runtime
     await plugin_runtime.start()

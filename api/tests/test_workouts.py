@@ -21,7 +21,7 @@ API = "/api/v1/workouts"
 
 def test_manifest():
     p = catalog.by_id()["workouts"]
-    assert p.builtin and p.default_on and p.migrations == ("0058", "0063")
+    assert p.builtin and p.old_default_on and p.migrations == ("0058", "0063")
     assert p.routers == ("app.routers.workouts:router", "app.routers.workouts_meer:router")
 
 

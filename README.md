@@ -49,7 +49,7 @@
 - **Photos, films and music** with fast browsing, streaming and optional GPU upscaling.
 - **Built for speed**: it was made to replace a slow Nextcloud setup, and performance stays the first priority.
 - **Plugins** for *Home* (vehicles, plants, inventory, maintenance), *Studio*, weather, calendar and more, each one optional.
-- **Notification centre** for all your self-hosted apps (ntfy-compatible), with priorities 1-5.
+- **Notification center** for all your self-hosted apps (ntfy-compatible), with priorities 1-5.
 - **Apps** for Android (phone, TV, Android Auto), desktop, webOS (LG) and Tizen (Samsung), plus an installable web app.
 - **Virus scan** of uploads (ClamAV, optional) and local login with MFA, SSO (OIDC) as an optional extra.
 - English and Dutch interface, built-in **About & updates**.
@@ -81,7 +81,8 @@ Then open the URL it prints and create the first admin account with the one-time
 | Software | Docker 24+ with Compose v2 | | | |
 | GPU | not needed | | | optional, for upscaling and transcoding |
 
-*Without optional parts* is what the one-line install starts (files, photos, calendar, media with direct play, the plugins).
+*Without optional parts* is what the one-line install starts (files, photos, calendar, media with direct play, the stable plugins).
+Download and IPTV plugins and experimental plugins start switched off: turn them on in *Admin → Plugins*.
 *With everything* adds office, the media worker (transcoding) and faces / search by image.
 Measured on fresh installs; details in [Installation](https://docs.jbogaert.be/media/install/).
 

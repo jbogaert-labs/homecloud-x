@@ -25,6 +25,7 @@ export default {
     scan: "1. Scan deze QR-code met je authenticator-app.",
     qrAlt: "QR-code voor je authenticator-app",
     manual: "Scannen lukt niet? Vul deze sleutel met de hand in:",
+    openApp: "Op deze gsm instellen? Open in je authenticator-app",
     code: "2. Vul de code in die de app nu toont",
     password: "3. Je wachtwoord, ter bevestiging",
     enable: "Aanzetten",

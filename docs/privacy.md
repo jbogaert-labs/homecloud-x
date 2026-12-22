@@ -13,6 +13,7 @@ setting that you can turn off:
 | Feature | Service |
 |---|---|
 | About & updates (release check) | GitHub API (`api.github.com`), when an admin opens the page |
+| Client apps (Android, desktop and TV apps on the *Apps* page) | GitHub API and release downloads (`api.github.com`, `github.com`), at startup and every 6 hours |
 | HTTPS certificates | Let's Encrypt |
 | Film, series and music information | TMDB, MusicBrainz, Cover Art Archive, Open Library |
 | Subtitles | OpenSubtitles and other subtitle sources you enable |

@@ -51,8 +51,21 @@ the official get.docker.com script, `NONINTERACTIVE=1` agrees without asking; Wi
 Desktop with winget), puts `compose.yaml` and a `.env` with random secrets in
 `/opt/media` (Windows: `%USERPROFILE%\media`)
 and starts the platform from the prebuilt image. An existing `.env` is never overwritten, so the
-same command updates the platform. This gives the core (files, plugins); for office and the
-media worker use the full install below.
+same command updates the platform. This gives files, photos, calendar and media (movies, series,
+music, with a media worker inside the container); for office, faces / search by image and a
+separate, isolated media worker use the full install below. `MEDIA_ENABLED=false` in `.env` turns
+media off.
+
+### What is on after a new install
+
+The core and the stable plugins. Off until an admin turns them on in *Admin → Plugins*:
+
+- downloading and IPTV: *The Pirate Bay*, *Movie and series downloads*, *Lidarr (music
+  downloads)*, *Downloader*, *YouTube* and *Live TV*;
+- every plugin marked **Experimental** (except *About & updates*).
+
+An update never turns a plugin off: an installation that was already in use keeps every plugin that
+was on.
 
 For the plugin *Virus scan* add ClamAV (about 1 GB RAM extra): `curl … | VIRUSSCAN=aan bash`
 (Windows: `$env:VIRUSSCAN = "aan"` before the command), or put `VIRUSSCAN=aan` in `.env` and run
@@ -64,11 +77,14 @@ The messages follow the system language (Dutch on a Dutch system, English otherw
 `DEFAULT_LOCALE=nl`. The image exists for amd64 and arm64 (Raspberry Pi 4/5 with a 64-bit OS);
 on arm64 the plugin *Translate (own engine)* is not available yet.
 
+If the image cannot be downloaded (no internet, a proxy, or GitHub's registry is briefly
+unreachable), the installer says so: check the connection and run the same command again.
+
+## Full install (recommended)
+
 For a full server, Debian 12/13 or Ubuntu 22.04+ (a VM, a bare-metal server, or an unprivileged
 Proxmox LXC with *nesting* and *keyctl* enabled). Data of the full install lives in
 `/tank/platform` if `/tank` is mounted, otherwise in `/opt/platform/data/platform`.
-
-## Full install (recommended)
 
 As root, in the console of the machine:
 
@@ -98,16 +114,14 @@ Options, put before `bash` (e.g. `curl … | PORT=8080 bash`); `aan`/`uit` may a
 
 With [`deploy/compose.yaml`](https://github.com/jbogaert-labs/media/blob/main/deploy/compose.yaml):
 
-Or by hand, with [`deploy/compose.yaml`](https://github.com/jbogaert-labs/media/blob/main/deploy/compose.yaml):
-
 ```bash
 mkdir platform && cd platform
 curl -fsSLO https://raw.githubusercontent.com/jbogaert-labs/media/main/deploy/compose.yaml
 docker compose up -d
 ```
 
-Pin a version with `PLATFORM_IMAGE=ghcr.io/<owner>/<repo>:v1.2.3` in `.env`. Update with
-`docker compose pull && docker compose up -d`.
+Pin a version with `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media:0.10.1` in `.env` (image tags
+have no `v`: `0.10.1`, `0.10` or `latest`). Update with `docker compose pull && docker compose up -d`.
 
 ## Cluster
 

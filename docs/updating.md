@@ -36,7 +36,9 @@ curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
 ```
 
 On Windows: `irm https://docs.jbogaert.be/media/install.ps1 | iex`. By hand: `docker compose pull && docker compose up -d`
-in the folder with `compose.yaml`.
+in the folder with `compose.yaml` (`/opt/media`). One-click updating in the app is part of the full
+install. To stay on one version, put `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media:0.10.1` in `.env`
+(image tags have no `v`).
 
 ## With ClusterForge
 

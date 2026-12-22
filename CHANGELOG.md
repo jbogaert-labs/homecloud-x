@@ -9,6 +9,31 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Changed
+
+- **A new installation starts with fewer plugins on.** The download and IPTV plugins (The Pirate
+  Bay, Movie and series downloads, Lidarr, Downloader, YouTube, Live TV) and every experimental
+  plugin except About & updates are now off by default; an admin turns them on in *Admin →
+  Plugins*. Existing installations are not affected: on the first start after the update, every
+  plugin that was on by default stays on (`plugins.keep_old_defaults`).
+  `PLATFORM_PLUGIN_DEFAULTS=aan` keeps the old defaults (the test suites use it).
+- **Media is on in the one-line install.** `deploy/compose.yaml` now sets
+  `PLATFORM_MEDIA_ENABLED=true` (`MEDIA_ENABLED=false` in `.env` turns it off), as the README
+  promised. Before, Movies, Series, Music and Live TV showed "Page not found" and text
+  recognition of scanned PDFs waited forever.
+- **Docs for the one-line install**: what is on after a new install, a backup and restore of the
+  Docker volume, how to update and how to pin a version (image tags have no `v`). The privacy
+  page now lists the GitHub connection of the plugin Client apps.
+- **Admin → About & updates** tells a one-line install how to update, instead of pointing at
+  `install.sh`.
+
+### Added
+
+- **Two-factor setup on a phone**: a link next to the QR code opens the authenticator app with
+  the key filled in.
+- **Installer**: a failed image download now says to check the connection and run the same
+  command again, instead of only the raw Docker error.
+
 ### Fixed
 
 - **Self-update: a tag moved upstream no longer blocks the update.** `zelfupdate.sh` now fetches with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag"), so the update stopped with "tag not found" and nothing changed.
@@ -56,7 +81,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   a TrueNAS pool after Export/Disconnect, and imports them without force or upgrade. A ZFS file
   system can be bound into a container, read-only by default, to bring its files in with the
   normal import. Needs ClusterForge with the actions `pool_import` and `ct_bind_mount`.
-- **Read a folder in place** (disk management D9, migration 0072). A NAS map of a library can now
+- **Read a folder in place** (disk management, migration 0072). A NAS map of a library can now
   be read-only: the library reads its files in place from a folder (for example a ZFS dataset
   bound read-only into the container) and never writes, renames or removes anything there. What
   you add or remove in the platform stays in the platform.

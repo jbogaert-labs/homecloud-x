@@ -81,7 +81,8 @@ Open daarna het adres dat het toont en maak het eerste beheerdersaccount aan met
 | Software | Docker 24+ met Compose v2 | | | |
 | GPU | niet nodig | | | optioneel, voor upscalen en omzetten |
 
-*Zonder optionele onderdelen* is wat de installatie met één regel start (bestanden, foto's, agenda, media met direct afspelen, de plugins).
+*Zonder optionele onderdelen* is wat de installatie met één regel start (bestanden, foto's, agenda, media met direct afspelen, de stabiele plugins).
+Plugins om te downloaden, IPTV en experimentele plugins staan eerst uit: zet ze aan in *Beheer → Plugins*.
 *Met alles* voegt office, de mediaworker (omzetten) en gezichten / zoeken op beeld toe.
 Gemeten op verse installaties; details in [Installatie](https://docs.jbogaert.be/media/nl/install/).
 

@@ -16,6 +16,20 @@ from app.plugins import catalog, runtime
 from tests.factories import create_user, maker
 
 pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture(autouse=True)
+def _no_background_round(monkeypatch):
+    """The plugin's own round (every POLL_S, from 5 s after the start) would fetch the same fake
+    messages as the request of a test and take them first. Tests here call refresh themselves;
+    the test of the loop patches _round again."""
+
+    async def nothing(maker_, cfg):
+        return None
+
+    monkeypatch.setattr(ml, "_round", nothing)
+
+
 API = "/api/v1/meldingen"
 T0 = 1765180000
 
@@ -216,6 +230,27 @@ async def test_server_plat_en_rechten(client, admin, settings, rt, ntfy):
     assert (await client.get(API, headers=user)).status_code == 403
     await setup(settings, iedereen=True)
     assert (await client.get(API, headers=user)).status_code == 200
+
+
+async def test_two_refreshes_at_once_store_each_message_once(client, admin, settings, rt, ntfy):
+    """Audit L13: the Refresh button and the background round fetch the same new messages. The
+    second used to fail on the unique key at the flush of a new problem and log an error per
+    message; now they take turns and each message is stored once, without errors."""
+    import asyncio
+
+    await setup(settings)
+    media = ntfy["topics"]["media"]
+    for i in range(3):
+        media.append(msg(10 + i, "media", f"Samen {i}", 4, f"samen{i}"))
+    async with maker(settings)() as a, maker(settings)() as b:
+        one, two = await asyncio.gather(ml.refresh(a, ml.current()), ml.refresh(b, ml.current()))
+    assert one["new"] + two["new"] == 3, (one, two)
+    assert one["errors"] == {} and two["errors"] == {}
+    async with maker(settings)() as s:
+        from sqlalchemy import func, select
+
+        n = await s.scalar(select(func.count()).select_from(ml.MeldingProbleem))
+    assert n == 3
 
 
 async def test_een_kapot_bericht_houdt_het_kanaal_niet_tegen(

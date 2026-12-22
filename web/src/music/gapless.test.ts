@@ -5,6 +5,8 @@
 
 import { describe, expect, it, vi } from "vitest";
 import type { Gapless } from "../media/types";
+import { classify } from "../player/session";
+import "../musicplus/load"; // the run loads it lazily; here it is ready at once
 import {
   GaplessRun,
   PREFETCH_S,
@@ -248,6 +250,7 @@ function setup(specs: Spec[], opts: { fail?: Record<string, number>; startAt?: n
     onTrack: (key) => tracks.push(key),
     onError: (e) => errors.push(e),
     responseError: async (res) => Object.assign(new Error("fout"), { status: res.status }),
+    classify,
     sleep: async () => {
       if (++sleeps > SLEEPS_MAX) throw new Error("te vaak gewacht");
       await new Promise((ok) => setTimeout(ok, 0));
@@ -472,6 +475,130 @@ describe("de run", () => {
     expect(bad.errors).toHaveLength(1);
     expect((bad.errors[0] as { status?: number }).status).toBe(503);
     expect(bad.released).toEqual(["a", "a", "a"]);
+  });
+
+  describe("a lost connection while a track loads", () => {
+    const DATA = Uint8Array.from({ length: 700_000 }, (_, i) => (i * 7 + (i >> 8)) % 251);
+    type Step = { cut?: number; ranges?: boolean; status?: number; code?: string; reason?: string; etag?: string; offline?: boolean; neat?: boolean };
+
+    /** Serves DATA; every request takes the next step: cut the body after so many bytes, ignore
+     * Range, answer with an error, or no connection at all. Without steps left: everything. */
+    function server(steps: Step[]) {
+      const t = setup([{ key: "a", mime: "audio/mpeg", sequence: true, gapless: { rate: 1000, delay: 0, samples: 5000 } }]);
+      const asked: (string | null)[] = [];
+      const waits: number[] = [];
+      t.deps.sleep = async (ms) => {
+        waits.push(ms);
+      };
+      t.deps.responseError = async (res) => Object.assign(new Error("fout"), { status: res.status, ...(await res.json()) });
+      t.deps.fetch = (async (_url: string, init: RequestInit) => {
+        const headers = new Headers(init.headers);
+        asked.push(headers.get("Range"));
+        const step = steps.shift() ?? {};
+        if (step.offline) throw new TypeError("Failed to fetch");
+        if (step.status) {
+          return new Response(JSON.stringify({ code: step.code, params: { reason: step.reason } }), { status: step.status });
+        }
+        const etag = step.etag ?? '"sha"';
+        const m = step.ranges === false || headers.get("If-Range") !== etag ? null : /^bytes=(\d+)-$/.exec(headers.get("Range") ?? "");
+        const from = m ? Number(m[1]) : 0;
+        const body = DATA.subarray(from, step.cut === undefined ? undefined : from + step.cut);
+        let sent = 0;
+        const stream = new ReadableStream<Uint8Array>({
+          pull(c) {
+            if (sent < body.byteLength) {
+              c.enqueue(body.slice(sent, sent + 50_000));
+              sent += 50_000;
+            } else if (step.cut === undefined || step.neat) c.close();
+            else c.error(new TypeError("network error"));
+          },
+        });
+        const out: Record<string, string> = { ETag: etag };
+        if (step.ranges !== false) out["Content-Length"] = String(DATA.byteLength - from);
+        if (m) out["Content-Range"] = `bytes ${from}-${DATA.byteLength - 1}/${DATA.byteLength}`;
+        return new Response(stream, { status: m ? 206 : 200, headers: out });
+      }) as unknown as typeof fetch;
+      // What reaches the buffer, byte for byte
+      const got: Uint8Array[] = [];
+      const append = FakeSourceBuffer.prototype.appendBuffer;
+      const spy = vi.spyOn(FakeSourceBuffer.prototype, "appendBuffer").mockImplementation(function (this: FakeSourceBuffer, d) {
+        got.push((d as Uint8Array).slice());
+        append.call(this, d);
+      });
+      const play = async () => {
+        t.run.start();
+        await settle();
+        spy.mockRestore();
+        const all = new Uint8Array(got.reduce((n, x) => n + x.byteLength, 0));
+        let at = 0;
+        for (const x of got) {
+          all.set(x, at);
+          at += x.byteLength;
+        }
+        return all.byteLength === DATA.byteLength && all.every((b, i) => b === DATA[i]);
+      };
+      return { ...t, asked, waits, play };
+    }
+
+    it("continues with Range from the first missing byte: same session, nothing out of the buffer", async () => {
+      const s = server([{ cut: 300_000 }, { cut: 150_000 }]);
+      expect(await s.play()).toBe(true);
+      expect(s.asked).toEqual([null, "bytes=300000-", "bytes=450000-"]);
+      expect(s.prepared).toEqual([]);
+      expect(s.released).toEqual(["a"]);
+      expect(FakeMediaSource.last!.buffer!.removed).toEqual([]);
+      expect(FakeMediaSource.last!.ended).toBe(1);
+      expect(s.errors).toEqual([]);
+      expect(s.waits).toEqual([1000, 1000]); // progress in between: the wait starts over
+    });
+
+    it("more drops than RESUME_RETRIES are fine as long as bytes arrive", async () => {
+      const s = server(Array.from({ length: 12 }, () => ({ cut: 50_000 })));
+      expect(await s.play()).toBe(true);
+      expect(s.asked).toHaveLength(13);
+      expect(s.errors).toEqual([]);
+    });
+
+    it("waits while there is no connection, and gives up after RESUME_RETRIES tries", async () => {
+      const s = server([{ cut: 300_000 }, { offline: true }, { status: 502 }, { offline: true }]);
+      expect(await s.play()).toBe(true);
+      expect(s.waits).toEqual([1000, 2000, 4000, 8000]);
+
+      const gone = server([{ cut: 300_000 }, ...Array.from({ length: 60 }, () => ({ offline: true }))]);
+      await gone.play();
+      expect(gone.errors).toHaveLength(1);
+      expect((gone.errors[0] as Error).message).toBe("Failed to fetch");
+      expect(Math.max(...gone.waits)).toBe(15_000);
+    });
+
+    it("an expired session: a new one, and then on from the same byte", async () => {
+      const s = server([{ cut: 300_000 }, { status: 410 }]);
+      expect(await s.play()).toBe(true);
+      expect(s.asked).toEqual([null, "bytes=300000-", "bytes=300000-"]);
+      expect(s.prepared).toEqual(["a"]);
+      expect(s.released).toEqual(["a", "a"]);
+      expect(FakeMediaSource.last!.buffer!.removed).toEqual([]);
+    });
+
+    it("a server that ignores Range: skips what is already there", async () => {
+      const s = server([{ cut: 300_000, ranges: false }, { ranges: false }]);
+      expect(await s.play()).toBe(true);
+      expect(s.prepared).toEqual([]);
+    });
+
+    it("a response that ends too early without an error is not the end of the track", async () => {
+      const s = server([{ cut: 300_000, neat: true }]);
+      expect(await s.play()).toBe(true);
+      expect(s.asked[1]).toBe("bytes=300000-");
+    });
+
+    it("other content: never glued to the old, but loaded again from the start", async () => {
+      const s = server([{ cut: 300_000 }, { etag: '"other"' }, { etag: '"other"' }]);
+      await s.play();
+      expect(s.asked).toEqual([null, "bytes=300000-", null]);
+      expect(FakeMediaSource.last!.buffer!.removed).toHaveLength(1);
+      expect(s.errors).toEqual([]);
+    });
   });
 
   it("close breekt af, sluit de open sessie en geeft de object-URL vrij", async () => {

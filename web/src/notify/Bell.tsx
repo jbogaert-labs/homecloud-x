@@ -74,18 +74,20 @@ function Bell(): JSX.Element {
   const shown = badge(unread);
   return (
     <div className="notify" ref={box}>
-      <IconButton
-        icon="bell"
-        label={t("notify.bell", { n: unread })}
-        aria-expanded={open}
-        aria-haspopup="true"
-        onClick={() => setOpen((o) => !o)}
-      />
-      {shown && (
-        <span className="notify-badge" aria-hidden="true">
-          {shown}
-        </span>
-      )}
+      <span className="notify-anchor">
+        <IconButton
+          icon="bell"
+          label={t("notify.bell", { n: unread })}
+          aria-expanded={open}
+          aria-haspopup="true"
+          onClick={() => setOpen((o) => !o)}
+        />
+        {shown && (
+          <span className="notify-badge" aria-hidden="true">
+            {shown}
+          </span>
+        )}
+      </span>
       {open && (
         <div className="notify-panel" role="region" aria-label={t("notify.title")}>
           <div className="notify-head">

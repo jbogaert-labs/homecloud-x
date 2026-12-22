@@ -124,6 +124,7 @@ def test_welke_revisies_een_downgrade_weghaalt():
     gezichten en 0012 de beeldindex (§3.1a). 0013 (PostgreSQL, 0.8.2) maakt op SQLite niets
     kwijt; op PostgreSQL de plaatsen van foto's (review PG13-2, test hieronder)."""
     chain = [
+        "0078",
         "0077",
         "0076",
         "0075",

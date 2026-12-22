@@ -169,8 +169,8 @@ In Files, in the action menu:
 - **Uitpakken** (Extract; on one zip, 7z, rar, tar, tar.gz, tgz, tar.bz2, tar.xz or tar.zst): into
   a new folder next to the archive, named after the archive ("vakantie.zip" → folder "vakantie";
   if that exists, "vakantie (1)"). Only regular files and folders; links and paths with ".." are
-  dropped. At most 10,000 items and 20 GB extracted (and the quota); an archive with a password or
-  a broken archive gives a message.
+  dropped. At most 10,000 items and 20 GB extracted (and the quota). An archive with a password asks
+  for it; the password is used once and not stored. A broken archive gives a message.
 - **Uitpakken naar…** (Extract to…): the same, into a folder you pick (where you may write). If the
   archive has only one folder or file at the top, that goes straight in; otherwise a folder named
   after the archive.
@@ -187,7 +187,11 @@ the Debian package `libarchive-tools`). Only those formats are enabled: never al
 formats, because some (mtree) read files from the server itself. Everything goes to temporary
 names of our own: a name from the archive never lands on the server's disk.
 
-API (`api/app/routers/archive_tools.py`): `POST /api/v1/tools/archive/extract {id, folder_id?}`,
+A zip with a password (also AES) is read by libarchive; 7z and rar with a password by `unar` (Debian
+package, in the image), because libarchive cannot decrypt those. Without `unar` they give the
+message that the archive has a password.
+
+API (`api/app/routers/archive_tools.py`): `POST /api/v1/tools/archive/extract {id, folder_id?, passwords?}`,
 `POST /api/v1/tools/archive/pack {ids, name, format: zip|7z|tar|tar.gz}`.
 
 ## Part 6: Converting documents

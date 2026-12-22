@@ -6,7 +6,7 @@ POST /api/v1/tools/archive/pack {ids, name, format}  -> 201 NodeOut
     item (of in je eigen hoofdmap, zoals bij omzetten: office_saveas.copy_target). In een zip
     worden tekst en documenten gecomprimeerd; wat al gecomprimeerd is (foto's, video, zip)
     gaat er zo in. Hooguit archive.MAX_ENTRIES items en MAX_PACK bytes.
-POST /api/v1/tools/archive/extract {id, folder_id?}  -> 201 NodeOut (de nieuwe map)
+POST /api/v1/tools/archive/extract {id, folder_id?, passwords?}  -> 201 NodeOut (de nieuwe map)
     Een zip, 7z, rar, tar, tar.gz, tgz, tar.bz2, tar.xz of tar.zst uitpakken in een nieuwe map
     naast het archief, met de naam van het archief zonder extensie ("foto's.zip" -> map "foto's";
     bestaat die al, dan "foto's (1)"). Met folder_id ("Uitpakken naar..."): in die map, waar je
@@ -25,7 +25,8 @@ Samen met de PDF-tools en het omzetten hooguit 2 tegelijk en 1 per gebruiker (pd
 anders 429).
 
 Fouten: 403 read_only; 404 not_found, folder_not_found; 413 archive_too_big, no_room; 422
-invalid_input, not_a_file, album, too_many, archive_unreadable, archive_too_many, archive_empty;
+invalid_input, not_a_file, album, too_many, archive_unreadable, archive_password (nodig, of
+fout), archive_too_many, archive_empty;
 429 rate_limited.
 """
 
@@ -44,7 +45,7 @@ from typing import Annotated, Literal
 import anyio
 import anyio.to_thread
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app import archive_work, errors, libarchive
 from app.archive_work import MAX_MEMBERS, Fail, Member
@@ -86,6 +87,8 @@ PACKED = re.compile(
 def _fail(code: str):
     if code == "archive_unreadable":
         return errors.fail(422, code, "Dit archief kon niet worden gelezen")
+    if code == "archive_password":
+        return errors.fail(422, code, "Dit archief heeft een (ander) wachtwoord nodig")
     if code == "archive_too_many":
         most = f"{MAX_MEMBERS:,}".replace(",", ".")
         return errors.fail(422, code, f"Te veel items in dit archief (hooguit {most})")
@@ -103,6 +106,15 @@ class Extract(BaseModel):
     id: uuid.UUID
     # "Uitpakken naar...": deze map in plaats van de map van het archief
     folder_id: uuid.UUID | None = None
+    # Om te proberen als het archief een wachtwoord heeft
+    passwords: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field([], max_length=20)
+
+    @field_validator("passwords")
+    @classmethod
+    def _no_nul(cls, value: list[str]) -> list[str]:
+        if any("\0" in v for v in value):
+            raise ValueError("nul")
+        return value
 
 
 def single_top(members: list[Member]) -> bool:
@@ -152,7 +164,9 @@ async def extract(
     try:
         async with SLOTS.hold(user.id, "extract"):
             try:
-                members = await archive_work.unpack_apart(blobs.path(blob.sha256), work, limit)
+                members = await archive_work.unpack_apart(
+                    blobs.path(blob.sha256), work, limit, body.passwords
+                )
             except Fail as e:
                 if e.code == "archive_too_big" and room is not None and room < MAX_EXTRACT:
                     raise errors.fail(413, "no_room", "Niet genoeg ruimte") from None

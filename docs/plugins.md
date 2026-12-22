@@ -308,7 +308,7 @@ Each piece was a PR of its own:
 34. **Downloader** (`downloader`, built in, on, 13-12): replaces pyLoad. Paste links or a link list; to
     a folder in Files or to your own pc. http(s) and ftp(s) resumable and in chunks, videos through the
     YouTube helper (yt-dlp), torrents through Media → Torrents. Ticks for ClamAV (plugin virusscan) and
-    extracting (plugin tools). Migration 0062, task `app.downloader.service:loop`, own folder
+    extracting (plugin tools). Archive passwords, download hours and Click'n'Load. Migrations 0062 and 0078, task `app.downloader.service:loop`, own folder
     `downloader`. See `docs/downloader.md`.
 35. **Print server** (`printserver`, built in, **off** by default, 13-12): sharing printers on the
     network with IPP/IPPS, AirPrint and Mopria (mDNS), LPD, raw 9100-9109 and SMB print shares (hook

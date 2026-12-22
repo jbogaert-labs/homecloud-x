@@ -40,7 +40,14 @@ was already downloaded stay.
   afterwards like every new file.
 - **Extract** (checkbox, only to Files and with the tools plugin on): zip, 7z, rar, tar… arrive
   extracted in a folder next to the archive (the Files tools, with the same limits). Of a
-  multi-part archive only the first part. Archives with a password not yet.
+  multi-part archive only the first part.
+- **Passwords of archives**: with *Extract* on, one password per line (at most 20). They are tried
+  in turn on an archive that asks for one, and are stored encrypted. None fits: the archive itself
+  stays in the folder and the download says so.
+- **Download hours** (option of the administrator): outside those hours new packages wait and show
+  until when. *Start now* lets one package through. A download that is running when the hours end
+  is finished.
+- **Click'n'Load**: see below.
 - Pause, resume and retry per download or per package; a network error is retried
   automatically (5 times, waiting longer each time). Done or failed: a notification (bell, and
   with ntfy or mail there too).
@@ -54,7 +61,24 @@ was already downloaded stay.
 | Speed limit (KB/s) | 0 | for all downloads together; 0 = none |
 | Largest download (GB) | 0 | 0 = no limit |
 | Keep files for the PC (days) | 7 | |
+| Download from / until | empty | `hh:mm`, may pass midnight (23:00 to 07:00); empty = always |
 | Also addresses in the own network | off | off: nothing from 192.168.…, localhost, … (not even after a redirect; also in the YouTube helper) |
+
+## Click'n'Load
+
+Sites with a Click'n'Load button send their links to a program on your own computer
+(`127.0.0.1:9666`). The app runs on a server, so a small **user script** takes that place:
+
+1. Install a user script manager in the browser, such as Violentmonkey or Tampermonkey.
+2. Open Files → Downloader → *Click'n'Load* and install the script. It is made for the address of
+   your own installation.
+3. Press the button on a site. The downloader opens in a new tab with the links, the name and the
+   passwords filled in; nothing starts until you press *Download*.
+
+The script only looks at requests to `127.0.0.1:9666` and passes them on behind the `#` of the
+address, which browsers do not send to a server. Encrypted link lists (`addcrypted2`) are
+decrypted by the app; the key is read as text, script code of the site is never executed. If the
+browser blocks the new tab, allow pop-ups for that site.
 
 ## How it works
 
@@ -74,12 +98,14 @@ was already downloaded stay.
 
 ## Rollout
 
-- Migration 0062 (two new tables).
+- Migration 0062 (two new tables) and 0078 (two new columns).
+- The image contains `unar`, for 7z and rar files with a password.
 - Videos: rebuild the YouTube helper (new endpoint `/video`).
 - Nothing new to open in the firewall: the server fetches itself (outgoing).
 
 ## What not (yet) (pyLoad does)
 
-- Accounts at file hosters (premium), captchas, Click'n'Load and DLC containers.
-- Extracting archives with a password.
-- A schedule (download only at night).
+- Accounts at file hosters (premium) and captchas.
+- DLC containers: they can only be opened with a key and an online service of JDownloader. Most
+  sites that offer a DLC also have a Click'n'Load button.
+- Joining the parts of a multi-part archive.

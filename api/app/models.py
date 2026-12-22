@@ -3635,7 +3635,9 @@ class DlPackage(Base):
     """Een pakket van de downloader (plugin downloader, migratie 0062; vervangt pyLoad): een of
     meer links die samen naar één plek gaan. target "cloud": in de map folder_id in Bestanden;
     "pc": de server houdt het bestand even bij, en de gebruiker haalt het met de browser op.
-    scan: elk bestand eerst door ClamAV (plugin virusscan); extract: archieven uitpakken."""
+    scan: elk bestand eerst door ClamAV (plugin virusscan); extract: archieven uitpakken.
+    passwords: om te proberen op de archieven, versleuteld (service.seal_passwords; migratie 0078);
+    start_now: niet wachten op de downloaduren (opties from en to)."""
 
     __tablename__ = "dl_package"
     __table_args__ = (Index("ix_dl_package_user", "user_id"),)
@@ -3647,6 +3649,8 @@ class DlPackage(Base):
     folder_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     scan: Mapped[bool] = mapped_column(Boolean, default=False)
     extract: Mapped[bool] = mapped_column(Boolean, default=False)
+    passwords: Mapped[str | None] = mapped_column(Text, nullable=True)
+    start_now: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

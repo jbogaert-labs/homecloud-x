@@ -30,6 +30,7 @@ export default {
   convert_failed: { en: "Saving in this format failed" },
   convert_ext: { en: "Replacing only works in the same format; make a copy instead" },
   // Archieven (api/app/routers/archive_tools.py)
+  archive_password: { en: "This archive needs a (different) password" },
   archive_unreadable: { en: "This archive could not be read" },
   archive_too_many: { en: "Too many items in this archive (at most 10,000)" },
   archive_empty: { en: "This archive is empty" },

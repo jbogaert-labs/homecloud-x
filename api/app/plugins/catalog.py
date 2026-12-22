@@ -2794,16 +2794,33 @@ PLUGINS: tuple[Plugin, ...] = (
         "komt in een map in Bestanden of op je eigen pc. Hervat na een onderbreking, downloadt "
         "in stukken tegelijk, ook ftp, video's van websites (yt-dlp) en torrents (via Media → "
         "Torrents). Per download een vinkje om eerst met ClamAV te scannen en om archieven uit "
-        "te pakken.",
+        "te pakken, ook met een wachtwoord. Kan wachten tot de nacht.",
         description_en="Download anything like with pyLoad: paste links or a link list, and it "
         "lands in a folder in Files or on your own PC. Resumes after an interruption, downloads "
         "in parallel chunks, also ftp, videos from websites (yt-dlp) and torrents (via Media → "
-        "Torrents). Per download a checkbox to scan with ClamAV first and to unpack archives.",
+        "Torrents). Per download a checkbox to scan with ClamAV first and to unpack archives, "
+        "also with a password. Can wait until the night.",
         routers=("app.routers.downloader:router",),
         tasks=("app.downloader.service:loop",),
-        migrations=("0062",),
+        migrations=("0062", "0078"),
         data_dirs=("downloader",),
         options=(
+            Option(
+                key="from",
+                label="Alleen downloaden vanaf (uu:mm)",
+                label_en="Only download from (hh:mm)",
+                help="Bv. 01:00. Leeg = altijd. Wat al loopt, gaat door; per pakket kan iemand "
+                "kiezen om niet te wachten. Torrents volgen dit niet.",
+                help_en="E.g. 01:00. Empty = always. What is running continues; per package "
+                "people can choose not to wait. Torrents do not follow this.",
+            ),
+            Option(
+                key="to",
+                label="Alleen downloaden tot (uu:mm)",
+                label_en="Only download until (hh:mm)",
+                help="Bv. 07:00.",
+                help_en="E.g. 07:00.",
+            ),
             Option(
                 key="parallel",
                 label="Downloads tegelijk",

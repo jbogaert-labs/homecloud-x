@@ -2,9 +2,9 @@
 
 import pytest
 
-from app import mail
+from app import mail, plugins
 from app.plugins import catalog
-from tests.factories import code_of
+from tests.factories import code_of, maker
 from tests.test_nas_sftp import rt  # noqa: F401
 
 pytestmark = pytest.mark.anyio
@@ -30,7 +30,7 @@ def test_elk_geheim_zegt_waar_het_heen_gaat():
                 assert bool(o.goes_to) != ((p.id, o.key) in FIXED), (p.id, o.key)
 
 
-async def test_plugin(client, admin, rt):  # noqa: F811
+async def test_plugin(client, admin, rt, settings):  # noqa: F811
     headers, _ = admin
     await client.post(f"{PLUGINS}/camera/enable", headers=headers)
 
@@ -42,6 +42,11 @@ async def test_plugin(client, admin, rt):  # noqa: F811
     assert await put(recorder_url="http://10.0.0.5:8100") == (200, None)
     assert await put(recorder_url="http://10.0.0.6:8100") == (422, "secret_again")
     assert await put(recorder_url="http://10.0.0.6:8100", token="t2") == (200, None)
+    # Het adres leegmaken mag altijd; het geheim is dan ook weg
+    assert await put(recorder_url="") == (200, None)
+    async with maker(settings)() as session:
+        saved = (await plugins.read(session, fresh=True))["camera"]["options"]
+    assert not saved.get("token")
 
 
 async def test_mail(client, admin, rt, monkeypatch):  # noqa: F811

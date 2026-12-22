@@ -12,7 +12,7 @@ import uuid
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import ntfy, ntfy_client, websites
+from app import ntfy
 from app.models import (
     AppPassword,
     DavCollection,
@@ -36,7 +36,9 @@ async def _edit(session: AsyncSession, key: str, change) -> None:
 async def revoke_all(session: AsyncSession, user_id: uuid.UUID, login: str) -> None:
     """Trekt ze allemaal in; de aanroeper commit. login: het e-mailadres (voor de inlogflow van
     Nextcloud)."""
-    from app.nas import smb  # hier: app.nas laadt de routers
+    # Hier en niet bovenaan: app.nas laadt de routers, en de kern laadt geen plugins
+    from app import ntfy_client, websites
+    from app.nas import smb
 
     gone = {
         str(i)

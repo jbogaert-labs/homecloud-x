@@ -13,16 +13,36 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 - **Disk usage** (plugin `schijfgebruik`): see what takes up the space, like QDirStat. A map in which every block is as large as the folder or file, the largest files and folders, usage per type, format and age, and cleaning up: move to the trash or remove older versions. Administrators can also look at the disk of the server (read only). See `docs/schijfgebruik.md`.
 - **Notification centre: silence threshold per channel.** Each channel can have its own number of hours before it is reported as quiet.
+- **New password, apps disconnected.** Changing your password also disconnects apps and devices: app passwords, paired phones, secret calendar and feed addresses, and phone notifications. On by default, with a checkbox to keep them.
+- **Reverse proxy check.** Admin → Status says so when requests arrive through an https proxy that is not in `TRUSTED_PROXIES`.
+- **Self-update: signed versions (optional).** With a file `update-signers` next to the installation, the update only accepts a tag signed by one of those keys.
+- **Ansible roles: sign-in for the data layer.** etcd, Patroni and SeaweedFS ask for credentials and listen on the private interface only. The playbooks need a few new secrets, see the README of the roles.
 
 ### Changed
 
 - **About & updates** shows the commit a build was made from, instead of only the tag.
+- **Heavy or unknown input is read in a separate process** with limits on time and memory: web scraper pages, website changes, Actual Budget imports and archives (zip, 7z, rar, tar). A slow page or a large file no longer slows down the rest of the platform.
+- **Outgoing connections** of mail, notifications, live TV, wger, downloads and remote storage all use one shared path. Channels from an online playlist can no longer point to a server in your own network; a playlist on your own server or as a file still can. Existing channels follow at the next refresh of the list.
+- **Changing a server address asks for the password again** (plugins, remote storage, mail). Clearing the address also removes the stored password.
+- **Signing in** gives the same message for every failed attempt.
+- **NAS connections** (SMB, SFTP, FTP) end when the account, app password or share behind them ends, and have a limit per address.
+- **Camera**: the key of a stream is tied to your sign-in, and the recorder only opens network streams of the camera itself.
+- **Transfers**: resumed downloads together count for at most one file; more than that is a new download.
+- **Notification topics** and the passwords of network transfers are stored encrypted.
+- **Cookies** are `Secure` behind every https proxy, also without `SECURE_COOKIES=true`.
+- **Client apps** are fetched from the releases of this repository.
+- **Containers** of the platform run with `no-new-privileges`, and mail needs TLS 1.2 or newer.
 
 ### Fixed
 
 - **Self-update: a tag moved upstream no longer blocks the update.** `zelfupdate.sh` now fetches with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag"), so the update stopped with "tag not found" and nothing changed.
 - **Sessions**: the web app renews the access token before it expires, so requests no longer fail first and retry.
 - **Background tasks**: a cancelled round is shown as stopped instead of failed.
+- **Disk management**: *Import pool* and *Mount a dataset in a container* work again.
+- **Uploads and the NAS** check the free space while writing, also without a quota, and always leave some space free on the disk.
+- **Self-update** only goes to a version that builds on the installed one.
+- **Markdown** inside links and image descriptions stays as written.
+- **Weather**: two requests that store the same place at the same time no longer cause an error.
 
 ## [0.10.1] - 2026-12-21
 

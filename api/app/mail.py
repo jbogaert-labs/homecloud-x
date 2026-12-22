@@ -199,6 +199,12 @@ async def remove(session: AsyncSession, user_id: uuid.UUID, account_id: str) -> 
 # --- IMAP (synchroon: via asyncio.to_thread) ---------------------------------------------
 
 
+def _tls() -> ssl.SSLContext:
+    context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    return context
+
+
 class _Imap(imaplib.IMAP4):
     """IMAP over een socket uit netguard.connect; tls: meteen versleuteld."""
 
@@ -211,7 +217,7 @@ class _Imap(imaplib.IMAP4):
         sock = netguard.connect(a.imap_host, a.imap_port, timeout, a.lan(a.imap_host))
         if not self._tls:
             return sock
-        return ssl.create_default_context().wrap_socket(sock, server_hostname=a.imap_host)
+        return _tls().wrap_socket(sock, server_hostname=a.imap_host)
 
 
 class _Smtp(smtplib.SMTP):
@@ -229,7 +235,7 @@ def _imap(a: Account) -> imaplib.IMAP4:
     try:
         conn = _Imap(a, a.imap_port != 143)
         if a.imap_port == 143:
-            conn.starttls(ssl.create_default_context())
+            conn.starttls(_tls())
     except (OSError, netguard.Refused, imaplib.IMAP4.error) as e:
         raise MailError("unreachable") from e
     try:
@@ -514,7 +520,7 @@ def _smtp(host: str, port: int, mode: str, allow_lan: bool = False) -> smtplib.S
     try:
         server: _Smtp
         if mode == "tls":
-            server = _SmtpTls(timeout=TIMEOUT, context=ssl.create_default_context())
+            server = _SmtpTls(timeout=TIMEOUT, context=_tls())
         else:
             server = _Smtp(timeout=TIMEOUT)
         server.allow_lan = allow_lan
@@ -523,7 +529,7 @@ def _smtp(host: str, port: int, mode: str, allow_lan: bool = False) -> smtplib.S
         if code != 220:
             raise MailError("unreachable")
         if mode == "starttls":
-            server.starttls(context=ssl.create_default_context())
+            server.starttls(context=_tls())
         return server
     except (OSError, netguard.Refused, smtplib.SMTPException) as e:
         raise MailError("unreachable") from e

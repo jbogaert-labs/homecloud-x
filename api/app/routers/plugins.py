@@ -368,6 +368,9 @@ def _secrets_again(
     for o in plugin.options:
         if o.kind != "secret" or not old.get(o.key) or given.get(o.key):
             continue
+        if any(key in given and not new.get(key) for key in o.goes_to):
+            new.pop(o.key, None)  # het adres is leeggemaakt: het geheim gaat mee weg
+            continue
         for key in o.goes_to:
             default = options[key].default
             if new.get(key, default) != old.get(key, default):

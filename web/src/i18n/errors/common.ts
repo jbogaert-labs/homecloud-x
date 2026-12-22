@@ -31,6 +31,7 @@ export default {
   },
   invalid_name: { en: "Invalid name" },
   folder_not_found: { en: "Folder not found" },
+  disk_full: { en: "The disk of the server is almost full" },
   no_room: { en: "Not enough storage quota" },
   no_room_owner: {
     en: "{owner} has run out of storage space; ask them to make room",

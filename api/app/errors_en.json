@@ -128,6 +128,7 @@
 "db_unavailable": "The database is briefly unreachable. Please try again in a moment.",
 "direct": "You can't add anyone to a one-to-one conversation; start a group",
 "discover_timeout": "No answer from the printserver container (network search)",
+"disk_full": "The disk of the server is almost full",
 "disk_scan_busy": "A disk is already being read; try again in a moment",
 "downloader_no_links": "No links found",
 "downloader_scan_off": "The virus scan is off (Admin → Plugins)",

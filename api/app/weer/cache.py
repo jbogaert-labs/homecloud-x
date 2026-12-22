@@ -19,6 +19,8 @@ import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Setting
@@ -86,7 +88,11 @@ async def get(session: AsyncSession, key: str, *, mem: bool = True) -> Any:
 async def put(session: AsyncSession, key: str, value: Any) -> None:
     row = await session.get(Setting, key)
     if row is None:
-        session.add(Setting(key=key, value=value))
+        try:
+            async with session.begin_nested():
+                session.add(Setting(key=key, value=value))
+        except IntegrityError:  # de achtergrondtaak (of een ander verzoek) was net eerder
+            await session.execute(update(Setting).where(Setting.key == key).values(value=value))
     else:
         row.value = value
     await session.commit()

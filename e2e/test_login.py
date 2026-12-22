@@ -173,7 +173,9 @@ def test_engels(new_context, user_factory):
     expect(page.get_by_role("button", name=FORGOT_EN, exact=True)).to_be_visible()
     page.get_by_role("button", name="Log in", exact=True).click()
     # De fout op code vertaald (de server stuurt Nederlands)
-    expect(page.get_by_role("alert")).to_have_text("Email address or password is incorrect")
+    expect(page.get_by_role("alert")).to_have_text(
+        "Email address or password is incorrect. After many wrong attempts you have to wait a while."
+    )
     page.get_by_label("Password", exact=True).fill(account.password)
     page.get_by_role("button", name="Log in", exact=True).click()
     expect(page.get_by_role("navigation", name="Main menu")).to_be_visible()

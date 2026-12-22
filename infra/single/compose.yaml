@@ -10,6 +10,7 @@ services:
       dockerfile: Dockerfile
     image: platform:local
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
     # Elke open verbinding kost een file descriptor; Docker geeft standaard maar 1024
     ulimits:
       nofile:

@@ -45,6 +45,8 @@ PLUGIN = "nas-ftp"
 CHECK_S = 5.0
 CHUNK = 256 * 1024
 IDLE_S = 600.0
+LOGIN_S = 60.0  # zo lang mag een verbinding wachten met inloggen
+MAX_TRIES = 5  # mislukte logins per verbinding
 DATA_WAIT_S = 30.0
 MAX_LINE = 4096
 
@@ -191,6 +193,7 @@ _EN: dict[str, str] = {
     "Stuur maar": "Ready to receive",
     "Gegevens": "Facts",
     # Fouten van nas/vfs.py en overdracht_nas.py
+    "Deze login geldt niet meer": "This sign-in is no longer valid",
     "Dit account kan niet meer": "This account can no longer be used",
     "De hoofdmap kan niet weg": "The top folder cannot be removed",
     "De hoofdmap kan niet": "Not possible for the top folder",
@@ -239,12 +242,16 @@ class _Session:
         self.prot_p = False
         self.login: str | None = None
         self.vfs: Vfs | None = None
+        self.failed = 0
         self.cwd = "/"
         self.rename_from: str | None = None
         self.passive: asyncio.Server | None = None
         self.data: asyncio.Future[tuple[asyncio.StreamReader, asyncio.StreamWriter]] | None = None
         # De taal van de antwoorden: die van het platform, na het inloggen die van de gebruiker
         self.en = server.settings.default_locale == "en"
+
+    async def alive(self) -> bool:
+        return self.vfs is None or await self.vfs.alive()
 
     async def reply(self, code: int, text: str) -> None:
         if self.en:
@@ -264,7 +271,8 @@ class _Session:
         try:
             while True:
                 try:
-                    raw = await asyncio.wait_for(self.reader.readline(), IDLE_S)
+                    wait = IDLE_S if self.vfs else LOGIN_S
+                    raw = await asyncio.wait_for(self.reader.readline(), wait)
                 except TimeoutError:
                     await self.reply(421, "Te lang niets gedaan")
                     return
@@ -284,7 +292,7 @@ class _Session:
                     await self.reply(530, "Log eerst in")
                     continue
                 try:
-                    if await handler(arg) is False:
+                    if await handler(arg) is False or self.failed >= MAX_TRIES:
                         return
                 except VfsError as e:
                     await self.reply(*_vfs_reply(e, self.en))
@@ -341,6 +349,7 @@ class _Session:
                 t = await overdracht_nas.login(session, self.login, arg, self.peer)
             if t is None:
                 log.info("ftp: overdracht %s geweigerd vanaf %s", self.login, self.peer)
+                self.failed += 1
                 await asyncio.sleep(1)
                 await self.reply(530, "Inloggen mislukt")
                 return
@@ -352,14 +361,15 @@ class _Session:
             got = await access.login(session, self.login, arg, self.peer, "ftp")
         if got is None:
             log.info("ftp: inloggen geweigerd voor %s vanaf %s", self.login, self.peer)
+            self.failed += 1
             await asyncio.sleep(1)
             await self.reply(530, "Inloggen mislukt")
             return
-        user, level = got
+        user, lease = got
         if user.locale in ("nl", "en"):
             self.en = user.locale == "en"
-        self.vfs = Vfs(self.server.settings, user.id, level == "write")
-        log.info("ftp: %s ingelogd vanaf %s (%s)", user.email, self.peer, level)
+        self.vfs = Vfs(self.server.settings, user.id, lease.level == "write", lease)
+        log.info("ftp: %s ingelogd vanaf %s (%s)", user.email, self.peer, lease.level)
         await self.reply(230, "Ingelogd")
 
     async def cmd_QUIT(self, arg: str) -> bool:
@@ -669,8 +679,15 @@ class _Server:
         task = asyncio.current_task()
         if task is not None:
             self.sessions.add(task)
+        session = _Session(self, reader, writer)
         try:
-            await _Session(self, reader, writer).run()
+            with access.slot("ftp", session.peer) as ok:
+                if not ok:
+                    log.info("ftp: te veel verbindingen vanaf %s", session.peer)
+                    writer.close()
+                    return
+                async with access.watched(session.alive, lambda: task and task.cancel()):
+                    await session.run()
         finally:
             if task is not None:
                 self.sessions.discard(task)

@@ -15,6 +15,7 @@ opnieuw als de poort in de instellingen verandert.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import os
 import posixpath
@@ -133,7 +134,7 @@ class _Handle:
 class _Files(asyncssh.SFTPServer):
     def __init__(self, chan: asyncssh.SSHServerChannel, settings: Settings) -> None:
         conn = chan.get_connection()
-        user_id, level = conn.get_extra_info("nas_user")
+        user_id, lease = conn.get_extra_info("nas_user")
         transfer = conn.get_extra_info("nas_transfer")
         if transfer is not None:  # een overdracht (app/overdracht_nas.py): alleen die map
             from app.overdracht_nas import TransferVfs
@@ -141,8 +142,12 @@ class _Files(asyncssh.SFTPServer):
             peer = conn.get_extra_info("peername") or ("?",)
             self.vfs: Vfs = TransferVfs(settings, transfer, str(peer[0]), "sftp")
         else:
-            self.vfs = Vfs(settings, user_id, level == "write")
+            self.vfs = Vfs(settings, user_id, lease.level == "write", lease)
         super().__init__(chan)
+        self._watch = asyncio.create_task(access.watch(self.vfs.alive, conn.abort))
+
+    def exit(self) -> None:
+        self._watch.cancel()
 
     async def _do(self, coro):
         try:
@@ -280,9 +285,17 @@ class _Server(asyncssh.SSHServer):
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.conn: asyncssh.SSHServerConnection | None = None
+        self._slot = contextlib.ExitStack()
 
     def connection_made(self, conn: asyncssh.SSHServerConnection) -> None:
         self.conn = conn
+        peer = conn.get_extra_info("peername") or ("?",)
+        if not self._slot.enter_context(access.slot("sftp", str(peer[0]))):
+            log.info("sftp: te veel verbindingen vanaf %s", peer[0])
+            conn.abort()
+
+    def connection_lost(self, exc: Exception | None) -> None:
+        self._slot.close()
 
     def begin_auth(self, username: str) -> bool:
         return True
@@ -302,7 +315,7 @@ class _Server(asyncssh.SSHServer):
             if t is None:
                 log.info("sftp: overdracht %s geweigerd vanaf %s", username, peer[0])
                 return False
-            self.conn.set_extra_info(nas_user=(t.owner_id, "read"), nas_transfer=t)
+            self.conn.set_extra_info(nas_user=(t.owner_id, None), nas_transfer=t)
             log.info("sftp: overdracht %s ingelogd vanaf %s", username, peer[0])
             return True
         async with maker() as session:
@@ -310,9 +323,9 @@ class _Server(asyncssh.SSHServer):
         if got is None:
             log.info("sftp: inloggen geweigerd voor %s vanaf %s", username, peer[0])
             return False
-        user, level = got
-        self.conn.set_extra_info(nas_user=(user.id, level))
-        log.info("sftp: %s ingelogd vanaf %s (%s)", user.email, peer[0], level)
+        user, lease = got
+        self.conn.set_extra_info(nas_user=(user.id, lease))
+        log.info("sftp: %s ingelogd vanaf %s (%s)", user.email, peer[0], lease.level)
         return True
 
 

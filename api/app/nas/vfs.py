@@ -32,6 +32,7 @@ from app import diskguard, errors
 from app.config import Settings
 from app.db import get_engine
 from app.models import Node, User
+from app.nas import access
 from app.routers import dav, files
 from app.storage import BlobStore
 
@@ -139,9 +140,17 @@ def parts_of(path: str) -> list[str]:
 
 
 class Vfs:
-    def __init__(self, settings: Settings, user_id: uuid.UUID, writable: bool) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        user_id: uuid.UUID,
+        writable: bool,
+        lease: access.Lease | None = None,
+    ) -> None:
+        """lease: de login van de verbinding (SFTP, FTP); elke bewerking kijkt of die nog geldt."""
         self.settings = settings
         self.user_id = user_id
+        self.lease = lease
         self.writable = writable
         self.blobs = BlobStore(settings.blob_dir)
         self._maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
@@ -152,12 +161,22 @@ class Vfs:
             user = await session.get(User, self.user_id)
             if user is None or user.disabled_at is not None or user.root_id is None:
                 raise VfsError("denied", "Dit account kan niet meer")
+            if self.lease is not None and not await access.holds(session, user, self.lease):
+                raise VfsError("denied", "Deze login geldt niet meer")
             try:
                 yield session, user
             except HTTPException as e:
                 raise _from_http(e) from None
             except dav.DavError as e:
                 raise _from_dav(e) from None
+
+    async def alive(self) -> bool:
+        """Geldt de login van deze verbinding nog (access.watch)?"""
+        try:
+            async with self._session():
+                return True
+        except VfsError:
+            return False
 
     def _write(self) -> None:
         if not self.writable:

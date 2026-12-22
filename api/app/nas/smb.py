@@ -288,7 +288,17 @@ async def remember_account(session: AsyncSession, user: User, password: str) -> 
     await session.commit()
 
 
-async def _hashes_of(session: AsyncSession, user: User) -> list[bytes]:
+async def proof_holds(session: AsyncSession, user: User, proof: str) -> bool:
+    """Bestaat waarmee een sessie inlogde nog: het app-wachtwoord, of hetzelfde wachtwoord."""
+    kind, _, value = proof.partition(":")
+    if kind == "app":
+        row = await session.get(AppPassword, uuid.UUID(value), populate_existing=True)
+        return row is not None and row.user_id == user.id
+    return user.totp_secret is None and value == password_print(user.password_hash)
+
+
+async def _hashes_of(session: AsyncSession, user: User) -> list[tuple[str, bytes]]:
+    """Waarmee deze gebruiker kan inloggen: (bewijs voor proof_holds, NT-hash)."""
     stored = await session.get(Setting, KEY)
     value = (stored.value or {}) if stored is not None else {}
     hashes = value.get("hashes", {})
@@ -299,7 +309,7 @@ async def _hashes_of(session: AsyncSession, user: User) -> list[bytes]:
         # app-wachtwoord of meld je opnieuw aan op de website
         nt = _unseal(f"app:{i}", hashes.get(str(i)))
         if nt is not None:
-            out.append(nt)
+            out.append((f"app:{i}", nt))
     account = (value.get("accounts") or {}).get(str(user.id))
     if (
         user.totp_secret is None
@@ -308,7 +318,7 @@ async def _hashes_of(session: AsyncSession, user: User) -> list[bytes]:
     ):
         nt = _unseal(f"account:{user.id}", account.get("nt"))
         if nt is not None:
-            out.append(nt)
+            out.append((f"account:{account['pw']}", nt))
     return out
 
 
@@ -380,6 +390,7 @@ class SmbSession:
     key: bytes | None = None
     level: str = "off"
     checked: float = 0.0
+    proof: str = ""  # waarmee ingelogd (proof_holds)
     trees: dict[int, str] = field(default_factory=dict)  # tree-id → "disk" of "ipc"
     # Ingelogd met de login van een overdracht (app/overdracht_nas.py): alleen die map, lezen
     transfer: Any = None
@@ -625,6 +636,7 @@ class Connection:
     async def one(self, m: Message, prev: dict) -> tuple[bytearray, SmbSession | None] | None:
         """Eén bericht: (antwoord, sessie om mee te ondertekenen), of None (CANCEL)."""
         sess = self.sessions.get(m.session_id)
+        prev["where"] = (m.session_id, m.tree_id)
         credits = max(1, min(max(m.credit_request, m.credit_charge, 1), 512))
         if m.command == CANCEL:
             await self.cancel(m)
@@ -748,7 +760,8 @@ class Connection:
         if found is None:
             self.sessions.pop(sess.id, None)
             raise SmbError(LOGON_FAILURE)
-        user_id, level, key, transfer = found
+        user_id, level, key, transfer, proof = found
+        sess.proof = proof
         sess.user_id, sess.level, sess.key, sess.checked = user_id, level, key, time.monotonic()
         sess.transfer = transfer
         out = b""
@@ -766,8 +779,20 @@ class Connection:
             return
         if sess.transfer is not None:  # een overdracht: TransferIdVfs controleert elke keer
             return
-        sess.level = await self.server.level_of(sess.user_id)
+        sess.level = await self.server.level_of(sess.user_id, sess.proof)
         sess.checked = time.monotonic()
+
+    async def alive(self) -> bool:
+        """Gelden alle logins op deze verbinding nog (access.watch)?"""
+        for sess in list(self.sessions.values()):
+            if sess.user_id is None or sess.key is None:
+                continue
+            await self.refresh(sess)
+            if sess.level == "off":
+                return False
+            if sess.transfer is not None and not await (await self.vfs(sess)).alive():
+                return False
+        return True
 
     async def vfs(self, sess: SmbSession, tree_id: int | None = None) -> IdVfs:
         await self.refresh(sess)
@@ -784,6 +809,8 @@ class Connection:
             kind, _, raw = tree.partition(":")
             root = uuid.UUID(raw)
             writable = writable and kind == "share"  # share met "alleen lezen"
+            if not await self.server.share_open(root, self.peer):
+                raise SmbError(ACCESS_DENIED)
         return IdVfs(self.settings, sess.user_id, writable, root)
 
     async def tree_connect(self, m: Message, sess: SmbSession) -> bytes:
@@ -837,7 +864,8 @@ class Connection:
                 raise SmbError(FILE_CLOSED)
             volatile = prev["fid"]
         h = self.handles.get(volatile)
-        if h is None:
+        # Een handle hoort bij de sessie en de share waar hij geopend is
+        if h is None or (h.session_id, h.tree_id) != prev["where"]:
             raise SmbError(FILE_CLOSED)
         return h
 
@@ -1012,14 +1040,13 @@ class Connection:
         return p
 
     async def flush_handle(self, sess: SmbSession, h: Handle) -> None:
+        if h.entry.id not in self.pending:
+            return
+        vfs = await self.vfs(sess, h.tree_id)  # eerst: geldt de login nog?
         p = self.pending.pop(h.entry.id, None)
         if p is None:
             return
         os.close(p.fd)
-        if sess.user_id is None:
-            await anyio.Path(p.tmp).unlink(missing_ok=True)
-            return
-        vfs = IdVfs(self.settings, sess.user_id, sess.level == "write")
         try:
             h.entry = await vfs.replace(h.entry.id, p.tmp)
         except VfsError as e:
@@ -1050,7 +1077,7 @@ class Connection:
                 if p is not None:
                     os.close(p.fd)
                     await anyio.Path(p.tmp).unlink(missing_ok=True)
-                vfs = await self.vfs(sess)
+                vfs = await self.vfs(sess, h.tree_id)
                 with contextlib.suppress(VfsError):
                     await vfs.remove_in(h.parent_id, h.entry.name, folder=h.entry.is_dir)
                 return
@@ -1111,7 +1138,7 @@ class Connection:
             data = await anyio.to_thread.run_sync(os.pread, p.fd, length, offset)
         else:
             if h.blob is None:
-                vfs = await self.vfs(sess)
+                vfs = await self.vfs(sess, h.tree_id)
                 h.blob = await vfs.content_of(h.entry.id)
             blob, size = h.blob
             if offset >= size and length:
@@ -1133,7 +1160,7 @@ class Connection:
             await anyio.to_thread.run_sync(os.pwrite, spool.fd, data, offset)
             spool.size = max(spool.size, offset + len(data))
             return struct.pack("<HHIIHH", 17, 0, len(data), 0, 0, 0)
-        vfs = await self.vfs(sess)
+        vfs = await self.vfs(sess, h.tree_id)
         p = await self._pending(vfs, h, keep=True)
         await p.room.need(offset + len(data))
         await anyio.to_thread.run_sync(os.pwrite, p.fd, data, offset)
@@ -1162,7 +1189,7 @@ class Connection:
             raise SmbError(INVALID_INFO_CLASS)
         first = h.listing is None or flags & 0x11  # RESTART_SCANS of REOPEN
         if first:
-            vfs = await self.vfs(sess)
+            vfs = await self.vfs(sess, h.tree_id)
             here = await vfs.entry(h.entry.id)
             try:
                 up = await vfs.lookup(here.id, "..")
@@ -1393,10 +1420,11 @@ class Server:
         self._maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
         self.connections: set[Connection] = set()
         self.print_tasks: set[asyncio.Task] = set()
+        self._shares: dict[tuple[uuid.UUID, str], tuple[bool, float]] = {}
 
     async def login(
         self, auth: ntlm.Authenticate, server_challenge: bytes, ip: str
-    ) -> tuple[uuid.UUID, str, bytes, Any] | None:
+    ) -> tuple[uuid.UUID, str, bytes, Any, str] | None:
         try:
             dav_limiter.refuse(ip)
         except HTTPException:
@@ -1407,25 +1435,23 @@ class Server:
             async with self._maker() as session:
                 t = await overdracht_nas.by_login(session, auth.user)
                 owner = await session.get(User, t.owner_id) if t is not None else None
-            key = (
-                ntlm.verify(auth, server_challenge, bytes.fromhex(t.nas_nt))
-                if t and t.nas_nt
-                else None
-            )
+            nt = overdracht_nas.nt_of(t) if t is not None else None
+            key = ntlm.verify(auth, server_challenge, nt) if nt is not None else None
             if t is None or key is None or owner is None or owner.disabled_at is not None:
                 dav_limiter.add(ip)
                 log.info("smb: overdracht %r vanaf %s mislukt", auth.user, ip)
                 return None
             if not overdracht_nas.usable(t, ip):
                 return None
-            return t.owner_id, "read", key, t
+            return t.owner_id, "read", key, t, ""
         async with self._maker() as session:
             user = await _find_user(session, auth.user, auth.domain)
-            key = None
+            key, proof = None, ""
             if user is not None and user.disabled_at is None:
-                for nt in await _hashes_of(session, user):
+                for found, nt in await _hashes_of(session, user):
                     key = ntlm.verify(auth, server_challenge, nt)
                     if key is not None:
+                        proof = found
                         break
             if user is None or key is None:
                 dav_limiter.add(ip)
@@ -1439,7 +1465,7 @@ class Server:
                 if hook is None or not await hook.any_printer(session, user.id):
                     return None
                 level = "print"  # alleen printers (plugin printserver), geen bestanden
-            return user.id, level, key, None
+            return user.id, level, key, None, proof
 
     async def printer(self, user_id: uuid.UUID, share: str) -> str | None:
         """De printer achter deze share (plugin printserver), als deze gebruiker er via SMB op
@@ -1449,6 +1475,25 @@ class Server:
             return None
         async with self._maker() as session:
             return await hook.printer(session, user_id, share)
+
+    async def share_open(self, root: uuid.UUID, ip: str) -> bool:
+        """Is er nog een share op deze map die niet verlopen is en dit adres toelaat? Hooguit
+        CHECK_S oud."""
+        from app.nas import shares
+
+        key, now = (root, ip), time.monotonic()
+        ok, at = self._shares.get(key, (False, 0.0))
+        if now - at < CHECK_S and at:
+            return ok
+        async with self._maker() as session:
+            ok = shares.active() and any(
+                s.get("node_id") == str(root) and shares.usable(s, ip)
+                for s in await shares.load(session)
+            )
+        if len(self._shares) > 1000:
+            self._shares.clear()
+        self._shares[key] = (ok, now)
+        return ok
 
     async def share_root(
         self, user_id: uuid.UUID, name: str, ip: str = ""
@@ -1475,10 +1520,12 @@ class Server:
                 return None
             return node_id, bool(found.get("read_only"))
 
-    async def level_of(self, user_id: uuid.UUID) -> str:
+    async def level_of(self, user_id: uuid.UUID, proof: str) -> str:
         async with self._maker() as session:
             user = await session.get(User, user_id)
             if user is None or user.disabled_at is not None or user.role == "guest":
+                return "off"
+            if not await proof_holds(session, user, proof):
                 return "off"
             level = access.level(await access.load(session), user.id, "smb")
             if level == "off":
@@ -1492,16 +1539,17 @@ class Server:
         conn = Connection(self, writer, peer)
         self.connections.add(conn)
         try:
-            while True:
-                head = await reader.readexactly(4)
-                size = int.from_bytes(head[1:], "big")
-                if head[0] != 0 or size > MAX_FRAME:
-                    return
-                data = await reader.readexactly(size)
-                try:
-                    await conn.frame(data)
-                except SmbError:
-                    return
+            async with access.watched(conn.alive, writer.transport.abort):
+                while True:
+                    head = await reader.readexactly(4)
+                    size = int.from_bytes(head[1:], "big")
+                    if head[0] != 0 or size > MAX_FRAME:
+                        return
+                    data = await reader.readexactly(size)
+                    try:
+                        await conn.frame(data)
+                    except SmbError:
+                        return
         except (asyncio.IncompleteReadError, ConnectionError):
             return
         finally:

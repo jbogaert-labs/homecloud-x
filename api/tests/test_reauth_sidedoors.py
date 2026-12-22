@@ -157,9 +157,9 @@ async def test_smb_bewaart_geen_bruikbare_hash_voor_wie_smb_niet_gebruikt(client
         await smb.remember_account(session, user, ADMIN["password"])
         row = await session.get(Setting, smb.KEY, populate_existing=True)
         stored = row.value["accounts"][str(user.id)]
-        nt = smb.ntlm.nt_hash(ADMIN["password"])
+        nt, proof = smb.ntlm.nt_hash(ADMIN["password"]), f"account:{stored['pw']}"
         assert nt.hex() not in str(row.value) and isinstance(stored["nt"], dict)
-        assert await smb._hashes_of(session, user) == [nt]
+        assert await smb._hashes_of(session, user) == [(proof, nt)]
         # Een oude onversleutelde hash telt niet meer
         row.value = {"accounts": {str(user.id): {"nt": nt.hex(), "pw": stored["pw"]}}}
         await session.commit()

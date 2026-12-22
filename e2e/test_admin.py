@@ -356,6 +356,26 @@ def test_huisstijl_logo_en_achtergrond(context_as, new_context, server, ui_admin
     assert on_top, "het paneel van de pagina ligt over de meldingen"
     page.keyboard.press("Escape")
 
+    # In het donkere thema lichter gemaakt, zodat links leesbaar blijven (minstens 4,5:1)
+    page.emulate_media(color_scheme="dark")
+    dark = page.evaluate(accent).strip()
+    assert dark.startswith("#") and dark != "#a0144b", dark
+    page.emulate_media(color_scheme="light")
+
+    # De achtergrond uitzetten: zoals zonder achtergrond, de foto blijft bewaard
+    page.goto("/beheer")
+    shown = block.get_by_role("checkbox", name="Achtergrond tonen", exact=True)
+    expect(shown).to_be_checked()
+    shown.click()
+    expect(shown).not_to_be_checked()
+    expect(page.locator("html.brand-bg")).to_have_count(0)
+    expect(block.get_by_role("img", name="Achtergrond", exact=True)).to_be_visible()
+    body = server.call(ui_admin, "GET", "/api/v1/branding", expect=200).json()
+    assert body["background_on"] is False and body["background"]
+    shown.click()
+    expect(page.locator("html.brand-bg")).to_have_count(1)
+    page.goto("/")
+
     if os.environ.get("HUISSTIJL_SHOTS"):
         for theme in ("light", "dark"):
             page.emulate_media(color_scheme=theme)
@@ -380,5 +400,6 @@ def test_huisstijl_logo_en_achtergrond(context_as, new_context, server, ui_admin
         "accent": None,
         "locale": None,
         "locale_set": False,
+        "background_on": True,
     }
     assert page.evaluate(accent).strip() != "#a0144b"

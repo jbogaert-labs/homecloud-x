@@ -1,5 +1,6 @@
-// Huisstijl op /beheer (zoals bij Nextcloud): een eigen logo (bovenbalk en inlogscherm) en een
-// achtergrond voor het inlogscherm. De API staat in api/app/routers/branding.py.
+// Huisstijl op /beheer (zoals bij Nextcloud): een eigen logo (bovenbalk en inlogscherm), een
+// achtergrond achter elke pagina (uit te zetten zonder de foto te verliezen), de accentkleur en de
+// standaardtaal. De API staat in api/app/routers/branding.py.
 import { type JSX, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { applyAccent, type Branding, type BrandingKind, brandingUrl, setBranding, useBranding } from "../branding";
@@ -15,7 +16,7 @@ const DEFAULT_ACCENT = "#1d5fd1";
 
 export default function BrandingBlock(): JSX.Element {
   const brand = useBranding();
-  const [busy, setBusy] = useState<BrandingKind | "accent" | "locale" | null>(null);
+  const [busy, setBusy] = useState<BrandingKind | "accent" | "locale" | "backgroundOn" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputs = useRef<Partial<Record<BrandingKind, HTMLInputElement | null>>>({});
   const [color, setColor] = useState(brand.accent ?? DEFAULT_ACCENT);
@@ -29,7 +30,15 @@ export default function BrandingBlock(): JSX.Element {
     void run("locale", () => api.request<Branding>("PUT", "/api/v1/admin/branding", { locale }), t("admin.branding.saved"));
   }
 
-  async function run(kind: BrandingKind | "accent" | "locale", work: () => Promise<Branding>, done: string) {
+  function saveBackgroundOn(on: boolean) {
+    void run(
+      "backgroundOn",
+      () => api.request<Branding>("PUT", "/api/v1/admin/branding", { background_on: on }),
+      t(on ? "admin.branding.backgroundShown" : "admin.branding.backgroundHidden"),
+    );
+  }
+
+  async function run(kind: BrandingKind | "accent" | "locale" | "backgroundOn", work: () => Promise<Branding>, done: string) {
     setBusy(kind);
     setError(null);
     try {
@@ -105,6 +114,17 @@ export default function BrandingBlock(): JSX.Element {
                     </Button>
                   )}
                 </div>
+                {kind === "background" && v && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={brand.background_on !== false}
+                      disabled={busy !== null}
+                      onChange={(e) => saveBackgroundOn(e.currentTarget.checked)}
+                    />
+                    {t("admin.branding.backgroundOn")}
+                  </label>
+                )}
               </div>
             </li>
           );

@@ -28,6 +28,7 @@ async def test_logo_en_achtergrond(client, admin):
         "accent": None,
         "locale": None,
         "locale_set": False,
+        "background_on": True,
     }
     assert (await client.get("/api/v1/branding/logo")).status_code == 404
 
@@ -42,6 +43,7 @@ async def test_logo_en_achtergrond(client, admin):
         "accent": None,
         "locale": None,
         "locale_set": False,
+        "background_on": True,
     }
 
     # Openbaar (het inlogscherm), met de juiste v voor altijd in de cache
@@ -123,3 +125,30 @@ async def test_standaardtaal_van_de_installatie(client, admin, monkeypatch):
     r = await client.put("/api/v1/admin/branding", json={"locale": None}, headers=headers)
     assert r.json()["locale"] == "en" and r.json()["locale_set"] is False
     assert r.json()["accent"] == "#112233"
+
+
+async def test_achtergrond_uitzetten_zonder_de_foto_te_verliezen(client, admin):
+    headers, _ = admin
+    r = await client.put("/api/v1/admin/branding/background", headers=headers, content=WEBP)
+    v = r.json()["background"]
+    await client.put("/api/v1/admin/branding", headers=headers, json={"accent": "#112233"})
+
+    r = await client.put("/api/v1/admin/branding", headers=headers, json={"background_on": False})
+    assert r.status_code == 200, r.text
+    assert r.json()["background_on"] is False and r.json()["background"] == v
+    # De andere instellingen blijven, en de foto is nog op te halen
+    body = (await client.get("/api/v1/branding")).json()
+    assert body["background_on"] is False and body["accent"] == "#112233"
+    assert (await client.get(f"/api/v1/branding/background?v={v}")).content == WEBP
+
+    r = await client.put("/api/v1/admin/branding", headers=headers, json={"background_on": True})
+    assert r.json()["background_on"] is True and r.json()["background"] == v
+
+    # Een nieuwe foto staat meteen aan
+    await client.put("/api/v1/admin/branding", headers=headers, json={"background_on": False})
+    r = await client.put("/api/v1/admin/branding/background", headers=headers, content=PNG)
+    assert r.json()["background_on"] is True
+
+    # Alleen beheerders
+    r = await client.put("/api/v1/admin/branding", json={"background_on": False})
+    assert r.status_code == 401

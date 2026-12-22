@@ -19,6 +19,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **External storage: more of FileZilla.** A transfer queue that continues after an interruption or a restart, with pause, retry and a choice for files that already exist; uploading whole folders; comparing a folder on the server with one in Files; changing permissions; importing the sites of FileZilla; and WebDAV (Nextcloud, ownCloud, a NAS). Migration 0077. See `docs/externe-opslag.md`.
 - **Cameras: more of motionEye.** Smooth live video instead of one picture per second, masks for parts of the picture that should not count as motion, a weekly schedule for recording or only for notifications, a timelapse video per day, and a webhook on motion (for example for Home Assistant). Needs camera recorder 1.3.0; rebuild it from `infra/camera`. An older recorder keeps working without these. See `docs/camera.md`.
 - **Downloader: more of pyLoad.** Archives with a password are extracted with the passwords you give, downloads can wait for set hours (with *Start now* for one package), and a user script brings the Click'n'Load button of websites to the downloader. *Extract* in Files now asks for the password of a zip, 7z or rar. Migration 0078.
+- **Translate for other apps** (plugin `vertaal-api`, off by default): programs that can use a LibreTranslate server translate through the platform, with an app password as the key.
+- **Translate (own engine) on arm64**, such as a Raspberry Pi 4 or 5 with a 64-bit system. amd64 servers fetch nothing again.
 - **Notification centre: silence threshold per channel.** Each channel can have its own number of hours before it is reported as quiet.
 - **New password, apps disconnected.** Changing your password also disconnects apps and devices: app passwords, paired phones, secret calendar and feed addresses, and phone notifications. On by default, with a checkbox to keep them.
 - **Reverse proxy check.** Admin → Status says so when requests arrive through an https proxy that is not in `TRUSTED_PROXIES`.
@@ -46,6 +48,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
+- **Text fields** no longer stick out of the page on a phone.
 - **Home:** fixed reminders are shown in the language of the app, and pages with a wide log no longer run off the screen on a phone.
 - **Long tracks keep playing after a short network interruption.** When the connection of a track
   that is still loading drops, the music player now continues with a Range request from the first

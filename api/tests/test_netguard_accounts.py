@@ -150,7 +150,7 @@ async def test_the_checked_address_is_the_one_that_is_used(monkeypatch):
         async def close(self):
             pass
 
-    monkeypatch.setattr(extern, "_backend", lambda c: seen.append(c.host) or Fake())
+    monkeypatch.setattr(extern, "_backend", lambda c, *_: seen.append(c.host) or Fake())
     c = extern.Connection(id="x", name="x", kind="sftp", host="files.example.com", port=22)
     await extern.connect(c)
     c.allow_lan = True

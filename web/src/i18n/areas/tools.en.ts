@@ -1048,6 +1048,10 @@ const en: Translation<typeof nl> = {
     key: "API key (only if the server asks for one)",
     keyHint: "Leave empty if none is needed",
     keyKept: "A key is stored; leaving this empty keeps it",
+    apps: "For other apps",
+    appsHint: "An app that works with LibreTranslate can also translate here. Enter this address there:",
+    appsKey: "For the API key, use an app password of your account.",
+    appsPassword: "Create an app password",
   },
   base64: {
     encode: "Encode",

@@ -25,7 +25,11 @@ Everything is in `<DATA_ROOT>/plugins/vertalen-lokaal/`. An admin sees the state
 - Translating happens in a separate process (`app/translate/local_worker.py`, `python -I`), one at
   a time, per sentence; the compute core never enters the API process.
 - "Detect automatically" looks at common small words of the installed languages.
-- x86_64 servers only (the wheels are for Linux x86_64).
+- Linux on x86_64 and arm64 (for example a Raspberry Pi 4 or 5 with a 64-bit system; slower there).
+  On arm64 the compute core is in `runtime-<cp>-aarch64/`, so nodes of both kinds can share one data
+  folder.
+- Other apps can use it as a LibreTranslate server: plugin `vertaal-api`, see
+  [tools.md](tools.md#part-3-translate-libretranslate-like).
 
 ## Problems
 

@@ -132,6 +132,7 @@ class Proxy(socketserver.ThreadingTCPServer):
     def __init__(self, lan: bool):
         self.lan = lan
         self.refused: set[str] = set()
+        self.dead: set[str] = set()  # no such name, or nothing answers
         super().__init__(("127.0.0.1", 0), ProxyHandler)
 
     @property
@@ -170,8 +171,8 @@ class ProxyHandler(socketserver.StreamRequestHandler):
         try:
             up = connect(host, int(port), self.server.lan)
         except OSError as e:
-            if isinstance(e, Refused):
-                self.server.refused.add(host.strip("[]").lower())
+            why = self.server.refused if isinstance(e, Refused) else self.server.dead
+            why.add(host.strip("[]").lower())
             self.wfile.write(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
             return
         with up:
@@ -284,6 +285,8 @@ def render(ask: dict[str, Any], sandbox: bool) -> dict[str, Any]:
             raise PageError("unreachable")
         if answer.status == 502 and host in proxy.refused:
             raise PageError("private")
+        if answer.status == 502 and host in proxy.dead:
+            raise PageError("unreachable")
         if answer.status >= 400:
             raise PageError(f"status_{answer.status}")
         kind = answer.headers.get("content-type", "text/html").split(";")[0].strip().lower()

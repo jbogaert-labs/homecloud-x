@@ -127,17 +127,34 @@ and translate files keeping their structure: `.txt`, `.md` (code blocks stay), `
 (numbers and times stay; only the subtitles themselves). In Files: pick a text or subtitle →
 **Vertalen…**; the result can go next to the original ("film.en.srt").
 
-The platform does the page and the files itself (`api/app/translate/`). The translating itself
-goes, for now, through a server with the LibreTranslate API (the container that is already
-there): an admin sets the address (and optionally the API key, stored encrypted) via
-**Instellingen** on the page; setting `tools_translate`, no migration.
+Documents (`.docx`, `.odt`) keep their own layout; a PDF comes back as a `.docx`, and a scan is read
+with text recognition first.
 
-**Own engine (later):** OPUS-MT models (Marian, ±300 MB per language pair, ONNX) in the analysis
-container, with its own tokenizer like SigLIP's. That needs new models in `models.lock` and
-analysis switched on in the cluster, so Jonas has to agree first. `engine.py` has room for it: a
-second class next to `Libre` with `languages()` and `translate()`.
+The platform does the page and the files itself (`api/app/translate/`). The translating itself is done
+by the own engine (plugin `vertalen-lokaal`, see [vertalen-lokaal.md](vertalen-lokaal.md)), or by a
+server with the LibreTranslate API: an admin sets its address (and optionally the API key, stored
+encrypted) via **Instellingen** (Settings) on the page; setting `tools_translate`, no migration.
 
-Not built yet: translating documents (.docx/.odt via office to text and back).
+**Other apps** (plugin `vertaal-api`, off by default): a program that can use a LibreTranslate server
+can use this one instead. Enter the address `https://<server>/api/v1/tools/libretranslate` and, as the
+API key, an app password (Account → Devices and app passwords). The Translate page shows the address.
+
+| Route | |
+|---|---|
+| `GET /languages` | the languages and what each can be translated to; no key needed |
+| `POST /translate` | `q` (a text, or a list of at most 500), `source` (or `auto`), `target`, `format` (`text` or `html`), `api_key`; at most 20,000 characters |
+| `POST /detect` | `q`, `api_key` |
+| `GET /frontend/settings`, `GET /health` | as LibreTranslate |
+
+JSON or a form, and errors as `{"error": "..."}`, like LibreTranslate. At most 120 requests per minute
+per user. With `format=html` the own engine translates the text between the tags, so a sentence with a
+link or bold word in it is translated in pieces. Not available: `/translate_file`, `/suggest` and
+`alternatives` (the list is empty).
+
+```sh
+curl -s "$SERVER/api/v1/tools/libretranslate/translate" -H 'Content-Type: application/json' \
+  -d '{"q": "Goedemorgen", "source": "nl", "target": "en", "api_key": "<app password>"}'
+```
 
 API: `GET/PUT /api/v1/tools/translate/config`, `POST /api/v1/tools/translate`,
 `POST /api/v1/tools/translate/file`.

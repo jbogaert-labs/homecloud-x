@@ -6,6 +6,7 @@ import { type JSX, useEffect, useMemo, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
 import { errorText, t } from "../../i18n";
 import { Link, nodeHref } from "../../links";
+import { usePlugins } from "../../plugins";
 import { useLocation } from "../../router";
 import { Button } from "../../ui/Button";
 import { Dialog } from "../../ui/Dialog";
@@ -112,7 +113,26 @@ function Settings({ config, onClose, onSaved }: { config: Config; onClose(): voi
   );
 }
 
+/** The address for programs that speak the API of LibreTranslate (plugin vertaal-api). */
+function OtherApps(): JSX.Element {
+  const address = `${window.location.origin}/api/v1/tools/libretranslate`;
+  return (
+    <section>
+      <h3>{t("tools.translate.apps")}</h3>
+      <p className="muted">{t("tools.translate.appsHint")}</p>
+      <Row>
+        <code className="tools-address">{address}</code>
+        <CopyButton text={address} />
+      </Row>
+      <p className="muted">
+        {t("tools.translate.appsKey")} <Link to="/account#account-devices">{t("tools.translate.appsPassword")}</Link>
+      </p>
+    </section>
+  );
+}
+
 export function Translate(): JSX.Element {
+  const plugins = usePlugins();
   const { query } = useLocation();
   const fileId = query.get("id");
   const [config, setConfig] = useState<Config | null>(null);
@@ -307,6 +327,7 @@ export function Translate(): JSX.Element {
           {t("tools.translate.saved")} <Link to={nodeHref(saved)}>{saved.name}</Link>
         </p>
       )}
+      {plugins?.has("vertaal-api") && <OtherApps />}
       {dialog}
     </>
   );

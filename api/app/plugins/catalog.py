@@ -1691,6 +1691,25 @@ PLUGINS: tuple[Plugin, ...] = (
             ),
         ),
     ),
+    # The API of LibreTranslate for other apps (docs/tools.md, part 3): the address of this server
+    # with an app password as the key. Off = no routes. No migration.
+    Plugin(
+        id="vertaal-api",
+        requires=("tools",),
+        category="integratie",
+        menu="tools",
+        name="Vertalen voor andere apps",
+        name_en="Translate for other apps",
+        description="Andere programma's vertalen via dit platform, alsof het een "
+        "LibreTranslate-server is. Het adres staat bij Tools → Vertalen; de sleutel is een "
+        "app-wachtwoord van je account.",
+        description_en="Other programs translate through this platform, as if it were a "
+        "LibreTranslate server. The address is on Tools → Translate; the key is an app password "
+        "of your account.",
+        routers=("app.routers.translate_libre:router",),
+        permissions=("netwerk",),
+        off_by_default=True,
+    ),
     # Meldingen op je telefoon (feature 6/12, "Meldingscentrum (ntfy)"; docs/ntfy.md): eigen code
     # die praat zoals een ntfy-server, zodat de ntfy-app de meldingen van het belletje toont. Geen
     # container. Uit = geen routes, geen import; de onderwerpen (setting ntfy_topics) blijven.

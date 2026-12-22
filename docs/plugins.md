@@ -326,6 +326,9 @@ Each piece was a PR of its own:
 38. **Watch statistics** (`kijkstatistieken`, built in, on): replaces Tautulli. Every play of a film,
     episode or video, with charts, history and export. Migration 0074, task
     `app.kijkstatistieken:loop`. See `docs/kijkstatistieken.md`.
+39. **Translate for other apps** (`vertaal-api`, built in, **off** by default): the API of LibreTranslate
+    under `/api/v1/tools/libretranslate`, with an app password as the key. No migration, no task. See
+    `docs/tools.md`, part 3.
 
 ## Deliberately not
 

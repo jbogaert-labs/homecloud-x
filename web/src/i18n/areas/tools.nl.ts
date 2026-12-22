@@ -1047,6 +1047,10 @@ export default {
     key: "API-sleutel (alleen als de server er een vraagt)",
     keyHint: "Leeg laten als er geen nodig is",
     keyKept: "Er is een sleutel bewaard; leeg laten houdt hem",
+    apps: "Voor andere apps",
+    appsHint: "Een app die met LibreTranslate kan werken, kan ook hier vertalen. Vul daar dit adres in:",
+    appsKey: "Als API-sleutel gebruik je een app-wachtwoord van je account.",
+    appsPassword: "App-wachtwoord maken",
   },
   base64: {
     encode: "Coderen",

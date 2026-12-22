@@ -147,6 +147,7 @@ class WebdavBackend(Backend):
         if self.host_key == TRUSTED:
             raise ExternError("host_key")
         probe = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        probe.minimum_version = ssl.TLSVersion.TLSv1_2
         probe.check_hostname = False
         probe.verify_mode = ssl.CERT_NONE
         der = _handshake(self.address, self.port, self.name, probe)
@@ -155,6 +156,7 @@ class WebdavBackend(Backend):
             raise ExternError("host_key")
         # Only this one certificate is good from here on, whatever answers next
         pinned = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        pinned.minimum_version = ssl.TLSVersion.TLSv1_2
         pinned.check_hostname = False
         pinned.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
         pinned.load_verify_locations(cadata=der)

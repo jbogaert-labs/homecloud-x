@@ -131,6 +131,7 @@ const en: Translation<typeof nl> = {
   autoAccept: "Accept folders automatically",
   yes: "yes",
   no: "no",
+  dialFailed: "Cannot connect to this device. Check the address, or leave it at dynamic.",
   dialError: "Cannot connect: {error}",
   remoteNeed: "{pct}, {n} items to go",
   removeDeviceTitle: "Remove device {name}?",

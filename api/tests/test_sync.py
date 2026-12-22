@@ -7,11 +7,12 @@ from __future__ import annotations
 import pytest
 from sqlalchemy import select
 
-from app import plugins
+from app import netguard, plugins
 from app.main import app
-from app.models import Setting, SyncFolder
+from app.models import Setting, SyncFolder, User
 from app.plugins import catalog, runtime
-from app.sync import ident, lz4, proto, qr, store
+from app.routers import sync as router
+from app.sync import engine, ident, lz4, proto, qr, store
 from app.sync.engine import (
     IGNORED_KEY,
     STATUS_KEY,
@@ -384,3 +385,27 @@ def test_the_private_key_of_sync_is_created_without_rights_for_others(tmp_path, 
         os.umask(old)
     assert stat.S_IMODE((tmp_path / "key.pem").stat().st_mode) == 0o600
     assert not (tmp_path / "key.tmp").exists()
+
+
+async def test_adres_in_het_eigen_netwerk_enkel_van_een_beheerder(monkeypatch):
+    seen = []
+
+    async def connect(host, port):
+        seen.append((host, port))
+        raise ConnectionRefusedError(111, "geweigerd")
+
+    monkeypatch.setattr(engine.asyncio, "open_connection", connect)
+    with pytest.raises(netguard.Refused):
+        await engine._open(("127.0.0.1", 22), False)
+    assert seen == []
+    for host, lan in (("127.0.0.1", True), ("1.1.1.1", False)):
+        with pytest.raises(ConnectionRefusedError):
+            await engine._open((host, 22), lan)
+    assert seen == [("127.0.0.1", 22), ("1.1.1.1", 22)]
+
+
+def test_precieze_fout_enkel_voor_een_beheerder():
+    status = {"dial_errors": {"A": "tcp://10.0.0.9:22: ConnectionRefusedError"}}
+    for role, want in (("admin", status["dial_errors"]["A"]), ("user", "")):
+        assert router._dial_error(User(role=role), status, "A") == want
+        assert router._dial_error(User(role=role), status, "B") is None

@@ -119,7 +119,7 @@ async def overview(user: Me, session: Session, settings: Cfg, request: Request) 
             "auto_accept": d.auto_accept, "connection": conns.get(d.device_id),
             "last_seen": d.last_seen.isoformat() if d.last_seen else None,
             "last_address": d.last_address,
-            "dial_error": (status.get("dial_errors") or {}).get(d.device_id) if running else None,
+            "dial_error": _dial_error(user, status, d.device_id) if running else None,
             "completion": completion,
         })  # fmt: skip
     out_folders = []
@@ -205,6 +205,13 @@ class DeviceChange(BaseModel):
     )
     paused: bool | None = None
     auto_accept: bool | None = None
+
+
+def _dial_error(user: User, status: dict, device_id: str) -> str | None:
+    """Waarom verbinden niet lukt: de precieze fout enkel voor een beheerder, anders "" (die zegt
+    anders wat er in het eigen netwerk antwoordt)."""
+    error = (status.get("dial_errors") or {}).get(device_id)
+    return error if error is None or user.role == "admin" else ""
 
 
 async def _own_device(session, user: User, device_pk: uuid.UUID) -> SyncDevice:

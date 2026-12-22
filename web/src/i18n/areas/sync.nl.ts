@@ -133,6 +133,7 @@ export default {
   autoAccept: "Mappen vanzelf aannemen",
   yes: "ja",
   no: "nee",
+  dialFailed: "Verbinden met dit apparaat lukt niet. Controleer het adres, of laat het op dynamic staan.",
   dialError: "Verbinden lukt niet: {error}",
   remoteNeed: "{pct}, nog {n} items",
   removeDeviceTitle: "Apparaat {name} verwijderen?",

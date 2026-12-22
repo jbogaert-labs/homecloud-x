@@ -233,7 +233,7 @@ function deviceCompletion(d: Device, folders: Folder[]): number | null {
 function deviceState(d: Device, folders: Folder[], running: boolean): { text: string; tone: Tone } {
   if (d.paused) return { text: t("sync.state.paused"), tone: "muted" };
   if (!running) return { text: t("sync.state.unknown"), tone: "muted" };
-  if (!d.connection) return { text: t("sync.disconnected"), tone: d.dial_error ? "warn" : "muted" };
+  if (!d.connection) return { text: t("sync.disconnected"), tone: d.dial_error !== null ? "warn" : "muted" };
   const pct = deviceCompletion(d, folders);
   if (pct !== null && pct < 100) return { text: t("sync.syncingDevice", { pct: percent(pct / 100) }), tone: "busy" };
   return { text: t("sync.upToDate"), tone: "ok" };
@@ -1024,7 +1024,11 @@ function DeviceCard({
         <span className={`sync-badge sync-${state.tone}`}>{state.text}</span>
       </summary>
       <div className="sync-card-body">
-        {d.dial_error && !c && !d.paused && <p className="sync-error">{t("sync.dialError", { error: d.dial_error })}</p>}
+        {d.dial_error !== null && !c && !d.paused && (
+          <p className="sync-error">
+            {d.dial_error ? t("sync.dialError", { error: d.dial_error }) : t("sync.dialFailed")}
+          </p>
+        )}
         <dl className="sync-facts">
           <dt>{t("sync.deviceId")}</dt>
           <dd>

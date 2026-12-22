@@ -37,10 +37,10 @@ import anyio.to_thread
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import events, plugins
+from app import events, netguard, plugins
 from app.config import Settings
 from app.db import get_engine
-from app.models import Node, Setting, SyncDevice, SyncFolder
+from app.models import Node, Setting, SyncDevice, SyncFolder, User
 from app.sync import ident, proto, store
 from app.sync.conn import Connection, ConnError, establish
 from app.sync.folder import Config, Folder, read_at
@@ -128,6 +128,23 @@ class DeviceCfg:
     paused: bool
     users: set[uuid.UUID] = field(default_factory=set)
     auto_accept: set[uuid.UUID] = field(default_factory=set)
+    # Adressen die een beheerder invulde: die mogen in het eigen netwerk liggen (app.netguard)
+    lan: set[str] = field(default_factory=set)
+
+
+async def _open(address: tuple[str, int], allow_lan: bool):
+    """Verbinden met een ingevuld adres; zonder allow_lan alleen met het gecontroleerde publieke
+    adres (app.netguard)."""
+    host, port = address
+    if allow_lan:
+        return await asyncio.open_connection(host, port)
+    last: OSError | None = None
+    for ip in await netguard.addresses(host, port):
+        try:
+            return await asyncio.open_connection(ip, port)
+        except OSError as e:
+            last = e
+    raise last or OSError("geen adres")
 
 
 def _config(row: SyncFolder) -> Config:
@@ -252,6 +269,7 @@ class Engine:
             state = await plugins.read(session)
             device_rows = list(await session.scalars(select(SyncDevice)))
             folder_rows = list(await session.scalars(select(SyncFolder)))
+            admins = set(await session.scalars(select(User.id).where(User.role == "admin")))
             ignored = await session.get(Setting, IGNORED_KEY, populate_existing=True)
             requested = [r for r in folder_rows if r.requested]
             if requested:
@@ -284,6 +302,8 @@ class Engine:
                 dev.addresses = sorted(set(dev.addresses) | set(row.addresses or []))
                 dev.paused = dev.paused and row.paused
             dev.users.add(row.user_id)
+            if row.user_id in admins:
+                dev.lan |= set(row.addresses or [])
             if row.auto_accept:
                 dev.auto_accept.add(row.user_id)
         self.devices = devices
@@ -538,6 +558,8 @@ class Engine:
 
     async def _dial_addresses(self, dev: DeviceCfg, addresses: list[str]) -> None:
         errors = []
+        # Wat een apparaat op het eigen netwerk zelf aankondigt, mag ook
+        near = set((self.discovered.get(dev.id) or ([], 0))[0])
         for address in addresses:
             if self.connection(dev.id) is not None:
                 return
@@ -546,7 +568,12 @@ class Engine:
                 errors.append(f"{address}: ongeldig adres")
                 continue
             try:
-                reader, writer = await asyncio.wait_for(asyncio.open_connection(*target), 10)
+                reader, writer = await asyncio.wait_for(
+                    _open(target, address in dev.lan or address in near), 10
+                )
+            except netguard.Refused as e:
+                errors.append(f"{address}: {e}")
+                continue
             except (OSError, TimeoutError) as e:
                 errors.append(f"{address}: {getattr(e, 'strerror', None) or type(e).__name__}")
                 continue

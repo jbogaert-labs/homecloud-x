@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import shutil
 import tempfile
 import uuid
 from dataclasses import dataclass
@@ -23,6 +22,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app import safecopy
 from app.config import Settings
 from app.db import get_engine
 from app.models import Node, User
@@ -210,16 +210,21 @@ class Fs:
 
     async def link_blob(self, sha: str) -> Path:
         """Een tijdelijk bestand met deze inhoud: een harde link naar de blob (meteen klaar), of
-        een kopie als dat niet kan (een andere schijf)."""
+        een kopie als dat niet kan (een andere schijf). On SeaweedFS always a copy: the temporary
+        name is removed afterwards, and that must never touch the blob. OSError if the blob does
+        not read back as this sha."""
         src = self.blob_path(sha)
         tmp = self.new_temp()
 
         def run() -> None:
             os.unlink(tmp)
-            try:
-                os.link(src, tmp)
-            except OSError:
-                shutil.copyfile(src, tmp)
+            if safecopy.links_safe(tmp.parent):
+                try:
+                    os.link(src, tmp)
+                    return
+                except OSError:
+                    pass
+            safecopy.copy_verified(src, tmp, sha)
 
         await anyio.to_thread.run_sync(run)
         return tmp

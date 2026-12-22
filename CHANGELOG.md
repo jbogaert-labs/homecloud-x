@@ -34,6 +34,14 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Sign-in page:** "Show password" sits next to its checkbox, and the product name is shown.
 - **No raw error text on screen:** a failed release check and the client-app round on `/apps`
   explain what went wrong; the technical cause goes to the log or under "Technical details".
+- **Moving imports on SeaweedFS keep the source until the copy is proven.** Files moved in from a
+  folder on a SeaweedFS mount got a hard link in the store before the source was removed, and
+  some of them later turned out to have lost their content. The exact cause is not established, so
+  the app no longer relies on hard links there. It copies the file, reads the copy back,
+  compares the SHA-256 and only then removes the source. If the copy cannot be proven identical,
+  the source stays and the file is listed as skipped. The same applies to staging downloads for
+  films, series, music, books and torrents, and to folder sync. Moving on SeaweedFS therefore
+  takes longer and temporarily needs room for a second copy. Other file systems still use links.
 - **Self-update: a tag moved upstream no longer blocks the update.** `zelfupdate.sh` now fetches with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag"), so the update stopped with "tag not found" and nothing changed.
 
 ## [0.10.1] - 2026-12-21

@@ -682,8 +682,9 @@ def _orphaned(settings: Settings, at: datetime, starting: bool):
     stale = or_(Job.beat_at.is_(None), Job.beat_at < at - timedelta(seconds=STALE_S))
     if not starting:
         return and_(Job.owner != owner_id(settings), stale)
-    mine = Job.owner.like(f"{settings.node_name[:32]}:%")
-    return or_(Job.owner.is_(None), and_(mine, Job.owner != owner_id(settings)), stale)
+    # Bij het starten draait er hier nog niets: alles van deze node is van een vorig proces
+    this_node = Job.owner.like(f"{settings.node_name[:32]}:%")
+    return or_(Job.owner.is_(None), this_node, stale)
 
 
 async def heartbeat(settings: Settings) -> None:

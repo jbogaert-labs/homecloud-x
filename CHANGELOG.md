@@ -11,6 +11,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
+- **Long tracks keep playing after a short network interruption.** When the connection of a track
+  that is still loading drops, the music player now continues with a Range request from the first
+  missing byte, instead of starting the download over and stopping with "network error". What is
+  already buffered keeps playing. While the server is unreachable it tries again for about a
+  minute, and an expired session is renewed on the way.
 - **Moving imports on SeaweedFS keep the source until the copy is proven.** Files moved in from a
   folder on a SeaweedFS mount got a hard link in the store before the source was removed, and
   some of them later turned out to have lost their content. The exact cause is not established, so

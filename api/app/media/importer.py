@@ -18,11 +18,11 @@ import in de bibliotheek.
   `EXDEV` (een ander bestandssysteem): dat ene bestand wordt gekopieerd en daarna de bron
   weggehaald.
 - **Verplaatsen op SeaweedFS:** nooit een link (app/safecopy.py). Files moved with a link were
-  later found without content there (cause not established). Every file is copied, flushed and read back; the
-  source goes away only after the blob in the store is proven to have the same SHA-256. The same
-  holds for every copied file, and for content the store already had: that blob is read back
-  first. If the proof fails, the source stays and the file is listed as skipped. A source with a
-  second name, and links left in `blobs/.tmp` by an older version, are not touched on SeaweedFS.
+  later found without content there (cause not established). Every file is copied, flushed and read
+  back; the source goes away only after the blob in the store is proven to have the same SHA-256.
+  The same holds for every copied file, and for content the store already had: that blob is read
+  back first. If the proof fails, the source stays and the file is listed as skipped. A source with
+  a second name, and links left in `blobs/.tmp` by an older version, are not touched on SeaweedFS.
 - **Veilig:** er wordt nooit een symlink gevolgd. De bronmap gaat open met `O_DIRECTORY |
   O_NOFOLLOW`, elke stap eronder met `openat(dirfd, naam, O_NOFOLLOW)`; een pad als tekst wordt
   daarna nooit meer geopend. `realpath` van de bronmap ligt onder die van de importmap, op

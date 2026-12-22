@@ -3,6 +3,8 @@ export default {
   title: "Bestanden",
   // BACKLOG punt 13: de knop naar /recent boven Mijn bestanden
   recent: "Recent",
+  // De plusknop van Bestanden op een telefoon: uploaden en nieuw in één menu
+  add: "Toevoegen",
   favorites: "Favorieten",
   activity: "Activiteit",
   dupes: "Dubbele bestanden",

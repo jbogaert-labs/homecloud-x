@@ -30,6 +30,23 @@
   margin: var(--space-3) 0;
 }
 
+/* The plus button (upload and new in one menu): only on a phone, where it replaces the three
+   buttons (review 22/12) */
+.btn.browser-add {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  .btn.browser-add {
+    display: inline-flex;
+  }
+
+  .browser-toolbar .upload-buttons,
+  .browser-toolbar .btn.browser-new {
+    display: none;
+  }
+}
+
 .view-switch {
   display: inline-flex;
   gap: 2px;

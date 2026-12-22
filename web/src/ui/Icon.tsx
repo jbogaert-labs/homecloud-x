@@ -106,6 +106,8 @@ export const ICON_NAMES = [
   "mic",
   // Telefoon koppelen (plugin telefoon): een smartphone
   "phone",
+  // Add (the plus button of Files on a phone)
+  "plus",
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

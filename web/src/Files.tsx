@@ -501,6 +501,25 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
     },
     ...extraNew,
   ];
+  // On a phone Upload, Upload folder and New sit behind one plus button (review 22/12: they took
+  // two rows above the list). The menu clicks the real buttons, which CSS hides there, so the
+  // file pickers keep working from the tap.
+  const addButton = useRef<HTMLButtonElement>(null);
+  const addMenuItems = (): MenuItem[] => {
+    const upload = (kind: "files" | "folder") => () =>
+      document.querySelector<HTMLButtonElement>(`.browser-toolbar [data-upload="${kind}"]`)?.click();
+    const items: MenuItem[] = [];
+    if (folder && can.upload) {
+      items.push({ id: "upload", label: t("upload.upload"), icon: "upload", onSelect: upload("files") });
+      items.push({ id: "upload-folder", label: t("upload.uploadFolder"), icon: "folder-upload", onSelect: upload("folder") });
+    }
+    if (can.mkdir) {
+      const more = newMenuItems();
+      if (more.length) more[0] = { ...more[0], separatorBefore: items.length > 0 };
+      items.push(...more);
+    }
+    return items;
+  };
   const newMenuOpen = menu?.newMenu === true;
   function openNewMenu(focus: "first" | "last"): void {
     const el = newButton.current;
@@ -975,9 +994,23 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
 
       {snap.status !== "gone" && (
         <div className="browser-toolbar" role="toolbar" aria-label={t("browser.toolbar")}>
+          {((folder && can.upload) || can.mkdir) && (
+            <Button
+              ref={addButton}
+              icon="plus"
+              className="browser-add"
+              aria-haspopup="menu"
+              onClick={() => {
+                const el = addButton.current;
+                if (el) setMenu({ items: addMenuItems(), at: el, label: t("browser.add"), restore: el, focus: "first" });
+              }}
+            >
+              {t("browser.add")}
+            </Button>
+          )}
           {folder && <UploadButtons folderId={folder.id} canUpload={can.upload} />}
           {can.mkdir && !newMenu && (
-            <Button icon="new-folder" onClick={() => void newFolder()}>
+            <Button icon="new-folder" className="browser-new" onClick={() => void newFolder()}>
               {t("browser.newFolder.button")}
             </Button>
           )}
@@ -985,6 +1018,7 @@ function FolderView({ folderId, section }: { folderId: string | null; section?: 
             <Button
               ref={newButton}
               icon="new-folder"
+              className="browser-new"
               aria-haspopup="menu"
               aria-expanded={newMenuOpen}
               aria-keyshortcuts="O"

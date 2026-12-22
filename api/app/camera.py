@@ -5,8 +5,8 @@ de opnames op zijn eigen schijf: niet in SeaweedFS. De app bewaart zelf niets va
 instellingen staan bij de opnemer, en de app geeft door (met het token uit Beheer → Plugins).
 
 - `call`: een verzoek aan de opnemer; onbereikbaar = 503 camera_offline.
-- `media_key` / `read_media_key`: een ondertekende sleutel voor <img> en <video> (die kunnen
-  geen Authorization-kop sturen), voor één gebruiker en de camera's die hij mag zien.
+- `media_key` / `check_media_key`: een ondertekende, kortlevende sleutel voor <img> en <video> (die
+  kunnen geen Authorization-kop sturen), voor één gebruiker en één login.
 - `watch`: de taak van de plugin. Volgt nieuwe bewegingen en geeft een melding (belletje, en via
   de haken ook ntfy en mail) voor camera's met "melding" aan, hoogstens één per camera per
   COOLDOWN_S. Elke STATUS_EVERY_S kijkt ze ook of elke camera nog beeld geeft (`track`): een
@@ -30,6 +30,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 import httpx
+import jwt
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -38,7 +39,7 @@ from app import errors, notify, plugins, vertaal
 from app.config import Settings
 from app.db import get_engine
 from app.models import Setting, User
-from app.security import _decode, _encode
+from app.security import _decode, family_revoked
 
 log = logging.getLogger("platform.camera")
 
@@ -46,7 +47,7 @@ PLUGIN = "camera"
 CURSOR_KEY = "camera_events"
 POLL_S = 5.0
 COOLDOWN_S = 300.0
-KEY_MINUTES = 12 * 60
+KEY_BLOCK_S = 15 * 60
 CONFIG_TTL_S = 10.0
 # Een opnemer 1.0 zegt niet zelf wie onbereikbaar is: zo lang geen nieuw live beeld = weg
 DOWN_AFTER_S = 120.0
@@ -149,18 +150,32 @@ def visible(cams: list[dict[str, Any]], user: User) -> list[dict[str, Any]]:
     return [c for c in cams if c.get("visible_to_all")]
 
 
-def media_key(settings: Settings, user_id: uuid.UUID, cams: list[str]) -> str:
-    claims = {"sub": str(user_id), "typ": "camera", "cams": cams}
-    return _encode(settings, claims, KEY_MINUTES)
+def media_key(settings: Settings, user_id: uuid.UUID, family: uuid.UUID | None) -> str:
+    """Voor deze gebruiker en deze login. Binnen een blok van KEY_BLOCK_S steeds dezelfde sleutel
+    (anders laadt de pagina bij elke verversing alle beelden opnieuw); hij geldt nog minstens een
+    blok lang."""
+    start = int(time.time()) // KEY_BLOCK_S * KEY_BLOCK_S
+    claims = {"sub": str(user_id), "typ": "camera", "fam": str(family) if family else None}
+    claims |= {"iat": start, "exp": start + 2 * KEY_BLOCK_S}
+    return jwt.encode(claims, settings.secret(), algorithm="HS256")
 
 
-def read_media_key(settings: Settings, key: str) -> list[str]:
+async def check_media_key(session: AsyncSession, settings: Settings, key: str, cam: str) -> None:
+    """Mag deze sleutel deze camera nu zien? Bij elk verzoek opnieuw: na uitloggen, blokkeren of
+    een camera die niet meer voor iedereen is, houdt het meteen op."""
     try:
         claims = _decode(settings, key, "camera")
+        user_id = uuid.UUID(str(claims["sub"]))
+        family = uuid.UUID(claims["fam"]) if claims.get("fam") else None
     except Exception as e:  # noqa: BLE001 - verlopen of vervalst
         raise errors.fail(403, "camera_key", "Sleutel verlopen; laad de pagina opnieuw") from e
-    cams = claims.get("cams")
-    return [str(c) for c in cams] if isinstance(cams, list) else []
+    user = await session.get(User, user_id)
+    gone = user is None or user.disabled_at is not None
+    if gone or (family is not None and await family_revoked(session, family)):
+        raise errors.fail(403, "camera_key", "Sleutel verlopen; laad de pagina opnieuw")
+    cams = visible((await config(await plugins.read(session)))["cameras"], user)
+    if not any(c["id"] == cam and c.get("enabled", True) for c in cams):
+        raise errors.fail(404, "camera_not_found", "Onbekende camera")
 
 
 # --- meldingen ---------------------------------------------------------------------------------

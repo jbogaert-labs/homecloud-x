@@ -15,11 +15,11 @@ from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app import camera
 from app.main import app
-from app.models import Job, Notification
+from app.models import Job, Notification, RefreshToken
 from app.plugins import catalog, runtime
 from tests.factories import maker
 from tests.test_shares import person
@@ -687,6 +687,17 @@ async def test_camera_beheer_tijdlijn_en_beelden(client, admin, settings, rt, re
     r = await client.get(f"{API}/media/{bas_key}/voordeur/segments/{name}")
     assert r.status_code == 404
     assert seg.exists()
+    # Bij elk verzoek opnieuw bekeken: na uitloggen werkt de sleutel niet meer
+    clip = f"{API}/media/{key}/voordeur/segments/{name}"
+    assert (await client.get(f"{API}/cameras", headers=headers)).json()["key"] == key
+    assert (await client.get(clip)).status_code == 200
+    async with maker(settings)() as session:
+        await session.execute(update(RefreshToken).values(revoked_at=datetime.now(UTC)))
+        await session.commit()
+    assert (await client.get(clip)).status_code == 403
+    async with maker(settings)() as session:
+        await session.execute(update(RefreshToken).values(revoked_at=None))
+        await session.commit()
 
     # Stand en beheer: alleen de beheerder
     assert (await client.get(f"{ADMIN_API}/status", headers=bas)).status_code == 403

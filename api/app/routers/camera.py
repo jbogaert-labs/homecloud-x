@@ -32,7 +32,7 @@ from app import camera, camera_clip, disposition, errors, plugins, vertaal
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import User
-from app.security import AdminUser, CurrentUser
+from app.security import AdminUser, CurrentUser, TokenFamily
 
 log = logging.getLogger("platform.camera")
 
@@ -85,7 +85,9 @@ async def _state(session) -> dict[str, dict[str, Any]]:
 
 
 @router.get("/cameras")
-async def cameras(user: CurrentUser, session: Session, settings: Config) -> dict[str, Any]:
+async def cameras(
+    user: CurrentUser, family: TokenFamily, session: Session, settings: Config
+) -> dict[str, Any]:
     """De camera's die je mag zien, met hun stand, en een sleutel voor de beelden."""
     state = await _state(session)
     conf = await camera.config(state)
@@ -123,7 +125,7 @@ async def cameras(user: CurrentUser, session: Session, settings: Config) -> dict
                 "retention_days": c.get("retention_days"),
             }
         )
-    key = camera.media_key(settings, user.id, [c["id"] for c in out])
+    key = camera.media_key(settings, user.id, family)
     disk = status.get("disk") if isinstance(status.get("disk"), dict) else None
     return {
         "cameras": out,
@@ -274,14 +276,13 @@ async def _proxy(
     )
 
 
-def _allowed(settings: Settings, key: str, cam: str) -> None:
-    if not CAMERA_ID.match(cam) or cam not in camera.read_media_key(settings, key):
-        raise errors.fail(404, "camera_not_found", "Onbekende camera")
+async def _allowed(session, settings: Settings, key: str, cam: str) -> None:
+    await camera.check_media_key(session, settings, key, _known(cam))
 
 
 @media_router.get("/{key}/{cam}/live.jpg")
 async def live(key: str, cam: str, request: Request, session: Session, settings: Config):
-    _allowed(settings, key, cam)
+    await _allowed(session, settings, key, cam)
     return await _proxy(await _state(session), f"/cameras/{cam}/live.jpg", request)
 
 
@@ -289,7 +290,7 @@ async def live(key: str, cam: str, request: Request, session: Session, settings:
 async def segment(
     key: str, cam: str, day: str, name: str, request: Request, session: Session, settings: Config
 ):
-    _allowed(settings, key, cam)
+    await _allowed(session, settings, key, cam)
     if not DAY.match(day) or not SEGMENT.match(name):
         raise errors.fail(404, "camera_media", "Niet gevonden")
     return await _proxy(await _state(session), f"/cameras/{cam}/segments/{day}/{name}", request)
@@ -299,7 +300,7 @@ async def segment(
 async def event_image(
     key: str, cam: str, eid: int, request: Request, session: Session, settings: Config
 ):
-    _allowed(settings, key, cam)
+    await _allowed(session, settings, key, cam)
     return await _proxy(await _state(session), f"/cameras/{cam}/events/{eid}.jpg", request)
 
 
@@ -316,7 +317,7 @@ async def clip(
 ):
     """Een stuk (hoogstens een dag) als één mp4; met download=1 als bestand met een naam als
     "Voordeur 08-12-2026 08.10-08.20.mp4"."""
-    _allowed(settings, key, cam)
+    await _allowed(session, settings, key, cam)
     frm, to = _period(frm, to, CLIP_MAX_S)
     state = await _state(session)
     extra = {}

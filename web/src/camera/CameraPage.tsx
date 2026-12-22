@@ -177,6 +177,16 @@ function Player({
   const [pos, setPos] = useState(start);
   useEffect(() => setPos(start), [start]);
   const s = data.segments[pos.index];
+  // Een nieuwe sleutel begint de video niet opnieuw: pas bij een ander stuk, of als hij verlopen is
+  const [expired, setExpired] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: alleen bij een ander stuk of verlopen
+  const key = useMemo(() => list.key, [cam.id, s?.name, expired]);
+  const last = useRef(0);
+  const retry = () => {
+    if (!s || key === list.key) return;
+    setPos({ index: pos.index, offset: last.current });
+    setExpired((n) => n + 1);
+  };
   useEffect(() => {
     const v = ref.current;
     if (!v || !s) return;
@@ -192,11 +202,15 @@ function Player({
     <video
       ref={ref}
       className="camera-video"
-      src={segmentUrl(list.key, cam.id, s)}
+      src={segmentUrl(key, cam.id, s)}
+      onError={retry}
       controls
       muted
       playsInline
-      onTimeUpdate={(e) => onTime(s.start + e.currentTarget.currentTime)}
+      onTimeUpdate={(e) => {
+        last.current = e.currentTarget.currentTime;
+        onTime(s.start + e.currentTarget.currentTime);
+      }}
       onEnded={() => {
         if (pos.index + 1 < data.segments.length) setPos({ index: pos.index + 1, offset: 0 });
       }}

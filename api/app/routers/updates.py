@@ -22,17 +22,18 @@ from app.security import AdminUser
 
 router = APIRouter(prefix="/api/v1/updates", tags=["updates"])
 Cfg = Annotated[Settings, Depends(get_settings)]
-log = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 def _source_error(exc: updates.BronFout):
     """GitHub could not be reached or answered oddly. The technical cause (ConnectError, HTTP 503)
     goes to the log; the admin reads a sentence (review 22/12: "ConnectError" was on screen)."""
-    log.warning("Fetching the releases from GitHub failed: %s", exc)
+    logger.warning("Fetching the releases from GitHub failed: %s", exc)
     return fail(
         502,
         "updates_source",
-        "De releases van GitHub ophalen lukte niet. Kijk of de server internet heeft en probeer het later opnieuw.",
+        "De releases van GitHub ophalen lukte niet. Kijk of de server internet heeft en probeer "
+        "het later opnieuw.",
     )
 
 

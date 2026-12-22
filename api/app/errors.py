@@ -60,7 +60,8 @@ def english_texts() -> dict[str, str]:
 
 
 # The language this installation chose in Admin → Overview → Branding, as last read from the
-# database (routers/branding.py keeps it current). None = not read yet: then PLATFORM_DEFAULT_LOCALE.
+# database (routers/branding.py keeps it current). None = not read yet: then
+# PLATFORM_DEFAULT_LOCALE.
 installation_locale: list[str | None] = [None]
 
 

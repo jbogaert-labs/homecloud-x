@@ -51,6 +51,19 @@ def privacy(conn) -> None:
     cur.close()
 
 
+def sqlite_pragmas(conn, _record=None) -> None:
+    """De pragma's op elke nieuwe SQLite-verbinding (ook die van de migraties, app/migrate.py)."""
+    cur = conn.cursor()
+    cur.execute("PRAGMA journal_mode=WAL")
+    cur.execute("PRAGMA foreign_keys=ON")
+    cur.execute("PRAGMA busy_timeout=5000")
+    # Het checkpoint van de WAL niet in een COMMIT, terwijl die het schrijfslot heeft:
+    # dat doet de checkpointer van app/dbgate.py, op een eigen verbinding
+    cur.execute("PRAGMA wal_autocheckpoint=0")
+    cur.close()
+    privacy(conn)
+
+
 @lru_cache
 def _engine(url: str) -> AsyncEngine:
     # hide_parameters: een DBAPIError (database is locked, schijf vol) zet de parameters niet
@@ -62,18 +75,7 @@ def _engine(url: str) -> AsyncEngine:
     sqlite = url.startswith("sqlite")
     engine = create_async_engine(url, pool_pre_ping=not sqlite, hide_parameters=True)
     if sqlite:
-
-        @event.listens_for(engine.sync_engine, "connect")
-        def _sqlite_pragmas(conn, _record):
-            cur = conn.cursor()
-            cur.execute("PRAGMA journal_mode=WAL")
-            cur.execute("PRAGMA foreign_keys=ON")
-            cur.execute("PRAGMA busy_timeout=5000")
-            # Het checkpoint van de WAL niet in een COMMIT, terwijl die het schrijfslot heeft:
-            # dat doet de checkpointer van app/dbgate.py, op een eigen verbinding
-            cur.execute("PRAGMA wal_autocheckpoint=0")
-            cur.close()
-            privacy(conn)
+        event.listen(engine.sync_engine, "connect", sqlite_pragmas)
 
         # Eén schrijver tegelijk, op volgorde (de nacontrole van golf 4, app/dbgate.py)
         dbgate.install(engine)

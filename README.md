@@ -14,14 +14,14 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/jbogaert-labs/media" alt="License"></a>
   <!-- Activated after the security test round:
   <a href="https://scorecard.dev/viewer/?uri=github.com/jbogaert-labs/media"><img src="https://api.scorecard.dev/projects/github.com/jbogaert-labs/media/badge" alt="OpenSSF Scorecard"></a>
-  <a href="https://github.com/jbogaert-labs/media/actions/workflows/codeql.yml"><img src="https://github.com/jbogaert-labs/media/actions/workflows/codeql.yml/badge.svg" alt="CodeQL"></a>
-  <a href="https://www.bestpractices.dev/projects/PROJECT_ID"><img src="https://www.bestpractices.dev/projects/PROJECT_ID/badge" alt="OpenSSF Best Practices"></a>
+  <a href="https://github.com/jbogaert-labs/media/actions/workflows/security.yml"><img src="https://github.com/jbogaert-labs/media/actions/workflows/security.yml/badge.svg" alt="CodeQL and Trivy"></a>
+  OpenSSF Best Practices: add its badge once the project is registered at bestpractices.dev
   -->
 </p>
 
 <p align="center">
   <a href="https://docs.jbogaert.be/media/"><b>📖 Documentation</b></a> ·
-  <a href="https://github.com/orgs/jbogaert-labs/discussions">💬 Questions &amp; ideas</a> ·
+  <a href="https://github.com/jbogaert-labs/media/issues/new/choose">💬 Questions &amp; ideas</a> ·
   <a href="https://github.com/sponsors/Jonasz1996">💖 Sponsor</a> ·
   <a href="https://buymeacoffee.com/jbogaertlabs">☕ Buy me a coffee</a>
 </p>

@@ -1,6 +1,6 @@
 # Music per folder and profiles (plugin `muziekmappen`)
 
-Request from Jonas (6-12): "Music: settings per subfolder and an image per folder; view profiles
+Request (6-12): "Music: settings per subfolder and an image per folder; view profiles
 and download playlists in one go." Plugin `muziekmappen` (feature, on by default). No migration,
 no task; off = no routes, no tabs, no JS (own chunk).
 
@@ -14,11 +14,11 @@ no task; off = no routes, no tabs, no JS (own chunk).
 - **Settings** (whoever may edit the library): own name, image (from the folder) and order (file
   name, track number, newest first). Applies to everyone who sees the library. Setting
   `music_folders` = `{map_id: {title, image_id, sort}}`.
-- Choosing an image (Jonas 7-12): **From Files** (a copy in the folder, without storing the
+- Choosing an image (7-12): **From Files** (a copy in the folder, without storing the
   content again) or **From your PC** (upload to the folder). The file is named `cover.<ext>`
   (taken: `cover (1).<ext>`) and is chosen right away.
 
-## Albums per folder (Jonas 7-12)
+## Albums per folder (7-12)
 
 "Albums must be based on folders": with the plugin on, every folder with tracks is one album in
 Music → Albums (`app/media/music.py`, key `f|<map>`), whatever the tags say. A folder

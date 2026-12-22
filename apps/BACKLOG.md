@@ -10,7 +10,7 @@ archive repo.
    (`isMinifyEnabled` is still `false`). Only makes sense with a release key in the secrets; it
    cannot be checked without a build and a device.
 
-## For Jonas
+## For the maintainer
 
 - Add the signing secrets in this repo (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`,
   `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `TAURI_SIGNING_PRIVATE_KEY`,

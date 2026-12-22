@@ -1,6 +1,6 @@
 # Automatic subtitles with Whisper
 
-Idea from Jonas (30-11-2026): create subtitles locally with Whisper on the RTX 3060 Ti, within
+Idea (30-11-2026): create subtitles locally with Whisper on the RTX 3060 Ti, within
 the GPU window (:20-:35). Same setup as the AI upscaling (`infra/upscaler/README.md`).
 
 ## Components

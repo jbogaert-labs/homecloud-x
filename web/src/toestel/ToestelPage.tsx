@@ -1,4 +1,4 @@
-// /toestel-zoeken (plugin toestel-zoeken, docs/toestel-zoeken.md; Jonas 7-12 "find my device +
+// /toestel-zoeken (plugin toestel-zoeken, docs/toestel-zoeken.md; 7-12 "find my device +
 // integratie android app"): je toestellen met hun laatste plek op een kaart. Per toestel laten
 // rinkelen (ook op stil, met een bericht erbij), stoppen, nu zoeken, de route van de laatste uren,
 // hernoemen en verwijderen. De Android-app (0.4.0) meldt de plek; live via de gebeurtenissen.

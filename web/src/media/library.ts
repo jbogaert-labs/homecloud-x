@@ -92,7 +92,7 @@ export function affectsLibrary(e: EventLike, libraryId: string): boolean {
 
 /** Laat deze gebeurtenis de start (/media) opnieuw laden? Alles van bibliotheken en items, de
  * stand van het kijken (Verder kijken), delingen (een bibliotheek die je nu wel of niet ziet). */
-/** Films, Series en Video's (Jonas 8-12: Video weer opgesplitst): de start van media voor één
+/** Films, Series en Video's (8-12: Video weer opgesplitst): de start van media voor één
  * soort, op een eigen adres. */
 export const HOME_KINDS = { "/media/films": "movies", "/media/series": "shows", "/media/videos": "videos" } as const;
 export type HomeKind = (typeof HOME_KINDS)[keyof typeof HOME_KINDS];

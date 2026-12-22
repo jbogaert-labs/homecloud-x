@@ -21,7 +21,7 @@ API = "/api/v1/boodschappen"
 
 def test_manifest():
     p = catalog.by_id()["boodschappen"]
-    assert p.builtin and p.default_on and p.migrations == ("0052",)
+    assert p.builtin and p.old_default_on and p.migrations == ("0052",)
     assert ("shopping_add", "app.routers.boodschappen:hook_add") in p.hooks
 
 

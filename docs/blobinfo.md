@@ -1,6 +1,6 @@
 # Storage per file (plugin `blobinfo`)
 
-Jonas 7-12: "show the separate blobs clearly and tell them apart, how big they are and how many
+7-12: "show the separate blobs clearly and tell them apart, how big they are and how many
 copies, in Files itself".
 
 - Right-click a file or folder in Files → **Storage (blobs)…**.
@@ -21,11 +21,11 @@ API: `GET /api/v1/blobinfo/{node_id}` (read permission needed). Code: `api/app/b
 
 ## Per library (bugfix round 1 of 8/12, point 4)
 
-Jonas 8-12: "in Files show each separate library clearly with the size and how many copies".
+8-12: "in Files show each separate library clearly with the size and how many copies".
 Code: `api/app/libstorage.py` (core, shared by both places).
 
 - **My files per library** (this plugin). First there was a total line at the top and a block per
-  library with its folders (#381), with the normal list under it. Jonas 8-12 afterwards: "each
+  library with its folders (#381), with the normal list under it. 8-12 afterwards: "each
   library separately like at the bottom of my files but with the large number of files and so on,
   which I can expand and collapse and reorder library by library. lists must stay as they used to
   be, all below each other". Now:
@@ -49,7 +49,7 @@ Code: `api/app/libstorage.py` (core, shared by both places).
     5-minute cache, the lists do not wait for it) and `PUT /api/v1/blobinfo/layout {order,
     closed}`. The fields folders, more_folders and loose_files of /libraries are no longer used by
     the web app.
-- **Everywhere in Files** (core, Jonas 8-12): sorting by name goes as a human reads, ignoring
+- **Everywhere in Files** (core, 8-12): sorting by name goes as a human reads, ignoring
   case and with numbers ("mfa codes" before "Nieuwe map", "foto 2" before "foto 10") once the
   whole folder is in; one click on the name column (name, icon or the space next to it) opens a
   folder or file, size and date select; the second click of a double-click no longer does

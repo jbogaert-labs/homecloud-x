@@ -28,7 +28,7 @@ API = "/api/v1/gesprekken"
 
 def test_manifest():
     p = catalog.by_id()["gesprekken"]
-    assert p.builtin and p.default_on and p.migrations == ("0050",)
+    assert p.builtin and p.old_default_on and p.migrations == ("0050",)
     assert p.tasks == ("app.gesprekken:loop",)
     assert {o.key for o in p.options} == {"turn", "turn_secret", "stun"}
 

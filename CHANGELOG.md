@@ -20,10 +20,44 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   curl, an app) gets errors in the language chosen in Admin → Branding, then
   `PLATFORM_DEFAULT_LOCALE`, and English when neither is set. Before, it always got Dutch.
 - **Tools can be found by English synonyms** ("resize", "merge", "redact"), not only by Dutch ones.
+- **A new installation starts with fewer plugins on.** The download and IPTV plugins (The Pirate
+  Bay, Movie and series downloads, Lidarr, Downloader, YouTube, Live TV) and every experimental
+  plugin except About & updates are now off by default; an admin turns them on in *Admin →
+  Plugins*. Existing installations are not affected: on the first start after the update, every
+  plugin that was on by default stays on (`plugins.keep_old_defaults`).
+  `PLATFORM_PLUGIN_DEFAULTS=aan` keeps the old defaults (the test suites use it).
+- **Media is on in the one-line install.** `deploy/compose.yaml` now sets
+  `PLATFORM_MEDIA_ENABLED=true` (`MEDIA_ENABLED=false` in `.env` turns it off), as the README
+  promised. Before, Movies, Series, Music and Live TV showed "Page not found" and text
+  recognition of scanned PDFs waited forever.
+- **Docs for the one-line install**: what is on after a new install, a backup and restore of the
+  Docker volume, how to update and how to pin a version (image tags have no `v`). The privacy
+  page now lists the GitHub connection of the plugin Client apps.
+- **Admin → About & updates** tells a one-line install how to update, instead of pointing at
+  `install.sh`.
+- **Installers**: "Install Docker now?" defaults to yes (`[Y/n]`); before, pressing Enter stopped
+  the installation.
+- **SECURITY.md** states that no human third party has audited the project yet.
+- Internal notes (`CLAUDE.md`, `BACKLOG.md`) left the repository root, and the docs no longer
+  name the maintainer.
 - **English loads as fast as Dutch.** The English error texts (56 small catalogs) are now one chunk that loads in the background instead of 56 requests the first screen waited for. Until it is there, errors show the server's text, which is already English. Before, the English first screen took about twice as long as the Dutch one.
 - **Indexes on every foreign key (migration 0073).** 65 foreign-key columns had no index, so deleting a file, a user or a blob made the database scan whole tables per row. Emptying the trash with 200 files went from 10.2 s to 38 ms on a database with 600,000 plays; collecting unused content no longer scans `version` per blob. A test keeps new foreign keys from coming in without an index.
 - **A quieter idle server.** Background rounds that end the same way as last time are recorded at most every 10 minutes instead of after every round, and the downloader queue waits for a change instead of asking the database every second while nothing is queued. Admin → Background still shows the latest round right away.
 - **Admin → Plugins is sent gzip-compressed** (142 kB → 36 kB); it holds no secrets.
+
+### Added
+
+- **Two-factor setup on a phone**: a link next to the QR code opens the authenticator app with
+  the key filled in.
+- **Installer**: a failed image download now says to check the connection and run the same
+  command again, instead of only the raw Docker error.
+- **Install docs**: how to uninstall the one-line install (`docker compose down -v --rmi all`
+  before the folder is deleted, with a warning that all data is gone), and a note for a minimal
+  Debian (`apt install curl` first; as root, leave out sudo).
+- **Image tags with a `v`**: a release now also tags the image `vX.Y.Z` and `vX.Y`, next to
+  `X.Y.Z`, `X.Y` and `latest`.
+- **Repository checks**: the organisation's shared workflow checks for Dutch text in the English
+  version and for dead links on every pull request.
 
 ### Fixed
 
@@ -96,7 +130,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   a TrueNAS pool after Export/Disconnect, and imports them without force or upgrade. A ZFS file
   system can be bound into a container, read-only by default, to bring its files in with the
   normal import. Needs ClusterForge with the actions `pool_import` and `ct_bind_mount`.
-- **Read a folder in place** (disk management D9, migration 0072). A NAS map of a library can now
+- **Read a folder in place** (disk management, migration 0072). A NAS map of a library can now
   be read-only: the library reads its files in place from a folder (for example a ZFS dataset
   bound read-only into the container) and never writes, renames or removes anything there. What
   you add or remove in the platform stays in the platform.

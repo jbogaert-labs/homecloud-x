@@ -1,4 +1,4 @@
-// Beheer → Crashreporter (Jonas 19/12): fouten van de server en de web-app bekijken, aan/uit zetten,
+// Beheer → Crashreporter (19/12): fouten van de server en de web-app bekijken, aan/uit zetten,
 // exporteren als bestand en met één klik een bugmelding op GitHub openen, met het formulier
 // .github/ISSUE_TEMPLATE/bug_report.yml al ingevuld (versie, installatie, logs). De API staat in
 // api/app/routers/crashreporter.py. Eigen chunk en eigen gebied (crashreporter).

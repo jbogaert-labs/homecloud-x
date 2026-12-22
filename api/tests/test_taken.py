@@ -36,7 +36,7 @@ FOREIGN = (
 
 def test_manifest():
     p = catalog.by_id()["taken"]
-    assert p.builtin and p.default_on and p.requires == ("agenda",)
+    assert p.builtin and p.old_default_on and p.requires == ("agenda",)
     assert p.migrations == () and p.tasks == ("app.taken.herinneringen:loop",)
     assert p.routers == ("app.routers.taken:router",)
     assert [o.key for o in p.options] == ["ms_client_id"]

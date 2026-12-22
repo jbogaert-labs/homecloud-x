@@ -140,7 +140,7 @@ class LibrariesOut(BaseModel):
     split: bool
     default_copies: int | None
     counted_at: datetime
-    # Jonas 8-12: de totaalregel en de blokken (alleen met bibliotheken)
+    # 8-12: de totaalregel en de blokken (alleen met bibliotheken)
     total_files: int | None = None
     total_bytes: int | None = None
     free_bytes: int | None = None

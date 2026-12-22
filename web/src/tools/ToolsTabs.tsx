@@ -1,4 +1,4 @@
-// Tools als één tabblad met tabbladen (Jonas 8-12: "gewoon op tools klikken en daar verschillende
+// Tools als één tabblad met tabbladen (8-12: "gewoon op tools klikken en daar verschillende
 // tabbladen met zijn passende eigen tools"): Converteren, IT-tools en PDF-tools (de overzichten
 // van /tools) en de pagina's van de tool-plugins uit nav/apps.ts (categorie tools: QR-codes,
 // Netwerk, OPNsense, Op afstand, Toestel zoeken, VaultX, Websites, Webscraper). Elke van die

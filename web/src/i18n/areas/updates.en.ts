@@ -53,7 +53,7 @@ export default {
   updateTitle: "Update to {tag}?",
   updateText: "First a backup of the database and settings is made. Then the new version is built and started; the platform is away for a few minutes. If the check afterwards fails, the server automatically restores the previous version and the backup.",
   updateConfirm: "Update",
-  noUpdater: "One-click updating is not available here yet: run install.sh once more and it sets up self-update.",
+  noUpdater: "One-click updating is part of the full install. One-line install: run the same install command again, or docker compose pull && docker compose up -d in the folder with compose.yaml (/opt/media). Full install: run install.sh once more and it sets up self-update.",
   originDiffers: "Note: the server fetches code from {origin}, releases come from {repo}. A tag missing there stops the update before anything changes.",
   status: "Last update",
   states: {

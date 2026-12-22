@@ -117,12 +117,12 @@ async def add(
         raise fail(422, "agenda_subscribe_failed", str(exc), field="house_number") from exc
     except Exception as exc:
         if db.unavailable(exc):
-            # De database viel even weg (Jonas 8-12: de DB-VIP weigerde even): 503 met een
+            # De database viel even weg (8-12: de DB-VIP weigerde even): 503 met een
             # duidelijke melding (errors.database_down); het halve abonnement weg als dat lukt
             with contextlib.suppress(Exception):
                 await _forget(session, c)
             raise
-        # Iets onverwachts (Jonas 8-12 kreeg "Fout 500"): in het log met traceback, en de
+        # Iets onverwachts (8-12 kreeg "Fout 500"): in het log met traceback, en de
         # reden in de web-app in plaats van een kale 500; er blijft niets half staan
         log.exception("Afvalkalender toevoegen mislukt (%s)", c.source_url)
         await _forget(session, c)

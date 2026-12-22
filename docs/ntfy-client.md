@@ -1,6 +1,6 @@
 # Push notifications in the web app (plugin `ntfy-client`)
 
-State: 7-12-2026 (updated 8-12), on Jonas' request. An ntfy client in the platform, like the ntfy
+State: 7-12-2026 (updated 8-12), on request. An ntfy client in the platform, like the ntfy
 app on the phone: receive, read and manage messages from an ntfy server. Separate from plugin
 `ntfy` (which sends the platform's notifications to your phone). No container, no extra
 dependency.
@@ -21,7 +21,7 @@ dependency.
 ## Priority
 
 Every topic has a minimum priority (1 = everything, 5 = urgent only). A message below it is kept
-and shown (a bit lighter), but does not count as unread. Zabbix → ntfy as in Jonas' monitoring:
+and shown (a bit lighter), but does not count as unread. Zabbix → ntfy as in the existing monitoring:
 Disaster 5, High 4, Average 3, Warning 2, Information 1.
 
 ## How

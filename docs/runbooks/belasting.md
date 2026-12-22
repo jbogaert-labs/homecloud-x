@@ -100,4 +100,4 @@ Conclusion: 200 per second needs a second app process (or a second node behind t
 faster route. That is a design choice: the background tasks, the live updates (SSE, now in the
 process's memory) and the limits must then work across processes. For an installation with a
 handful of users 130 listings per second on PostgreSQL is plenty; the gate of 200 stays a goal
-and not a requirement until Jonas decides otherwise.
+and not a requirement until the maintainer decides otherwise.

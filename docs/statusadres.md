@@ -1,6 +1,6 @@
 # Status address in the LAN
 
-Plugin `statusadres` (built in, on by default; Jonas 8-12, for the "API keys and usage" tile of
+Plugin `statusadres` (built in, on by default; 8-12, for the "API keys and usage" tile of
 his homepage). A small address **without login and without key**, only from the own network,
 that returns a cached copy of what the platform itself gets from OpenSubtitles
 (`/api/v1/infos/user`). Code: `api/app/routers/statusadres.py`, tests:

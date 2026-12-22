@@ -13,7 +13,7 @@ API = "/api/v1/qr-codes/matrix"
 
 def test_manifest():
     p = catalog.by_id()["qr-codes"]
-    assert p.builtin and p.default_on and not p.migrations
+    assert p.builtin and p.old_default_on and not p.migrations
     assert p.routers == ("app.routers.qr_codes:router",)
 
 

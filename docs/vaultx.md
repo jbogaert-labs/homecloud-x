@@ -1,6 +1,6 @@
 # Receiving VaultX snapshots (plugin `vaultx`)
 
-Request from Jonas (6-12): "Receiving side for the encrypted read-only sync of Vault-X (notes +
+Request (6-12): "Receiving side for the encrypted read-only sync of Vault-X (notes +
 vault), aligned with the Vault-X project." The protocol comes from VaultX itself
 (`vaultx/docs/media-sync.md`, client `backend/app/services/media_sync.py`); media follows it.
 

@@ -1,6 +1,6 @@
 # Diagrams (plugin `diagrammen`)
 
-As of 7-12-2026. Request from Jonas ("other things to move over"): a Visio alternative to draw
+As of 7-12-2026. Request ("other things to move over"): a Visio alternative to draw
 diagrams in the platform.
 
 ## What it does

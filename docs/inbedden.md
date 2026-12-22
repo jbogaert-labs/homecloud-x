@@ -1,6 +1,6 @@
 # Home Assistant and Own homepage (plugins `home-assistant` and `homepage`)
 
-Request from Jonas (bugfix round 8/12, point 18): show Home Assistant
+Request (bugfix round 8/12, point 18): show Home Assistant
 (homeassistant.example.com) in media. Decision (6-12, repeated 8-12): **HA SSO stays completely
 separate**. Nothing of SSO for other apps in this repo; media only embeds Home Assistant or links
 to it, and logging in happens on the Home Assistant side (also with the SSO button there).
@@ -61,7 +61,7 @@ If Home Assistant's proxy itself sends `frame-ancestors`, put media's address in
 ## Logging in (button Log in)
 
 Authentik deliberately refuses to be embedded (`X-Frame-Options: DENY`, against clickjacking) and
-that stays so. Because of that Home Assistant's SSO button does not work inside the frame (Jonas
+that stays so. Because of that Home Assistant's SSO button does not work inside the frame (de eigenaar
 8-12). Media and Home Assistant under the same domain (example.com) are the same site for the
 browser, so window and frame share Home Assistant's login. Therefore:
 

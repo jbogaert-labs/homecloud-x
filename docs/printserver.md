@@ -1,6 +1,6 @@
 # Print server (plugin `printserver`)
 
-As of 13-12-2026, thread "Build the print server plugin". Request from Jonas: a print server as a
+As of 13-12-2026, thread "Build the print server plugin". Request: a print server as a
 plugin, with all well-known, commonly used protocols, a choice of drivers and sharing options per
 printer.
 

@@ -335,7 +335,7 @@ async def add_pratchett(client, headers, lib: str, **extra) -> dict:
 
 def test_manifest_en_categorieen():
     p = catalog.by_id()["boeken"]
-    assert p.builtin and p.default_on and p.migrations == ("0056", "0065")
+    assert p.builtin and p.old_default_on and p.migrations == ("0056", "0065")
     assert p.routers == (
         "app.routers.boeken:router",
         "app.routers.boeken:covers_router",

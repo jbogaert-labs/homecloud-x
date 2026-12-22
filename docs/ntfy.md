@@ -1,6 +1,6 @@
 # Notifications on your phone (plugin `ntfy`)
 
-As of 6-12-2026 (updated 8-12), feature "Notification centre (ntfy)" of Jonas' planning. Own
+As of 6-12-2026 (updated 8-12), feature "Notification centre (ntfy)" of the planning. Own
 code, no ntfy server or container: the platform itself talks like an ntfy server, so the free
 ntfy app (Android via F-Droid/Play, iOS) shows the notifications of the bell (`app/notify.py`) as
 push notifications, even when the web app is closed.

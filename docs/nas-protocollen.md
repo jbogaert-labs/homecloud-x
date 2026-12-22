@@ -1,6 +1,6 @@
 # The platform as NAS: SFTP, FTP, SMB and NFS
 
-As of 1-12-2026, thread "Build the plugin system". Wish from Jonas: use the platform itself as a
+As of 1-12-2026, thread "Build the plugin system". Wish: use the platform itself as a
 NAS via SMB, NFS and (S)FTP, with users and permissions in /beheer, **each protocol its own
 plugin** (docs/plugins.md).
 
@@ -45,7 +45,7 @@ you turn it on (passwords unencrypted). Passive mode with a fixed, small port ra
 The kernel's NFS server needs privileges an unprivileged LXC does not have. Therefore an own NFSv3
 server (`app/nas/nfs.py`: RPC/XDR, MOUNT and NFS on the **same** TCP port) working on the same
 file layer. NFS has no passwords: access goes per **IP address or subnet → platform user** (the
-plugin setting **Clients**, one line per client: `192.168.1.0/24 jonas@…`), with the permission
+plugin setting **Clients**, one line per client: `192.168.1.0/24 alice@…`), with the permission
 from Admin → NAS access (read, or read and write). Mounting without portmapper and without lockd:
 
     mount -t nfs -o vers=3,proto=tcp,port=2049,mountport=2049,mountproto=tcp,nolock \
@@ -76,7 +76,7 @@ First idea: Samba in an own container on a FUSE view (with `/dev/fuse` in the LX
 requires it); it is not encrypted (SMB 3), so LAN only.
 
 - **Login (bug 5 of 6/12)**: as user name the e-mail address, the name (display name, e.g.
-  `Jonas`) or the part before the @ (only when that matches exactly one account). As password the
+  `Alice`) or the part before the @ (only when that matches exactly one account). As password the
   **normal password**: on every successful login on the website (and on a password change) the
   hook `password_verified` stores the NT hash, bound to the current password hash; a new password
   or a reset invalidates the old one. An app password works too (below).

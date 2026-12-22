@@ -1,6 +1,6 @@
 # Browser (plugin `chromium`)
 
-Request from Jonas (7-12): a built-in Chromium browser, so he can continue in the same browser
+Request (7-12): a built-in Chromium browser, so you can continue in the same browser
 session from anywhere, with the option to go full screen like the Proxmox console.
 
 ## Structure
@@ -10,7 +10,7 @@ session from anywhere, with the option to go full screen like the Proxmox consol
   `lscr.io/linuxserver/chromium`, pinned tag). Tabs, logins, cookies and downloads are in
   `/config` and are kept. Port TCP 3000, LAN only, with basic auth. Around Chromium there is a
   desktop with a taskbar and Thunar as file manager, and Chromium loads your own extensions from
-  the folder Extensies (Jonas 8-12, see *Files and NAS* and *Own extensions*).
+  the folder Extensies (8-12, see *Files and NAS* and *Own extensions*).
 - **Platform**: plugin `chromium` (category integration, **off** by default, admins only).
   Options: *Own address* (`address`, e.g. `https://browser.example.com`), *Address of the
   container* (`url`, e.g. `http://192.168.1.150:3000`), *User* and *Password* (the container's
@@ -55,7 +55,7 @@ login, cookies and storage cannot be read there.
 
 ## Usage
 
-- **An own window over the whole screen**, like the Proxmox console (Jonas 8-12): a pop-up window
+- **An own window over the whole screen**, like the Proxmox console (8-12): a pop-up window
   without tabs or toolbar, as large as the screen without taskbar, on the screen where the
   platform is open. Chromium's picture adapts to that window.
 - **Real full screen**, also without title bar: the button in the browser's side panel (Selkies,
@@ -69,8 +69,8 @@ login, cookies and storage cannot be read there.
 
 ## Files and NAS
 
-Request from Jonas (8-12): a file manager in the browser, to connect the NAS (SMB) and save there,
-and to be able to install his own extension (VaultX Invuller).
+Request (8-12): a file manager in the browser, to connect the NAS (SMB) and save there,
+and to be able to install your own extension (VaultX Invuller).
 
 - **Desktop**: around Chromium is Selkies' desktop (`BROWSER_DESKTOP=true` in `.env`, on by
   default): a taskbar, a menu at the bottom left and ordinary windows, without terminal and

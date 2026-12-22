@@ -1,6 +1,6 @@
 # Signing (plugin `ondertekenen`)
 
-As of 7-12-2026. Request from Jonas ("other things to move over"): replace LibreSign. Digital and
+As of 7-12-2026. Request ("other things to move over"): replace LibreSign. Digital and
 legally valid signing with the eID (smart card and eID middleware), a message with an install
 link when the middleware is missing, drawing a signature "in a paint-like thing" as a PNG with a
 high enough resolution, keeping it and choosing it when signing, and putting it freely on the

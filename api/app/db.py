@@ -86,7 +86,7 @@ def _engine(url: str) -> AsyncEngine:
 # --- Een korte hapering van de database (bugfixronde 8/12, punt 3) ----------------------------
 #
 # In het cluster wijst PLATFORM_DATABASE_URL naar het VIP van de database (Patroni). Verhuist
-# dat VIP of start PostgreSQL opnieuw, dan weigert het een paar seconden verbindingen (Jonas
+# dat VIP of start PostgreSQL opnieuw, dan weigert het een paar seconden verbindingen (de eigenaar
 # 8-12: "Fout 500" bij Afvalkalender toevoegen, de DB-VIP weigerde even). Een nieuwe verbinding
 # probeert het daarom opnieuw: na 0,2 s, dan steeds het dubbele tot 2 s, samen hooguit
 # CONNECT_RETRY_S, elke poging hooguit CONNECT_TIMEOUT_S (asyncpg wacht anders 60 s op een VIP

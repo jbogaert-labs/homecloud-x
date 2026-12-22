@@ -15,6 +15,12 @@ dat wilt.
 Alleen de nieuwste release krijgt beveiligingsherstellingen. Werk bij met één klik onder *Beheer →
 Over & updates*, of lees de [handleiding bijwerken](docs/updating.nl.md).
 
+## Audits
+
+Nog geen menselijke derde partij heeft dit project geaudit. De beveiligingsfixes tot nu toe komen
+uit onze eigen tests, statische analyse (CodeQL, Trivy, Scorecard) en een aparte, door AI
+ondersteunde beveiligingsreview.
+
 ## Goed om te weten
 
 - Lokaal aanmelden (wachtwoord + tweestapsverificatie) blijft altijd werken, ook als single

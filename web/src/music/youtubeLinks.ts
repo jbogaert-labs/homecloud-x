@@ -1,4 +1,4 @@
-// Muziek → YouTube (Jonas 8-12): wat een geplakte tekst is. Een link naar een afspeellijst
+// Muziek → YouTube (8-12): wat een geplakte tekst is. Een link naar een afspeellijst
 // (…list=…) of zijn id opent die lijst om hem in één keer te downloaden; een kanaal (…/channel/UC…,
 // …/@naam of @naam) opent de kanaalpagina. De server herkent dezelfde vormen
 // (api/app/routers/youtube.py: _LIST_IN_URL, _LIST_ALONE, _CHANNEL en _HANDLE).

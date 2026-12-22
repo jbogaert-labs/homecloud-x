@@ -218,7 +218,7 @@ BESTANDEN = Source(
         Measure(
             "size", "Grootte", "Size", "bytes", lambda _ctx: func.coalesce(func.sum(Node.size), 0)
         ),
-        # 7-12 (Jonas: Inzichten uitbreiden): gemiddelde grootte en hoeveel gebruikers
+        # 7-12 (Inzichten uitbreiden): gemiddelde grootte en hoeveel gebruikers
         Measure(
             "avg_size",
             "Gemiddelde grootte",
@@ -477,7 +477,7 @@ SPORT = Source(
     owner=lambda _ctx: SportActivity.owner_id,
 )
 
-# --- Prullenbak en versies (7-12, Jonas: Inzichten uitbreiden) -----------------------------
+# --- Prullenbak en versies (7-12: Inzichten uitbreiden) -----------------------------
 
 PRULLENBAK = Source(
     key="prullenbak",

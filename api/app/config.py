@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     # Plugins (docs/plugins.md): leeg = de stand uit /beheer; "uit" of "aan" = alle plugins uit of
     # aan, ongeacht de stand (voor het perf-budget in CI, e2e/perf/plugins_budget.py)
     plugins_force: str = ""
+    # "aan": every built-in plugin is on by default, as up to 0.10.1 (the test suites use this);
+    # empty = the defaults for a new installation (catalog.Plugin.default_on)
+    plugin_defaults: str = ""
     # Gebouwde web-app die de API zelf serveert (leeg of niet aanwezig = alleen API)
     web_dist: Path = Path("web")
     # De client-apps die de downloadpagina aanbiedt (fase 11, stap 9): de bron van de webOS-app

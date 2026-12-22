@@ -56,7 +56,7 @@ def mock_client(monkeypatch, module, handler):
 
 def test_manifest():
     by = catalog.by_id()
-    assert by["thuis"].migrations == ("0049",) and by["thuis"].default_on
+    assert by["thuis"].migrations == ("0049",) and by["thuis"].old_default_on
     assert by["thuis"].tasks == ("app.thuis.herinneringen:loop",)
     for pid in K.PLUGIN_KINDS:
         assert by[pid].requires == ("thuis",) and by[pid].builtin, pid

@@ -1,6 +1,6 @@
 # Subtitles in Dutch
 
-Bugfix round 1 of 8/12, point 3. Jonas: "subtitles should be better too, I find almost none in
+Bugfix round 1 of 8/12, point 3. The maintainer: "subtitles should be better too, I find almost none in
 Dutch compared to Plex", "media should scan whether Dutch subtitles are available and have Whisper
 do the ones that are not in its slot", "Dutch subs on by default for every series and movie".
 

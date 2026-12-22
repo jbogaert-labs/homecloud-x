@@ -1,6 +1,6 @@
 # Dashboard with widgets (plugin `dashboard`)
 
-Request from Jonas (6-12): a dashboard with widgets. Tab **Dashboard** at the front of the menu
+Request (6-12): a dashboard with widgets. Tab **Dashboard** at the front of the menu
 (`/dashboard`), with its own layout per user.
 
 ## Widgets

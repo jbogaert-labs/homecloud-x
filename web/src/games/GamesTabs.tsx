@@ -1,4 +1,4 @@
-// Media → Games (Jonas 8-12, "gaming bij media games samenvoegen"): de bibliotheek (plugin games,
+// Media → Games (8-12, "gaming bij media games samenvoegen"): de bibliotheek (plugin games,
 // /games) en streamen met Moonlight Web (plugin gaming, /gaming) als twee tabbladen van één
 // onderdeel. Alleen als ze er allebei zijn (gaming is niet voor een gast); de teksten staan in de
 // schil, zodat beide pagina's ze hebben.

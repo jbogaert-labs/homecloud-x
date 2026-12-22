@@ -156,7 +156,7 @@ async def tsa_off(client, headers, url: str = "") -> None:
 
 def test_manifest():
     p = catalog.by_id()["ondertekenen"]
-    assert p.builtin and p.default_on and not p.migrations
+    assert p.builtin and p.old_default_on and not p.migrations
     assert p.routers == ("app.routers.ondertekenen:router",)
     assert [o.key for o in p.options] == ["tsa_url"]
 

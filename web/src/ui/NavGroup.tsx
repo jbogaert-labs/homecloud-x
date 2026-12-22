@@ -1,11 +1,11 @@
-// Het hoofdmenu per categorie (Jonas 6-12, "menu bovenaan herschikken per categorie"): een knop
+// Het hoofdmenu per categorie (6-12, "menu bovenaan herschikken per categorie"): een knop
 // per categorie met een uitklaplijst. Een categorie met maar één onderdeel (voor jou) is gewoon
 // een link; een lege valt weg. Op een telefoon (hamburger) klapt de lijst open onder de knop.
 // Het paneel staat "fixed" onder de knop: het menu zelf scrolt opzij (overflow), en dat zou een
 // gewoon uitklapvenster afknippen.
 // Tabbladbalk (testronde 8/12): een mega-menu. Het paneel heeft koppen (Huishouden, Keuken, Geld)
 // als kolommen, of zonder koppen de onderdelen in twee of drie kolommen, met iconen. Onderdelen
-// zonder kop naast koppen (Studio, Tools; Jonas 8-12) staan bovenaan, over de hele breedte.
+// zonder kop naast koppen (Studio, Tools; 8-12) staan bovenaan, over de hele breedte.
 import { type CSSProperties, type JSX, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./Icon";
 

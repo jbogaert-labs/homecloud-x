@@ -14,6 +14,9 @@ os.environ.setdefault("PLATFORM_SETUP_CODE", "uit")
 # (errors.wants_english). Most tests compare the Dutch texts: a Dutch installation by default.
 # tests/test_errors_engels.py covers the English default.
 os.environ.setdefault("PLATFORM_DEFAULT_LOCALE", "nl")
+# The suite tests every built-in plugin, so all of them on by default, as up to 0.10.1;
+# tests/test_plugin_defaults.py checks the defaults of a new installation
+os.environ.setdefault("PLATFORM_PLUGIN_DEFAULTS", "aan")
 
 from app import db, plugins  # noqa: E402
 from app.certs import CertManager

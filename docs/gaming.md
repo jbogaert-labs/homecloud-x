@@ -1,8 +1,8 @@
 # Gaming (plugin `gaming`)
 
-Request from Jonas (6-12): a Gaming tab that streams via the browser to Sunshine servers
-(Moonlight). Jonas' choice (7-12): **Moonlight Web as a separate container**, not building the
-Moonlight protocol ourselves. Jonas (8-12): Moonlight Web **embedded in media**, with mouse
+Request (6-12): a Gaming tab that streams via the browser to Sunshine servers
+(Moonlight). The maintainer's choice (7-12): **Moonlight Web as a separate container**, not building the
+Moonlight protocol ourselves. 8-12: Moonlight Web **embedded in media**, with mouse
 Relative by default, the mouse locked on a click, a full screen button and H.265 when the browser
 can do it.
 

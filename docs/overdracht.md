@@ -1,6 +1,6 @@
 # Transfer (plugin `overdracht`): the Gokapi replacement
 
-Request from Jonas (7-12): "next to convert is gokapi / a kind of WeTransfer: no limit on file
+Request (7-12): "next to convert is gokapi / a kind of WeTransfer: no limit on file
 size, choose how many downloads + a log of it". Built ourselves as a plugin (feature, built in,
 **on** by default). Migration 0048 (tables `transfer` and `transfer_log`), task
 `app.overdracht:loop`, router `app/routers/overdracht.py`, web `web/src/overdracht/`.
@@ -27,7 +27,7 @@ size, choose how many downloads + a log of it". Built ourselves as a plugin (fea
 
 ## Additions 13-12 (Gokapi and transfer.sh)
 
-Request from Jonas (13-12): "does media also have everything transfer.sh / Gokapi have, and think
+Request (13-12): "does media also have everything transfer.sh / Gokapi have, and think
 of extra features". Migration 0066 (columns in `transfer` and `transfer_log`, table
 `transfer_link`).
 

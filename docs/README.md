@@ -1,7 +1,7 @@
 # Documentation
 
-The internal notes about the platform, per subject. The work list is in
-[../BACKLOG.md](../BACKLOG.md). The user and admin documentation of the docs site are the pages
+The internal notes about the platform, per subject. Open work is tracked in GitHub issues. The
+user and admin documentation of the docs site are the pages
 with an `.nl.md` twin. The design notes per phase (phase 0 to 11) and the original plan are not
 in this repository any more: they stay in the old development repository, which is now an
 archive.

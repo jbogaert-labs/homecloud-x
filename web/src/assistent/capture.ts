@@ -1,4 +1,4 @@
-// Wat de pagina van de server laadde, voor de assistent (Jonas 8-12, docs/assistent.md): niet de
+// Wat de pagina van de server laadde, voor de assistent (8-12, docs/assistent.md): niet de
 // pixels van het scherm maar de gegevens zelf, met hun ids (de inhoud van een map, de afspraken,
 // de taken). api.ts meldt elk JSON-antwoord op GET (watchJson); hier blijven de laatste per
 // pagina bewaard, en toLines() maakt er korte regels van die het model goedkoop kan lezen.

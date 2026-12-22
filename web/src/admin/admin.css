@@ -307,7 +307,7 @@ td.admin-usage.bad {
   color: var(--ok, var(--accent));
 }
 
-/* Nog niet stabiel (catalog.STABLE, Jonas 14/12) */
+/* Nog niet stabiel (catalog.STABLE, 14/12) */
 .plugin-experimental {
   margin-left: var(--space-2);
   padding: 0 0.45em;

@@ -1,6 +1,6 @@
 # Notification centre (plugin `meldingen`)
 
-The central notification system (plan of 8/12/2026, approved by Jonas): one place in media to see
+The central notification system (plan of 8/12/2026, approved by the maintainer): one place in media to see
 whether there are fires anywhere. Code: `api/app/meldingen.py`, `api/app/routers/meldingen.py`,
 `web/src/meldingen/`, Android `apps/android` (tab Meldingen). Tables `melding_*` (migration 0059).
 

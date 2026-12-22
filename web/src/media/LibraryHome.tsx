@@ -7,7 +7,7 @@
 // laden pas bij de klik. Zonder bibliotheken: uitleg en een link naar Bestanden (daar kan het
 // ook, via het menu van een map).
 //
-// Jonas 8-12 (Video weer opgesplitst): /media/films, /media/series en /media/videos zijn dezelfde
+// 8-12 (Video weer opgesplitst): /media/films, /media/series en /media/videos zijn dezelfde
 // start met alleen die soort (library.homeFor); tabbladen bovenaan gaan tussen Alles en de soorten.
 
 import { type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";

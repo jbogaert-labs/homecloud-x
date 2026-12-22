@@ -554,7 +554,7 @@
   font-weight: 600;
 }
 
-/* De naamkolom opent met één klik (rowEvents.ts, Jonas 8-12) */
+/* De naamkolom opent met één klik (rowEvents.ts, 8-12) */
 .file-row > .cell-name[data-open-area] {
   cursor: pointer;
 }

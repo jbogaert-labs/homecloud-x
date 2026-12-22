@@ -1,4 +1,4 @@
-// "Ga naar" bovenaan de pagina Zoeken (Jonas 7-12: zoeken zoals bij Nextcloud, niet alleen
+// "Ga naar" bovenaan de pagina Zoeken (7-12: zoeken zoals bij Nextcloud, niet alleen
 // bestanden): pagina's, instellingen, tools, apps en (voor een beheerder) plugins die bij de vraag
 // passen. Dezelfde lijst als in het zoekveld bovenaan (goto.ts), zonder de server te vragen.
 import { type JSX, useEffect, useState } from "react";

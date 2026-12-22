@@ -11,7 +11,7 @@
 // Z0b: in die tab ook de blokken "Gezichten" (X2) en "Zoeken op beeld" (X3); hun gebieden
 // photos_faces en beeld laden met de tab (SEARCH_TAB_AREAS).
 //
-// Jonas 8-12 ("inzichten naar beheer"): het tabblad Inzichten (plugin inzichten) voor Plugins, met
+// 8-12 ("inzichten naar beheer"): het tabblad Inzichten (plugin inzichten) voor Plugins, met
 // een dashboard in het adres: /beheer/inzichten/:id. De pagina is die van /inzichten.
 //
 // Fase 11 (fixlijst 26-11): het tabblad "Film/serie downloaden" (Alt+0) direct na Media, met
@@ -73,7 +73,7 @@ const INSIGHTS_TAB: TabInfo = { id: "insights", path: "inzichten", label: "admin
 /** Over & updates (plugin updates, docs/updates.md), voor Plugins. Geen sneltoets. */
 const UPDATES_TAB: TabInfo = { id: "updates", path: "over-updates", label: "admin.tabs.updates" };
 
-/** Crashreporter (Jonas 19/12), altijd, voor Plugins. Geen sneltoets. */
+/** Crashreporter (19/12), altijd, voor Plugins. Geen sneltoets. */
 const CRASH_TAB: TabInfo = { id: "crash", path: "crashreporter", label: "admin.tabs.crash" };
 
 /** Disk management (plugin schijfbeheer, docs/disk-management.md), before Crashreporter. No shortcut. */

@@ -39,7 +39,7 @@ const en: Translation<typeof nl> = {
     fotos: {
       title: "Photos",
       what: "Photos shows all images from your files, with place, camera and date from the EXIF data.",
-      how: "After an upload the media worker makes thumbnails.\nA job reads EXIF (date, GPS, camera) and looks up the place name.\nWith the Faces plugin faces are recognised and grouped, and you can search by image.",
+      how: "After an upload the media worker makes thumbnails.\nA job reads EXIF (date, GPS, camera) and looks up the place name.\nWith the Faces plugin faces are recognized and grouped, and you can search by image.",
       where: "Admin → Jobs; Admin → Plugins for faces.",
       trouble: "No thumbnail: the media worker is not running (Admin → Overview, system status).\nNo place: the photo has no GPS in its EXIF.",
     },
@@ -52,10 +52,10 @@ const en: Translation<typeof nl> = {
     },
     media: {
       title: "Media",
-      what: "A library is a folder in Files with a kind (movies, shows, music, videos, games). The scanner recognises titles and fetches info.",
+      what: "A library is a folder in Files with a kind (movies, shows, music, videos, games). The scanner recognizes titles and fetches info.",
       how: "After an upload or import the scanner scans the library.\nFrom the file name it takes title, year, season and episode, and looks them up at TMDB.\nffmpeg in the media worker (without network) reads the codecs and makes thumbnails.\nCopies across the cluster are chosen per library.",
       where: "Admin → Media (TMDB key, libraries, copies, upscaling, subtitles).",
-      trouble: "Movie not recognised: name the folder 'Title (Year)' and scan again.\nNo poster: the TMDB key is missing or invalid.",
+      trouble: "Movie not recognized: name the folder 'Title (Year)' and scan again.\nNo poster: the TMDB key is missing or invalid.",
     },
     afspelen: {
       title: "Playback",
@@ -118,7 +118,7 @@ const en: Translation<typeof nl> = {
       what: "A Books library is a folder with a folder per author and in it a folder per book, like Readarr. Authors and books come from Open Library; copies across the cluster are chosen per library.",
       how: "Every 10 minutes the server reads the folder: new files become books, known books get their files.\nA monitored book that is missing is searched once per 12 hours on Prowlarr (and The Pirate Bay); the best release by language, format and seeders goes to qBittorrent.\nAfter the download the server puts the files in Author/Title (audiobooks with their CD folders) and removes the torrent (no seeding).\nE-book and audiobook are separate formats: a book can want one, the other or both.",
       where: "Books → Settings (languages, formats, copies); Admin → Media (qBittorrent, Prowlarr); Import from Readarr in the Books menu.",
-      trouble: "Nothing found: check in Pick a release yourself why a release does not fit (language, format, seeders).\nBook stays Missing after the download: check Activity; a failed import is listed there with the reason.\nFiles not recognised: put them in Author/Title and choose Scan.",
+      trouble: "Nothing found: check in Pick a release yourself why a release does not fit (language, format, seeders).\nBook stays Missing after the download: check Activity; a failed import is listed there with the reason.\nFiles not recognized: put them in Author/Title and choose Scan.",
     },
     gaming: {
       title: "Gaming (Moonlight)",
@@ -145,13 +145,13 @@ const en: Translation<typeof nl> = {
       title: "Printers (print server)",
       what: "The platform shares your printers on the network, like a print server: phones, tablets and computers print without their own driver, and you print straight from Files.",
       how: "CUPS (in the printserver container) knows the drivers and converts every job for the printer.\nThe app is the front door: IPP and AirPrint (631), LPD (515), raw (9100-9109) and SMB, with the rights per printer.\nThe announcer tells the network which printers exist (mDNS), so iPhone, Mac and Android find them by themselves.\nWindows and LPD ask no password: link a device's IP to a user, or open the printer to the LAN.",
-      where: "Tools → Printers (Admin: printers, drivers, who may print); Admin → Plugins → Print server (ports, address, devices without login); .env: PRINTSERVER=aan.",
-      trouble: "'CUPS is not running': the printserver container is off (PRINTSERVER=aan and the update command).\nPrinter not visible on the iPhone: announce on, and the same network (mDNS does not cross routers).\n'Driverless failed': the printer is off or does not speak IPP Everywhere; choose a driver.\nWindows keeps waiting: link the PC's IP to a user (Devices without login).",
+      where: "Tools → Printers (Admin: printers, drivers, who may print); Admin → Plugins → Print server (ports, address, devices without login); .env: PRINTSERVER=on.",
+      trouble: "'CUPS is not running': the printserver container is off (PRINTSERVER=on and the update command).\nPrinter not visible on the iPhone: announce on, and the same network (mDNS does not cross routers).\n'Driverless failed': the printer is off or does not speak IPP Everywhere; choose a driver.\nWindows keeps waiting: link the PC's IP to a user (Devices without login).",
     },
     nas: {
       title: "NAS access",
       what: "The platform is a NAS itself: SFTP, FTP, NFS and SMB are servers inside the app, with your account's rights.",
-      how: "You log in with your user name and an app password (Account → App passwords).\nEach protocol sees the same files as the web app, with the same rights.\nWith NAS shares you give one folder its own share name.",
+      how: "You sign in with your user name and an app password (Account → App passwords).\nEach protocol sees the same files as the web app, with the same rights.\nWith NAS shares you give one folder its own share name.",
       where: "Admin → Plugins (ports, external address and who may use which protocol).",
       trouble: "Login fails: use an app password and check that you may use that protocol.\nUnreachable: the port is not published (ClusterForge) or the plugin is off.",
     },
@@ -220,8 +220,8 @@ const en: Translation<typeof nl> = {
     },
     webscraper: {
       title: "Web scraper",
-      what: "Collects data from websites. Quick scrape recognises the lists and tables on a page without any setup (like Instant Data Scraper) and exports them; a job fetches the items of a page again regularly, with the fields you pick (like Harvester), or with your own rules in a sitemap with pagination and detail pages (like WebScraper.io).",
-      how: "Quick scrape: the server looks for elements that repeat (table rows, cards, list items), turns them into columns (texts, links, images) and finds the link to the next page. Your browser goes through the next pages with a random wait and keeps the rows; exporting to CSV, Excel or JSON stores nothing.\nThe bookmarklet sends the page as your browser shows it (after logging in, with what JavaScript added) only to this platform.\nA run fetches every address, follows the next pages (a link or {page} in the address) and takes the fields of each item with a CSS selector, XPath or JSON path, optionally with a regex.\nThe key fields decide which item is the same: that is how the server sees what is new, what changed (with the old value) and what disappeared from the page.\nFor new and changed items the server can also open the detail page and take more fields there.\nA sitemap (like WebScraper.io) is a tree of selectors: an element is a block the selectors below it search in, a link with selectors below it opens the page behind it, a pagination walks through the next pages (the first one too), and text, image, attribute, HTML, group and table take the data. Start addresses may hold a range ([1-10]); every page is fetched once, at most 1000 per run. A sitemap from the WebScraper.io extension can be pasted into the setup, and every job can become one again (Share → Download sitemap).\nAfter a run: a notification (not the first time), a webhook and the feed (RSS or JSON Feed). No browser runs: pages that only show their content with JavaScript stay empty; use the site's JSON API instead.",
+      what: "Collects data from websites. Quick scrape recognizes the lists and tables on a page without any setup (like Instant Data Scraper) and exports them; a job fetches the items of a page again regularly, with the fields you pick (like Harvester), or with your own rules in a sitemap with pagination and detail pages (like WebScraper.io).",
+      how: "Quick scrape: the server looks for elements that repeat (table rows, cards, list items), turns them into columns (texts, links, images) and finds the link to the next page. Your browser goes through the next pages with a random wait and keeps the rows; exporting to CSV, Excel or JSON stores nothing.\nThe bookmarklet sends the page as your browser shows it (after signing in, with what JavaScript added) only to this platform.\nA run fetches every address, follows the next pages (a link or {page} in the address) and takes the fields of each item with a CSS selector, XPath or JSON path, optionally with a regex.\nThe key fields decide which item is the same: that is how the server sees what is new, what changed (with the old value) and what disappeared from the page.\nFor new and changed items the server can also open the detail page and take more fields there.\nA sitemap (like WebScraper.io) is a tree of selectors: an element is a block the selectors below it search in, a link with selectors below it opens the page behind it, a pagination walks through the next pages (the first one too), and text, image, attribute, HTML, group and table take the data. Start addresses may hold a range ([1-10]); every page is fetched once, at most 1000 per run. A sitemap from the WebScraper.io extension can be pasted into the setup, and every job can become one again (Share → Download sitemap).\nAfter a run: a notification (not the first time), a webhook and the feed (RSS or JSON Feed). No browser runs: pages that only show their content with JavaScript stay empty; use the site's JSON API instead.",
       where: "Web scraper in the main menu (Tools, under Web); Admin → Plugins → Web scraper (internet addresses only).",
       trouble: "\"No list or table found\": the content only appears with JavaScript; use the bookmarklet or a saved page.\nThe bookmarklet does nothing: some sites do not allow a window to another site; save the page (Ctrl+S) and open the file.\n\"The item selector found nothing\": the page differs from what you expected or loads its content with JavaScript; open Preview and pick a suggestion.\nError 403 or 429: the site refuses robots or too many requests; set a longer wait or headers (Cookie) under More settings.\nEverything new after changing the setup: the key changed; pick a stable field (the link) as the key.\nA sitemap gives no records: open the preview and view the found pages; the records of a link with selectors below it only come from the page behind it. Clicking and scrolling (Element click, Element scroll) are not possible without a browser.",
     },

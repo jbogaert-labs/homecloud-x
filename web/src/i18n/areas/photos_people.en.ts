@@ -165,11 +165,11 @@ const en: Translation<typeof nl> = {
     location: "Use the location in your photos (only for you)",
     locationHint: "Off: the map and searching by place do not use your photos.",
     memories: "Show memories on Photos",
-    faces: "Recognise faces",
+    faces: "Recognize faces",
     beeld: "Search by image",
     beeldHint:
       "Your photos are looked at in the background, so you can find them by what is on them ('beach', 'dog'). This happens on this server; nothing goes outside.",
-    ocr: "Recognise text in photos",
+    ocr: "Recognize text in photos",
     ocrHint:
       "Receipts, signs and photos of paper become searchable by their text. The text stays with your photos: only you can find it, also when you share a photo. This happens on this server; nothing goes outside.",
     notYet: "Not available on this server yet.",

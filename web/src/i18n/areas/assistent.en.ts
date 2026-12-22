@@ -152,7 +152,7 @@ const en: Translation<typeof nl> = {
     zoeken: "Search",
     prullenbak: "Trash",
     recent: "Recent",
-    favorieten: "Favourites",
+    favorieten: "Favorites",
     gedeeldMetMij: "Shared with me",
     gedeeldDoorMij: "Shared by me",
     albums: "Albums",

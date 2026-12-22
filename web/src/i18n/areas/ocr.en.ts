@@ -15,8 +15,8 @@ const en: Translation<typeof nl> = {
     missing: "Text recognition is not installed on this server.",
     badImage: "This image could not be read.",
     hasText: "This document already has enough text; text recognition is not needed.",
-    run: "Recognise text",
-    again: "Recognise again",
+    run: "Recognize text",
+    again: "Recognize again",
     asked: "Text recognition is queued.",
   },
   photo: {

@@ -109,8 +109,9 @@ export default {
     dbRole: "Soort database",
     disk: "Schijf",
     diskText: "{used} van {total}",
-    counts:
-      "{users} gebruikers, {files} bestanden. Op schijf: {stored}; zonder ontdubbeling zou dat {logical} zijn.",
+    counts: "{users}, {files}. Op schijf: {stored}; zonder ontdubbeling zou dat {logical} zijn.",
+    usersCount: { one: "{n} gebruiker", other: "{n} gebruikers" },
+    filesCount: { one: "{n} bestand", other: "{n} bestanden" },
   },
   notice: {
     db_unreachable: "De database is niet bereikbaar.",

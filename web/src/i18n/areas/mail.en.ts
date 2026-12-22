@@ -24,7 +24,7 @@ const en: Translation<typeof nl> = {
   securityTls: "TLS (port 465)",
   securityStarttls: "STARTTLS (port 587)",
   securityNone: "None (only a relay in your own network)",
-  smtpLogin: "Log in to the SMTP server",
+  smtpLogin: "Sign in to the SMTP server",
   useRelay: "Send via the relay ({host})",
   save: "Save and test",
   cancel: "Cancel",

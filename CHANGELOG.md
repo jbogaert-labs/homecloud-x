@@ -9,8 +9,31 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Changed
+
+- **One English vocabulary.** The English texts of the web app and the Android app use American
+  spelling (color, favorite, recognize, center, license), "sign in" instead of a mix of "log in",
+  "login" and "sign in", "movies and shows" as in the menu, "two-factor" and "manually". Option
+  values in English texts read `on`/`off` (the installer accepts both, `PRINTSERVER=on` too).
+  Counts such as "1 users" are singular where they should be.
+- **API errors in the installation's language.** A client without `Accept-Language` (a script,
+  curl, an app) gets errors in the language chosen in Admin → Branding, then
+  `PLATFORM_DEFAULT_LOCALE`, and English when neither is set. Before, it always got Dutch.
+- **Tools can be found by English synonyms** ("resize", "merge", "redact"), not only by Dutch ones.
+
 ### Fixed
 
+- **Phone layout.** The notification panel stays on screen instead of running off the left edge.
+  Account, Admin → Users and Admin → Security are no longer wider than the screen. Photos folds
+  its ten filters behind one button and keeps the year scrubber between the header and the bottom
+  bar. Files, Photos and Admin keep their buttons and tabs in one row that scrolls sideways. The
+  viewer gives the file name its own row. Touch screens get larger checkboxes and no keyboard
+  shortcuts in menus or the search field.
+- **A page of a plugin that is off** says so, with a link to Admin → Plugins, instead of
+  "Not found".
+- **Sign-in page:** "Show password" sits next to its checkbox, and the product name is shown.
+- **No raw error text on screen:** a failed release check and the client-app round on `/apps`
+  explain what went wrong; the technical cause goes to the log or under "Technical details".
 - **Self-update: a tag moved upstream no longer blocks the update.** `zelfupdate.sh` now fetches with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag"), so the update stopped with "tag not found" and nothing changed.
 
 ## [0.10.1] - 2026-12-21

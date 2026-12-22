@@ -126,7 +126,7 @@ const en: Translation<typeof nl> = {
     network: "Network",
     weather: "Weather",
     navigation: "Navigation",
-    favorites: "Favourites",
+    favorites: "Favorites",
     quick: "Shortcuts",
   },
   launcher: {
@@ -135,7 +135,7 @@ const en: Translation<typeof nl> = {
     openKey: "All apps ({keys})",
     key: "Open all apps",
     all: "All",
-    search: "Search an app…",
+    search: "Search for an app…",
     results: "Apps found",
     none: "No app found.",
     recent: "Recently used",
@@ -162,7 +162,7 @@ const en: Translation<typeof nl> = {
     language: "Language",
     shortcuts: "Keyboard shortcuts",
     tour: "Tour",
-    logout: "Log out",
+    logout: "Sign out",
   },
   theme: {
     label: "Theme",

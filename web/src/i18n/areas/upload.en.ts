@@ -30,7 +30,7 @@ const en: Translation<typeof nl> = {
     discardFailed: "Discard failed",
     showAll: "Show all ({n})",
     allTitle: "All uploads",
-    cancelled: "Upload cancelled",
+    cancelled: "Upload canceled",
     rejected: "Dragging folders does not work in this browser; use Upload folder ({names})",
   },
   item: {

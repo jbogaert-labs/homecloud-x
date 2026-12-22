@@ -24,7 +24,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import func, select
 
-from app import jobs
+from app import jobs, safecopy
 from app.media import importer
 from app.models import Blob, Job, Node, User, Version
 from tests.test_files import mkdir, root
@@ -309,6 +309,110 @@ async def test_op_fuse_blijft_een_andere_grootte_na_de_link_in_gebruik(world, mo
     assert (w["src"] / "Bron/groeit.mkv").stat().st_size == 5004
     assert await tree(w["settings"], w["target"]) == {}
     assert not list((w["settings"].blob_dir / ".tmp").glob("import-*"))
+
+
+@pytest.fixture
+def seaweed(monkeypatch):
+    """The data folder is a SeaweedFS mount, where any hard link is an error."""
+
+    def no_link(*args, **kwargs):
+        raise AssertionError("hard link on SeaweedFS")
+
+    monkeypatch.setattr(safecopy, "links_safe", lambda path: False)
+    monkeypatch.setattr(importer, "_link", no_link)
+
+
+async def test_move_on_seaweedfs_keeps_the_source_until_the_copy_is_proven(
+    world, seaweed, monkeypatch
+):
+    """Files moved with a hard link were later found without content on SeaweedFS. Now the
+    order is: copy, read back, place, and only then remove the source."""
+    w = world
+    data = b"episode" * 1000
+    source = put(w["src"], "Bron/a.mkv", data)
+    original = source.stat().st_ino
+    steps = []
+    read_back, remove, place = safecopy.sha_on_disk, importer._remove_source, importer.Run.place
+
+    def reading(path):
+        steps.append(("read back", source.exists()))
+        return read_back(path)
+
+    async def placing(self, *args, **kwargs):
+        steps.append(("place", source.exists()))
+        return await place(self, *args, **kwargs)
+
+    def removing(*args, **kwargs):
+        steps.append(("remove", source.exists()))
+        return remove(*args, **kwargs)
+
+    monkeypatch.setattr(safecopy, "sha_on_disk", reading)
+    monkeypatch.setattr(importer.Run, "place", placing)
+    monkeypatch.setattr(importer, "_remove_source", removing)
+    payload = await run_import(w, move=True)
+    assert (payload["done"], payload["skipped"]) == (1, 0), skipped(payload)
+    assert steps == [("read back", True), ("place", True), ("remove", True)]
+    assert not source.exists()
+    blob = blob_of(w, (await tree(w["settings"], w["target"]))["a.mkv"])
+    assert blob.read_bytes() == data
+    assert blob.stat().st_ino != original and blob.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize("fault", ["other content", "read error"])
+async def test_move_with_a_bad_copy_keeps_the_source(world, seaweed, monkeypatch, fault):
+    w = world
+    source = put(w["src"], "Bron/a.mkv", b"a" * 4000)
+
+    def broken(path):
+        if fault == "read error":
+            raise OSError(errno.EIO, "Input/output error")
+        return "0" * 64
+
+    with monkeypatch.context() as m:
+        m.setattr(safecopy, "sha_on_disk", broken)
+        payload = await run_import(w, move=True)
+    assert skipped(payload) == {"a.mkv": importer.NOT_PROVEN}
+    assert source.read_bytes() == b"a" * 4000
+    assert await tree(w["settings"], w["target"]) == {}
+    assert not list((w["settings"].blob_dir / ".tmp").iterdir())
+    # The next import finishes it
+    payload = await run_import(w, move=True)
+    assert (payload["done"], payload["skipped"]) == (1, 0)
+    assert not source.exists()
+
+
+@pytest.mark.parametrize("linking", [True, False])
+async def test_move_keeps_the_source_when_the_stored_blob_is_damaged(world, monkeypatch, linking):
+    """The store already has this content, so the new file is dropped. If that older blob is
+    damaged, the source is the only good copy left."""
+    w = world
+    data = b"film" * 1000
+    put(w["src"], "Eerst/a.mkv", data)
+    await run_import(w, source="Eerst")
+    blob = blob_of(w, (await tree(w["settings"], w["target"]))["a.mkv"])
+    blob.write_bytes(b"\0" * len(data))
+    source = put(w["src"], "Bron/b.mkv", data)
+    if not linking:
+        monkeypatch.setattr(safecopy, "links_safe", lambda path: False)
+    payload = await run_import(w, move=True)
+    assert skipped(payload) == {"b.mkv": importer.NOT_PROVEN}
+    assert source.read_bytes() == data
+
+
+async def test_a_second_name_of_the_blob_stays_on_seaweedfs(world, seaweed):
+    """Left by an older version that stopped before removing the source: on SeaweedFS removing
+    one name can cost the content of the other."""
+    w = world
+    put(w["src"], "Eerst/a.mkv", b"a" * 4000)
+    await run_import(w, source="Eerst")
+    blob = blob_of(w, (await tree(w["settings"], w["target"]))["a.mkv"])
+    source = w["src"] / "Bron/a.mkv"
+    source.parent.mkdir()
+    os.link(blob, source)
+    os.utime(source, (time.time() - OLD, time.time() - OLD))
+    payload = await run_import(w, move=True)
+    assert skipped(payload) == {"a.mkv": importer.HARD_LINK}
+    assert source.exists() and blob.exists()
 
 
 async def test_ontdubbelen(world, client):

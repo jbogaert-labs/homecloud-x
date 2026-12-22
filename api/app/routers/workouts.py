@@ -1006,7 +1006,8 @@ async def import_weight(body: WeightImport, user: CurrentUser, session: Session)
 
 class WgerIn(BaseModel):
     url: str = Field(min_length=8, max_length=500)
-    key: str = Field(min_length=1, max_length=200)
+    # Een token van wger: alleen zichtbare ASCII (anders faalt de HTTP-kop met een 500, bugaudit L5)
+    key: str = Field(min_length=1, max_length=200, pattern=r"^[!-~]+$")
 
 
 @router.post("/overnemen/wger")

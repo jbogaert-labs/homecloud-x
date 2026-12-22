@@ -223,7 +223,7 @@ class NewTransfer(BaseModel):
     expires_at: datetime | None = None
     max_downloads: int | None = Field(default=None, ge=1, le=1_000_000)
     max_files: int | None = Field(default=None, ge=1, le=1_000_000)
-    max_bytes: int | None = Field(default=None, ge=1)
+    max_bytes: int | None = Field(default=None, ge=1, le=2**62)
     delete_files: bool | None = None
     notify: bool = False
     e2e: bool = False
@@ -241,7 +241,7 @@ class TransferChange(BaseModel):
     expires_at: datetime | None = None
     max_downloads: int | None = Field(default=None, ge=1, le=1_000_000)
     max_files: int | None = Field(default=None, ge=1, le=1_000_000)
-    max_bytes: int | None = Field(default=None, ge=1)
+    max_bytes: int | None = Field(default=None, ge=1, le=2**62)
     delete_files: bool | None = None
     notify: bool | None = None
     # De teller terug op 0 (opnieuw openzetten na "op")

@@ -17,7 +17,7 @@ plugin zelf: die kun je wel afvinken of uitstellen, maar niet wijzigen of weghal
 from __future__ import annotations
 
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Response
@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app import plugins
+from app.bounds import Day
 from app.db import Session
 from app.models import HomeItem, HomeReminder
 from app.thuis import herinneringen as H
@@ -39,7 +40,7 @@ Unit = Literal["day", "week", "month", "year"]
 
 class ReminderIn(BaseModel):
     title: str = Field(min_length=1, max_length=300)
-    due: date
+    due: Day
     every: int | None = Field(None, ge=1, le=1000)
     unit: Unit = "day"
     lead_days: int = Field(0, ge=0, le=365)
@@ -49,7 +50,7 @@ class ReminderIn(BaseModel):
 
 class ReminderPatch(BaseModel):
     title: str | None = Field(None, min_length=1, max_length=300)
-    due: date | None = None
+    due: Day | None = None
     every: int | None = Field(None, ge=0, le=1000)
     unit: Unit | None = None
     lead_days: int | None = Field(None, ge=0, le=365)
@@ -58,7 +59,7 @@ class ReminderPatch(BaseModel):
 
 
 class DoneIn(BaseModel):
-    on: date | None = None
+    on: Day | None = None
 
 
 class SnoozeIn(BaseModel):

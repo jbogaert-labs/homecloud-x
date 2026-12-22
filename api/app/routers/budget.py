@@ -66,6 +66,11 @@ from app.models import (
 from app.security import CurrentUser
 from app.thuis.store import today as local_today
 
+# Een bedrag in cent: hooguit 10^15 (tien biljoen euro) heen of terug. Een getal boven 2^63 gaf
+# een 500 op de database (bugaudit L5)
+MAX_CENTS = 10**15
+Cents = Annotated[int, Field(ge=-MAX_CENTS, le=MAX_CENTS)]
+
 router = APIRouter(prefix="/api/v1/budget", tags=["budget"])
 MAX_ACTUAL = 300 * 1024 * 1024
 
@@ -219,7 +224,7 @@ class AccountIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     kind: str = "checking"
     on_budget: bool = True
-    balance: int = 0
+    balance: Cents = 0
     date: dt.date | None = None
 
 
@@ -323,7 +328,7 @@ async def remove_account(
 
 
 class ReconcileIn(BaseModel):
-    balance: int
+    balance: Cents
 
 
 @router.post("/books/{book_id}/accounts/{account_id}/reconcile")
@@ -666,7 +671,7 @@ async def change_payee(
 
 
 class SplitIn(BaseModel):
-    amount: int
+    amount: Cents
     category_id: uuid.UUID | None = None
     notes: str = Field("", max_length=2000)
 
@@ -674,7 +679,7 @@ class SplitIn(BaseModel):
 class TxIn(BaseModel):
     account_id: uuid.UUID
     date: dt.date
-    amount: int
+    amount: Cents
     payee: str = Field("", max_length=300)
     category_id: uuid.UUID | None = None
     notes: str = Field("", max_length=5000)
@@ -686,7 +691,7 @@ class TxIn(BaseModel):
 class TxPatch(BaseModel):
     account_id: uuid.UUID | None = None
     date: dt.date | None = None
-    amount: int | None = None
+    amount: Cents | None = None
     payee: str | None = Field(None, max_length=300)
     category_id: uuid.UUID | None = None
     notes: str | None = Field(None, max_length=5000)
@@ -913,7 +918,7 @@ async def export_csv(book_id: uuid.UUID, user: Me, session: Session) -> Response
 
 
 class AmountIn(BaseModel):
-    amount: int
+    amount: Cents
 
 
 class FillIn(BaseModel):
@@ -923,7 +928,7 @@ class FillIn(BaseModel):
 class MoveIn(BaseModel):
     from_id: uuid.UUID | None = None
     to_id: uuid.UUID | None = None
-    amount: int = Field(gt=0)
+    amount: Annotated[int, Field(gt=0, le=MAX_CENTS)]
 
 
 async def _sheet(session, b, m: int) -> tuple[calc.Data, dict[int, calc.Month]]:
@@ -1150,7 +1155,7 @@ class ScheduleIn(BaseModel):
     account_id: uuid.UUID
     payee: str = Field("", max_length=300)
     category_id: uuid.UUID | None = None
-    amount: int
+    amount: Cents
     next_date: date
     every: int = Field(1, ge=1, le=365)
     unit: Literal["day", "week", "month", "year"] = "month"

@@ -2360,6 +2360,14 @@ class WebWatch(Base):
     last_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
     seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Migration 0075. kind: "text" or "product" (price and stock); browser: open it in the page
+    # browser; private: the headers and steps, encrypted; rules: when to notify; facts: the last
+    # price and stock
+    kind: Mapped[str] = mapped_column(String(10), default="text", server_default="text")
+    browser: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    private: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    rules: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    facts: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
 class WebSnapshot(Base):
@@ -2374,6 +2382,9 @@ class WebSnapshot(Base):
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     sha256: Mapped[str] = mapped_column(String(64))
     text: Mapped[str] = mapped_column(Text, default="")
+    facts: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # A JPEG of the page (only with the page browser); not read along with the text
+    shot: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True, deferred=True)
 
 
 class Transfer(Base):

@@ -45,7 +45,8 @@ ALLOWED = {
         media/status.py meldingen.py ntfy.py ntfy_media.py office/oo/client.py office/tunnel.py
         opnsense/client.py printserver/cups.py routers/auth_oidc.py rustdesk.py
         schijfbeheer/cf.py schijfbeheer/proxmox.py sport/tiles.py streaming/inbedden.py
-        thuis/verbruik.py translate/engine.py virusscan.py youtube/service.py
+        thuis/verbruik.py translate/engine.py virusscan.py websites_browser.py
+        youtube/service.py
         """.split(),
         "an address the admin set in the settings",
     ),

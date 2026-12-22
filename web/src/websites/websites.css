@@ -21,7 +21,11 @@
 .websites-diff li.d-skip { color: var(--muted, #6b7280); font-style: italic; font-family: inherit; }
 .websites-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; padding: 0.6rem; border-radius: 8px; background: var(--surface-1, rgba(127, 127, 127, 0.08)); }
 .websites-form { max-width: 38rem; }
-.websites-check { display: flex; gap: 0.5rem; align-items: center; }
 .websites-key { user-select: all; padding: 0.2rem 0.4rem; border-radius: 4px; background: var(--surface-2, rgba(127, 127, 127, 0.15)); }
 .websites-history ul { list-style: none; padding: 0; }
 @media (max-width: 800px) { .websites-box { grid-template-columns: 1fr; } }
+.websites-facts { margin: 0.3rem 0; font-size: 1.15em; font-weight: 600; }
+.websites-extra { padding: 0.6rem 0 0.4rem; }
+.websites-steps { margin: 0; padding: 0.6rem; border: 1px solid var(--border, rgba(127, 127, 127, 0.35)); border-radius: 8px; }
+.websites-step { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; margin-bottom: 0.6rem; }
+.websites-shot { display: block; width: 100%; height: auto; border-radius: 6px; }

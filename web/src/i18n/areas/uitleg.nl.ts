@@ -205,9 +205,9 @@ const nl = {
     websites: {
       title: "Websites volgen",
       what: "De server haalt de websites die je volgt om de zoveel tijd op en bewaart een versie als de tekst veranderde (zoals changedetection.io).",
-      how: "Van de pagina blijft alleen de tekst over (of het deel van je filter).\nIs die anders dan de vorige versie, dan komt er een nieuwe versie bij en krijg je een melding (ook via ntfy of mail als die plugins aan staan).\nDe Chrome-extensie van changedetection.io praat rechtstreeks met het platform via je API-sleutel.",
-      where: "Websites → Chrome-extensie (sleutel); Beheer → Plugins → Websites volgen.",
-      trouble: "Foutmelding bij een website: niet bereikbaar, een fout van de site, of je filter vindt niets.\nPagina's die alleen met JavaScript hun inhoud tonen, ziet de server leeg (er draait geen browser).",
+      how: "Van de pagina blijft alleen de tekst over (of het deel van je filter).\nIs die anders dan de vorige versie, dan komt er een nieuwe versie bij en krijg je een melding (ook via ntfy of mail als die plugins aan staan), of alleen als je voorwaarde klopt.\nBij een product volgt de server de prijs en voorraad.\nDe Chrome-extensie van changedetection.io praat rechtstreeks met het platform via je API-sleutel.",
+      where: "Websites → Chrome-extensie (sleutel); Beheer → Plugins → Websites volgen (paginabrowser).",
+      trouble: "Foutmelding bij een website: niet bereikbaar, een fout van de site, of je filter vindt niets.\nPagina's die alleen met JavaScript hun inhoud tonen, ziet de server leeg, tenzij een beheerder de paginabrowser instelt.",
     },
     kijkstatistieken: {
       title: "Kijkstatistieken",

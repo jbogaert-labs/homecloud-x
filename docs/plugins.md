@@ -191,7 +191,7 @@ Each piece was a PR of its own:
     runs separately (`infra/camera`, arm64), with the recordings on its own disk; the plugin relays and
     reports motion. See `docs/camera.md`.
 11. **Website monitoring** (`websites`, built in, on, 7-12): replaces changedetection.io, works with
-    the changedetection.io Chrome extension. Migration 0046, task `app.websites:loop`. See
+    the changedetection.io Chrome extension. Migrations 0046 and 0075, task `app.websites:loop`. See
     `docs/websites.md`.
 12. **Transfer** (`overdracht`, built in, on, 7-12): the Gokapi replacement. Sending files with a
     download link (maximum number of downloads, expiry, password, log) and receive links; no size

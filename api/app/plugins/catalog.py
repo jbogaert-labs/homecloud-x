@@ -2606,14 +2606,16 @@ PLUGINS: tuple[Plugin, ...] = (
         name="Websites volgen",
         name_en="Website changes",
         description="Websites om de zoveel tijd laten ophalen, elke versie bewaren en zien wat er "
-        "veranderde, met een melding bij een wijziging. Ook een deel van een pagina (CSS-selector "
-        "of XPath). Werkt met de Chrome-extensie van changedetection.io.",
+        "veranderde, met een melding bij een wijziging of alleen onder een voorwaarde. Ook een "
+        "deel van een pagina (CSS-selector of XPath), of de prijs en voorraad van een product. "
+        "Werkt met de Chrome-extensie van changedetection.io.",
         description_en="Fetch websites every so often, keep every version and see what changed, "
-        "with a notification on a change. Also part of a page (CSS selector or XPath). Works with "
-        "the changedetection.io Chrome extension.",
+        "with a notification on a change or only under a condition. Also part of a page (CSS "
+        "selector or XPath), or the price and stock of a product. Works with the "
+        "changedetection.io Chrome extension.",
         routers=("app.routers.websites:router", "app.routers.websites:compat_router"),
         tasks=("app.websites:loop",),
-        migrations=("0046",),
+        migrations=("0046", "0075"),
         options=(
             Option(
                 key="alleen_internet",
@@ -2626,6 +2628,25 @@ PLUGINS: tuple[Plugin, ...] = (
                 "nooit.",
                 help_en="On (default): the server does not fetch pages from the local network "
                 "(192.168.…, localhost). Off: an admin may; other users never.",
+            ),
+            Option(
+                key="browser_url",
+                label="Adres van de paginabrowser",
+                label_en="Page browser address",
+                kind="url",
+                help="Alleen nodig voor pagina's die hun inhoud pas met JavaScript tonen. Bv. "
+                "http://192.168.1.50:8650 (infra/page-browser).",
+                help_en="Only needed for pages that show their content with JavaScript. E.g. "
+                "http://192.168.1.50:8650 (infra/page-browser).",
+            ),
+            Option(
+                key="browser_token",
+                label="Token van de paginabrowser",
+                label_en="Page browser token",
+                kind="secret",
+                goes_to=("browser_url",),
+                help="Hetzelfde als PAGE_BROWSER_TOKEN van de paginabrowser.",
+                help_en="The same as the page browser's PAGE_BROWSER_TOKEN.",
             ),
         ),
         permissions=("netwerk", "achtergrond"),

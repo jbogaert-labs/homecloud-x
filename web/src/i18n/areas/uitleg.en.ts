@@ -207,9 +207,9 @@ const en: Translation<typeof nl> = {
     websites: {
       title: "Website changes",
       what: "The server fetches the websites you follow every so often and keeps a version when the text changed (like changedetection.io).",
-      how: "Only the text of the page remains (or the part your filter picks).\nWhen it differs from the previous version, a new version is added and you get a notification (also via ntfy or mail when those plugins are on).\nThe changedetection.io Chrome extension talks directly to the platform with your API key.",
-      where: "Websites → Chrome extension (key); Admin → Plugins → Website changes.",
-      trouble: "Error on a website: unreachable, an error from the site, or your filter finds nothing.\nPages that only show their content with JavaScript look empty to the server (no browser runs).",
+      how: "Only the text of the page remains (or the part your filter picks).\nWhen it differs from the previous version, a new version is added and you get a notification (also via ntfy or mail when those plugins are on), or only when your condition is met.\nFor a product the server follows the price and stock.\nThe changedetection.io Chrome extension talks directly to the platform with your API key.",
+      where: "Websites → Chrome extension (key); Admin → Plugins → Website changes (page browser).",
+      trouble: "Error on a website: unreachable, an error from the site, or your filter finds nothing.\nPages that only show their content with JavaScript look empty to the server, unless an administrator sets up the page browser.",
     },
     kijkstatistieken: {
       title: "Watch statistics",

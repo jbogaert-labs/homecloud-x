@@ -1457,6 +1457,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "away; the in-browser tools stay.",
         routers=(
             "app.routers.pdf_tools:router",
+            "app.routers.pdf_sequences:router",
             "app.routers.ocr_tools:router",
             "app.routers.translate:router",
             "app.routers.convert_tools:router",

@@ -120,6 +120,13 @@ photo), PDF to images (PNG/JPG), page numbers, watermark, remove password and ex
 API: `POST /api/v1/tools/pdf/{op}` (multipart: `files`, `ids`, `opts` as JSON, `save`) and
 `POST /api/v1/tools/pdf/info` (number of pages).
 
+**Sequences** (PDF sequence, like the pipelines of Stirling PDF): set up a PDF tool and choose *Add to a
+sequence*; its settings become a step. The page PDF sequence then runs the steps after each other on
+one or more PDFs, or on every PDF in a folder. Results are saved next to the originals ("scan
+(bewerkt).pdf"), and a second run of the same folder leaves those alone. One PDF per request, so you
+see the progress and can stop. Operations that need a second file or a password are not available as
+a step. Each user has their own list (setting `pdf_sequences:<user>`, no migration).
+
 ## Part 3: Translate (LibreTranslate-like)
 
 Tool **Vertalen** (Translate, Text group): translate text with language detection and swapping,
@@ -664,6 +671,7 @@ web app (`src/tools/docs.test.ts`) checks that this list follows `TOOLS` in `reg
 | `pdf-attachments` | Extract attachments | PDF |
 | `pdf-inspect` | PDF info | PDF |
 | `pdf-compare` | Compare PDFs | PDF |
+| `pdf-sequence` | PDF sequence | PDF |
 | `translate` | Translate | Text |
 | `ocr-image` | Text from image | Text |
 | `base64` | Base64 | Data and formats |

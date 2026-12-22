@@ -21,6 +21,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Downloader: more of pyLoad.** Archives with a password are extracted with the passwords you give, downloads can wait for set hours (with *Start now* for one package), and a user script brings the Click'n'Load button of websites to the downloader. *Extract* in Files now asks for the password of a zip, 7z or rar. Migration 0078.
 - **Translate for other apps** (plugin `vertaal-api`, off by default): programs that can use a LibreTranslate server translate through the platform, with an app password as the key.
 - **Translate (own engine) on arm64**, such as a Raspberry Pi 4 or 5 with a 64-bit system. amd64 servers fetch nothing again.
+- **PDF sequences.** Save several PDF operations with their settings under a name, and run them after each other on one PDF, a selection or a whole folder.
 - **Notification centre: silence threshold per channel.** Each channel can have its own number of hours before it is reported as quiet.
 - **New password, apps disconnected.** Changing your password also disconnects apps and devices: app passwords, paired phones, secret calendar and feed addresses, and phone notifications. On by default, with a checkbox to keep them.
 - **Reverse proxy check.** Admin → Status says so when requests arrive through an https proxy that is not in `TRUSTED_PROXIES`.

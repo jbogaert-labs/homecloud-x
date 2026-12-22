@@ -137,6 +137,7 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "pdf-attach", cat: "pdf", icon: "pdf", keywords: "pdf bijlage toevoegen insluiten attachment embed bestand", plugin: "tools", load: () => pdf().then((m) => m.PdfAttach) },
   { id: "pdf-attachments", cat: "pdf", icon: "pdf", keywords: "pdf bijlagen eruit halen uitpakken attachments extract", plugin: "tools", load: () => pdf().then((m) => m.PdfAttachments) },
   { id: "pdf-inspect", cat: "pdf", icon: "info", keywords: "pdf info eigenschappen metadata lettertypen versie beveiliging", plugin: "tools", load: () => pdf().then((m) => m.PdfInspect) },
+  { id: "pdf-sequence", cat: "pdf", icon: "list", keywords: "pdf reeks bewerkingen na elkaar map pipeline automatiseren sequence batch workflow", plugin: "tools", load: () => import("./pdf/PdfSequence").then((m) => m.PdfSequence) },
   { id: "pdf-compare", cat: "pdf", icon: "pdf", keywords: "pdf vergelijken compare verschil diff twee versies", plugin: "tools", load: () => import("./pdf/PdfCompare").then((m) => m.PdfCompare) },
   // Vertalen (LibreTranslate-achtig): via de motor die een beheerder instelt
   { id: "translate", cat: "text", icon: "language", keywords: "vertalen translate taal ondertitels srt libretranslate", plugin: "tools", load: () => tr().then((m) => m.Translate) },

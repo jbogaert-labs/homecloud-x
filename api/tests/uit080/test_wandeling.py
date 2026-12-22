@@ -98,6 +98,8 @@ NIEUW = {
     "ntfy_message": 0,  # 0045 ntfy
     "web_watch": 0,  # 0046 websites
     "web_snapshot": 0,
+    # De opslagteller (0075): één rij per gebruiker, door triggers bijgehouden
+    "user_usage": 3,
     "transfer": 0,  # 0048 overdracht
     "transfer_log": 0,
     "home_item": 0,  # 0049 thuis en netwerk testen

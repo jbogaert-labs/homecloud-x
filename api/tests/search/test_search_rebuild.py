@@ -33,6 +33,7 @@ from app import analysis
 from app.db import get_engine
 from app.models import Node
 from app.search import bench, rebuild, schema
+from app.usage_counter import TRIGGER_NAMES
 from tests.factories import maker
 from tests.search import motoren, spike
 from tests.search import wereld as W
@@ -55,7 +56,9 @@ async def _vul(client, admin, settings, n: int) -> tuple[dict, str, str]:
 
 
 async def _triggers(settings) -> dict[str, str]:
-    return dict(await sql(settings, "SELECT name, sql FROM sqlite_master WHERE type = 'trigger'"))
+    found = await sql(settings, "SELECT name, sql FROM sqlite_master WHERE type = 'trigger'")
+    # Without the storage counter of 0074 (not search)
+    return {name: text for name, text in found if name not in TRIGGER_NAMES}
 
 
 @pytest.fixture

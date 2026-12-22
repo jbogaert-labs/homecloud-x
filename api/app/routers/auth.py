@@ -25,6 +25,7 @@ from app import (
     securitylog,
     setupcode,
     totp,
+    usage_counter,
     userdelete,
 )
 from app.config import Settings, get_settings
@@ -227,7 +228,11 @@ class RecoveryCodes(BaseModel):
 
 
 async def used_bytes(session: Session, user_id: uuid.UUID) -> int:
-    """Bestanden (ook in de prullenbak) plus hun eerdere versies, in één query."""
+    """Bestanden (ook in de prullenbak) plus hun eerdere versies: the counter that triggers keep
+    (migration 0074, app/usage_counter.py); summed the old way only if the user has no row."""
+    counted = await usage_counter.used_bytes(session, user_id)
+    if counted is not None:
+        return int(counted)
     files = (
         select(func.coalesce(func.sum(Node.size), 0))
         .where(Node.owner_id == user_id, Node.kind == "file")

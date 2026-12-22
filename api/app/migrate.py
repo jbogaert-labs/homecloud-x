@@ -16,6 +16,9 @@ MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
 # Zo lang hooguit probeert checkpoint() de WAL leeg te maken (bij het starten is er geen lezer)
 CHECKPOINT_BUDGET = 10.0  # s
 
+# De sleutel van het slot rond de upgrade op PostgreSQL (pg_advisory_xact_lock)
+UPGRADE_LOCK = 0x706C6D67  # "plmg"
+
 log = logging.getLogger("platform.migrate")
 
 
@@ -40,6 +43,11 @@ async def upgrade(settings: Settings) -> None:
         cfg.attributes["connection"] = connection
         # Voor migraties die tijden omzetten (0006: de terugvaldatum van foto's)
         cfg.attributes["timezone"] = settings.timezone
+        if connection.dialect.name == "postgresql":
+            # Twee app-processen die tegelijk starten (overlap bij een overschakeling): de
+            # tweede wacht tot de eerste klaar is en vindt dan niets meer te doen, in plaats van
+            # te stoppen op alembic_version (bugaudit M5). Los bij de commit.
+            connection.exec_driver_sql(f"SELECT pg_advisory_xact_lock({UPGRADE_LOCK})")
         command.upgrade(cfg, "head")
 
     if sqlite_path(settings.db_url) is None:

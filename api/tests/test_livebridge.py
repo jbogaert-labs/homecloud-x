@@ -150,7 +150,7 @@ class _FakeConn:
             raise asyncpg.InterfaceError("connection is closed")
         self.log.append(json.loads(item))
 
-    async def close(self, timeout=None):
+    async def close(self, **_kw):
         self.closed = True
 
 

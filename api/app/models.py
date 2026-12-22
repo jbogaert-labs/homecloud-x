@@ -693,6 +693,10 @@ class Job(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Welk app-proces hem draait (node:pid:token) en wanneer dat het laatst liet weten dat het
+    # nog leeft (jobs.recover, bugaudit M5): een tweede proces zet zo geen levende taak terug
+    owner: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    beat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Album(Base):

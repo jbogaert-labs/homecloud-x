@@ -463,3 +463,32 @@ async def test_migratie_0072_gelijk_aan_het_model(settings):
     async with get_engine(settings).connect() as conn:
         changes = await conn.run_sync(diff)
     assert [c for c in changes if "nas_map" in repr(c)] == []
+
+
+async def test_namen_die_alleen_in_hoofdletters_verschillen(client, admin, settings, tmp_path):
+    """Bugaudit M6: twee namen die na NFC en casefold gelijk zijn, zijn op een NAS die geen
+    hoofdletters onderscheidt (of namen normaliseert) één bestand. De eerste gaat mee, de tweede
+    niet (een fout in de status), en niets gaat naar de prullenbak."""
+    eva, home, docs, a, uid, nas = await setup(client, admin, settings, tmp_path)
+    await put(client, eva, docs, "Café.jpg", b"groot")
+    r = await put(client, eva, docs, "ander.jpg", b"klein")
+    # Dezelfde naam in kleine letters en ontleed (NFD): de unieke index (lower(name), 0074) laat
+    # dat door, en een NAS-client of een oudere versie kan zo'n naam gezet hebben
+    twin = "cafe\u0301.jpg"
+    async with maker(settings)() as session:
+        node = await session.get(Node, uuid.UUID(r.json()["id"]))
+        node.name = twin
+        await session.commit()
+    async with maker(settings)() as session:
+        clashes: list[str] = []
+        p = await nassync.platform_side(session, uid, uuid.UUID(home), frozenset(), clashes)
+    names = {"Docs/Café.jpg", f"Docs/{twin}"}
+    kept = names & set(p)
+    assert len(kept) == 1 and clashes == sorted(names - kept)
+    nas.mkdir()
+    stats = await sync(settings, nas, uid)
+    assert stats["fouten"] == 1 and any(clashes[0] in e for e in stats["laatste_fouten"])
+    on_nas = [f for f in (nas / "eva" / "Docs").iterdir() if f.suffix == ".jpg"]
+    assert len(on_nas) == 1
+    stats = await sync(settings, nas, uid)
+    assert "naar_prullenbak" not in stats and "prullenbak" not in str(stats)

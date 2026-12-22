@@ -492,7 +492,13 @@ async def claim(
                 await session.execute(
                     update(Job)
                     .where(Job.id == job_id, Job.status == "queued")
-                    .values(status="running", started_at=started, attempts=Job.attempts + 1)
+                    .values(
+                        status="running",
+                        started_at=started,
+                        attempts=Job.attempts + 1,
+                        owner=owner_id(settings),
+                        beat_at=started,
+                    )
                     .returning(Job.type, Job.payload, Job.attempts, Job.max_attempts)
                     .execution_options(synchronize_session=False)
                 )
@@ -654,12 +660,62 @@ async def run_pending(
     return count
 
 
-async def recover(settings: Settings) -> int:
-    """Bij het starten: wat nog op running staat, liep toen het proces stopte. Dat gaat terug
-    in de rij, of op failed als het al max_attempts keer begonnen is."""
+# Een proces dat een taak draait, laat elke BEAT_S weten dat het nog leeft (jobs.heartbeat);
+# hoort een taak al STALE_S niets meer, dan is dat proces weg
+BEAT_S = 60.0
+STALE_S = 300.0
+_owner: list[str] = []
+
+
+def owner_id(settings: Settings) -> str:
+    """Dit app-proces: node:pid:token (het token: een pid kan na een herstart terugkomen)."""
+    if not _owner:
+        _owner.append(f"{settings.node_name[:32]}:{os.getpid()}:{uuid.uuid4().hex[:8]}")
+    return _owner[0]
+
+
+def _orphaned(settings: Settings, at: datetime, starting: bool):
+    """De taken op running waarvan het proces weg is: hun hartslag is te oud, of (bij het
+    starten) ze zijn van een vorig proces op deze node, of van vóór de eigenaar (0074). Een
+    taak van een ander, levend proces (overlap bij een overschakeling, of meer actieve nodes)
+    blijft staan (bugaudit M5)."""
+    stale = or_(Job.beat_at.is_(None), Job.beat_at < at - timedelta(seconds=STALE_S))
+    if not starting:
+        return and_(Job.owner != owner_id(settings), stale)
+    mine = Job.owner.like(f"{settings.node_name[:32]}:%")
+    return or_(Job.owner.is_(None), and_(mine, Job.owner != owner_id(settings)), stale)
+
+
+async def heartbeat(settings: Settings) -> None:
+    """Housekeeping: de hartslag van de eigen taken, en taken van een weggevallen proces terug
+    in de rij."""
+    at = now()
+    async with _maker(settings)() as session:
+        await session.execute(
+            update(Job)
+            .where(Job.status == "running", Job.owner == owner_id(settings))
+            .values(beat_at=at)
+            .execution_options(synchronize_session=False)
+        )
+        await session.commit()
+    if n := await recover(settings, starting=False):
+        log.warning("%d taak/taken van een weggevallen proces terug in de rij", n)
+
+
+housekeeping("jobs.heartbeat", heartbeat, BEAT_S)
+
+
+async def recover(settings: Settings, starting: bool = True) -> int:
+    """Bij het starten: wat nog op running staat van een proces dat weg is (zie _orphaned), liep
+    toen dat proces stopte. Dat gaat terug in de rij, of op failed als het al max_attempts keer
+    begonnen is."""
     dead: list[tuple[Kind, dict[str, Any], str]] = []
     async with _maker(settings)() as session:
-        stuck = (await session.scalars(select(Job).where(Job.status == "running"))).all()
+        stuck = (
+            await session.scalars(
+                select(Job).where(Job.status == "running", _orphaned(settings, now(), starting))
+            )
+        ).all()
         for job in stuck:
             if job.attempts >= job.max_attempts:
                 job.status, job.finished_at = "failed", now()

@@ -42,6 +42,8 @@ Linux (amd64 of arm64, als root of een gebruiker met sudo):
 curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
 ```
 
+Op een minimale Debian: eerst `apt install curl`; als root laat je sudo weg.
+
 Windows (PowerShell, met Docker Desktop):
 
 ```powershell
@@ -123,11 +125,25 @@ curl -fsSLO https://raw.githubusercontent.com/jbogaert-labs/media/main/deploy/co
 docker compose up -d
 ```
 
-Een vaste versie: `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media:0.10.1` in `.env` (de tags van het
-image hebben geen `v`: `0.10.1`, `0.10` of `latest`). Bijwerken: `docker compose pull && docker compose up -d`.
+Een vaste versie: `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media:0.10.1` in `.env` (tags: `0.10.1`,
+`0.10` of `latest`; vanaf 0.10.2 ook met een `v`, zoals `v0.10.2`). Bijwerken: `docker compose pull && docker compose up -d`.
 
 ## Cluster
 
 Drie nodes met PostgreSQL (Patroni), SeaweedFS en een zwevend IP beheert
 [ClusterForge](https://github.com/jbogaert-labs/clusterforge) (template *media-platform*). Daar werk
 je bij via ClusterForge, niet vanuit het platform: zie [Bijwerken](updating.md#met-clusterforge).
+
+## Verwijderen
+
+Installatie met één regel (op Windows is de map `%USERPROFILE%\media`):
+
+```bash
+cd /opt/media && docker compose down -v --rmi all
+cd / && rm -rf /opt/media
+```
+
+**Let op: zo zijn alle gegevens weg** (bestanden, foto's, database, instellingen): `down -v`
+wist het Docker-volume met je data, `--rmi all` de images. Maak eerst een
+[back-up](backup.md) als je iets wilt houden. Doe `docker compose down` vóór je de map wist:
+zonder `compose.yaml` weet Docker niet meer welke containers en volumes bij het platform horen.

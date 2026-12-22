@@ -54,16 +54,16 @@ if [ "$(id -u)" != 0 ]; then
   SUDO=sudo
 fi
 
-# Answer yes/no on the terminal, also when the script comes from curl | bash
+# Answer yes/no on the terminal, also when the script comes from curl | bash. Enter = yes
 ask() {
   local answer=""
   if [ "${NONINTERACTIVE:-0}" = 1 ]; then return 0; fi
   if ! { : </dev/tty; } 2>/dev/null; then
     fail "$1 $(en_nl "No terminal to ask on: run again with NONINTERACTIVE=1 to agree." "Geen terminal om het te vragen: start opnieuw met NONINTERACTIVE=1 om akkoord te gaan.")"
   fi
-  printf '%s %s ' "$1" "$(en_nl '[y/N]' '[j/N]')" >/dev/tty
+  printf '%s %s ' "$1" "$(en_nl '[Y/n]' '[J/n]')" >/dev/tty
   read -r answer </dev/tty || true
-  case $answer in y | Y | yes | Yes | j | J | ja | Ja) return 0 ;; *) return 1 ;; esac
+  case $answer in n | N | no | No | nee | Nee) return 1 ;; *) return 0 ;; esac
 }
 
 check_machine() {

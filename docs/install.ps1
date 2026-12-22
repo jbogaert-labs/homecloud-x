@@ -52,8 +52,8 @@ function Install-Platform {
             Write-Host (T "Install Docker Desktop from https://www.docker.com/products/docker-desktop/ and run this command again." "Installeer Docker Desktop van https://www.docker.com/products/docker-desktop/ en voer dit commando opnieuw uit.") -ForegroundColor Yellow
             return
         }
-        $answer = Read-Host (T "Install Docker Desktop now with winget? [y/N]" "Docker Desktop nu installeren met winget? [j/N]")
-        if ($answer -match '^(y|yes|j|ja)$') {
+        $answer = Read-Host (T "Install Docker Desktop now with winget? [Y/n]" "Docker Desktop nu installeren met winget? [J/n]")
+        if ($answer -notmatch '^(n|no|nee)$') {
             winget install -e --id Docker.DockerDesktop --accept-package-agreements --accept-source-agreements
             Write-Host (T "Docker Desktop is installed. Start it (and restart Windows if it asks), then run this command again." "Docker Desktop is klaar. Start het (en herstart Windows als het dat vraagt) en voer dit commando daarna opnieuw uit.") -ForegroundColor Yellow
         } else {

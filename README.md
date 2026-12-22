@@ -60,6 +60,7 @@
 ```bash
 curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
 ```
+On a minimal Debian: `apt install curl` first; as root, leave out sudo.
 
 **Windows** (PowerShell, Docker Desktop):
 ```powershell

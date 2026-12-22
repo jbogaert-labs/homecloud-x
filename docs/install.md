@@ -40,6 +40,8 @@ Linux (amd64 or arm64, as root or a user with sudo):
 curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
 ```
 
+On a minimal Debian: `apt install curl` first; as root, leave out sudo.
+
 Windows (PowerShell, with Docker Desktop):
 
 ```powershell
@@ -120,11 +122,25 @@ curl -fsSLO https://raw.githubusercontent.com/jbogaert-labs/media/main/deploy/co
 docker compose up -d
 ```
 
-Pin a version with `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media:0.10.1` in `.env` (image tags
-have no `v`: `0.10.1`, `0.10` or `latest`). Update with `docker compose pull && docker compose up -d`.
+Pin a version with `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media:0.10.1` in `.env` (tags:
+`0.10.1`, `0.10` or `latest`; from 0.10.2 on also with a `v`, such as `v0.10.2`). Update with `docker compose pull && docker compose up -d`.
 
 ## Cluster
 
 Three nodes with PostgreSQL (Patroni), SeaweedFS and a floating IP are managed by
 [ClusterForge](https://github.com/jbogaert-labs/clusterforge) (template *media-platform*). There you
 update through ClusterForge, not from the platform: see [Updating](updating.md#with-clusterforge).
+
+## Uninstall
+
+One-line install (on Windows the folder is `%USERPROFILE%\media`):
+
+```bash
+cd /opt/media && docker compose down -v --rmi all
+cd / && rm -rf /opt/media
+```
+
+**Warning: this deletes all data** (files, photos, database, settings): `down -v` removes the
+Docker volume with your data, `--rmi all` the images. Make a [backup](backup.md) first if you
+want to keep anything. Run `docker compose down` before you delete the folder: without
+`compose.yaml` Docker no longer knows which containers and volumes belong to the platform.

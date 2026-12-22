@@ -35,6 +35,9 @@ services:
       - "${SYNC_PORT:-22000}:22000"
     environment:
       PLATFORM_NODE_NAME: ${NODE_NAME:-node1}
+      # Tijdzone voor "vandaag", daggrenzen, vervaldata en tijden zonder zone; leeg =
+      # Europe/Amsterdam. Een IANA-naam, bijv. Europe/London of America/New_York
+      PLATFORM_TIMEZONE: ${TIMEZONE:-}
       PLATFORM_SECURE_COOKIES: ${SECURE_COOKIES:-false}
       # Achter een reverse proxy (bijv. NPM): zijn adres(sen), komma-gescheiden
       PLATFORM_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}

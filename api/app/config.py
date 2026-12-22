@@ -91,7 +91,8 @@ class Settings(BaseSettings):
 
     # Tokens
     jwt_secret: str = ""
-    access_token_minutes: int = 15
+    # Minstens 2: de web-app ververst het token kort voor het verloopt (web/src/api.ts)
+    access_token_minutes: int = Field(default=15, ge=2)
     refresh_token_days: int = 30
     download_token_minutes: int = 10
     # Cookies altijd met Secure sturen; over https gebeurt dat sowieso
@@ -307,6 +308,33 @@ class Settings(BaseSettings):
                 "PLATFORM_TRUSTED_PROXIES: '*' vertrouwt elk adres; noem de adressen of netwerken "
                 "van de proxy (bijv. 192.168.1.2 of 192.168.1.0/24)"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _check_timezone_and_nodes(self) -> "Settings":
+        """PLATFORM_TIMEZONE leeg (de compose-bestanden geven ${TIMEZONE:-} door) is de
+        standaard; een onbekende zone stopt het starten met een duidelijke melding (bugaudit M7).
+        PLATFORM_CLUSTER_NODES moet naam=ip per node zijn: een typfout gaf anders pas in Beheer
+        een 500 (L8)."""
+        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+        self.timezone = self.timezone.strip() or "Europe/Amsterdam"
+        try:
+            ZoneInfo(self.timezone)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValueError(
+                f"PLATFORM_TIMEZONE: onbekende tijdzone {self.timezone!r} "
+                "(een naam uit de IANA-database, bijv. Europe/Brussels)"
+            ) from None
+        for item in self.cluster_nodes.split(","):
+            if not item.strip():
+                continue
+            name, sep, ip = item.partition("=")
+            if not sep or not name.strip() or not ip.strip():
+                raise ValueError(
+                    f"PLATFORM_CLUSTER_NODES: {item.strip()!r} is geen naam=ip "
+                    "(bijv. node1=10.0.0.1,node2=10.0.0.2)"
+                )
         return self
 
     def trusted_proxy_list(self) -> list[str]:

@@ -311,7 +311,7 @@ async def issue_tokens(
     intussen gewijzigd, dan komt er geen login bij (401)."""
     if verified is not None and not await credentials_unchanged(session, user.id, *verified):
         await session.rollback()
-        raise errors.fail(401, "bad_credentials", "E-mailadres of wachtwoord klopt niet")
+        raise errors.fail(401, "bad_credentials", BAD_CREDENTIALS)
     refresh = new_refresh_token()
     family = family or uuid.uuid4()
     session.add(
@@ -644,15 +644,13 @@ async def login(
     user = await session.scalar(select(User).where(func.lower(User.email) == body.email.lower()))
     # Ook zonder account argon2 draaien: aan de tijd zie je dan niet of het adres bestaat
     password_ok = await check_password(user.password_hash if user else None, body.password)
-    # Teller per account (app/loginguard.py): op slot telt ook het juiste wachtwoord niet, maar
-    # dat hoort alleen wie het juiste wachtwoord gaf
+    # Teller per account (app/loginguard.py): op slot telt ook het juiste wachtwoord niet, en het
+    # antwoord is dan hetzelfde als bij een fout wachtwoord
     ip = client_ip(request)
-    if user is not None and (until := await loginguard.locked_until(session, user)):
-        await session.commit()
+    if user is not None and await loginguard.locked_until(session, user):
+        await loginguard.failed(session, user, ip)
         await securitylog.record(session, "login_locked", user_id=user.id, email=body.email, ip=ip)
-        if password_ok:
-            raise loginguard.locked_error(until)
-        raise errors.fail(401, "bad_credentials", "E-mailadres of wachtwoord klopt niet")
+        raise errors.fail(401, "bad_credentials", BAD_CREDENTIALS)
     if user is not None and not password_ok:
         await loginguard.failed(session, user, ip)
     if user is None or not password_ok:
@@ -665,7 +663,7 @@ async def login(
             ip=ip,
             detail=None if user is not None else "geen account met dit adres",
         )
-        raise errors.fail(401, "bad_credentials", "E-mailadres of wachtwoord klopt niet")
+        raise errors.fail(401, "bad_credentials", BAD_CREDENTIALS)
     await loginguard.succeeded(session, user)
     # Een tijdelijk wachtwoord (reset-account) werkt maar even. Pas na het juiste wachtwoord
     # gemeld, dus het verraadt niet of een account bestaat.
@@ -841,6 +839,10 @@ async def grace_tokens(
     return await issue_tokens(session, settings, request, response, user, row.device, row.family)
 
 
+# Hetzelfde voor een onbekend adres, een fout wachtwoord en een account op slot
+BAD_CREDENTIALS = (
+    "E-mailadres of wachtwoord klopt niet. Na veel foute pogingen moet je even wachten."
+)
 TEMP_PASSWORD_EXPIRED = (
     "Je tijdelijke wachtwoord is verlopen. Vraag je systeembeheerder om je account opnieuw te "
     "resetten."

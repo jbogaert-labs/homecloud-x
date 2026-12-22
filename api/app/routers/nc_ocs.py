@@ -26,7 +26,7 @@ from app.errors import wants_english
 from app.models import AppPassword, NcLoginFlow, User
 from app.nc.auth import DavUser, new_app_password
 from app.routers.auth import locked_until, second_factor, used_bytes
-from app.security import check_password, client_ip, hash_token, login_limiter
+from app.security import Policy, check_password, client_ip, hash_token, login_limiter
 from app.useragent import device_label
 
 log = logging.getLogger("app.nc")
@@ -147,11 +147,14 @@ TEXT: dict[str, dict[str, str]] = {
         "done_title": "Gekoppeld",
         "done": "heeft nu toegang. Je kunt dit venster sluiten en teruggaan naar de app.",
         "too_many": "Te veel pogingen; probeer het over een paar minuten opnieuw.",
-        "wrong": "E-mailadres of wachtwoord klopt niet.",
+        "wrong": "E-mailadres of wachtwoord klopt niet. Na veel foute pogingen moet je even "
+        "wachten.",
         "locked": "Te veel foute codes; probeer het later opnieuw.",
         "need_code": "Vul ook de code uit je authenticator-app in.",
         "bad_code": "De code klopt niet.",
         "disabled": "Je account is geblokkeerd; vraag je beheerder.",
+        "first": "Log eerst in op de website: daar kies je een eigen wachtwoord of zet je 2FA aan. "
+        "Koppel daarna opnieuw.",
         "guest": "Een gastaccount heeft geen eigen bestanden om te synchroniseren.",
     },
     "en": {
@@ -168,11 +171,14 @@ TEXT: dict[str, dict[str, str]] = {
         "done_title": "Connected",
         "done": "now has access. You can close this window and go back to the app.",
         "too_many": "Too many attempts; try again in a few minutes.",
-        "wrong": "Email address or password is incorrect.",
+        "wrong": "Email address or password is incorrect. After many wrong attempts you have to "
+        "wait a while.",
         "locked": "Too many wrong codes; try again later.",
         "need_code": "Also enter the code from your authenticator app.",
         "bad_code": "The code is incorrect.",
         "disabled": "Your account is blocked; ask your administrator.",
+        "first": "Sign in on the website first, to choose your own password or turn on 2FA. Then "
+        "connect again.",
         "guest": "A guest account has no files of its own to sync.",
     },
 }
@@ -246,6 +252,7 @@ async def flow_grant(
     login_token: str,
     request: Request,
     session: Session,
+    policy: Policy,
     email: Annotated[str, Form(max_length=320)],
     password: Annotated[str, Form(max_length=1024)],
     code: Annotated[str, Form(max_length=32)] = "",
@@ -263,9 +270,9 @@ async def flow_grant(
     # Dezelfde teller per account als het gewone inloggen (app/loginguard.py)
     ip = client_ip(request)
     if user is not None and await loginguard.locked_until(session, user):
-        await session.commit()
+        await loginguard.failed(session, user, ip)
         await securitylog.record(session, "login_locked", user_id=user.id, email=email, ip=ip)
-        return form(flow, w, "too_many" if ok else "wrong", email)
+        return form(flow, w, "wrong", email)
     if user is not None and not ok:
         await loginguard.failed(session, user, ip)
     if user is None or not ok:
@@ -290,6 +297,9 @@ async def flow_grant(
         return form(flow, w, "disabled", email)
     if user.role == "guest":
         return form(flow, w, "guest")
+    # Zoals security.current_user: eerst een eigen wachtwoord, en 2FA als die verplicht is
+    if user.password_temp_until is not None or (policy.require_2fa and user.totp_secret is None):
+        return form(flow, w, "first", email)
     flow = await live_flow(session, login_token)  # vers, na de commit van second_factor
     if flow is None or flow.secret is not None:
         return gone(w)

@@ -9,9 +9,11 @@ import pytest
 from sqlalchemy import select
 
 from app import loginguard, totp
+from app.main import app
 from app.models import LoginGuard, Setting, User
 from app.nas import smb
 from app.printserver import auth as print_auth
+from app.security import SecurityConfig, SecurityPolicy
 from tests.conftest import ADMIN
 from tests.factories import code_of, maker
 from tests.test_2fa import enable
@@ -78,8 +80,29 @@ async def test_nextcloud_koppeling_telt_per_account(client, admin, settings):
     await lock(settings)
     good = {"email": ADMIN["email"], "password": ADMIN["password"]}
     page = await client.post(login_path, data=good)
-    assert "Te veel pogingen" in page.text
+    assert "klopt niet" in page.text
     assert (await client.post("/index.php/login/v2/poll", data={"token": poll})).status_code == 404
+
+
+async def test_nextcloud_koppeling_vraagt_eerst_wachtwoord_en_2fa(client, admin, settings):
+    """Zoals op de website: een tijdelijk wachtwoord of ontbrekende verplichte 2FA geeft geen
+    app-wachtwoord."""
+    good = {"email": ADMIN["email"], "password": ADMIN["password"]}
+
+    async def link() -> str:
+        r = await client.post("/index.php/login/v2", headers={"User-Agent": "mirall/3.14"})
+        path = r.json()["login"].split("http://test", 1)[1]
+        return (await client.post(path, data=good)).text
+
+    app.state.security = SecurityPolicy(SecurityConfig(require_2fa=True))
+    assert "Log eerst in op de website" in await link()
+    app.state.security = SecurityPolicy(SecurityConfig(require_2fa=False))
+    for until in (timedelta(hours=1), -timedelta(hours=1)):
+        async with maker(settings)() as session:
+            user = await session.scalar(select(User).where(User.email == ADMIN["email"]))
+            user.password_temp_until = datetime.now(UTC) + until
+            await session.commit()
+        assert "Log eerst in op de website" in await link()
 
 
 async def session_clear(settings) -> None:

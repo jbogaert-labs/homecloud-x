@@ -31,7 +31,10 @@
     <string name="music_offline_ready">Offline: %1$d of %2$d</string>
     <string name="music_offline_delete">Remove from device</string>
     <string name="offline_music">Music</string>
-    <string name="offline_music_album">%1$s · %2$d tracks</string>
+    <plurals name="offline_music_album">
+        <item quantity="one">%1$s · %2$d track</item>
+        <item quantity="other">%1$s · %2$d tracks</item>
+    </plurals>
     <string name="photos_none">No photos in this folder.</string>
     <string name="photos_failed">This photo could not be loaded.</string>
     <string name="files_new_folder">New folder</string>
@@ -61,7 +64,10 @@
     <string name="links_revoke">Revoke</string>
     <string name="links_new">New link</string>
     <string name="links_one_day">1 day</string>
-    <string name="links_days">%1$d days</string>
+    <plurals name="links_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
     <string name="links_share_new">Share link</string>
     <string name="files_search">Search</string>
     <string name="files_search_all">Search all your files</string>
@@ -238,7 +244,10 @@
     </plurals>
     <string name="profiles_no_limit">No limit</string>
     <string name="profiles_age_all">All ages</string>
-    <string name="profiles_age">Up to %1$d years</string>
+    <plurals name="profiles_age">
+        <item quantity="one">Up to %1$d year</item>
+        <item quantity="other">Up to %1$d years</item>
+    </plurals>
     <string name="profiles_edit">Edit profile</string>
     <string name="profiles_new">New profile</string>
     <string name="profiles_name">Name</string>
@@ -251,10 +260,16 @@
     <string name="offline_download">Download for offline</string>
     <string name="offline_wifi_only">Download over Wi-Fi only</string>
     <string name="offline_free">Free on this device: %1$s</string>
-    <string name="offline_used">In use: %1$s (%2$d movies)</string>
+    <plurals name="offline_used">
+        <item quantity="one">In use: %1$s (%2$d movie)</item>
+        <item quantity="other">In use: %1$s (%2$d movies)</item>
+    </plurals>
     <string name="offline_clear">Delete all</string>
     <string name="offline_clear_title">Delete all offline movies?</string>
-    <string name="offline_clear_text">%1$d movies (%2$s) will be removed from this device. They stay on the platform.</string>
+    <plurals name="offline_clear_text">
+        <item quantity="one">%1$d movie (%2$s) will be removed from this device. It stays on the platform.</item>
+        <item quantity="other">%1$d movies (%2$s) will be removed from this device. They stay on the platform.</item>
+    </plurals>
     <string name="offline_clear_go">Delete</string>
     <string name="update_title">New version</string>
     <string name="update_text">Version %1$s of the app is on the platform (you have %2$s). Download now? Then tap the notification to install.</string>
@@ -361,7 +376,10 @@
     <string name="nav_downloading">Downloading map %1$s</string>
     <string name="nav_channel_download">Downloading maps</string>
     <string name="nav_channel_active">Navigation</string>
-    <string name="nav_traffic">%1$d traffic incidents on the way</string>
+    <plurals name="nav_traffic">
+        <item quantity="one">%1$d traffic incident on the way</item>
+        <item quantity="other">%1$d traffic incidents on the way</item>
+    </plurals>
     <string name="nav_pick_point">Chosen point</string>
     <string name="nav_search_none">Nothing found.</string>
     <string name="nav_closures_avoided">%1$d closures avoided</string>
@@ -441,7 +459,10 @@
     <string name="podcasts_left">%1$s left</string>
     <string name="podcasts_played">Played</string>
     <string name="podcasts_on_server">On the server</string>
-    <string name="podcasts_count">%1$d episodes · %2$d new</string>
+    <plurals name="podcasts_count">
+        <item quantity="one">%1$d episode · %2$d new</item>
+        <item quantity="other">%1$d episodes · %2$d new</item>
+    </plurals>
 
     <!-- Phone link (0.10.0, telefoon/) -->
     <string name="phone_section">Phone link</string>

@@ -8,7 +8,8 @@ desktop: "About this app") and on `/apps`.
 ## Android
 
 - **next** — The app is in English on every device language other than Dutch (before: Dutch for
-  everything but English). English texts use American spelling and "movies".
+  everything but English). English texts use American spelling and "movies". Counts read
+  correctly in both languages ("1 movie", "1 episode", "1 day" instead of "1 movies").
 - **0.11.0** — *Media like Plex*: a movie page (play or resume, score, genres, director and cast,
   *On my list*, mark watched, *More like this*); library filters (watched, genre, decade, a
   person from a tap) and sorting by rating or random; *Random episode* and watched buttons per

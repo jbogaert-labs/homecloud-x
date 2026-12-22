@@ -29,7 +29,10 @@
     <string name="music_offline_ready">Offline: %1$d van %2$d</string>
     <string name="music_offline_delete">Van het toestel</string>
     <string name="offline_music">Muziek</string>
-    <string name="offline_music_album">%1$s · %2$d nummers</string>
+    <plurals name="offline_music_album">
+        <item quantity="one">%1$s · %2$d nummer</item>
+        <item quantity="other">%1$s · %2$d nummers</item>
+    </plurals>
     <string name="photos_none">Geen foto\'s in deze map.</string>
     <string name="photos_failed">Deze foto lukte niet.</string>
     <string name="files_new_folder">Nieuwe map</string>
@@ -59,7 +62,10 @@
     <string name="links_revoke">Intrekken</string>
     <string name="links_new">Nieuwe link</string>
     <string name="links_one_day">1 dag</string>
-    <string name="links_days">%1$d dagen</string>
+    <plurals name="links_days">
+        <item quantity="one">%1$d dag</item>
+        <item quantity="other">%1$d dagen</item>
+    </plurals>
     <string name="links_share_new">Link delen</string>
     <string name="files_search">Zoeken</string>
     <string name="files_search_all">Zoeken in al je bestanden</string>
@@ -239,7 +245,10 @@
     <!-- 0.2: profielen beheren -->
     <string name="profiles_no_limit">Geen grens</string>
     <string name="profiles_age_all">Alle leeftijden</string>
-    <string name="profiles_age">Tot %1$d jaar</string>
+    <plurals name="profiles_age">
+        <item quantity="one">Tot %1$d jaar</item>
+        <item quantity="other">Tot %1$d jaar</item>
+    </plurals>
     <string name="profiles_edit">Profiel aanpassen</string>
     <string name="profiles_new">Nieuw profiel</string>
     <string name="profiles_name">Naam</string>
@@ -253,10 +262,16 @@
     <string name="offline_download">Downloaden voor offline</string>
     <string name="offline_wifi_only">Alleen via wifi downloaden</string>
     <string name="offline_free">Vrij op dit toestel: %1$s</string>
-    <string name="offline_used">In gebruik: %1$s (%2$d films)</string>
+    <plurals name="offline_used">
+        <item quantity="one">In gebruik: %1$s (%2$d film)</item>
+        <item quantity="other">In gebruik: %1$s (%2$d films)</item>
+    </plurals>
     <string name="offline_clear">Alles wissen</string>
     <string name="offline_clear_title">Alle offline films wissen?</string>
-    <string name="offline_clear_text">%1$d films (%2$s) gaan weg van dit toestel. Op het platform blijven ze staan.</string>
+    <plurals name="offline_clear_text">
+        <item quantity="one">%1$d film (%2$s) gaat weg van dit toestel. Op het platform blijft hij staan.</item>
+        <item quantity="other">%1$d films (%2$s) gaan weg van dit toestel. Op het platform blijven ze staan.</item>
+    </plurals>
     <string name="offline_clear_go">Wissen</string>
     <!-- 0.2: update-check -->
     <string name="update_title">Nieuwe versie</string>
@@ -364,7 +379,10 @@
     <string name="nav_downloading">Kaart %1$s downloaden</string>
     <string name="nav_channel_download">Kaarten downloaden</string>
     <string name="nav_channel_active">Navigatie</string>
-    <string name="nav_traffic">%1$d verkeersmeldingen onderweg</string>
+    <plurals name="nav_traffic">
+        <item quantity="one">%1$d verkeersmelding onderweg</item>
+        <item quantity="other">%1$d verkeersmeldingen onderweg</item>
+    </plurals>
     <string name="nav_pick_point">Gekozen punt</string>
     <string name="nav_search_none">Niets gevonden.</string>
     <string name="nav_closures_avoided">%1$d afsluitingen vermeden</string>
@@ -444,7 +462,10 @@
     <string name="podcasts_left">nog %1$s</string>
     <string name="podcasts_played">Gehoord</string>
     <string name="podcasts_on_server">Op de server</string>
-    <string name="podcasts_count">%1$d afleveringen · %2$d nieuw</string>
+    <plurals name="podcasts_count">
+        <item quantity="one">%1$d aflevering · %2$d nieuw</item>
+        <item quantity="other">%1$d afleveringen · %2$d nieuw</item>
+    </plurals>
 
     <!-- Telefoon koppelen (0.10.0, telefoon/) -->
     <string name="phone_section">Telefoon koppelen</string>

@@ -8,7 +8,8 @@ desktop: "Over deze app") en op `/apps`.
 ## Android
 
 - **volgende** — De app is Engels op elke toesteltaal behalve Nederlands (eerst: Nederlands voor
-  alles behalve Engels). De Engelse teksten gebruiken Amerikaanse spelling en "movies".
+  alles behalve Engels). De Engelse teksten gebruiken Amerikaanse spelling en "movies". Aantallen
+  kloppen in beide talen ("1 film", "1 aflevering", "1 dag" in plaats van "1 films").
 - **0.11.0** — *Media zoals Plex*: een filmpagina (afspelen of verder kijken, score, genres, regie
   en cast, *Op mijn lijst*, gezien markeren, *Meer zoals dit*); filters in de bibliotheek (gezien,
   genre, decennium, een persoon na een tik) en sorteren op score of willekeurig; *Willekeurige

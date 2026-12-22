@@ -64,6 +64,18 @@ links are always in the message. The Web eID protocol is built ourselves
 `window.postMessage` with `-ack`, `-success`, `-failure`, and only answers from the window itself
 (`event.source`, `event.origin`).
 
+### With your own certificate
+
+A digital signature (PAdES, with the same timestamp, box, reason and location) with a **certificate
+file**: a `.p12` or `.pfx` with its key, RSA or ECC, for example from your company. You choose the
+file and type its password; the PDF is signed in one go (`POST /api/v1/ondertekenen/certificaat`,
+`p12` as base64). The file and the password go to the server, are only used by the process that
+signs and are never stored. Certificates in the file that belong to the chain go into the PDF.
+
+This is not a qualified signature: how much it is worth depends on the certificate. A reader shows
+it as trusted when it knows the issuer; with a certificate you made yourself, the other side has to
+trust it once.
+
 ### Only your signature on it (no digital signature)
 
 Choose a saved signature and click on the page(s), as often as needed (for example an initial on

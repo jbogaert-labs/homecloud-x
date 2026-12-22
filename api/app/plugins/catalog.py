@@ -3838,11 +3838,13 @@ PLUGINS: tuple[Plugin, ...] = (
         name="Ondertekenen",
         name_en="Signing",
         description="PDF's ondertekenen met je eID: een gekwalificeerde elektronische "
-        "handtekening (PAdES), wettelijk gelijk aan een handgeschreven. Of je handtekening "
+        "handtekening (PAdES), wettelijk gelijk aan een handgeschreven. Of met een eigen "
+        "certificaat (.p12). Of je handtekening "
         "tekenen, bewaren als PNG in hoge resolutie en vrij op de pagina zetten. Kijkt ook de "
         "handtekeningen in een PDF na. Vervangt LibreSign.",
         description_en="Sign PDFs with your eID card: a qualified electronic signature "
-        "(PAdES), legally equal to a handwritten one. Or draw your signature, keep it as a "
+        "(PAdES), legally equal to a handwritten one. Or with your own certificate (.p12). Or draw "
+        "your signature, keep it as a "
         "high-resolution PNG and place it anywhere on the page. Also checks the signatures in a "
         "PDF. Replaces LibreSign.",
         routers=("app.routers.ondertekenen:router",),
@@ -3853,11 +3855,11 @@ PLUGINS: tuple[Plugin, ...] = (
                 label_en="Timestamp service (RFC 3161)",
                 kind="url",
                 default="http://timestamp.digicert.com",
-                help="Zet een betrouwbare tijd bij elke eID-handtekening (PAdES-B-T), zodat ze "
-                "ook na het verlopen van de kaart na te kijken blijft. Alleen een hash gaat naar "
-                "de dienst. Leeg = zonder tijdstempel.",
-                help_en="Adds a trusted time to every eID signature (PAdES-B-T), so it can "
-                "still be checked after the card expires. Only a hash is sent. Empty = no "
+                help="Zet een betrouwbare tijd bij elke digitale handtekening (PAdES-B-T), "
+                "zodat ze ook na het verlopen van het certificaat na te kijken blijft. Alleen een "
+                "hash gaat naar de dienst. Leeg = zonder tijdstempel.",
+                help_en="Adds a trusted time to every digital signature (PAdES-B-T), so it can "
+                "still be checked after the certificate expires. Only a hash is sent. Empty = no "
                 "timestamp.",
             ),
         ),

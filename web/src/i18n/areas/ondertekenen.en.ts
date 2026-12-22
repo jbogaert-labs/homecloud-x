@@ -4,7 +4,7 @@ import type nl from "./ondertekenen.nl";
 
 const en: Translation<typeof nl> = {
   title: "Sign",
-  intro: "Sign a PDF with your eID (a legally valid, qualified electronic signature) or put your drawn signature on it.",
+  intro: "Sign a PDF with your eID (a legally valid, qualified electronic signature), with your own certificate, or put your drawn signature on it.",
   tabs: {
     label: "Parts of Sign",
     sign: "Sign",
@@ -23,6 +23,8 @@ const en: Translation<typeof nl> = {
     label: "How do you want to sign?",
     eid: "With your eID",
     eidHint: "Legally valid: a qualified electronic signature (PAdES). You need a card reader.",
+    p12: "With your own certificate",
+    p12Hint: "A digital signature with a file (.p12 or .pfx), for example from your company. Whoever receives the PDF has to trust the issuer of the certificate.",
     image: "Only put your signature on it",
     imageHint: "An image on the page, not a digital signature: nobody can verify who placed it.",
   },
@@ -65,6 +67,15 @@ const en: Translation<typeof nl> = {
     failed: "Web eID returned an error ({code}).",
     previewLine: "Digitally signed by",
     previewName: "(name on your eID)",
+  },
+  p12: {
+    note: "Your certificate and password are only used to sign this PDF. They are not stored.",
+    file: "Certificate (.p12 or .pfx)",
+    password: "Password of the certificate",
+    sign: "Sign with certificate",
+    fileFirst: "Choose your certificate first.",
+    tooLarge: "This file is too large for a certificate.",
+    previewName: "(name in your certificate)",
   },
   image: {
     choose: "Which signature?",

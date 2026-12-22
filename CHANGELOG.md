@@ -22,6 +22,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Translate for other apps** (plugin `vertaal-api`, off by default): programs that can use a LibreTranslate server translate through the platform, with an app password as the key.
 - **Translate (own engine) on arm64**, such as a Raspberry Pi 4 or 5 with a 64-bit system. amd64 servers fetch nothing again.
 - **PDF sequences.** Save several PDF operations with their settings under a name, and run them after each other on one PDF, a selection or a whole folder.
+- **Sign with your own certificate** (plugin `ondertekenen`): a digital signature with a `.p12` or `.pfx` file, next to signing with the eID. The file and its password are not stored.
 - **Notification centre: silence threshold per channel.** Each channel can have its own number of hours before it is reported as quiet.
 - **New password, apps disconnected.** Changing your password also disconnects apps and devices: app passwords, paired phones, secret calendar and feed addresses, and phone notifications. On by default, with a checkbox to keep them.
 - **Reverse proxy check.** Admin → Status says so when requests arrive through an https proxy that is not in `TRUSTED_PROXIES`.

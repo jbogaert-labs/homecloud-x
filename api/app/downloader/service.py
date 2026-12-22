@@ -38,9 +38,16 @@ from app.models import DlItem, DlPackage, User
 
 log = logging.getLogger("platform.downloader")
 
+# Set by the API after a change, so an idle queue looks at once (see IDLE_TICK_S)
+wake = asyncio.Event()
+
 PLUGIN = "downloader"
 DATA = "downloader"
 TICK_S = 1.0
+# With nothing running the queue waits for a wake-up (a change through the API sets `wake`)
+# instead of asking the database every second; this is the fallback for a change made on
+# another node and for an item whose retry time has come.
+IDLE_TICK_S = 30.0
 CLEAN_EVERY_S = 600.0
 MAX_ATTEMPTS = 5
 KEEP_DONE = timedelta(days=30)
@@ -132,8 +139,15 @@ class Runner:
             await s.commit()
         try:
             while True:
+                wake.clear()
                 await self.tick()
-                await asyncio.sleep(TICK_S)
+                if self.tasks:
+                    await asyncio.sleep(TICK_S)  # progress of what runs, once a second
+                    continue
+                try:
+                    await asyncio.wait_for(wake.wait(), IDLE_TICK_S)
+                except TimeoutError:
+                    pass
         finally:
             for item_id, task in list(self.tasks.items()):
                 self.stops[item_id].set()

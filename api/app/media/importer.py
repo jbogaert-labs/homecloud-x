@@ -17,6 +17,12 @@ import in de bibliotheek.
   (S2: de worker mag een blob nooit kunnen schrijven). Een bestand van een andere gebruiker, of
   `EXDEV` (een ander bestandssysteem): dat ene bestand wordt gekopieerd en daarna de bron
   weggehaald.
+- **Verplaatsen op SeaweedFS:** nooit een link (app/safecopy.py). Files moved with a link were
+  later found without content there (cause not established). Every file is copied, flushed and read
+  back; the source goes away only after the blob in the store is proven to have the same SHA-256.
+  The same holds for every copied file, and for content the store already had: that blob is read
+  back first. If the proof fails, the source stays and the file is listed as skipped. A source with
+  a second name, and links left in `blobs/.tmp` by an older version, are not touched on SeaweedFS.
 - **Veilig:** er wordt nooit een symlink gevolgd. De bronmap gaat open met `O_DIRECTORY |
   O_NOFOLLOW`, elke stap eronder met `openat(dirfd, naam, O_NOFOLLOW)`; een pad als tekst wordt
   daarna nooit meer geopend. `realpath` van de bronmap ligt onder die van de importmap, op
@@ -71,7 +77,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import errors, events, jobs, vertaal
+from app import errors, events, jobs, safecopy, vertaal
 from app.config import Settings
 from app.db import get_engine
 from app.media import errors as media_errors
@@ -109,6 +115,7 @@ IN_USE = "in gebruik"
 UNREADABLE = "niet leesbaar"
 UNMOVABLE = "niet te verplaatsen"
 NOT_REMOVED = "binnen, maar de bron is niet weg te halen"
+NOT_PROVEN = "de kopie is niet bewezen gelijk; de bron blijft staan"
 SYMLINK = "symlink"
 SPECIAL = "geen gewoon bestand"
 HARD_LINK = "harde link"
@@ -482,6 +489,7 @@ def _copy(fd: int, tmp_dir: Path) -> tuple[Path, str, int]:
             while rest:
                 rest = rest[os.write(out, rest) :]
             offset += len(chunk)
+        os.fsync(out)
     except BaseException:
         os.close(out)
         with contextlib.suppress(OSError):
@@ -574,6 +582,7 @@ class Staged:
 
     path: Path
     linked: bool  # een tweede naam van de bron (anders een kopie)
+    proven: tuple[int, int] | None = None  # (st_dev, st_ino) of the file whose content is proven
 
 
 @dataclass
@@ -586,6 +595,7 @@ class Run:
     blobs: BlobStore
     tmp_fd: int
     root_dev: int
+    links_safe: bool  # False on SeaweedFS: never hard link, always a verified copy
     admins: list[uuid.UUID]
     progress: Progress = field(default_factory=Progress)
     saved_at: float = 0.0
@@ -734,10 +744,10 @@ class Run:
     ) -> Staged | None:
         """Verplaatsen: een link naar de bron in blobs/.tmp, nakijken dat het nog hetzelfde
         bestand is (met precies twee namen), en dan modus 0600. De bron blijft tot na
-        place_file. Een bestand van een ander, of EXDEV: een kopie (de bron gaat ook dan weg
-        na place_file). None: overgeslagen."""
+        place_file. Een bestand van een ander, EXDEV, of SeaweedFS: een kopie (de bron gaat ook
+        dan weg na place_file). None: overgeslagen."""
         p = self.progress
-        if not _mine(before):
+        if not self.links_safe or not _mine(before):
             return await self.copy_for_move(fd, before, sha, path)
         staged = f"{LINK_PREFIX}{uuid.uuid4().hex}"
         try:
@@ -759,19 +769,50 @@ class Run:
             os.unlink(staged, dir_fd=self.tmp_fd)
             p.skip(path, IN_USE if exc.errno == errno.ESTALE else UNMOVABLE)
             return None
-        return Staged(self.blobs.tmp / staged, linked=True)
+        return Staged(self.blobs.tmp / staged, linked=True, proven=(before.st_dev, before.st_ino))
 
     async def copy_for_move(
         self, fd: int, before: os.stat_result, sha: str, path: str
     ) -> Staged | None:
-        """Verplaatsen met een kopie (een ander bestandssysteem, of een bestand van een ander):
-        de kopie gaat de BlobStore in, de bron gaat weg na place_file."""
+        """Verplaatsen met een kopie (SeaweedFS, een ander bestandssysteem, of een bestand van een
+        ander): de kopie wordt teruggelezen en gaat de BlobStore in, de bron gaat weg na
+        place_file."""
         tmp, again, _ = await anyio.to_thread.run_sync(_copy, fd, self.blobs.tmp)
-        if again != sha or not _unchanged(before, os.fstat(fd)):
+        try:
+            if again != sha or not _unchanged(before, os.fstat(fd)):
+                reason = IN_USE
+            elif not await self.reads_back(tmp, sha):
+                reason = NOT_PROVEN
+            else:
+                st = os.stat(tmp, follow_symlinks=False)
+                return Staged(tmp, linked=False, proven=(st.st_dev, st.st_ino))
+        except BaseException:
             tmp.unlink(missing_ok=True)
-            self.progress.skip(path, IN_USE)
-            return None
-        return Staged(tmp, linked=False)
+            raise
+        tmp.unlink(missing_ok=True)
+        self.progress.skip(path, reason)
+        return None
+
+    async def reads_back(self, file: Path, sha: str) -> bool:
+        """Whether the storage returns exactly this content for the file."""
+        try:
+            return await anyio.to_thread.run_sync(safecopy.sha_on_disk, file) == sha
+        except OSError as exc:
+            self.check_mount(exc)
+            log.warning("import: %s does not read back: %s", file.name, exc)
+            return False
+
+    async def stored(self, staged: Staged, sha: str) -> bool:
+        """Whether the blob in the store is proven to hold this content, so that the source may
+        go. Usually it is the very file that was proven before place_file; content the store
+        already had is read back now."""
+        blob = self.blobs.path(sha)
+        try:
+            st = os.stat(blob, follow_symlinks=False)
+        except OSError as exc:
+            self.check_mount(exc)
+            return False
+        return (st.st_dev, st.st_ino) == staged.proven or await self.reads_back(blob, sha)
 
     async def file(self, dir_fd: int, name: str, parent_id: uuid.UUID, path: str) -> None:
         p = self.progress
@@ -791,7 +832,7 @@ class Run:
                 return
             free, existing = await self.existing(parent_id, name)
             if self.move and before.st_nlink != 1:
-                if existing is not None and self.is_blob(before, existing):
+                if self.links_safe and existing is not None and self.is_blob(before, existing):
                     # Een vorige import stopte na place_file en vóór het weghalen: de bron is
                     # de blob al (dezelfde inode). Alleen de naam in de bron moet nog weg.
                     try:
@@ -857,7 +898,7 @@ class Run:
                      sha: str, size: int, before: os.stat_result, path: str) -> None:  # fmt: skip
         """place_file; mislukt het, dan de link of de kopie weg (de bron staat er nog). Bij
         verplaatsen daarna de bron weg, als het nog hetzelfde bestand is: pas na de commit, zodat
-        een gestopte app nooit een bestand kwijt is (C7)."""
+        een gestopte app nooit een bestand kwijt is (C7), en pas als de blob bewezen klopt."""
         p = self.progress
         try:
             await self.place(parent_id, name, sha, size, staged.path, before.st_mtime)
@@ -868,6 +909,9 @@ class Run:
         p.done += 1
         p.bytes += size
         if self.move:
+            if not await self.stored(staged, sha):
+                p.skip(path, NOT_PROVEN)
+                return
             try:
                 _remove_source(name, dir_fd, before, linked=staged.linked)
             except OSError as exc:
@@ -975,7 +1019,8 @@ async def _run(settings: Settings, payload: dict[str, Any]) -> None:
         await anyio.Path(blobs.tmp).mkdir(parents=True, exist_ok=True)
         tmp_fd = os.open(blobs.tmp, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
         try:
-            swept = await anyio.to_thread.run_sync(_sweep_links, tmp_fd)
+            links_safe = await anyio.to_thread.run_sync(safecopy.links_safe, blobs.tmp)
+            swept = await anyio.to_thread.run_sync(_sweep_links, tmp_fd) if links_safe else 0
             if swept:
                 log.info("import %s: %d links van een gestopte import weg", job_id, swept)
             job = Run(
@@ -987,6 +1032,7 @@ async def _run(settings: Settings, payload: dict[str, Any]) -> None:
                 blobs=blobs,
                 tmp_fd=tmp_fd,
                 root_dev=os.fstat(source_fd).st_dev,
+                links_safe=links_safe,
                 admins=admins,
                 top=target.id,
             )

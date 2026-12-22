@@ -23,6 +23,7 @@ from pathlib import Path
 
 import anyio.to_thread
 
+from app import safecopy
 from app.config import Settings
 from app.storage import BlobStore
 
@@ -63,10 +64,15 @@ def _sweep(folder: Path, before: float | None) -> int:
     except OSError:
         return 0
     gone = 0
+    links_safe = safecopy.links_safe(folder)
     for p in entries:
         if p.name.startswith(SKIP_PREFIX):
             continue
         try:
+            if not links_safe and p.is_file() and p.lstat().st_nlink > 1:
+                # A second name of a blob or an import source, left by an older version: on
+                # SeaweedFS removing one name can cost the content of the other
+                continue
             if before is not None and _newest(p) >= before:
                 continue
             if p.is_dir() and not p.is_symlink():

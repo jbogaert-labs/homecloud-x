@@ -113,3 +113,38 @@ async def test_geannuleerd_is_gestopt_niet_mislukt(client, admin, settings):
     for name in ("test-lus", "test-oud"):
         assert rounds[name]["error"] is None, rounds[name]
         assert rounds[name]["stopped"] is True
+
+
+async def test_unchanged_round_is_not_written_every_time(client, admin, settings):
+    """Nakijkronde 22/12: an idle server wrote a row after every round (24 syncs a minute). An
+    unchanged outcome is now written at most every RECORD_EVERY_S, a change (an error) at once,
+    and /beheer still shows this node's latest round."""
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.models import Setting
+
+    headers, _ = admin
+
+    async def stored() -> dict:
+        async with AsyncSession(get_engine(settings)) as session:
+            row = await session.get(Setting, singleton.PREFIX + "test-rust")
+            return dict(row.value)
+
+    async with singleton.once(settings, "test-rust"):
+        pass
+    first = await stored()
+    async with singleton.once(settings, "test-rust"):
+        pass
+    # Same outcome: the row stays as it was, the overview shows the newer round
+    assert await stored() == first
+    r = await client.get("/api/v1/admin/background", headers=headers)
+    shown = {x["name"]: x for x in r.json()["rounds"]}["test-rust"]
+    from datetime import datetime
+
+    assert datetime.fromisoformat(shown["started_at"]) > datetime.fromisoformat(first["started_at"])
+
+    # A different outcome is written right away
+    with pytest.raises(RuntimeError):
+        async with singleton.once(settings, "test-rust"):
+            raise RuntimeError("stuk")
+    assert (await stored())["error"] == "RuntimeError: stuk"

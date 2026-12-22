@@ -25,6 +25,8 @@ describe("import.meta.glob zonder typeargument (de module-cache van vitest)", ()
     expect(callers).toEqual([
       // De licentieteksten van de modellen naast /over (I2)
       "./about/about.test.ts",
+      // All error catalogs in one chunk (errorCatalog.ts, loaded by index.ts)
+      "./i18n/errorCatalog.ts",
       "./i18n/i18n.test.ts",
       "./i18n/index.ts",
       "./player/playback.ts",
@@ -38,7 +40,8 @@ describe("import.meta.glob zonder typeargument (de module-cache van vitest)", ()
       .filter((p) => WRONG.test(sources[p] ?? ""))
       .sort();
     expect(wrong).toEqual([]);
-    expect((sources["./i18n/index.ts"] ?? "").match(PLAIN)).toHaveLength(2);
+    expect((sources["./i18n/index.ts"] ?? "").match(PLAIN)).toHaveLength(1);
+    expect((sources["./i18n/errorCatalog.ts"] ?? "").match(PLAIN)).toHaveLength(1);
     expect((sources["./player/playback.ts"] ?? "").match(PLAIN)).toHaveLength(1);
     expect((sources["./about/about.test.ts"] ?? "").match(PLAIN)).toHaveLength(1);
   });

@@ -53,7 +53,11 @@ async def revoke_all(session: AsyncSession, user_id: uuid.UUID, login: str) -> N
     ):
         await session.execute(query.execution_options(**quiet))
     me = str(user_id)
-    await _edit(session, ntfy.KEY, lambda v: {t: u for t, u in v.items() if u != me})
+    await _edit(
+        session,
+        ntfy.KEY,
+        lambda v: {k: e for k, e in v.items() if me not in (e, isinstance(e, dict) and e["user"])},
+    )
     await _edit(session, websites.KEYS, lambda v: {u: k for u, k in v.items() if u != me})
 
     def without_hashes(value: dict) -> dict:

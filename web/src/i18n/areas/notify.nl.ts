@@ -77,6 +77,10 @@ export default {
     changed: "Webscraper “{name}”: {new} nieuw, {changed} gewijzigd",
   },
   // Plugin overdracht: iemand downloadde of stuurde iets (met "melding" aan)
+  playback: {
+    start: "{who} kijkt naar “{title}” ({client})",
+    stop: "{who} stopte met “{title}”",
+  },
   transfer: {
     download: "Overdracht “{title}”: {name} gedownload",
     upload: "Overdracht “{title}”: {name} ontvangen",

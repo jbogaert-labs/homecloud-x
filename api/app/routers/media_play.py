@@ -75,7 +75,7 @@ from app.media.types import (
 )
 from app.models import MediaItem, MediaLibrary, Node, User
 from app.routers import files
-from app.security import CurrentUser, TokenFamily
+from app.security import CurrentUser, TokenFamily, client_ip
 
 log = logging.getLogger("platform.media")
 
@@ -103,6 +103,7 @@ class Viewer:
     family: uuid.UUID | None = None
     link_id: uuid.UUID | None = None
     link_print: str | None = None
+    profile: str = ""  # the viewing profile (media_viewer), "" = the user
 
     @property
     def public(self) -> bool:
@@ -536,6 +537,7 @@ async def start(
     s.subs = found.subs
     s.start_ms = min(choice.start_ms, max(0, duration - 1))
     s.app = request.app
+    s.viewer_profile, s.ip = viewer.profile, client_ip(request)
     s.profile, s.audio_index = profile, audio.index if audio is not None else None  # M4
 
     info: StreamInfo | None = None
@@ -677,6 +679,6 @@ async def play(
     runtime.require(request)
     node = await readable_file(session, user, node_id)
     await _kid_safe(session, settings, user, watcher, node_id)
-    viewer = Viewer(user=user, family=family)
+    viewer = Viewer(user=user, family=family, profile=watcher.profile)
     found = await gather(request, session, settings, viewer, node)
     return await start(request, session, settings, viewer, body, found)

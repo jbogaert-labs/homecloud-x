@@ -211,6 +211,13 @@ const en: Translation<typeof nl> = {
       where: "Websites → Chrome extension (key); Admin → Plugins → Website changes.",
       trouble: "Error on a website: unreachable, an error from the site, or your filter finds nothing.\nPages that only show their content with JavaScript look empty to the server (no browser runs).",
     },
+    kijkstatistieken: {
+      title: "Watch statistics",
+      what: "Shows who watched what, when and on which device, like Tautulli: charts, the most watched titles and the full history.",
+      how: "The server follows the open streams of films, shows and videos and keeps every time someone watches for at least half a minute.\nThe time watched is the real time, without pauses and without what you skipped. Going on within ten minutes counts as the same time.\nAdministrators see everyone; others only see themselves, without IP addresses.",
+      where: "Watch statistics in the main menu (Media); Admin → Plugins → Watch statistics (how long to keep, IP address, notifications).",
+      trouble: "Empty: the history starts at the moment the plugin is switched on.\nMusic is not in here; use the Statistics tab of Music for that.",
+    },
     schijfgebruik: {
       title: "Disk usage",
       what: "Shows what takes up the space, like QDirStat: a map, the largest files and folders, and the usage per type and age.",

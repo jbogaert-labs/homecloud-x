@@ -106,6 +106,7 @@ Kind = Literal[
     "scrape",
     "todo",
     "transfer",
+    "playback",
     "thuis",
     "weer",
     "chat",

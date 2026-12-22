@@ -1,0 +1,88 @@
+/* Watch statistics (plugin kijkstatistieken). The charts and tiles are those of Insights. */
+.ins-page.ws-page {
+  display: block;
+  max-width: 72rem;
+}
+.ws-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+}
+.ws-bar select,
+.ws-bar input {
+  width: auto;
+  max-width: 100%;
+}
+.ws-bar input {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+}
+.ws-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  gap: var(--space-4);
+}
+.ws-tile {
+  min-width: 0;
+}
+.ws-wide {
+  grid-column: 1 / -1;
+}
+.ws-top {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-top li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  padding: var(--space-1) 0;
+  overflow-wrap: anywhere;
+}
+.ws-table td small {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ws-when {
+  white-space: nowrap;
+}
+.ws-title {
+  min-width: 10rem;
+  overflow-wrap: anywhere;
+}
+.ws-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-4);
+}
+/* On a phone every play is a block: the title, and the rest below it */
+@media (max-width: 700px) {
+  .ws-table,
+  .ws-table tbody {
+    display: block;
+  }
+  .ws-table thead {
+    display: none;
+  }
+  .ws-table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .ws-table td {
+    padding: 0;
+    border: 0;
+    font-size: 0.9rem;
+  }
+  .ws-table .ws-title {
+    grid-column: 1 / -1;
+    font-size: 1rem;
+  }
+}

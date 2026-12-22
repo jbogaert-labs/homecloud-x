@@ -209,6 +209,13 @@ const nl = {
       where: "Websites → Chrome-extensie (sleutel); Beheer → Plugins → Websites volgen.",
       trouble: "Foutmelding bij een website: niet bereikbaar, een fout van de site, of je filter vindt niets.\nPagina's die alleen met JavaScript hun inhoud tonen, ziet de server leeg (er draait geen browser).",
     },
+    kijkstatistieken: {
+      title: "Kijkstatistieken",
+      what: "Toont wie wat keek, wanneer en waarop, zoals Tautulli: grafieken, de meest bekeken titels en de volledige geschiedenis.",
+      how: "De server volgt de open streams van films, series en video's en bewaart elke keer dat iemand minstens een halve minuut kijkt.\nDe kijktijd is de echte tijd, zonder pauzes en zonder wat je oversloeg. Wie binnen tien minuten verder kijkt, telt als dezelfde keer.\nBeheerders zien iedereen; anderen zien alleen zichzelf, zonder IP-adressen.",
+      where: "Kijkstatistieken in het hoofdmenu (Media); Beheer → Plugins → Kijkstatistieken (bewaren, IP-adres, meldingen).",
+      trouble: "Leeg: de geschiedenis begint op het moment dat de plugin aan staat.\nMuziek staat hier niet bij; daarvoor is er het tabblad Statistieken bij Muziek.",
+    },
     schijfgebruik: {
       title: "Schijfgebruik",
       what: "Toont wat de ruimte inneemt, zoals QDirStat: een kaart, de grootste bestanden en mappen, en het gebruik per soort en leeftijd.",

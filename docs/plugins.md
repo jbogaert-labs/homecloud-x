@@ -322,6 +322,9 @@ Each piece was a PR of its own:
 37. **Disk usage** (`schijfgebruik`, built in, on): replaces QDirStat. A map of the space your files
     take, the largest files and folders, usage per type and age, removing older versions, and for
     administrators the disk of the server. No migration, no task. See `docs/schijfgebruik.md`.
+38. **Watch statistics** (`kijkstatistieken`, built in, on): replaces Tautulli. Every play of a film,
+    episode or video, with charts, history and export. Migration 0073, task
+    `app.kijkstatistieken:loop`. See `docs/kijkstatistieken.md`.
 
 ## Deliberately not
 

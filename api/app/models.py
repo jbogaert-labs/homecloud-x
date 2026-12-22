@@ -3851,3 +3851,40 @@ class PhoneLink(Base):
     network: Mapped[str] = mapped_column(String(20), default="")
     # Meldingen van de telefoon doorsturen (de telefoon zegt of hij toegang heeft)
     notifications: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class PlayLog(Base):
+    """One time someone played something (0073, plugin kijkstatistieken, app/kijkstatistieken.py).
+    title and show are copies: the history stays when the file is gone."""
+
+    __tablename__ = "play_log"
+    __table_args__ = (
+        Index("ix_play_log_started", "started_at"),
+        Index("ix_play_log_user", "user_id", "started_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    profile: Mapped[str] = mapped_column(String(36), default="", server_default="")
+    node_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    kind: Mapped[str] = mapped_column(String(16), default="", server_default="")
+    title: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    show: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    ended_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Really played: without pauses and without what was skipped
+    played_ms: Mapped[int] = mapped_column(BIGINT_PG, default=0, server_default="0")
+    position_ms: Mapped[int] = mapped_column(BIGINT_PG, default=0, server_default="0")
+    duration_ms: Mapped[int] = mapped_column(BIGINT_PG, default=0, server_default="0")
+    watched: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    mode: Mapped[str] = mapped_column(String(16), default="", server_default="")
+    reasons: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    # Container, video and audio of the file, e.g. "matroska · hevc 2160p · eac3"
+    source: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    client: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    ip: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    public: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # The administrators were told that it started
+    told: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())

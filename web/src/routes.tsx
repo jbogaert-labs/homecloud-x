@@ -228,6 +228,8 @@ export const routes: readonly RouteDef[] = [
   route("/webscraper/:id?/:tab?", () => import("./scraper/ScraperPage"), ["webscraper", "toolstabs"], "webscraper.title", "webscraper", own),
   // Disk usage (plugin schijfgebruik, docs/schijfgebruik.md)
   route("/schijfgebruik/:tab?", () => import("./schijfgebruik/DiskUsagePage"), ["schijfgebruik"], "schijfgebruik.title", "disk-usage", own),
+  // Watch statistics (plugin kijkstatistieken, docs/kijkstatistieken.md); insights: the charts
+  route("/kijkstatistieken/:tab?", () => import("./kijkstatistieken/WatchStatsPage"), ["kijkstatistieken", "insights"], "kijkstatistieken.title", "watch-stats", own),
   // Taken (plugin taken, docs/taken.md): /taken/mijn-dag, /taken/<lijst>/<taak>; delen met de agenda
   route("/taken/:view?/:task?", () => import("./taken/TakenPage"), ["taken", "agenda"], "taken.title", "taken", own),
   // Meldingscentrum (plugin meldingen, docs/meldingen.md): Communicatie → Meldingen, statusbord per

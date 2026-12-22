@@ -67,6 +67,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "scrape": "Webscraper “{name}”: {new} nieuw",
         "scrape.changed": "Webscraper “{name}”: {new} nieuw, {changed} gewijzigd",
         "todo": "{by} wees je een taak toe: “{title}” ({list})",
+        "playback.start": "{who} kijkt naar “{title}” ({client})",
+        "playback.stop": "{who} stopte met “{title}”",
         "transfer.download": "Overdracht “{title}”: {name} gedownload",
         "transfer.upload": "Overdracht “{title}”: {name} ontvangen",
         "transfer.expiring": "Overdracht “{title}” verloopt binnen een dag",
@@ -142,6 +144,8 @@ _TEXT: dict[str, dict[str, str]] = {
         "scrape": "Web scraper “{name}”: {new} new",
         "scrape.changed": "Web scraper “{name}”: {new} new, {changed} changed",
         "todo": "{by} assigned you a task: “{title}” ({list})",
+        "playback.start": "{who} is watching “{title}” ({client})",
+        "playback.stop": "{who} stopped watching “{title}”",
         "transfer.download": "Transfer “{title}”: {name} downloaded",
         "transfer.upload": "Transfer “{title}”: {name} received",
         "transfer.expiring": "Transfer “{title}” expires within a day",
@@ -226,6 +230,7 @@ TAGS = {
     "scrape": "spider_web",
     "todo": "white_check_mark",
     "transfer": "outbox_tray",
+    "playback": "clapper",
     "thuis": "house",
     "chat": "speech_balloon",
     "call": "telephone_receiver",
@@ -314,6 +319,9 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
         return key, words[key].format_map(p) + (reason if state == "failed" else "")
     if kind == "scrape":
         key = "scrape.changed" if p["changed"] not in ("", "0") else "scrape"
+        return key, words[key].format_map(p)
+    if kind == "playback":
+        key = f"playback.{'stop' if state == 'stop' else 'start'}"
         return key, words[key].format_map(p)
     if kind == "transfer":
         event = p["event"]

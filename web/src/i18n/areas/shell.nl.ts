@@ -48,6 +48,7 @@ export default {
     websites: "Websites",
     // Webscraper (plugin webscraper), niet voor een gast
     webscraper: "Webscraper",
+    watchStats: "Kijkstatistieken",
     diskUsage: "Schijfgebruik",
     // Fase 6 (0.8.2): /dubbel, niet voor een gast
     dupes: "Dubbel",

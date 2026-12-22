@@ -74,6 +74,7 @@ export const APPS: readonly AppDef[] = [
   { id: "films", to: "/media/films", label: "shell.nav.films", icon: "video", cat: "media", section: "media", who: "all", media: true },
   { id: "series", to: "/media/series", label: "shell.nav.series", icon: "tv", cat: "media", section: "media", who: "all", media: true },
   { id: "live", to: "/live", label: "shell.nav.live", icon: "tv", cat: "media", section: "media", who: "all", media: true, plugins: ["iptv"] },
+  { id: "watch-stats", to: "/kijkstatistieken", label: "shell.nav.watchStats", icon: "chart", cat: "media", section: "watch-stats", who: "own", media: true, plugins: ["kijkstatistieken"] },
   { id: "muziek", to: "/muziek", label: "shell.nav.music", icon: "audio", cat: "media", section: "music", who: "all", media: true },
   { id: "boeken", to: "/boeken", label: "shell.nav.books", icon: "book", cat: "media", section: "books", who: "all", media: true, plugins: ["boeken"] },
   { id: "games", to: "/games", label: "shell.nav.games", icon: "gamepad", cat: "media", section: "games", who: "all", media: true, plugins: ["games"] },

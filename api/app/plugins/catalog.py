@@ -2543,6 +2543,61 @@ PLUGINS: tuple[Plugin, ...] = (
     # zoveel tijd ophalen, een snapshot bij elke wijziging, de verschillen tonen, meldingen. De
     # Chrome-extensie van changedetection.io werkt mee (zelfde API onder /websites/api/v1).
     # Eigen tabellen (0046); uit = geen routes, geen taak, geen tab; de gegevens blijven.
+    # Watch statistics, like Tautulli (docs/kijkstatistieken.md): the task follows the open media
+    # sessions and keeps every play in play_log. Off = nothing is kept, no page.
+    Plugin(
+        id="kijkstatistieken",
+        category="functie",
+        menu="media",
+        name="Kijkstatistieken",
+        name_en="Watch statistics",
+        description="Wie keek wat, wanneer en waarop, zoals met Tautulli: grafieken per dag en "
+        "uur, de meest bekeken films en series, rechtstreeks of omgezet, en de volledige "
+        "geschiedenis met export. Beheerders zien iedereen, anderen alleen zichzelf.",
+        description_en="Who watched what, when and on which device, like Tautulli: charts per day "
+        "and hour, the most watched films and shows, direct or transcoded, and the full history "
+        "with export. Administrators see everyone, others only themselves.",
+        routers=("app.routers.kijkstatistieken:router",),
+        tasks=("app.kijkstatistieken:loop",),
+        migrations=("0073",),
+        options=(
+            Option(
+                key="bewaar_dagen",
+                label="Bewaren (dagen)",
+                label_en="Keep (days)",
+                kind="number",
+                default=0,
+                help="0: voor altijd",
+                help_en="0: for ever",
+            ),
+            Option(
+                key="bewaar_ip",
+                label="IP-adres bewaren",
+                label_en="Keep the IP address",
+                kind="bool",
+                default=True,
+                help="Alleen beheerders zien het. Uit: ook de adressen van vroeger gaan weg.",
+                help_en="Only administrators see it. Off: earlier addresses are removed too.",
+            ),
+            Option(
+                key="melding_start",
+                label="Melding als iemand begint te kijken",
+                label_en="Notify when someone starts watching",
+                kind="bool",
+                default=False,
+                help="Voor beheerders, na een halve minuut kijken",
+                help_en="For administrators, after half a minute of watching",
+            ),
+            Option(
+                key="melding_stop",
+                label="Melding als iemand stopt met kijken",
+                label_en="Notify when someone stops watching",
+                kind="bool",
+                default=False,
+            ),
+        ),
+        permissions=("achtergrond",),
+    ),
     Plugin(
         id="websites",
         category="functie",

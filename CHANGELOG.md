@@ -14,6 +14,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Disk usage** (plugin `schijfgebruik`): see what takes up the space, like QDirStat. A map in which every block is as large as the folder or file, the largest files and folders, usage per type, format and age, and cleaning up: move to the trash or remove older versions. Administrators can also look at the disk of the server (read only). See `docs/schijfgebruik.md`.
 - **Watch statistics** (plugin `kijkstatistieken`): who watched what, when and on which device, like Tautulli. Charts per day and hour, the most watched films and shows, direct or transcoded and why, and the full history with search and export. Administrators see everyone and can get a notification when someone starts or stops; others only see themselves. See `docs/kijkstatistieken.md`.
 - **Website changes: more of changedetection.io.** Follow the price and stock of a product; only get a notification when words appear or disappear, an amount passes a value or a product is back in stock; send your own headers; and import a backup of changedetection.io or a list of addresses. Pages that need JavaScript open in the optional page browser (`infra/page-browser`), with steps and a picture. Migration 0075. See `docs/websites.md`.
+- **Vehicles: more of LubeLogger.** A reminder for service by odometer, a planning board, parts in stock, attachments per entry, charging of electric vehicles in kWh/100 km, editing of log entries, and a maintenance report to print or save as PDF. The import from LubeLogger now also brings attachments, the planner and supplies. See `docs/thuis.md`.
+- **Share a vehicle or plant** with a person or a group, to look at or to keep up together, with its folder and reminders. Migration 0076.
 - **Notification centre: silence threshold per channel.** Each channel can have its own number of hours before it is reported as quiet.
 - **New password, apps disconnected.** Changing your password also disconnects apps and devices: app passwords, paired phones, secret calendar and feed addresses, and phone notifications. On by default, with a checkbox to keep them.
 - **Reverse proxy check.** Admin → Status says so when requests arrive through an https proxy that is not in `TRUSTED_PROXIES`.
@@ -41,6 +43,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
+- **Home:** fixed reminders are shown in the language of the app, and pages with a wide log no longer run off the screen on a phone.
 - **Long tracks keep playing after a short network interruption.** When the connection of a track
   that is still loading drops, the music player now continues with a Range request from the first
   missing byte, instead of starting the download over and stopping with "network error". What is

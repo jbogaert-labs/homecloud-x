@@ -199,7 +199,8 @@ Each piece was a PR of its own:
 13. **Home** (`thuis` + `thuis-voertuigen`, `thuis-planten`, `thuis-inventaris`, `thuis-onderhoud`,
     `thuis-kosten`, `thuis-recepten`, `thuis-documenten`, `thuis-verbruik`; built in, on, 7-12):
     replaces LubeLogger, Plant-it, Homebox and Mealie, with reminders through notifications/ntfy and
-    the "Thuis" calendar. Migration 0049. See `docs/thuis.md`.
+    the "Thuis" calendar. Vehicles and plants can be shared with housemates.
+    Migrations 0049 and 0076. See `docs/thuis.md`.
 14. **Network testing** (`netwerk-snelheid`, `netwerk-sitecheck`; built in, on, 7-12): a speed test
     to the server (like OpenSpeedTest) and a site check from the server (like Web-Check). Table
     `net_result` from migration 0049. See `docs/netwerk.md`.

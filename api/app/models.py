@@ -2511,6 +2511,39 @@ class HomeItem(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class HomeShare(Base):
+    """Iets van Thuis (een voertuig of plant) gedeeld met een gebruiker of een groep (migratie
+    0076): bekijken (read) of samen bijhouden (write). notify: de herinneringen ook aan hen
+    melden. file_share_id: de deling van de map in Bestanden die er samen mee kwam."""
+
+    __tablename__ = "home_share"
+    __table_args__ = (
+        UniqueConstraint("item_id", "grantee_id", name="uq_home_share_user"),
+        UniqueConstraint("item_id", "group_id", name="uq_home_share_group"),
+        CheckConstraint("permission IN ('read', 'write')", name="ck_home_share_permission"),
+        CheckConstraint(
+            "(grantee_id IS NULL) <> (group_id IS NULL)", name="ck_home_share_one_target"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("home_item.id", ondelete="CASCADE"), index=True
+    )
+    grantee_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    group_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user_group.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    file_share_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("share.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    permission: Mapped[str] = mapped_column(String(8), default="read", server_default="read")
+    notify: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class HomeLog(Base):
     """Wat er met iets van Thuis gebeurde (migratie 0049): tanken, onderhoud, water geven, een
     meterstand, … kind is de soort, value het getal dat telt (liters, kost, meterstand), data de

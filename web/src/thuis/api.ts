@@ -2,7 +2,7 @@
 // van de API. Elk onderdeel (voertuigen, planten, …) is een configuratie voor ItemsPage.tsx.
 
 import { api } from "../api";
-import { type MessageKey, t } from "../i18n";
+import { fmt, type MessageKey, t } from "../i18n";
 
 export type FieldType = "text" | "long" | "number" | "date" | "bool" | "list" | "url" | "choice";
 
@@ -27,6 +27,8 @@ export interface Item {
   updated_at: string;
   summary: Record<string, unknown>;
   next: Reminder | null;
+  /** Van iemand anders (voertuigen en planten, "Sharing"); null = van jezelf */
+  shared?: { owner: string; write: boolean } | null;
   logs?: LogEntry[];
   reminders?: Reminder[];
   files?: FileRef[];
@@ -110,6 +112,7 @@ export const SECTIONS: Record<Section["id"], Section> = {
     ],
     logs: {
       tank: [f("km", "number"), f("liters", "number"), f("prijs", "number"), f("vol", "bool"), f("station"), f("notities")],
+      laad: [f("km", "number"), f("kwh", "number"), f("prijs", "number"), f("peil", "bool"), f("laadpunt"), f("notities")],
       onderhoud: [f("omschrijving"), f("km", "number"), f("kost", "number"), f("garage"), f("notities")],
       herstelling: [f("omschrijving"), f("km", "number"), f("kost", "number"), f("garage"), f("notities")],
       upgrade: [f("omschrijving"), f("km", "number"), f("kost", "number"), f("notities")],
@@ -295,6 +298,19 @@ export function logLabel(kind: string): string {
   return t(`thuis.logs.${kind}` as MessageKey);
 }
 
+/** Wat er bij een log staat, als één regel; skip: velden die al ergens anders staan. */
+export function logText(x: LogEntry, skip: string[] = []): string {
+  return Object.entries(x.data)
+    .filter(([k]) => k !== "node" && k !== "bestanden" && !skip.includes(k))
+    .map(([k, v]) => `${label(k)}: ${typeof v === "boolean" ? (v ? "✓" : "✗") : typeof v === "number" ? fmt.number(v) : String(v)}`)
+    .join(" · ");
+}
+
+/** De bijlagen van een log: id's van bestanden in de map van het ding. */
+export function logFiles(x: LogEntry): string[] {
+  return Array.isArray(x.data.bestanden) ? (x.data.bestanden as string[]) : [];
+}
+
 /** De lijst van keuzes van een keuzeveld (de sleutels van het woordenboek). */
 export const CHOICES: Record<string, string[]> = {
   brandstof: ["benzine", "diesel", "elektrisch", "hybride", "lpg", "cng"],
@@ -305,6 +321,9 @@ export const CHOICES: Record<string, string[]> = {
   licht: ["zon", "helder", "halfschaduw", "schaduw"],
   status: ["gekocht", "geplant", "levend", "geschonken", "dood"],
   giftig: ["ja", "licht", "nee"],
+  klus: ["onderhoud", "herstelling", "upgrade"],
+  prioriteit: ["hoog", "normaal", "laag"],
+  klusstatus: ["gepland", "bezig", "testen"],
 };
 
 /** Een waarde om te tonen. */
@@ -345,11 +364,32 @@ export function formValues(defs: FieldDef[], data: Record<string, unknown>): Rec
   const out: Record<string, string | boolean> = {};
   for (const d of defs) {
     const v = data[d.key];
-    if (d.type === "bool") out[d.key] = v === undefined ? d.key === "actief" || d.key === "vol" : !!v;
+    if (d.type === "bool") out[d.key] = v === undefined ? ["actief", "vol", "peil"].includes(d.key) : !!v;
     else if (d.type === "list") out[d.key] = Array.isArray(v) ? v.join("\n") : "";
     else out[d.key] = v === undefined || v === null ? "" : String(v);
   }
   return out;
+}
+
+// De vaste herinneringen komen van de server met een Nederlandse titel; hier in de taal van de app
+const AUTO_TITLES: Record<string, RegExp> = {
+  keuring: /^Keuring (.*)$/,
+  verzekering: /^Verzekering (.*) vernieuwen$/,
+  onderhoud: /^Onderhoud (.*)$/,
+  onderhoud_km: /^Onderhoud (.*)$/,
+  water: /^Water geven: (.*)$/,
+  bemest: /^Bemesten: (.*)$/,
+  sproei: /^Sproeien: (.*)$/,
+  verpot: /^Verpotten: (.*)$/,
+  garantie: /^Garantie loopt af: (.*)$/,
+  betaling: /^Betaling (.*)$/,
+  contract: /^Contract (.*) loopt af$/,
+  vervalt: /^(.*) vervalt$/,
+};
+
+export function reminderTitle(r: Pick<Reminder, "key" | "title">): string {
+  const name = r.key ? AUTO_TITLES[r.key]?.exec(r.title)?.[1] : undefined;
+  return name === undefined ? r.title : t(`thuis.auto.${r.key === "onderhoud_km" ? "onderhoud" : r.key}` as MessageKey, { name });
 }
 
 export function dueText(r: Pick<Reminder, "days_left">): string {

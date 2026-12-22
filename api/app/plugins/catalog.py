@@ -3075,14 +3075,20 @@ PLUGINS: tuple[Plugin, ...] = (
         subgroup="huishouden",
         name="Voertuigen",
         name_en="Vehicles",
-        description="Auto's en moto's: tanken met verbruik, onderhoud, herstellingen, kosten en "
-        "kilometerstanden, met herinneringen voor keuring, verzekering en onderhoud. Vervangt "
-        "LubeLogger (overnemen via zijn API of CSV).",
-        description_en="Cars and motorbikes: fuel-ups with consumption, maintenance, repairs, "
-        "costs and odometer readings, with reminders for inspection, insurance and service. "
-        "Replaces LubeLogger (import via its API or CSV).",
+        description="Auto's en moto's: tanken en laden met verbruik, onderhoud, herstellingen, "
+        "kosten en kilometerstanden, met herinneringen voor keuring, verzekering en onderhoud "
+        "(op datum of kilometerstand), een planning, onderdelen in voorraad, een rapport en "
+        "delen met huisgenoten. Vervangt LubeLogger (overnemen via zijn API of CSV).",
+        description_en="Cars and motorbikes: fuel-ups and charging with consumption, maintenance, "
+        "repairs, costs and odometer readings, with reminders for inspection, insurance and "
+        "service (by date or odometer), a planning board, parts in stock, a report and sharing "
+        "with housemates. Replaces LubeLogger (import via its API or CSV).",
         requires=("thuis",),
-        routers=("app.routers.thuis_voertuigen:router",),
+        migrations=("0076",),
+        routers=(
+            "app.routers.thuis_voertuigen:router",
+            "app.routers.thuis_voertuigplan:router",
+        ),
     ),
     Plugin(
         id="thuis-planten",

@@ -32,7 +32,7 @@ addresses. Guests have no access. Music has its own statistics in the music play
 - A play is kept after 30 seconds of watching. Going on with the same file within 10 minutes, also
   after a change of quality, is the same play. Pauses and skipped parts do not count.
 - A public link has no watch progress; there the time counts in which the player asked for more.
-- `play_log` (migration 0073) has a copy of the title, so the history stays when a file is gone. It
+- `play_log` (migration 0074) has a copy of the title, so the history stays when a file is gone. It
   goes with the account of the viewer.
 - `app/routers/kijkstatistieken.py`: the API under `/api/v1/kijkstatistieken`.
 - Web: `web/src/kijkstatistieken`, with the charts of Insights.

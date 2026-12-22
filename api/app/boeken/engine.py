@@ -38,11 +38,9 @@ wachtwoord. Wat elke stap het laatst deed, staat in `status` (de pagina Instelli
 from __future__ import annotations
 
 import asyncio
-import errno
 import hashlib
 import json
 import logging
-import os
 import re
 import shutil
 import time
@@ -663,12 +661,7 @@ def _files(root: Path) -> list[Path]:
 
 
 def _place(src: Path, dest: Path) -> None:
-    try:
-        os.link(src, dest)
-    except OSError as exc:
-        if exc.errno not in (errno.EXDEV, errno.EPERM, errno.ENOTSUP, errno.EMLINK):
-            raise
-        shutil.copy2(src, dest)
+    arr_engine._place(src, dest)
 
 
 def pick_ebook(files: list[Path], want: formats.Want, order: tuple[str, ...]) -> Path | None:

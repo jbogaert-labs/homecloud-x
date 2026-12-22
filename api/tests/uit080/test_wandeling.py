@@ -92,6 +92,8 @@ NIEUW = {
     # Inzichten (0041): de wandeling maakt geen dashboard en de meter draait niet
     "insight_sample": 0,
     "insight_dashboard": 0,
+    # Kijkstatistieken (0074): de wandeling speelt niets af
+    "play_log": 0,
     # Virusscan per bestand (0044): de wandeling scant niets
     "virus_result": 0,
     # De plugins van 7 en 8/12 (0045 tot 0059): met alles uit maakt de wandeling er geen rijen in

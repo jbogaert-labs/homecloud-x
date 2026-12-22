@@ -177,7 +177,7 @@ class Activity(Base):
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     # Wie het deed; leeg bij een openbare link of het systeem (of als die gebruiker weg is)
     actor_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     node_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     name: Mapped[str] = mapped_column(String(255))
@@ -198,7 +198,7 @@ class Comment(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     node_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("node.id", ondelete="CASCADE"))
     author_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     text: Mapped[str] = mapped_column(Text)
@@ -387,7 +387,9 @@ class RefreshToken(Base):
     __tablename__ = "refresh_token"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
     family: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     device: Mapped[str] = mapped_column(String(200), default="")
@@ -515,8 +517,12 @@ class Upload(Base):
     __tablename__ = "upload"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
-    parent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("node.id", ondelete="CASCADE"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    parent_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("node.id", ondelete="CASCADE"), index=True
+    )
     name: Mapped[str] = mapped_column(String(255))
     conflict: Mapped[str] = mapped_column(String(8), default="rename")
     size: Mapped[int] = mapped_column(BigInteger)
@@ -529,7 +535,7 @@ class Upload(Base):
     # gedeelde map de eigenaar van die map. created_by is wie uploadt; via een publieke
     # uploadlink is dat niemand, en dan is share_id die link.
     created_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="CASCADE"), nullable=True
+        ForeignKey("user.id", ondelete="CASCADE"), nullable=True, index=True
     )
     share_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("share.id", ondelete="CASCADE"), nullable=True, index=True
@@ -569,13 +575,13 @@ class Version(Base):
     node_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("node.id", ondelete="CASCADE"), index=True
     )
-    blob_id: Mapped[str] = mapped_column(ForeignKey("blob.sha256"))
+    blob_id: Mapped[str] = mapped_column(ForeignKey("blob.sha256"), index=True)
     size: Mapped[int] = mapped_column(BigInteger)
     # Wanneer deze inhoud gemaakt werd (modified_at van toen) en wanneer hij vervangen werd
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     replaced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     replaced_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
 
@@ -614,7 +620,9 @@ class Share(Base):
     node_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("node.id", ondelete="CASCADE"), index=True
     )
-    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
     grantee_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("user.id", ondelete="CASCADE"), nullable=True, index=True
     )
@@ -686,7 +694,7 @@ class Album(Base):
     )
     description: Mapped[str] = mapped_column(Text, default="", server_default="")
     cover_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
 
@@ -703,7 +711,7 @@ class AlbumItem(Base):
         ForeignKey("node.id", ondelete="CASCADE"), primary_key=True
     )
     added_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     # Fase 6: 'hand' of 'rule' (een slim album, Z6); shared 0 = alleen de eigenaar ziet het
@@ -746,7 +754,7 @@ class OfficeSession(Base):
         ForeignKey("node.id", ondelete="SET NULL"), nullable=True
     )
     owner_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     # De naam bij het openen (voor een herstelkopie en "Niet opgeslagen")
     name: Mapped[str] = mapped_column(String(255))
@@ -870,7 +878,7 @@ class MediaShow(Base):
         ForeignKey("media_library.id", ondelete="CASCADE")
     )
     folder_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
     )
     title: Mapped[str] = mapped_column(String(255))
     sort_title: Mapped[str] = mapped_column(String(255))
@@ -935,7 +943,7 @@ class ArrWanted(Base):
     seasons: Mapped[list | None] = mapped_column(JSON, nullable=True)
     monitored: Mapped[bool] = mapped_column(Boolean, default=True)
     added_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     # Wanneer de app hem laatst zocht (stap 3); NULL: nog nooit
@@ -1003,10 +1011,10 @@ class ArrRequest(Base):
     state: Mapped[str] = mapped_column(String(10), default="pending")
     reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     wanted_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("arr_wanted.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("arr_wanted.id", ondelete="SET NULL"), nullable=True, index=True
     )
     decided_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -1025,7 +1033,7 @@ class ArrCleanup(Base):
     kind: Mapped[str] = mapped_column(String(8))
     target_id: Mapped[uuid.UUID] = mapped_column(Uuid)
     library_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("media_library.id", ondelete="CASCADE")
+        ForeignKey("media_library.id", ondelete="CASCADE"), index=True
     )
     title: Mapped[str] = mapped_column(String(255))
     reason: Mapped[str] = mapped_column(String(32))
@@ -1059,10 +1067,10 @@ class ArrUpscale(Base):
     segments_total: Mapped[int | None] = mapped_column(Integer, nullable=True)
     reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
     result_node_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
     )
     created_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -1100,12 +1108,12 @@ class ArrWhisper(Base):
     chunks_total: Mapped[int | None] = mapped_column(Integer, nullable=True)
     reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
     result_node_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
     )
     # Automatisch in de rij gezet (instelling "auto"), of door een beheerder
     auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -1130,7 +1138,7 @@ class ArrSubtitle(Base):
     file_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     release: Mapped[str | None] = mapped_column(String(200), nullable=True)
     sub_node_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
 
@@ -1145,7 +1153,7 @@ class SubOffset(Base):
         ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
     )
     node_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("node.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("node.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     sub_id: Mapped[str] = mapped_column(String(8), primary_key=True)
     label: Mapped[str] = mapped_column(String(255))
@@ -1286,7 +1294,7 @@ class PlaybackState(Base):
         String(36), primary_key=True, default="", server_default=""
     )
     node_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("node.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("node.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     position_ms: Mapped[int] = mapped_column(BIGINT_PG, default=0, server_default="0")
     duration_ms: Mapped[int] = mapped_column(BIGINT_PG, default=0, server_default="0")
@@ -1363,7 +1371,9 @@ class MediaPlaylistItem(Base):
     playlist_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("media_playlist.id", ondelete="CASCADE")
     )
-    node_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("node.id", ondelete="CASCADE"))
+    node_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("node.id", ondelete="CASCADE"), index=True
+    )
     position: Mapped[int] = mapped_column(Integer)
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
@@ -1384,7 +1394,9 @@ class MediaListen(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     profile: Mapped[str] = mapped_column(String(36), default="", server_default="")
-    node_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("node.id", ondelete="CASCADE"))
+    node_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("node.id", ondelete="CASCADE"), index=True
+    )
     # Wanneer het luisteren begon (zoals ListenBrainz het wil)
     listened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     played_ms: Mapped[int] = mapped_column(BIGINT_PG, default=0, server_default="0")
@@ -1482,7 +1494,7 @@ class Analysis(Base):
     tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     code: Mapped[str | None] = mapped_column(String(32), nullable=True)
     owner_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     queued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -1601,7 +1613,7 @@ class Person(Base):
     search_name: Mapped[str] = mapped_column(Text)
     hidden: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     cover_node: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -1641,7 +1653,9 @@ class PhotoOcr(Base):
     node_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("node.id", ondelete="CASCADE"), primary_key=True
     )
-    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
     text: Mapped[str] = mapped_column(Text, default="", server_default="")
     words: Mapped[bytes] = mapped_column(LargeBinary)
     angle: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
@@ -1739,7 +1753,7 @@ class AlbumSkip(Base):
         ForeignKey("node.id", ondelete="CASCADE"), primary_key=True
     )
     node_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("node.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("node.id", ondelete="CASCADE"), primary_key=True, index=True
     )
 
 
@@ -1773,7 +1787,7 @@ class Face(Base):
     version: Mapped[int] = mapped_column(Integer)
     cluster: Mapped[int | None] = mapped_column(Integer, nullable=True)
     suggest_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("person.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("person.id", ondelete="SET NULL"), nullable=True, index=True
     )
     suggest_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     suggest_why: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -1791,7 +1805,7 @@ class FacePerson(Base):
         ForeignKey("face.id", ondelete="CASCADE"), primary_key=True
     )
     person_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("person.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("person.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     verdict: Mapped[str] = mapped_column(String(8))
@@ -1807,7 +1821,9 @@ class FaceScan(Base):
     node_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("node.id", ondelete="CASCADE"), primary_key=True
     )
-    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
     version: Mapped[int] = mapped_column(Integer)
     state: Mapped[str] = mapped_column(String(8))
     faces: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
@@ -1846,7 +1862,7 @@ class NodeOrigin(Base):
         ForeignKey("node.id", ondelete="CASCADE"), primary_key=True
     )
     created_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     via_link: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
@@ -2145,7 +2161,7 @@ class TorrentDownload(Base):
     indexer: Mapped[str] = mapped_column(String(200))
     size: Mapped[int] = mapped_column(BigInteger, default=0)
     library_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("media_library.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("media_library.id", ondelete="SET NULL"), nullable=True, index=True
     )
     # Of een gewone map in Bestanden (migratie 0043), in plaats van een bibliotheek
     folder_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
@@ -2153,7 +2169,7 @@ class TorrentDownload(Base):
         ForeignKey("torrent_request.id", ondelete="SET NULL"), nullable=True, index=True
     )
     started_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     state: Mapped[str] = mapped_column(String(12), default="downloading")
     reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
@@ -2380,10 +2396,10 @@ class Transfer(Base):
     title: Mapped[str] = mapped_column(String(200))
     message: Mapped[str] = mapped_column(Text, default="")
     folder_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
     )
     share_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("share.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("share.id", ondelete="SET NULL"), nullable=True, index=True
     )
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -2476,7 +2492,7 @@ class HomeItem(Base):
     title: Mapped[str] = mapped_column(String(300))
     data: Mapped[dict] = mapped_column(JSON, default=dict)
     folder_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
     )
     archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     source: Mapped[str | None] = mapped_column(String(120), nullable=True)
@@ -2493,7 +2509,9 @@ class HomeLog(Base):
     __table_args__ = (Index("ix_home_log_item_at", "item_id", "at"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
     item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("home_item.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(24))
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -2561,7 +2579,7 @@ class ChatRoom(Base):
     title: Mapped[str] = mapped_column(String(120), default="", server_default="")
     direct_key: Mapped[str | None] = mapped_column(String(80), nullable=True, unique=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     # Het laatste bericht (voor de volgorde van de lijst)
@@ -2599,13 +2617,13 @@ class ChatMessage(Base):
     id: Mapped[int] = mapped_column(BIGINT_PG, primary_key=True, autoincrement=True)
     room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chat_room.id", ondelete="CASCADE"))
     user_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     kind: Mapped[str] = mapped_column(String(8))
     body: Mapped[str] = mapped_column(Text, default="", server_default="")
     node_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
     )
     meta: Mapped[dict] = mapped_column(JSON, default=dict)
     reply_to: Mapped[int | None] = mapped_column(BIGINT_PG, nullable=True)
@@ -2628,7 +2646,9 @@ class BudgetBook(Base):
     __tablename__ = "budget_book"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
     name: Mapped[str] = mapped_column(String(200))
     currency: Mapped[str] = mapped_column(String(3), default="EUR", server_default="EUR")
     members: Mapped[list] = mapped_column(JSON, default=list)
@@ -2681,7 +2701,9 @@ class BudgetCategory(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("budget_book.id", ondelete="CASCADE"))
-    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("budget_group.id", ondelete="CASCADE"))
+    group_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("budget_group.id", ondelete="CASCADE"), index=True
+    )
     name: Mapped[str] = mapped_column(String(200))
     hidden: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     rollover: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
@@ -2702,7 +2724,7 @@ class BudgetPayee(Base):
     book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("budget_book.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(300))
     category_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("budget_category.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("budget_category.id", ondelete="SET NULL"), nullable=True, index=True
     )
     source: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
@@ -2731,7 +2753,7 @@ class BudgetTx(Base):
     date: Mapped[date] = mapped_column(Date)
     amount: Mapped[int] = mapped_column(BigInteger, default=0)
     payee_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("budget_payee.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("budget_payee.id", ondelete="SET NULL"), nullable=True, index=True
     )
     category_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("budget_category.id", ondelete="SET NULL"), nullable=True
@@ -2791,16 +2813,18 @@ class BudgetSchedule(Base):
     __table_args__ = (Index("ix_budget_schedule_next", "active", "next_date"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("budget_book.id", ondelete="CASCADE"))
+    book_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("budget_book.id", ondelete="CASCADE"), index=True
+    )
     name: Mapped[str] = mapped_column(String(200))
     account_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("budget_account.id", ondelete="CASCADE")
+        ForeignKey("budget_account.id", ondelete="CASCADE"), index=True
     )
     payee_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("budget_payee.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("budget_payee.id", ondelete="SET NULL"), nullable=True, index=True
     )
     category_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("budget_category.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("budget_category.id", ondelete="SET NULL"), nullable=True, index=True
     )
     amount: Mapped[int] = mapped_column(BigInteger, default=0)
     next_date: Mapped[date] = mapped_column(Date)
@@ -2856,7 +2880,7 @@ class ShopItem(Base):
     checked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     added_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     # Uit welk recept (plugin thuis-recepten), of leeg
     recipe: Mapped[str] = mapped_column(String(200), default="", server_default="")
@@ -2920,7 +2944,7 @@ class SyncFolder(Base):
     folder_id: Mapped[str] = mapped_column(String(64), unique=True)
     label: Mapped[str] = mapped_column(String(200), default="")
     node_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("node.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
     )
     type: Mapped[str] = mapped_column(String(12), default="sendreceive")
     devices: Mapped[list] = mapped_column(JSON, default=list)
@@ -3106,7 +3130,7 @@ class OpnsenseBackup(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     source: Mapped[str] = mapped_column(String(10), default="auto")
     hostname: Mapped[str] = mapped_column(String(255), default="")
@@ -3155,7 +3179,7 @@ class BookAuthor(Base):
     source: Mapped[str] = mapped_column(String(12), default="openlibrary")
     ids: Mapped[dict] = mapped_column(JSON, default=dict)
     added_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -3201,7 +3225,7 @@ class Book(Base):
     source: Mapped[str] = mapped_column(String(12), default="openlibrary")
     ids: Mapped[dict] = mapped_column(JSON, default=dict)
     added_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     searched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -3233,7 +3257,7 @@ class BookGrab(Base):
     reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
     staged: Mapped[str | None] = mapped_column(String(500), nullable=True)
     started_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
@@ -3340,7 +3364,7 @@ class FindCommand(Base):
     message: Mapped[str] = mapped_column(String(300), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True, index=True
     )
     status: Mapped[str] = mapped_column(String(12), default="pending")
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -3412,7 +3436,7 @@ class WorkoutRoutineItem(Base):
     day: Mapped[str] = mapped_column(String(60), default="")
     position: Mapped[int] = mapped_column(Integer, default=0)
     exercise_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("workout_exercise.id", ondelete="CASCADE")
+        ForeignKey("workout_exercise.id", ondelete="CASCADE"), index=True
     )
     sets: Mapped[int] = mapped_column(Integer, default=3)
     reps: Mapped[str] = mapped_column(String(20), default="")
@@ -3437,7 +3461,7 @@ class WorkoutSession(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     routine_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("workout_routine.id", ondelete="SET NULL"), nullable=True
+        ForeignKey("workout_routine.id", ondelete="SET NULL"), nullable=True, index=True
     )
     day: Mapped[str] = mapped_column(String(60), default="")
     name: Mapped[str] = mapped_column(String(100), default="")
@@ -3544,7 +3568,7 @@ class MeldingGelezen(Base):
         ForeignKey("user.id", ondelete="CASCADE"), primary_key=True
     )
     probleem_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("melding_probleem.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("melding_probleem.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
@@ -3597,7 +3621,9 @@ class DlItem(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     package_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("dl_package.id", ondelete="CASCADE"))
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
     position: Mapped[int] = mapped_column(Integer, default=0)
     url: Mapped[str] = mapped_column(String(4000))
     kind: Mapped[str] = mapped_column(String(10), default="http")
@@ -3661,7 +3687,9 @@ class WorkoutPhoto(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
-    node_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("node.id", ondelete="CASCADE"))
+    node_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("node.id", ondelete="CASCADE"), index=True
+    )
     day: Mapped[date] = mapped_column(Date)
     note: Mapped[str] = mapped_column(String(300), default="")
     wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -3740,7 +3768,9 @@ class FoodMealItem(Base):
     meal_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("food_meal.id", ondelete="CASCADE"), index=True
     )
-    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("food_item.id", ondelete="CASCADE"))
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("food_item.id", ondelete="CASCADE"), index=True
+    )
     grams: Mapped[float] = mapped_column(Float, default=100.0)
     position: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -3756,7 +3786,9 @@ class FoodLog(Base):
     day: Mapped[date] = mapped_column(Date)
     time: Mapped[str] = mapped_column(String(5), default="")
     meal: Mapped[str] = mapped_column(String(60), default="")
-    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("food_item.id", ondelete="CASCADE"))
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("food_item.id", ondelete="CASCADE"), index=True
+    )
     grams: Mapped[float] = mapped_column(Float, default=100.0)
     note: Mapped[str] = mapped_column(String(200), default="")
     wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -3854,7 +3886,7 @@ class PhoneLink(Base):
 
 
 class PlayLog(Base):
-    """One time someone played something (0073, plugin kijkstatistieken, app/kijkstatistieken.py).
+    """One time someone played something (0074, plugin kijkstatistieken, app/kijkstatistieken.py).
     title and show are copies: the history stays when the file is gone."""
 
     __tablename__ = "play_log"

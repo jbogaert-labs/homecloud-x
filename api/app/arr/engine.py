@@ -34,7 +34,6 @@ rest niet tegen; de log noemt nooit een sleutel of wachtwoord.
 from __future__ import annotations
 
 import asyncio
-import errno
 import logging
 import os
 import re
@@ -51,6 +50,7 @@ from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app import safecopy
 from app.arr import (
     cleanup,
     facts,
@@ -448,14 +448,13 @@ def _files(root: Path) -> list[Path]:
 
 
 def _place(src: Path, dest: Path) -> None:
-    """Een harde link; kan dat niet (de downloads op een andere schijf, zoals in het cluster),
-    dan een kopie."""
-    try:
-        os.link(src, dest)
-    except OSError as exc:
-        if exc.errno not in (errno.EXDEV, errno.EPERM, errno.ENOTSUP, errno.EMLINK):
-            raise
-        shutil.copy2(src, dest)
+    """A hard link; where that is impossible or unsafe (another disk, SeaweedFS), a copy that was
+    read back. The download is removed after this, so it must never be an unproven copy."""
+    if dest.exists():  # from a round that stopped halfway
+        if safecopy.same_content(src, dest):
+            return
+        dest.unlink()
+    safecopy.link_or_copy(src, dest)
 
 
 def stage(settings: Settings, grab: ArrGrab, wanted: ArrWanted, source: Path) -> Path | None:
@@ -618,10 +617,22 @@ async def follow(session: AsyncSession, settings: Settings, links: Links, q: qbi
                 await session.commit()  # de import neemt alleen bestanden van minstens 60 s oud
                 continue
             source = local_path(settings, links.qbit, torrent.content_path)
-            staged = None
-            if source is not None and wanted is not None and source.exists():
-                await unpack.unpack_apart(source)
-                staged = stage(settings, grab, wanted, source)
+            try:
+                if source is not None and wanted is not None and source.exists():
+                    await unpack.unpack_apart(source)
+                # In a thread: on SeaweedFS this copies the whole download and reads it back
+                staged = (
+                    await asyncio.to_thread(stage, settings, grab, wanted, source)
+                    if source is not None and wanted is not None and source.exists()
+                    else None
+                )
+            except OSError as exc:
+                # E.g. disk full or a copy that does not match: the download stays, next round again
+                grab.reason = f"klaarzetten mislukt: {exc.strerror or exc}"[:200]
+                grab.updated_at = now
+                await session.commit()
+                log.warning("arr: %s klaarzetten mislukt: %s", grab.release, exc)
+                continue
             # De torrent weg zonder zijn bestanden; de app haalt de namen in de downloadmap zelf
             # weg, zodat elk bestand in de staging precies één naam heeft (de import verplaatst
             # alleen een bestand met één naam)

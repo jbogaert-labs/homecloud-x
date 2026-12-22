@@ -71,7 +71,9 @@ class World:
 async def film(client, admin, settings, rt):  # noqa: F811
     headers, _ = admin
     node = (
-        await put(client, headers, (await root(client, headers))["folder"]["id"], "film.mkv", b"film")
+        await put(
+            client, headers, (await root(client, headers))["folder"]["id"], "film.mkv", b"film"
+        )
     ).json()
     async with maker(settings)() as session:
         user = await session.scalar(select(User.id))

@@ -9,6 +9,7 @@ import {
   errorText,
   fmt,
   fold,
+  errorCatalogReady,
   initI18n,
   interpolate,
   loadAreas,
@@ -376,6 +377,8 @@ describe("foutcatalogi (errors/*.ts)", () => {
   it("en: initI18n laadt de catalogi en errorText vertaalt een fout van de API op code", async () => {
     resetI18nForTests("en");
     await initI18n();
+    // The catalog loads in the background (one chunk) and does not hold up the first render
+    await errorCatalogReady();
     const body = (code: string, message: string, params?: Record<string, unknown>) => ({
       detail: { message, code, ...(params ? { params } : {}) },
     });

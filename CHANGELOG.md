@@ -33,9 +33,26 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Cookies** are `Secure` behind every https proxy, also without `SECURE_COOKIES=true`.
 - **Client apps** are fetched from the releases of this repository.
 - **Containers** of the platform run with `no-new-privileges`, and mail needs TLS 1.2 or newer.
+- **English loads as fast as Dutch.** The English error texts (56 small catalogs) are now one chunk that loads in the background instead of 56 requests the first screen waited for. Until it is there, errors show the server's text, which is already English. Before, the English first screen took about twice as long as the Dutch one.
+- **Indexes on every foreign key (migration 0073).** 65 foreign-key columns had no index, so deleting a file, a user or a blob made the database scan whole tables per row. Emptying the trash with 200 files went from 10.2 s to 38 ms on a database with 600,000 plays; collecting unused content no longer scans `version` per blob. A test keeps new foreign keys from coming in without an index.
+- **A quieter idle server.** Background rounds that end the same way as last time are recorded at most every 10 minutes instead of after every round, and the downloader queue waits for a change instead of asking the database every second while nothing is queued. Admin → Background still shows the latest round right away.
+- **Admin → Plugins is sent gzip-compressed** (142 kB → 36 kB); it holds no secrets.
 
 ### Fixed
 
+- **Long tracks keep playing after a short network interruption.** When the connection of a track
+  that is still loading drops, the music player now continues with a Range request from the first
+  missing byte, instead of starting the download over and stopping with "network error". What is
+  already buffered keeps playing. While the server is unreachable it tries again for about a
+  minute, and an expired session is renewed on the way.
+- **Moving imports on SeaweedFS keep the source until the copy is proven.** Files moved in from a
+  folder on a SeaweedFS mount got a hard link in the store before the source was removed, and
+  some of them later turned out to have lost their content. The exact cause is not established, so
+  the app no longer relies on hard links there. It copies the file, reads the copy back,
+  compares the SHA-256 and only then removes the source. If the copy cannot be proven identical,
+  the source stays and the file is listed as skipped. The same applies to staging downloads for
+  films, series, music, books and torrents, and to folder sync. Moving on SeaweedFS therefore
+  takes longer and temporarily needs room for a second copy. Other file systems still use links.
 - **Self-update: a tag moved upstream no longer blocks the update.** `zelfupdate.sh` now fetches with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag"), so the update stopped with "tag not found" and nothing changed.
 - **Sessions**: the web app renews the access token before it expires, so requests no longer fail first and retry.
 - **Background tasks**: a cancelled round is shown as stopped instead of failed.

@@ -36,6 +36,7 @@ pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("stappen")]
 
 PAGE_S = 1.0  # zo lang leest de nep-worker één pagina (slow_start, met de plaats bezet)
 PAGES = (1, 2, 3, 4, 5, 6)
+SLACK_S = 2.5  # what a loaded CI runner adds around the fake worker's waits
 
 
 async def _until(check, limit: float = 10.0) -> None:
@@ -177,7 +178,10 @@ async def test_de_index_wacht_ook_op_het_overzicht_van_ocr(client, admin, aan, t
         assert await analysis.pump(aan, "index") >= 1
         took = loop.time() - start
         assert await _text_state(aan, nep.sha(note)) == "done"
-        assert took < 3 * PAGE_S, took
+        # The survey's rest and the index batch take 2 * PAGE_S; a busy runner adds up to about
+        # 2 s (3.7 s in CI on 22/12). Without the wait the index would come back WORKER_DEFER_S
+        # (30 s) later, which the state check above already catches.
+        assert took < 2 * PAGE_S + SLACK_S, took
         # Na het overzicht vroeg OCR geen pagina: de index liep
         with pytest.raises(jobs.Defer):
             await ocr

@@ -251,12 +251,31 @@ def database_down_types() -> tuple[type[BaseException], ...]:
     return (DBAPIError, DatabaseUnavailable)
 
 
+# The unique index of migration 0074: one live name per folder
+NAME_INDEX = "ux_node_parent_live_name"
+
+
+def name_clash(exc: BaseException) -> bool:
+    """Did an INSERT or UPDATE hit the unique name per folder? Then a concurrent request with
+    the same name came first. SQLite and PostgreSQL both name the index in the error."""
+    from sqlalchemy.exc import IntegrityError
+
+    return isinstance(exc, IntegrityError) and NAME_INDEX in str(exc.orig)
+
+
 async def database_down(request: Request, exc: Exception) -> JSONResponse:
     """503 met een duidelijke melding als de database even niet te bereiken is, ook na de
     herkansingen bij het verbinden (app/db.py); elke andere fout gaat door naar de gewone 500
     (met traceback in het log)."""
     from app import db
 
+    if name_clash(exc):
+        # Two requests at once with one name in one folder: the second gets what the check
+        # beforehand would have given it, not a 500
+        error = fail(409, "name_taken", "Er bestaat al iets met deze naam")
+        return JSONResponse(
+            status_code=error.status_code, content={"detail": localized(request, error.detail)}
+        )
     if not db.unavailable(exc):
         raise exc
     db.log.warning(

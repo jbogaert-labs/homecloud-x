@@ -38,9 +38,10 @@ async def zet_punten(client, admin, settings, punten) -> list[str]:
     async with maker(settings)() as db:
         for i in range(len(punten)):
             genomen = DAG - timedelta(minutes=i)
+            naam = f"p{i}-{uuid.uuid4().hex[:8]}.jpg"  # one live name per folder (0074)
             node = Node(
-                id=uuid.uuid4(), parent_id=root, owner_id=owner, name=f"p{i}.jpg", kind="file",
-                mime="image/jpeg", size=1, blob_id=sha, search_name=f"p{i}.jpg",
+                id=uuid.uuid4(), parent_id=root, owner_id=owner, name=naam, kind="file",
+                mime="image/jpeg", size=1, blob_id=sha, search_name=naam,
                 taken_at=genomen, taken_day=int(genomen.strftime("%Y%m%d")),
             )  # fmt: skip
             db.add(node)

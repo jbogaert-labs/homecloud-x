@@ -165,9 +165,25 @@ def log_since(settings: Settings, offset: int = 0) -> dict[str, Any]:
     return {"lines": lines, "offset": start + len(body), "size": size, "reset": reset}
 
 
+# Zo lang mag een update op "bezig" of een aanvraag blijven liggen (systemd stopt het script na
+# 3 uur). Daarna geldt ze als verlopen: na een herstart van de machine tijdens een update, of een
+# aanvraag die de systemd-eenheid nooit oppikte, kan de beheerder het dan opnieuw proberen.
+STALE_S = 4 * 3600
+
+
+def _fresh(path: Path) -> bool:
+    try:
+        return time.time() - path.stat().st_mtime < STALE_S
+    except OSError:
+        return False
+
+
 def running(settings: Settings) -> bool:
+    d = updates_dir(settings)
+    if pending(settings) and _fresh(d / "aanvraag.json"):
+        return True
     st = status(settings)
-    return pending(settings) or bool(st and st.get("state") == "bezig")
+    return bool(st and st.get("state") == "bezig" and _fresh(d / "status.json"))
 
 
 def overview(settings: Settings, state: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:

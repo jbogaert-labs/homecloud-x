@@ -582,7 +582,7 @@ async def _give_up(
             .execution_options(synchronize_session=False)
         )
         await session.commit()
-    log.warning("office: %s voor %s", _failed_message(code), sha[:12])
+    log.warning("office: %s for %s", _failed_message(code), sha[:12])
 
 
 async def last_code(session: AsyncSession, sha: str) -> int:

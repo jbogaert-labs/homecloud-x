@@ -221,6 +221,12 @@ export default {
     text: "Deze pagina bestaat niet (meer).",
     home: "Naar het begin",
   },
+  pluginOff: {
+    title: "{name} staat uit",
+    admin: "Zet de plugin aan onder Beheer → Plugins om deze pagina te gebruiken.",
+    user: "Een beheerder kan hem aanzetten onder Beheer → Plugins.",
+    open: "Plugins openen",
+  },
   noAccess: {
     title: "Geen toegang",
     text: "Je hebt geen toegang tot deze pagina.",

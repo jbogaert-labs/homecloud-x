@@ -49,7 +49,7 @@ import { LOCALES } from "./i18n/locale";
 import { Link } from "./links";
 import { Login } from "./Login";
 import { mediaEvents, musicBar, resetMedia, showMediaNav, useMediaStatus } from "./media";
-import { type App, appAt, CATEGORIES, currentApp, HUBS, sections, visibleApps } from "./nav/apps";
+import { type App, type AppDef, appAt, CATEGORIES, currentApp, HUBS, pluginOffApp, sections, visibleApps } from "./nav/apps";
 import { noteRecent, resetFavorites, setLauncher, useFavorites, useLauncher } from "./nav/favorites";
 import { useFitFavorites } from "./nav/fit";
 import { officeListener } from "./office/listener";
@@ -67,7 +67,7 @@ import {
 import { startPage } from "./recent/start";
 import { allowed, isPublicPath, publicRoutes, type Resolved, resolve } from "./routes";
 import { AppBarSearch } from "./search/AppBarSearch";
-import { NoAccess } from "./shellPages";
+import { NoAccess, PluginOff } from "./shellPages";
 import { DialogHost } from "./ui/dialogs";
 import { formatCombo, useShortcuts } from "./ui/keys";
 import type { MenuItem } from "./ui/menu";
@@ -224,6 +224,24 @@ const NO_ACCESS: RouteDef = {
   load: () => Promise.resolve({ default: () => <NoAccess /> }),
 };
 
+/** The page of a plugin that is off (shellPages.tsx), one route per app so PageArea keeps it. */
+const PLUGIN_OFF = new Map<string, RouteDef>();
+function pluginOffRoute(app: AppDef, admin: boolean): RouteDef {
+  const key = `${app.id}:${admin}`;
+  let def = PLUGIN_OFF.get(key);
+  if (!def) {
+    def = {
+      pattern: "*",
+      areas: [],
+      title: app.label,
+      section: null,
+      load: () => Promise.resolve({ default: () => <PluginOff label={app.label} admin={admin} /> }),
+    };
+    PLUGIN_OFF.set(key, def);
+  }
+  return def;
+}
+
 function Loading(): JSX.Element {
   return <main className="center">{t("common.loading")}</main>;
 }
@@ -330,6 +348,7 @@ function isOffline(e: unknown): boolean {
 }
 
 function LoggedIn({ path }: { path: string }): JSX.Element {
+  const plugins = usePlugins();
   const [user, setUser] = useState<User | null>(null);
   const [boot, setBoot] = useState<Boot>({ state: "checking" });
   // Nieuwe herstelcodes blijven staan tot "Ik heb ze bewaard", ook als intussen de
@@ -455,6 +474,7 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
   // (eigen wachtwoord kiezen, 2FA aanzetten) en uitloggen.
   const setupRequired = accountUnfinished(user);
   const route = setupRequired ? resolve("/account") : resolve(path);
+  const offApp = !setupRequired && plugins ? pluginOffApp(path, plugins) : null;
 
   function codesDone() {
     setCodes(null);
@@ -480,6 +500,7 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
   // Geen toegang gaat ook door PageArea: titel, focus naar de kop en de aankondiging zoals bij
   // elke andere pagina
   else if (!allowed(route.def, user.role)) page = <PageArea route={{ def: NO_ACCESS, params: {} }} path={path} />;
+  else if (offApp) page = <PageArea route={{ def: pluginOffRoute(offApp, user.role === "admin"), params: {} }} path={path} />;
   else page = <PageArea route={route} path={setupRequired ? "/account" : path} />;
 
   return (

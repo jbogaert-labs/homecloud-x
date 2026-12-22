@@ -206,6 +206,12 @@ const en: Translation<typeof nl> = {
     text: "This page does not exist (any more).",
     home: "Go to the start",
   },
+  pluginOff: {
+    title: "{name} is turned off",
+    admin: "Turn on the plugin under Admin → Plugins to use this page.",
+    user: "An administrator can turn it on under Admin → Plugins.",
+    open: "Open Plugins",
+  },
   noAccess: {
     title: "No access",
     text: "You do not have access to this page.",

@@ -25,7 +25,7 @@ oldest first, with the button below. During the update the page shows each step 
 source of your server.
 
 By hand, the same as before: run the install script again (newest version), or pin a version with
-`curl … | PLATFORM_SRC_REF=v1.2.3 bash`.
+`curl … | PLATFORM_SRC_REF=v0.10.1 bash`.
 
 ## One-line install
 
@@ -38,7 +38,7 @@ curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
 On Windows: `irm https://docs.jbogaert.be/media/install.ps1 | iex`. By hand: `docker compose pull && docker compose up -d`
 in the folder with `compose.yaml` (`/opt/media`). One-click updating in the app is part of the full
 install. To stay on one version, put `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media:0.10.1` in `.env`
-(image tags have no `v`).
+(from 0.10.2 on the tags also exist with a `v`, such as `v0.10.2`).
 
 ## With ClusterForge
 

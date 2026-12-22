@@ -15,6 +15,11 @@ possible and credited to you if you want.
 Only the latest release gets security fixes. Update with one click under *Admin → About &
 updates*, or see the [update guide](docs/updating.md).
 
+## Audits
+
+No human third party has audited this project yet. Security fixes so far come from our own
+tests, static analysis (CodeQL, Trivy, Scorecard) and a separate AI-assisted security review.
+
 ## Good to know
 
 - Local login (password + two-factor authentication) always keeps working, also when single

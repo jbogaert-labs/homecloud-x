@@ -25,7 +25,7 @@ logboek **live** (elke 2 seconden wat erbij kwam; ook terwijl het platform even 
 git-bron van je server.
 
 Met de hand, zoals vroeger: het installatiescript opnieuw draaien (nieuwste versie), of een vaste
-versie met `curl … | PLATFORM_SRC_REF=v1.2.3 bash`.
+versie met `curl … | PLATFORM_SRC_REF=v0.10.1 bash`.
 
 ## Installatie met één regel
 
@@ -38,7 +38,7 @@ curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
 Op Windows: `irm https://docs.jbogaert.be/media/install.ps1 | iex`. Met de hand: `docker compose pull && docker compose up -d`
 in de map met `compose.yaml` (`/opt/media`). Bijwerken met één klik in de app hoort bij de volledige
 installatie. Op één versie blijven: `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media:0.10.1` in `.env`
-(de tags van het image hebben geen `v`).
+(vanaf 0.10.2 bestaan de tags ook met een `v`, zoals `v0.10.2`).
 
 ## Met ClusterForge
 

@@ -70,6 +70,7 @@ export default {
     kind: "Dit is geen webpagina (bv. een pdf of afbeelding)",
     filter_empty: "Het filter vindt niets op de pagina",
     parse: "De pagina is niet te lezen",
+    too_slow: "Deze pagina met deze selectors is te veel werk: maak ze eenvoudiger",
     unknown: "Fout bij het ophalen",
   },
 };

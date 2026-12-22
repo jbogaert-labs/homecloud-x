@@ -73,6 +73,7 @@ const en: Translation<typeof nl> = {
     kind: "This is not a web page (e.g. a PDF or image)",
     filter_empty: "The filter finds nothing on the page",
     parse: "The page cannot be read",
+    too_slow: "This page with these selectors takes too much work: make them simpler",
     unknown: "Error while fetching",
   },
 };

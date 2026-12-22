@@ -17,7 +17,7 @@ export function intervalLabel(min: number): string {
   return t("websites.every.minutes", { n: min });
 }
 
-const ERRORS = ["unreachable", "too_big", "private", "kind", "filter_empty", "parse"] as const;
+const ERRORS = ["unreachable", "too_big", "private", "kind", "filter_empty", "parse", "too_slow"] as const;
 
 /** De tekst bij last_error van de server ("status_404" → "De website antwoordt met 404"). */
 export function errorKey(code: string): MessageKey {

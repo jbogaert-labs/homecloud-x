@@ -20,6 +20,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
+from typing import Any
 
 SKIP = {"script", "style", "noscript", "template", "svg", "head", "iframe", "object", "canvas"}
 VOID = {
@@ -357,6 +358,13 @@ def drop_ignored(text: str, ignore: str) -> str:
     return "\n".join(
         line for line in text.split("\n") if not any(n in line.lower() for n in needles)
     )
+
+
+def read(body: str, content_type: str, flt: str, ignore: str) -> dict[str, Any]:
+    """Voor app/apart.py: to_text en drop_ignored in een keer, als gewone gegevens."""
+    page = to_text(body, content_type, flt)
+    text = drop_ignored(page.text, ignore)
+    return {"text": text, "title": page.title, "matched": page.matched}
 
 
 # --- verschillen ---------------------------------------------------------------------------------

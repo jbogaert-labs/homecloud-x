@@ -33,7 +33,7 @@ import httpx
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import events, netguard, notify
+from app import apart, events, netguard, notify
 from app import websites_text as wt
 from app.config import Settings
 from app.db import get_engine
@@ -258,6 +258,18 @@ async def fetch(url: str, internet_only: bool = False) -> tuple[str, str]:
     return page.text, page.ctype
 
 
+async def read_page(body: str, ctype: str, flt: str, ignore: str) -> wt.Page:
+    """De tekst van een pagina zonder de genegeerde regels, gelezen in een eigen proces
+    (app/apart.py). WatchError: too_slow of parse."""
+    try:
+        found = await apart.call("app.websites_text:read", body, ctype, flt, ignore)
+    except apart.TooSlow:
+        raise WatchError("too_slow") from None
+    except apart.Failed:
+        raise WatchError("parse") from None
+    return wt.Page(**found)
+
+
 async def latest(session: AsyncSession, watch_id: uuid.UUID) -> WebSnapshot | None:
     return await session.scalar(
         select(WebSnapshot)
@@ -274,7 +286,7 @@ async def check(session: AsyncSession, w: WebWatch, internet_only: bool = False)
     url, flt, ignore = w.url, w.filter, w.ignore
     try:
         body, ctype = await fetch(url, internet_only)
-        page = wt.to_text(body, ctype, flt)
+        page = await read_page(body, ctype, flt, ignore)
         if not page.matched:
             raise WatchError("filter_empty")
     except WatchError as e:
@@ -286,7 +298,7 @@ async def check(session: AsyncSession, w: WebWatch, internet_only: bool = False)
         w.last_checked_at, w.last_error = at, "parse"
         await session.commit()
         return False
-    text = wt.drop_ignored(page.text, ignore)[:MAX_TEXT]
+    text = page.text[:MAX_TEXT]
     digest = hashlib.sha256(text.encode()).hexdigest()
     w.last_checked_at, w.last_error = at, None
     if not w.title and page.title:

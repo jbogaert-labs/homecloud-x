@@ -151,11 +151,13 @@ async def test(body: TestIn, user: Me) -> dict[str, Any]:
         if e.code in _STATUS:
             raise _fail(e) from None
         return {"title": "", "text": "", "error": e.code}
-    page = wt.to_text(content, ctype, body.filter)
-    text = wt.drop_ignored(page.text, body.ignore)
+    try:
+        page = await ws.read_page(content, ctype, body.filter, body.ignore)
+    except ws.WatchError as e:
+        return {"title": "", "text": "", "error": e.code}
     return {
         "title": page.title,
-        "text": text[:20000],
+        "text": page.text[:20000],
         "error": None if page.matched else "filter_empty",
     }
 

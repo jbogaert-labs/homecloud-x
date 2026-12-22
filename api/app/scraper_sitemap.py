@@ -38,6 +38,7 @@ from urllib.parse import urldefrag, urlsplit
 
 from app import scraper_css as css
 from app import scraper_extract as sx
+from app import scraper_work
 from app import websites_text as wt
 
 ROOT = "_root"
@@ -772,6 +773,26 @@ def process(
     return kept, tasks, xml
 
 
+def xml_page(sel: Sel, text: str) -> dict[str, list[str]]:
+    """Eén sitemap.xml: de verdere bestanden (een index) of de adressen die bij sel passen."""
+    if re.search(r"<sitemapindex\b", text, re.I):
+        return {"files": [htmllib.unescape(u) for u in LOC.findall(text)], "links": []}
+    links: dict[str, None] = {}
+    for block in URL_BLOCK.findall(text):
+        loc = LOC.search(block)
+        if not loc:
+            continue
+        link = htmllib.unescape(loc.group(1)).strip()
+        prio = PRIORITY.search(block)
+        if sel.xml_priority and prio and float(prio.group(1) or 0) < sel.xml_priority:
+            continue
+        if sel.xml_rx is not None and not sel.xml_rx.search(link):
+            continue
+        if link.startswith(("http://", "https://")):
+            links[link] = None
+    return {"files": [], "links": list(links)[:MAX_XML_URLS]}
+
+
 async def xml_links(sel: Sel, fetch: Fetch, site: str) -> list[str]:
     """De adressen uit sitemap.xml (ook een sitemap-index; zonder adres: robots.txt, anders
     /sitemap.xml van de site), gefilterd op regex en prioriteit."""
@@ -784,7 +805,7 @@ async def xml_links(sel: Sel, fetch: Fetch, site: str) -> list[str]:
         except Exception:  # noqa: BLE001 - geen robots.txt: dan de gewone plek
             todo = []
         todo = todo or [f"{origin}/sitemap.xml"]
-    out: list[str] = []
+    out: dict[str, None] = {}
     done: set[str] = set()
     while todo and len(done) < MAX_XML_FILES and len(out) < MAX_XML_URLS:
         current = todo.pop(0)
@@ -792,22 +813,10 @@ async def xml_links(sel: Sel, fetch: Fetch, site: str) -> list[str]:
             continue
         done.add(current)
         text, _ = await fetch(current)
-        if re.search(r"<sitemapindex\b", text, re.I):
-            todo.extend(htmllib.unescape(u) for u in LOC.findall(text))
-            continue
-        for block in URL_BLOCK.findall(text):
-            loc = LOC.search(block)
-            if not loc:
-                continue
-            link = htmllib.unescape(loc.group(1)).strip()
-            prio = PRIORITY.search(block)
-            if sel.xml_priority and prio and float(prio.group(1) or 0) < sel.xml_priority:
-                continue
-            if sel.xml_rx is not None and not sel.xml_rx.search(link):
-                continue
-            if link.startswith(("http://", "https://")) and link not in out:
-                out.append(link)
-    return out[:MAX_XML_URLS]
+        found = await scraper_work.call("xml_page", sel, text)
+        todo.extend(found["files"])
+        out.update(dict.fromkeys(found["links"]))
+    return list(out)[:MAX_XML_URLS]
 
 
 async def crawl(
@@ -853,7 +862,14 @@ async def crawl(
             out.errors.append(str(getattr(e, "code", "") or "unreachable"))
             continue
         out.pages += 1
-        records, tasks, xml = await asyncio.to_thread(process, sm, task, text, final)
+        try:
+            got = await scraper_work.call("sitemap_page", sm, task, text, final)
+        except sx.SpecError as e:
+            out.errors.append(e.code)
+            continue
+        records = got["records"]
+        tasks = [Task(*t) for t in got["tasks"]]
+        xml = [sm.by_id[i] for i in got["xml"]]
         for sel in xml:
             if sel.id in xml_done:
                 continue

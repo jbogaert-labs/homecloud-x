@@ -466,8 +466,24 @@ def _link(path: Path, tmp_dir: Path) -> tuple[Path, str, int, os.stat_result] | 
     return link, sha, size, st
 
 
-def _write(source: Path, target: Path, mtime: datetime | None) -> os.stat_result:
-    """Zet de inhoud van source als target op de NAS: eerst een tijdelijke naam, dan hernoemen."""
+class ChangedOnNas(Exception):
+    """Het doel op de NAS veranderde tijdens de ronde: niet overschrijven (de volgende ronde)."""
+
+    def __str__(self) -> str:
+        return "op de NAS gewijzigd tijdens de ronde; de volgende ronde opnieuw"
+
+
+def _write(
+    source: Path,
+    target: Path,
+    mtime: datetime | None,
+    seen: NItem | None = None,
+) -> os.stat_result:
+    """Zet de inhoud van source als target op de NAS: eerst een tijdelijke naam, dan hernoemen.
+
+    seen: het doel zoals de ronde het las (None: er was er geen). Is het vlak voor het
+    hernoemen anders (grootte of wijzigingstijd, of er kwam er een bij), dan veranderde iemand
+    het op de NAS tijdens de ronde: dan niet overschrijven (bugaudit L10)."""
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.parent / f"{TMP_PREFIX}{uuid.uuid4().hex}"
     try:
@@ -475,6 +491,16 @@ def _write(source: Path, target: Path, mtime: datetime | None) -> os.stat_result
         if mtime is not None:
             ns = int(mtime.timestamp() * 1e9)
             os.utime(tmp, ns=(ns, ns))
+        try:
+            now = os.stat(target, follow_symlinks=False)
+        except FileNotFoundError:
+            now = None
+        if (now is None) != (seen is None) or (
+            now is not None
+            and seen is not None
+            and (now.st_size, now.st_mtime_ns) != (seen.size, seen.mtime_ns)
+        ):
+            raise ChangedOnNas
         os.replace(tmp, target)
     except BaseException:
         with contextlib.suppress(OSError):
@@ -725,7 +751,8 @@ class Round:
     async def push(self, path: str) -> None:
         item = self.p[path]
         source = self.blobs.path(item.sha or "")
-        st = await anyio.to_thread.run_sync(_write, source, self.base / path, item.mtime)
+        seen = self.n.get(path)
+        st = await anyio.to_thread.run_sync(_write, source, self.base / path, item.mtime, seen)
         self.n[path] = NItem("file", st.st_size, st.st_mtime_ns)
         self.keep(path, SItem("file", item.sha, item.size, st.st_mtime_ns, item.node_id))
         self.stats["naar_nas"] += 1

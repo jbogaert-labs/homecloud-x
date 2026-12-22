@@ -492,3 +492,27 @@ async def test_namen_die_alleen_in_hoofdletters_verschillen(client, admin, setti
     assert len(on_nas) == 1
     stats = await sync(settings, nas, uid)
     assert "naar_prullenbak" not in stats and "prullenbak" not in str(stats)
+
+
+@pytest.mark.anyio
+async def test_niet_overschrijven_wat_tijdens_de_ronde_op_de_nas_wijzigde(tmp_path):
+    """Bugaudit L10: _write controleert vlak voor het hernoemen of het doel nog is zoals de
+    ronde het zag."""
+    src = tmp_path / "bron"
+    src.write_bytes(b"platform")
+    target = tmp_path / "nas" / "a.txt"
+    target.parent.mkdir()
+    target.write_bytes(b"oud")
+    st = target.stat()
+    seen = NItem("file", st.st_size, st.st_mtime_ns)
+    target.write_bytes(b"intussen gewijzigd")  # iemand op de NAS
+    with pytest.raises(nassync.ChangedOnNas):
+        nassync._write(src, target, None, seen)
+    assert target.read_bytes() == b"intussen gewijzigd"
+    assert not [p for p in target.parent.iterdir() if p.name.startswith(nassync.TMP_PREFIX)]
+    # Niets gezien, maar nu staat er een: ook niet
+    with pytest.raises(nassync.ChangedOnNas):
+        nassync._write(src, target, None, None)
+    st = target.stat()
+    nassync._write(src, target, None, NItem("file", st.st_size, st.st_mtime_ns))
+    assert target.read_bytes() == b"platform"

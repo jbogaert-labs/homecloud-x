@@ -34,7 +34,6 @@ workouts_standard, workouts_wger.
 from __future__ import annotations
 
 import csv
-import io
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
@@ -934,14 +933,21 @@ async def delete_weight(day: date, user: CurrentUser, session: Session) -> Respo
     return Response(status_code=204)
 
 
+# Een lager gewicht is geen lichaamsgewicht maar een leesfout (bijv. alleen de decimalen)
+MIN_WEIGHT_KG = 20.0
+
+
 def parse_weight_csv(text: str) -> tuple[list[tuple[date, float]], int]:
     """Een csv met een datum en een gewicht per regel (komma of puntkomma; een kopregel mag).
     De datum als 2024-03-01, 01-03-2024 of 01/03/2024; een decimale komma mag."""
-    sample = text[:2000]
-    delim = ";" if sample.count(";") > sample.count(",") else ","
     out: list[tuple[date, float]] = []
     skipped = 0
-    for row in csv.reader(io.StringIO(text), delimiter=delim):
+    for line in text.splitlines():
+        # Per regel: met een puntkomma is dat het scheidingsteken, en is een komma de decimale
+        # komma. Eerst gold dat voor het hele bestand; bij 01-03-2024;82,5 op elke regel waren er
+        # evenveel komma's als puntkomma's, en werd 82,5 kg 5 kg (bugaudit L12)
+        delim = ";" if ";" in line else ","
+        row = next(csv.reader([line], delimiter=delim), [])
         if len(row) < 2:
             continue
         d = _parse_date(row[0].strip())
@@ -949,7 +955,7 @@ def parse_weight_csv(text: str) -> tuple[list[tuple[date, float]], int]:
             w = float(row[1].strip().replace(",", "."))
         except ValueError:
             w = 0.0
-        if d is None or not 0 < w <= 700:
+        if d is None or not MIN_WEIGHT_KG <= w <= 700:
             skipped += 1
             continue
         out.append((d, round(w, 2)))

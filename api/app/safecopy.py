@@ -2,10 +2,10 @@
 
 An import that moves a file, or a download that is staged for one, gives the content a new name
 and then removes the old name. On an ordinary file system a hard link does that without using
-extra space. On a SeaweedFS mount it is not relied on: files taken in that way were later
-found without content. The cause is not established, so on SeaweedFS nothing is ever hard linked. The content
-is copied, flushed, read back from the storage and compared by SHA-256, and only when that matches
-does the copy get its final name. Callers delete the source after that, never before.
+extra space. On a SeaweedFS mount it is not relied on: files taken in that way were later found
+without content. The cause is not established, so on SeaweedFS nothing is ever hard linked. The
+content is copied, flushed, read back from the storage and compared by SHA-256, and only when that
+matches does the copy get its final name. Callers delete the source after that, never before.
 
 `links_safe` decides from /proc/self/mountinfo. A mount that cannot be identified counts as unsafe:
 a copy costs space and time, a wrong link can cost the content.

@@ -531,10 +531,11 @@ def accepts(codings: dict[str, float], coding: str) -> float:
 # --- JSON comprimeren (alleen lijsten zonder geheimen) ---
 
 # Alleen lijstantwoorden zonder tokens of ondertekende adressen (BREACH): nooit /auth, previews
-# of de live stroom
+# of de live stroom. admin/plugins (142 kB, 36 kB gzipped) holds no secrets: an option that is a
+# secret only comes back as "filled", never with its value.
 JSON_COMPRESSIBLE = re.compile(
     r"^/api/v1/(files/[^/]+/children|files/root|search|trash(/overview)?|shared-with-me"
-    r"|files/lookup)$"
+    r"|files/lookup|admin/plugins)$"
 )
 JSON_MIN_BYTES = 8 * 1024
 # Daarboven comprimeert een thread (zlib laat de GIL los), niet de event loop

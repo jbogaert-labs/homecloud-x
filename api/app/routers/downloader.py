@@ -22,10 +22,11 @@ from __future__ import annotations
 
 import asyncio
 import uuid
+from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
@@ -40,7 +41,17 @@ from app.errors import fail
 from app.models import DlItem, DlPackage, Node, TorrentDownload, User
 from app.security import CurrentUser
 
-router = APIRouter(prefix="/api/v1/downloader", tags=["downloader"])
+
+async def _wake_queue(request: Request) -> AsyncIterator[None]:
+    """After a change (add, pause, resume, remove), wake the idle queue (service.wake)."""
+    yield
+    if request.method != "GET":
+        svc.wake.set()
+
+
+router = APIRouter(
+    prefix="/api/v1/downloader", tags=["downloader"], dependencies=[Depends(_wake_queue)]
+)
 Cfg = Annotated[Settings, Depends(get_settings)]
 MAX_OPEN_ITEMS = 2000
 TOKEN_TYP = "downloader"

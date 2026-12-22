@@ -280,3 +280,53 @@ describe("volgende op een nummer in de buffer (C7)", () => {
     expect(runs[0].closedWith).toEqual([false]);
   });
 });
+
+describe("<audio src> loses its connection", () => {
+  const drop = () => {
+    audio.error = { code: 2, message: "network" } as MediaError;
+    audio.dispatchEvent(new Event("error"));
+  };
+
+  it("goes on from the same position, every time it played on in between", async () => {
+    const p = new MusicPlayer();
+    p.playItems(items.slice(0, 1), 0);
+    await settle();
+    for (const at of [50, 90, 130]) {
+      audio.tick(at);
+      const before = audio.src;
+      drop();
+      await settle();
+      expect(audio.src).not.toBe(before);
+      audio.dispatchEvent(new Event("loadedmetadata"));
+      expect(audio.currentTime).toBe(at);
+      expect(p.snapshot().status).toBe("playing");
+    }
+    // At the same place again: it does not help, so say so
+    audio.tick(130.2);
+    drop();
+    await settle();
+    expect(p.snapshot().status).toBe("error");
+  });
+
+  it("keeps trying while the server cannot be reached, and stays paused if it was", async () => {
+    vi.useFakeTimers();
+    try {
+      const p = new MusicPlayer();
+      p.playItems(items.slice(0, 1), 0);
+      await vi.advanceTimersByTimeAsync(10);
+      audio.tick(60);
+      p.pause();
+      const offline = () => Promise.reject(Object.assign(new Error("weg"), { status: 0, code: "network" }));
+      api.play.mockImplementationOnce(offline).mockImplementationOnce(offline);
+      drop();
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(p.snapshot().status).toBe("loading");
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(api.play).toHaveBeenCalledTimes(4);
+      expect(p.snapshot()).toMatchObject({ status: "paused", error: null, position: 60 });
+      expect(audio.paused).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

@@ -295,10 +295,17 @@ async def test_modellen_gelijk_aan_0011_en_0012(tmp_path):
     ]  # fmt: skip
     assert [c for c in left if c not in quirk] == []
     # De indexen staan in de modellen met dezelfde naam en kolommen als in de migratie
+    # (plus the foreign-key indexes that migration 0073 added later)
+    import importlib
+
+    fk_0073 = {
+        f"ix_{t}_{c}"
+        for t, c in importlib.import_module("migrations.versions.0073_fk_indexes").FK_COLUMNS
+    }
     model_indexes = {
         i.name for t in ours for i in Base.metadata.tables[t].indexes if i.name is not None
     }
-    assert model_indexes == set(schema.INDEXES_0011) | set(schema.INDEXES_0012)
+    assert model_indexes - fk_0073 == set(schema.INDEXES_0011) | set(schema.INDEXES_0012)
 
 
 @pytest.mark.zoek_perf

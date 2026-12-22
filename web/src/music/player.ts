@@ -21,9 +21,9 @@ import { getCodecs, play } from "../media/api";
 import type { ClientProfile, PlayOut } from "../media/types";
 import { buildProfile } from "../player/caps";
 import { mediaSourceClass, mseSupported } from "../player/mse";
-import { closeQuietly, isAbort, playBody, responseError } from "../player/session";
+import { classify, closeQuietly, isAbort, playBody, responseError } from "../player/session";
 import { installMediaHook } from "../telefoon/mediaHook";
-import { GaplessRun, PREFETCH_S, type RunTrack, trackSeconds } from "./gapless";
+import { GaplessRun, loadLoader, PREFETCH_S, type RunTrack, trackSeconds } from "./gapless";
 import type * as Sound from "../musicplus/sound";
 import type { ListenTracker } from "../luisteren/teller";
 import {
@@ -64,6 +64,10 @@ export interface PlayerState {
 export const RESTART_S = 3;
 /** Zoveel seconden per stap (pijltjes op de tijdlijn, en de mediatoetsen). */
 export const STEP_S = 10;
+/** <audio src>, connection lost: seconds between the tries, and how far it must play on before
+ * an error counts as a new one. */
+const RECOVER_WAIT_S = [1, 2, 4, 8, 15, 15, 15];
+const RECOVER_STEP_S = 1;
 const VOLUME_KEY = "music.volume";
 const RATE_KEY = "music.spokenRate";
 /** De snelheden voor gesproken woord (Boeken 13-12: een luisterboek sneller of trager). */
@@ -158,8 +162,8 @@ export class MusicPlayer {
   private readonly profiles = new Map<string, Promise<ClientProfile>>();
   /** Elke start verhoogt dit: een antwoord van een oudere start telt niet meer */
   private gen = 0;
-  /** Eén keer opnieuw bij een fout van <audio src> (een verlopen sessie) */
-  private retried: string | null = null;
+  /** Where <audio src> last recovered from an error: again only after playing on from there */
+  private recovered: { uid: string; at: number } | null = null;
   private state: PlayerState = {
     status: "idle",
     gapless: true,
@@ -306,7 +310,7 @@ export class MusicPlayer {
     // C5). Zijn tijd en zijn eind tellen niet meer (onTime en onEnded zonder bron).
     this.el?.pause();
     queue.set({ ...q, index, position: startS });
-    this.retried = null;
+    this.recovered = null;
     this.update({
       status: "loading",
       error: null,
@@ -315,6 +319,7 @@ export class MusicPlayer {
     });
     musicBar.show();
     this.setMetadata(item);
+    void loadLoader().catch(() => undefined); // next to the session, so the run need not wait
     try {
       const out = await this.session(item);
       if (g !== this.gen) {
@@ -562,6 +567,7 @@ export class MusicPlayer {
           if (g === this.gen) this.fail(e);
         },
         responseError,
+        classify,
         sleep: (ms2) => new Promise((ok) => setTimeout(ok, ms2)),
       });
       this.update({ gapless: true, duration: trackSeconds(out.gapless, out.duration_ms) });
@@ -826,21 +832,44 @@ export class MusicPlayer {
       this.fail(this.el?.error ?? new Error("audio"));
       return;
     }
-    // <audio src>: een verlopen sessie of een netwerkfout; één keer opnieuw op deze plek
+    // <audio src>: an expired session or a lost connection; go on from this position
     if (!this.fileSid) return;
     const q = queue.snapshot();
     const item = q.items[q.index];
     if (!item) return;
-    if (this.retried !== item.uid) {
-      const uid = item.uid;
-      const at = this.state.position;
-      void this.playAt(q.index, at, true).then(() => {
-        this.retried = uid;
-      });
+    const at = this.state.position;
+    if (this.recovered?.uid === item.uid && at < this.recovered.at + RECOVER_STEP_S) {
+      this.fail(this.el?.error ?? new Error("audio"));
       return;
     }
-    this.fail(this.el?.error ?? new Error("audio"));
+    void this.recover(item, at, !this.el?.paused);
   };
+
+  /** A new session for the same <audio src> track, from `at`. While the server cannot be reached,
+   * it keeps trying for a while (RECOVER_WAIT_S). */
+  private async recover(item: QueueItem, at: number, autoplay: boolean): Promise<void> {
+    const g = ++this.gen;
+    this.teardown();
+    this.recovered = { uid: item.uid, at };
+    this.update({ status: "loading", error: null });
+    for (let n = 0; ; n++) {
+      try {
+        const out = await this.session(item);
+        if (g === this.gen) this.begin(item, out, at, autoplay);
+        else closeQuietly(out.sid);
+        return;
+      } catch (e) {
+        if (g !== this.gen) return;
+        const kind = classify(e).kind;
+        if (n >= RECOVER_WAIT_S.length || (kind !== "retry" && kind !== "wait")) {
+          this.fail(e);
+          return;
+        }
+      }
+      await new Promise((ok) => setTimeout(ok, RECOVER_WAIT_S[n] * 1000));
+      if (g !== this.gen) return;
+    }
+  }
 
   private readonly onVolume = (): void => {
     // Het volume van het element is volume × gain × overgang; alleen gedempt komt hiervandaan

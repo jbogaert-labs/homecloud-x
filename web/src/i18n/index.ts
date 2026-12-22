@@ -23,8 +23,9 @@ type Loader<T> = () => Promise<{ default: T }>;
 const areaLoaders = import.meta.glob(["./areas/*.ts", "!./areas/{common,shell,auth}.nl.ts"], {
   import: "default",
 }) as Record<string, () => Promise<Messages>>;
-// Foutcatalogi (Engelse teksten per foutcode); alleen nodig als de app Engels is
-const errorLoaders = import.meta.glob("./errors/*.ts") as Record<string, Loader<ErrorCatalog>>;
+// Error catalogs (English text per error code), only needed when the app is in English. They are
+// bundled into one chunk (errorCatalog.ts): one request instead of one per catalog.
+const loadErrorChunk: Loader<ErrorCatalog> = () => import("./errorCatalog");
 
 const STATIC: Partial<Record<Area, Messages>> = { common: commonNl, shell: shellNl, auth: authNl };
 
@@ -141,24 +142,36 @@ export function areasLoaded(areas: readonly Area[]): boolean {
 }
 
 function loadErrors(): Promise<void> {
-  errorsLoaded ??= Promise.all(
-    Object.values(errorLoaders).map((load) =>
-      load().then(
-        (m) => m.default,
-        () => ({}) as ErrorCatalog, // één ontbrekende catalogus: dan voor die codes de servertekst
-      ),
-    ),
-  ).then((catalogs) => {
-    errorCatalog = Object.assign({}, ...catalogs) as ErrorCatalog;
-  });
+  errorsLoaded ??= loadErrorChunk().then(
+    (m) => {
+      errorCatalog = m.default;
+    },
+    () => {
+      // Not loaded (offline): errorText() falls back to the server's text, which is already
+      // English because every request sends Accept-Language. Try again on the next call.
+      errorsLoaded = null;
+    },
+  );
   return errorsLoaded;
 }
 
-/** Vóór de eerste render: in het Engels de basiswoordenboeken en de foutcatalogi (parallel). */
+/** The English error catalog has loaded (or failed to load). For tests and code that needs it. */
+export function errorCatalogReady(): Promise<void> {
+  return loadErrors();
+}
+
+/**
+ * Before the first render: in English, the three base dictionaries. The error catalog is not
+ * needed to draw anything, so it loads in the background (one chunk) and does not hold up the
+ * first screen; until it is there, errors show the server's text, which is English as well.
+ */
 export async function initI18n(): Promise<void> {
   const l = currentLocale();
   if (typeof document !== "undefined") document.documentElement.lang = l;
-  if (l === "en") await Promise.all([loadAreas(["common", "shell", "auth"]), loadErrors()]);
+  if (l === "en") {
+    void loadErrors();
+    await loadAreas(["common", "shell", "auth"]);
+  }
 }
 
 /** Of deze gebieden geladen zijn; laadt ze zo nodig en tekent dan opnieuw. */

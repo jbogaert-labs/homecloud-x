@@ -90,6 +90,7 @@ def test_alleen_de_lijstpaden():
         "/api/v1/trash/overview",
         "/api/v1/shared-with-me",
         "/api/v1/files/lookup",
+        "/api/v1/admin/plugins",
     ]
     nee = [
         "/api/v1/auth/me",
@@ -101,6 +102,7 @@ def test_alleen_de_lijstpaden():
         "/api/v1/photos",
         "/api/v1/public/links/x",
         "/api/v1/searchx",
+        "/api/v1/admin/plugins/x/options",
     ]
     for path in ok:
         assert main.JSON_COMPRESSIBLE.match(path), path

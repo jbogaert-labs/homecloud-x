@@ -82,7 +82,7 @@ import { OfflineScreen } from "./ui/OfflineScreen";
 import { setTheme, type Theme, useTheme } from "./ui/theme";
 import { announce, ToastRegion } from "./ui/toast";
 import { uploadStatus } from "./uploadStatus";
-import { usePlugins } from "./plugins";
+import { usePlugins, usePluginsPick } from "./plugins";
 
 // --- pagina's laden ---
 
@@ -242,6 +242,14 @@ function pluginOffRoute(app: AppDef, admin: boolean): RouteDef {
   return def;
 }
 
+/** The page, or the page of a plugin that is off. Its own component, so that the plugin list
+ * re-renders only this and not the whole shell. */
+function PluginGate({ route, path, admin }: { route: Resolved; path: string; admin: boolean }): JSX.Element {
+  const off = usePluginsPick((on) => (on ? pluginOffApp(path, on) : null));
+  if (off) return <PageArea route={{ def: pluginOffRoute(off, admin), params: {} }} path={path} />;
+  return <PageArea route={route} path={path} />;
+}
+
 function Loading(): JSX.Element {
   return <main className="center">{t("common.loading")}</main>;
 }
@@ -348,7 +356,6 @@ function isOffline(e: unknown): boolean {
 }
 
 function LoggedIn({ path }: { path: string }): JSX.Element {
-  const plugins = usePlugins();
   const [user, setUser] = useState<User | null>(null);
   const [boot, setBoot] = useState<Boot>({ state: "checking" });
   // Nieuwe herstelcodes blijven staan tot "Ik heb ze bewaard", ook als intussen de
@@ -474,7 +481,6 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
   // (eigen wachtwoord kiezen, 2FA aanzetten) en uitloggen.
   const setupRequired = accountUnfinished(user);
   const route = setupRequired ? resolve("/account") : resolve(path);
-  const offApp = !setupRequired && plugins ? pluginOffApp(path, plugins) : null;
 
   function codesDone() {
     setCodes(null);
@@ -500,8 +506,8 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
   // Geen toegang gaat ook door PageArea: titel, focus naar de kop en de aankondiging zoals bij
   // elke andere pagina
   else if (!allowed(route.def, user.role)) page = <PageArea route={{ def: NO_ACCESS, params: {} }} path={path} />;
-  else if (offApp) page = <PageArea route={{ def: pluginOffRoute(offApp, user.role === "admin"), params: {} }} path={path} />;
-  else page = <PageArea route={route} path={setupRequired ? "/account" : path} />;
+  else if (setupRequired) page = <PageArea route={route} path="/account" />;
+  else page = <PluginGate route={route} path={path} admin={user.role === "admin"} />;
 
   return (
     <CurrentUser.Provider value={user}>

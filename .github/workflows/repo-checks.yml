@@ -13,8 +13,10 @@ permissions:
 
 jobs:
   checks:
-    uses: jbogaert-labs/.github/.github/workflows/repo-checks.yml@main
+    uses: jbogaert-labs/.github/.github/workflows/repo-checks.yml@1e585b5cb4b92852327dcaa595e0d3e1081cce32 # main
     with:
+      # The check script at the same commit as the workflow
+      checks_ref: 1e585b5cb4b92852327dcaa595e0d3e1081cce32
       # Off until the internal notes with names are cleaned up (the review of 22/12, point 8)
       names: false
     secrets:

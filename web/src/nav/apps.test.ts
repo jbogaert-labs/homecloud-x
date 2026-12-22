@@ -77,7 +77,7 @@ describe("de apps van het menu (tabbladbalk, testronde 8/12)", () => {
     expect(parts("tools")).toEqual([
       [null, ["tools", "qr"]],
       ["netwerk", ["netwerk", "opnsense", "op-afstand", "printers", "toestel", "vaultx"]],
-      ["web", ["websites", "webscraper"]],
+      ["web", ["websites", "webscraper", "bookmarks"]],
     ]);
     expect(parts("browser")).toEqual([[null, ["browser"]]]);
     // Zonder editors: alleen Studio en Diagrammen
@@ -166,7 +166,7 @@ describe("zoeken in de launcher", () => {
     expect(found("bud")).toEqual(["budget"]);
     expect(found("keuken")).toEqual(["recepten", "boodschappen"]);
     expect(found("FOTO")).toEqual(["fotos", "photo-edit"]);
-    expect(found("tools web")).toEqual(["websites", "webscraper"]);
+    expect(found("tools web")).toEqual(["websites", "webscraper", "bookmarks"]);
     expect(found("studio foto")).toEqual(["photo-edit"]);
     expect(found("")).toHaveLength(apps.length);
     expect(found("bestaatniet")).toEqual([]);

@@ -24,6 +24,7 @@ import type berichten from "./areas/berichten.nl";
 import type games from "./areas/games.nl";
 import type camera from "./areas/camera.nl";
 import type websites from "./areas/websites.nl";
+import type bladwijzers from "./areas/bladwijzers.nl";
 import type assistent from "./areas/assistent.nl";
 import type jarvis from "./areas/jarvis.nl";
 import type nasshare from "./areas/nasshare.nl";
@@ -158,6 +159,8 @@ export type Area =
   | "camera"
   // Websites volgen (plugin websites): de pagina /websites
   | "websites"
+  // Bookmarks (plugin bladwijzers): the page /bladwijzers and /b/<token>
+  | "bladwijzers"
   // AI-assistent (plugin assistent): de knop en het chatpaneel
   | "assistent"
   // Jarvis (plugin jarvis): de assistent met spraak
@@ -325,6 +328,7 @@ export interface Dictionaries {
   games: typeof games;
   camera: typeof camera;
   websites: typeof websites;
+  bladwijzers: typeof bladwijzers;
   assistent: typeof assistent;
   jarvis: typeof jarvis;
   nasshare: typeof nasshare;

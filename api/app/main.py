@@ -163,7 +163,7 @@ SECRET_PARAMS = re.compile(
 QUERY_PATHS = re.compile(
     r"((?:/api/v1/(?:search|photos|people)(?:/[^?\s\"]*)?|(?:^|(?<=[\s\"]))/zoeken/?)\?)[^\s\"]*"
 )
-LINK_PATH = re.compile(r"((?:^|[\s\"])/[so]/)[^/?#\s\"]+")
+LINK_PATH = re.compile(r"((?:^|[\s\"])/[sob]/)[^/?#\s\"]+")
 # De directe link van een overdracht draagt het token in het pad
 TRANSFER_PATH = re.compile(r"(/api/v1/overdracht/publiek/direct/)[^/?\s\"]+")
 # Z6: een regel uit de herinneringen halen zet de dag of het id in het pad

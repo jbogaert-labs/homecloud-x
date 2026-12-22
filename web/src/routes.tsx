@@ -226,6 +226,8 @@ export const routes: readonly RouteDef[] = [
   route("/websites/edit/:id", websitesPage, ["websites", "toolstabs"], "websites.title", "websites", own),
   // Webscraper (plugin webscraper, docs/webscraper.md): /webscraper/nieuw, /webscraper/:id/:tab
   route("/webscraper/:id?/:tab?", () => import("./scraper/ScraperPage"), ["webscraper", "toolstabs"], "webscraper.title", "webscraper", own),
+  // Bookmarks (plugin bladwijzers, docs/bladwijzers.md): /bladwijzers/<id> is the saved copy
+  route("/bladwijzers/:id?", () => import("./bladwijzers/BookmarksPage"), ["bladwijzers", "toolstabs"], "bladwijzers.title", "bookmarks", own),
   // Taken (plugin taken, docs/taken.md): /taken/mijn-dag, /taken/<lijst>/<taak>; delen met de agenda
   route("/taken/:view?/:task?", () => import("./taken/TakenPage"), ["taken", "agenda"], "taken.title", "taken", own),
   // Meldingscentrum (plugin meldingen, docs/meldingen.md): Communicatie → Meldingen, statusbord per
@@ -255,11 +257,13 @@ export const publicRoutes: readonly RouteDef[] = [
   route("/s/:token", () => import("./Public"), ["public", "upload"], "public.title", null),
   // Een overdracht downloaden of bestanden sturen (plugin overdracht)
   route("/o/:token", () => import("./overdracht/PublicTransfer"), ["overdracht"], "overdracht.public.title", null),
+  // A folder of bookmarks behind a public link (plugin bladwijzers)
+  route("/b/:token", () => import("./bladwijzers/PublicBookmarks"), ["bladwijzers"], "bladwijzers.title", null),
 ];
 
 /** Het adres valt onder de publieke pagina's: dan niets van de login (geen refresh, geen live stroom). */
 export function isPublicPath(path: string): boolean {
-  return path === "/s" || path.startsWith("/s/") || path.startsWith("/o/");
+  return path === "/s" || path.startsWith("/s/") || path.startsWith("/o/") || path.startsWith("/b/");
 }
 
 export interface Resolved {

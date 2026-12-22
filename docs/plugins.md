@@ -319,6 +319,9 @@ Each piece was a PR of its own:
 36. **Nutrition** (`voeding`, built in, on, 13-12): the nutrition part of wger, Nutrition tab in Sport.
     Diary with totals against goals, foods (own, Open Food Facts, barcode), plans with goals and fixed
     meals, overview, importing from wger. Migration 0064. See `docs/voeding.md`.
+37. **Bookmarks** (`bladwijzers`, built in, on): replaces Linkwarden. Links in folders and with tags, a
+    readable copy of every page, a check for broken links, sharing and public links, import from
+    Linkwarden and browsers. Migration 0073, task `app.bladwijzers:loop`. See `docs/bladwijzers.md`.
 
 ## Deliberately not
 

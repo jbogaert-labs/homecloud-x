@@ -209,6 +209,13 @@ const nl = {
       where: "Websites → Chrome-extensie (sleutel); Beheer → Plugins → Websites volgen.",
       trouble: "Foutmelding bij een website: niet bereikbaar, een fout van de site, of je filter vindt niets.\nPagina's die alleen met JavaScript hun inhoud tonen, ziet de server leeg (er draait geen browser).",
     },
+    bladwijzers: {
+      title: "Bladwijzers",
+      what: "Bewaart links in mappen en met labels, met van elke pagina een leesbare kopie (zoals Linkwarden).",
+      how: "Na het bewaren haalt de server de pagina op en houdt de titel en de leestekst bij; zoeken kijkt ook daarin.\nElke zoveel dagen kijkt de server of de link nog werkt. Werkt hij niet meer, dan blijft de oude kopie staan.\nEen gedeelde map toont ook de mappen eronder; een publieke link toont alleen de links van die ene map.",
+      where: "Bladwijzers in het hoofdmenu (Tools, onder Web); Beheer → Plugins → Bladwijzers (hoe vaak controleren, alleen adressen op internet).",
+      trouble: "Geen kopie: het is geen webpagina (bv. een pdf), of de inhoud komt er pas met JavaScript.\n\"Eigen netwerk\": de beheerder kan adressen in het eigen netwerk toelaten, alleen voor links die een beheerder bewaarde.",
+    },
     budget: {
       title: "Budget",
       what: "Een envelopbudget zoals Actual Budget: elke euro die binnenkomt, geef je een taak (een envelop of categorie), en je ziet per maand wat er nog in elke envelop zit.",

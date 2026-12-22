@@ -121,6 +121,7 @@ export const APPS: readonly AppDef[] = [
   { id: "vaultx", to: "/vaultx", label: "shell.nav.vaultx", icon: "safe", cat: "tools", sub: "netwerk", section: "vaultx", who: "own", plugins: ["vaultx"] },
   { id: "websites", to: "/websites", label: "shell.nav.websites", icon: "eye", cat: "tools", sub: "web", section: "websites", who: "own", plugins: ["websites"] },
   { id: "webscraper", to: "/webscraper", label: "shell.nav.webscraper", icon: "code", cat: "tools", sub: "web", section: "webscraper", who: "own", plugins: ["webscraper"] },
+  { id: "bookmarks", to: "/bladwijzers", label: "shell.nav.bookmarks", icon: "star", cat: "tools", sub: "web", section: "bookmarks", who: "own", plugins: ["bladwijzers"] },
   { id: "browser", to: "/browser", label: "shell.nav.browser", icon: "globe", cat: "browser", section: "browser", who: "admin", plugins: ["chromium"] },
 ];
 

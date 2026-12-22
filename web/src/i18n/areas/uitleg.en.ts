@@ -211,6 +211,13 @@ const en: Translation<typeof nl> = {
       where: "Websites → Chrome extension (key); Admin → Plugins → Website changes.",
       trouble: "Error on a website: unreachable, an error from the site, or your filter finds nothing.\nPages that only show their content with JavaScript look empty to the server (no browser runs).",
     },
+    bladwijzers: {
+      title: "Bookmarks",
+      what: "Keeps links in folders and with tags, with a readable copy of each page (like Linkwarden).",
+      how: "After saving, the server fetches the page and keeps its title and readable text; searching looks in there too.\nEvery so many days the server checks whether the link still works. When it does not, the old copy stays.\nA shared folder also shows the folders below it; a public link only shows the links of that one folder.",
+      where: "Bookmarks in the main menu (Tools, under Web); Admin → Plugins → Bookmarks (how often to check, internet addresses only).",
+      trouble: "No copy: it is not a web page (a PDF, for example), or the content only appears with JavaScript.\n\"Local network\": the administrator can allow addresses in the local network, only for links an administrator saved.",
+    },
     budget: {
       title: "Budget",
       what: "An envelope budget like Actual Budget: every euro that comes in gets a job (an envelope or category), and each month shows what is left in every envelope.",

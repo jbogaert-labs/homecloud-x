@@ -467,6 +467,8 @@ export type NavSection =
   | "budget"
   // Webscraper (plugin webscraper)
   | "webscraper"
+  // Bookmarks (plugin bladwijzers)
+  | "bookmarks"
   // Taken (plugin taken)
   | "taken"
   // Boeken (plugin boeken)

@@ -3851,3 +3851,78 @@ class PhoneLink(Base):
     network: Mapped[str] = mapped_column(String(20), default="")
     # Meldingen van de telefoon doorsturen (de telefoon zegt of hij toegang heeft)
     notifications: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class BookmarkFolder(Base):
+    """A folder of bookmarks (plugin bladwijzers, migration 0073, docs/bladwijzers.md). Whoever it
+    is shared with (BookmarkMember) sees everything in it, including the folders below it.
+    public_token: anyone with the link /b/<token> can read this one folder, without an account."""
+
+    __tablename__ = "bookmark_folder"
+    __table_args__ = (Index("ix_bookmark_folder_token", "public_token", unique=True),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("bookmark_folder.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    name: Mapped[str] = mapped_column(String(100))
+    color: Mapped[str] = mapped_column(String(7), default="", server_default="")
+    public_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class BookmarkMember(Base):
+    """Someone a bookmark folder is shared with; can_edit: also add, change and delete."""
+
+    __tablename__ = "bookmark_member"
+
+    folder_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("bookmark_folder.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    can_edit: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class Bookmark(Base):
+    """A saved link (plugin bladwijzers, migration 0073). owner_id is the owner of the folder it is
+    in, or whoever added it. url_key: sha256 of the normalised address, to find duplicates. tags:
+    one per line, with a line break before and after, so that LIKE finds exactly one tag. text and
+    blocks: the saved copy (to search and to read). next_check_at: when the server looks at the
+    page (again); error: what went wrong the last time."""
+
+    __tablename__ = "bookmark"
+    __table_args__ = (
+        Index("ix_bookmark_owner_created", "owner_id", "created_at"),
+        Index("ix_bookmark_owner_key", "owner_id", "url_key"),
+        Index("ix_bookmark_folder", "folder_id"),
+        Index("ix_bookmark_next", "next_check_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    folder_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("bookmark_folder.id", ondelete="SET NULL"), nullable=True
+    )
+    # Who set the address: their role decides whether the server may fetch from the own network
+    added_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="SET NULL"), nullable=True
+    )
+    url: Mapped[str] = mapped_column(String(2000))
+    url_key: Mapped[str] = mapped_column(String(64))
+    title: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    tags: Mapped[str] = mapped_column(Text, default="", server_default="")
+    pinned: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    text: Mapped[str] = mapped_column(Text, default="", server_default="", deferred=True)
+    blocks: Mapped[list | None] = mapped_column(JSON, nullable=True, deferred=True)
+    saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    error: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

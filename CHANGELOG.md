@@ -9,7 +9,19 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+
+- **Bookmarks** (plugin `bladwijzers`): keep links in folders and with tags, with a readable copy of every page that stays when the page disappears. Search also looks in the saved text, links that no longer work are listed, and folders can be shared with other users or through a public link. Imports from Linkwarden and browsers. Migration 0073. See `docs/bladwijzers.md`.
+- **Notification centre: silence threshold per channel.** Each channel can have its own number of hours before it is reported as quiet.
+
+### Changed
+
+- **About & updates** shows the commit a build was made from, instead of only the tag.
+
 ### Fixed
+
+- **Sessions**: the web app renews the access token before it expires, so requests no longer fail first and retry.
+- **Background tasks**: a cancelled round is shown as stopped instead of failed.
 
 - **Self-update: a tag moved upstream no longer blocks the update.** `zelfupdate.sh` now fetches with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag"), so the update stopped with "tag not found" and nothing changed.
 

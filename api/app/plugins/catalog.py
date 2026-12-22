@@ -2557,6 +2557,53 @@ PLUGINS: tuple[Plugin, ...] = (
     # detailpagina's, om de zoveel tijd; ziet wat nieuw is, veranderde of verdween. Export (CSV,
     # JSON), feed (RSS, JSON Feed), webhook. Bovenop de selectors van Websites volgen, maar los
     # van die plugin aan of uit. Eigen tabellen (0054); uit = geen routes, geen taak, geen tab.
+    # Bookmarks (docs/bladwijzers.md): replaces Linkwarden
+    Plugin(
+        id="bladwijzers",
+        category="functie",
+        menu="tools",
+        subgroup="web",
+        name="Bladwijzers",
+        name_en="Bookmarks",
+        description="Links bewaren in mappen, met labels en een notitie, zoals Linkwarden. De "
+        "server bewaart een leesbare kopie van elke pagina, waarin je ook zoekt, en kijkt of de "
+        "pagina nog bestaat. Mappen delen met anderen of met een publieke link; importeren uit "
+        "Linkwarden of je browser.",
+        description_en="Save links in folders, with tags and a note, like Linkwarden. The server "
+        "keeps a readable copy of every page, which you can search too, and checks whether the "
+        "page still exists. Share folders with others or with a public link; import from "
+        "Linkwarden or your browser.",
+        routers=("app.routers.bladwijzers:router",),
+        tasks=("app.bladwijzers:loop",),
+        migrations=("0073",),
+        options=(
+            Option(
+                key="controle_dagen",
+                label="Opnieuw kijken of een pagina bestaat (dagen)",
+                label_en="Check again whether a page exists (days)",
+                kind="number",
+                default=30,
+                help="Zo vaak kijkt de server of een bewaarde link nog werkt. De bewaarde kopie "
+                "verandert daarbij niet. 0 = nooit.",
+                help_en="How often the server checks whether a saved link still works. The saved "
+                "copy does not change. 0 = never.",
+            ),
+            Option(
+                key="alleen_internet",
+                label="Alleen adressen op internet",
+                label_en="Internet addresses only",
+                kind="bool",
+                default=True,
+                help="Aan (standaard): de server haalt geen pagina's uit het eigen netwerk "
+                "(192.168.…, localhost) op; de link zelf bewaren kan wel. Uit: voor een "
+                "beheerder wel, voor andere gebruikers nooit.",
+                help_en="On (default): the server does not fetch pages from the local network "
+                "(192.168.…, localhost); saving the link itself still works. Off: it does for an "
+                "admin, never for other users.",
+            ),
+        ),
+        permissions=("netwerk", "achtergrond"),
+    ),
     Plugin(
         id="webscraper",
         category="functie",

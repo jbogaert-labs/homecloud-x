@@ -474,3 +474,15 @@ describe("applyAccountLocale", () => {
     expect(reload).toHaveBeenCalledTimes(2);
   });
 });
+
+it("geen woordenboeksleutel met een punt: t() splitst daarop (bijv. papierformaat 8.5x11in)", () => {
+  const dotted: string[] = [];
+  const walk = (m: Messages, at: string) => {
+    for (const [k, v] of Object.entries(m)) {
+      if (k.includes(".")) dotted.push(`${at}${k}`);
+      if (v && typeof v === "object" && !("one" in v && "other" in v)) walk(v as Messages, `${at}${k}.`);
+    }
+  };
+  for (const [file, messages] of Object.entries(files)) walk(messages, `${file}: `);
+  expect(dotted).toEqual([]);
+});

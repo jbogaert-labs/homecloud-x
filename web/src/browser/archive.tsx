@@ -76,7 +76,7 @@ export function ExtractPicker({
           try {
             const made = await api.request<FileNode>("POST", "/api/v1/tools/archive/extract", { id: node.id, folder_id: folder.id });
             onDone(made, folder);
-            toast(t("browser.actions.extractedTo", { folder: folder.name, name: made.name }));
+            toast(t("browser.actions.extractedTo", { folder: folder.name || t("browser.picker.mine"), name: made.name }));
           } catch (e) {
             onError(errorText(e));
           }

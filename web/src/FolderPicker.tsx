@@ -2,7 +2,7 @@ import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "re
 import { api, type FileNode } from "./api";
 import { browserApi, type Page } from "./browser/api";
 import { isGuest, useCurrentUser } from "./currentUser";
-import { errorText, t } from "./i18n";
+import { errorText, t, useAreas } from "./i18n";
 import { canWrite, isShared, permissionOf } from "./sharing";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
@@ -47,11 +47,15 @@ export function FolderPicker({
   onClose: () => void;
 }) {
   const guest = isGuest(useCurrentUser());
+  // The texts of the picker live in the area "browser", which pages outside Files do not load
+  const ready = useAreas(["browser"]);
   const [page, setPage] = useState<Page | null>(null);
   const [folders, setFolders] = useState<FileNode[]>([]);
   // De lijst met wat met je gedeeld is, in plaats van een map
   const [shared, setShared] = useState<FileNode[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // A folder (or Shared with me) is still loading: confirming would act on the previous one
+  const [loading, setLoading] = useState(true);
   const loads = useRef(0);
   const list = useRef<HTMLUListElement>(null);
   const confirm = useRef<HTMLButtonElement>(null);
@@ -64,6 +68,7 @@ export function FolderPicker({
 
   const open = useCallback(async (id: string | null) => {
     const seq = ++loads.current;
+    setLoading(true);
     try {
       const result = await browserApi.page(id, { kind, limit: PAGE });
       if (seq !== loads.current) return; // intussen een andere map gekozen
@@ -74,6 +79,8 @@ export function FolderPicker({
       setError(null);
     } catch (e) {
       if (seq === loads.current) setError(errorText(e));
+    } finally {
+      if (seq === loads.current) setLoading(false);
     }
   }, [kind]);
 
@@ -92,6 +99,7 @@ export function FolderPicker({
 
   const openShared = useCallback(async () => {
     const seq = ++loads.current;
+    setLoading(true);
     try {
       const rows = await api.sharedWithMe();
       if (seq !== loads.current) return;
@@ -102,6 +110,8 @@ export function FolderPicker({
       setError(null);
     } catch (e) {
       if (seq === loads.current) setError(errorText(e));
+    } finally {
+      if (seq === loads.current) setLoading(false);
     }
   }, [kind]);
 
@@ -182,6 +192,8 @@ export function FolderPicker({
     buttons[next]?.focus();
   }
 
+  if (!ready) return null;
+
   return (
     <Dialog
       title={title}
@@ -198,7 +210,7 @@ export function FolderPicker({
           <Button
             ref={confirm}
             variant="primary"
-            disabled={!page || excluded.has(page.folder.id) || reason !== null}
+            disabled={loading || !page || excluded.has(page.folder.id) || reason !== null}
             title={reason ?? undefined}
             onClick={() => page && onPick(page.folder.id, page.folder)}
           >
@@ -236,6 +248,11 @@ export function FolderPicker({
             </span>
           ))}
         </nav>
+      )}
+      {loading && (
+        <p className="muted" role="status">
+          {t("common.loading")}
+        </p>
       )}
       {error && <p role="alert">{error}</p>}
       {shared && visible.length === 0 && <p className="muted">{t("browser.picker.noShared")}</p>}

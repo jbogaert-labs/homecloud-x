@@ -17,7 +17,7 @@ const en: Translation<typeof nl> = {
   topics: {
     bestanden: {
       title: "Files",
-      what: "Your files are stored as blobs (SeaweedFS in the cluster, a folder on disk on a single node); names, folders, rights and versions live in PostgreSQL.",
+      what: "Your files are stored as blobs (SeaweedFS in the cluster, a folder on disk on a single node); names, folders, rights and versions live in the database (SQLite on a single server, PostgreSQL in the cluster).",
       how: "An upload goes to the API in chunks; it stores a blob and creates a database row.\nOverwriting keeps the previous content as a version.\nDeleting moves the item to the trash; only emptying it removes the blob.\nAfter an upload a background job indexes the name and content for Search.",
       where: "Admin → Storage and Admin → Jobs; copies per library in Admin → Media.",
       trouble: "Upload hangs: check whether storage is full (Admin → Insights → Storage) and whether the API is healthy (Admin → Overview, system status).\nFile will not open: the blob is missing on that node; in the cluster replication repairs it as long as a copy exists.",
@@ -31,7 +31,7 @@ const en: Translation<typeof nl> = {
     },
     zoeken: {
       title: "Search",
-      what: "Search uses the PostgreSQL full-text index: by name right away, by content (including OCR of scans) after indexing.",
+      what: "Search uses the database's full-text index (SQLite FTS5 on a single server, PostgreSQL in the cluster): by name right away, by content (including OCR of scans) after indexing.",
       how: "Database triggers keep the names up to date.\nA background job extracts text from documents and scans into the index.\nA query ranks by name, content and recency, with only a few queries at a time.",
       where: "Admin → Jobs (indexing) and Admin → Overview (system status).",
       trouble: "A new file is not found by content: indexing is still running, see Jobs.\nSearch is slow: many queries at once; try again or look at the load in Insights.",

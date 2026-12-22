@@ -622,7 +622,7 @@
 "updates_managed": "Managed by ClusterForge: update via ClusterForge",
 "updates_no_updater": "This installation has no self-update (run install.sh again)",
 "updates_running": "An update is already running",
-"updates_source": "GitHub returned no releases",
+"updates_source": "Could not get the releases from GitHub. Check that the server has internet access and try again later.",
 "updates_unknown_tag": "That version is not among the releases",
 "updates_write": "Could not write the update request",
 "upload_busy": "A request for this upload is already running",

@@ -1610,7 +1610,7 @@ export default {
       error: "Fout",
       waiting: "Aan, maar wacht op {names}",
     },
-    experimental: "Experimental",
+    experimental: "Experimenteel",
     experimentalHint: "Nog niet stabiel: kan in een latere versie veranderen of verdwijnen.",
     builtin: "Ingebouwd",
     download: "Download {size}",

@@ -407,6 +407,16 @@ textarea {
   color: var(--fg);
 }
 
+/* On a touch screen: checkboxes and radio buttons of 20 px instead of 13 (review 22/12: too small
+   to hit with a finger in search filters, Account, Weather and the plugin list) */
+@media (pointer: coarse) {
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
 .card {
   display: grid;
   gap: 0.8rem;

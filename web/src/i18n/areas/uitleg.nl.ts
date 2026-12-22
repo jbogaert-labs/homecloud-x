@@ -15,7 +15,7 @@ const nl = {
   topics: {
     bestanden: {
       title: "Bestanden",
-      what: "Je bestanden staan als blobs in de opslag (SeaweedFS in het cluster, een map op schijf op één node); namen, mappen, rechten en versies staan in PostgreSQL.",
+      what: "Je bestanden staan als blobs in de opslag (SeaweedFS in het cluster, een map op schijf op één node); namen, mappen, rechten en versies staan in de database (SQLite op één server, PostgreSQL in het cluster).",
       how: "Een upload gaat in stukken naar de API, die hem als blob bewaart en een rij in de database maakt.\nBij overschrijven blijft de vorige inhoud als versie bewaard.\nVerwijderen zet het item in de prullenbak; pas leegmaken haalt de blob weg.\nNa een upload indexeert een achtergrondtaak de naam en de inhoud voor Zoeken.",
       where: "Beheer → Opslag en Beheer → Taken; per bibliotheek het aantal kopieën in Beheer → Media.",
       trouble: "Upload blijft hangen: kijk of de opslag vol is (Beheer → Inzichten → Opslag) en of de API gezond is (Beheer → Overzicht, systeemstatus).\nBestand niet te openen: de blob ontbreekt op die node; in het cluster herstelt de replicatie dat vanzelf zolang er een kopie is.",
@@ -29,7 +29,7 @@ const nl = {
     },
     zoeken: {
       title: "Zoeken",
-      what: "Zoeken gebruikt de volledige-tekstindex van PostgreSQL: op naam meteen, op inhoud (ook OCR van scans) na indexeren.",
+      what: "Zoeken gebruikt de volledige-tekstindex van de database (SQLite FTS5 op één server, PostgreSQL in het cluster): op naam meteen, op inhoud (ook OCR van scans) na indexeren.",
       how: "Triggers in de database houden de namen bij.\nEen achtergrondtaak haalt tekst uit documenten en scans en zet die in de index.\nDe zoekopdracht rangschikt op naam, inhoud en recentheid, met maar enkele zoekopdrachten tegelijk.",
       where: "Beheer → Taken (indexeren) en Beheer → Overzicht (systeemstatus).",
       trouble: "Een nieuw bestand wordt niet gevonden op inhoud: het indexeren loopt nog, kijk bij Taken.\nZoeken traag: veel tegelijk bezig; probeer opnieuw of kijk in Inzichten naar de belasting.",

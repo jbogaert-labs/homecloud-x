@@ -41,7 +41,8 @@ const en: Translation<typeof nl> = {
     refreshHint: "The platform also fetches the apps GitHub builds by itself, every 6 hours.",
     refreshed: "The latest apps are on the platform.",
     lastRound: "Last fetch round: {date}.",
-    lastError: "It failed: {error}",
+    lastError: "It failed: GitHub could not be reached or gave an error. The next round tries again.",
+    errorDetails: "Technical details",
     fetched: "· on the platform since {date}",
     later: "Coming later.",
     webos: {

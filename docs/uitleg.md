@@ -1,6 +1,6 @@
 # Technical explanation (plugin `uitleg`)
 
-Request from Jonas (6-12): more technical explanation of the features, e.g. for Requests that
+Request (6-12): more technical explanation of the features, e.g. for Requests that
 Prowlarr searches the torrents and qBittorrent downloads them, useful when looking for faults.
 
 ## What it does

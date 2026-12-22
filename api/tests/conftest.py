@@ -10,6 +10,9 @@ from httpx import ASGITransport, AsyncClient
 # Tests maken hun eerste beheerder zonder de setup-code van de console (app/setupcode.py);
 # tests/test_setupcode.py zet hem zelf aan
 os.environ.setdefault("PLATFORM_SETUP_CODE", "uit")
+# The suite tests every built-in plugin, so all of them on by default, as up to 0.10.1;
+# tests/test_plugin_defaults.py checks the defaults of a new installation
+os.environ.setdefault("PLATFORM_PLUGIN_DEFAULTS", "aan")
 
 from app import db, plugins  # noqa: E402
 from app.certs import CertManager

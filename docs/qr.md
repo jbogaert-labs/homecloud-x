@@ -1,6 +1,6 @@
 # QR codes (plugin `qr-codes`)
 
-State: 7-12-2026. Request from Jonas ("other things to move over"): a QR code generator in the
+State: 7-12-2026. Request ("other things to move over"): a QR code generator in the
 platform, so a separate QR app is no longer needed.
 
 ## What it does

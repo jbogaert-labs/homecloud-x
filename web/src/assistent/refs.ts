@@ -1,4 +1,4 @@
-// Korte ids voor het model (Jonas 8-12, docs/assistent.md): een uuid kost een taalmodel zo'n
+// Korte ids voor het model (8-12, docs/assistent.md): een uuid kost een taalmodel zo'n
 // twintig tokens, "n12" er twee, en het model schrijft een kort id ook foutloos over. Alles wat
 // naar het model gaat (de pagina, de antwoorden van tools) krijgt n1, n2, ... in plaats van de
 // uuids; wat het model vraagt, krijgt de uuids terug voor de aanvraag gebeurt. Per gesprek

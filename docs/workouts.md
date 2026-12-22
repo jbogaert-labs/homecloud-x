@@ -1,10 +1,10 @@
 # Workouts (plugin `workouts`, replaces wger)
 
-Jonas (8-12): Sport gets two tabs. **Activities** is the existing tracker for GPX and TCX (plugin
+8-12: Sport gets two tabs. **Activities** is the existing tracker for GPX and TCX (plugin
 `sport`, `docs/sport.md`); **Workouts** is the replacement of [wger](https://wger.de): tracking
 strength training. Both are a plugin of their own and each can be on or off separately; the tabs
 only show when at least two are on. When only Workouts is on, Sport opens Workouts right away.
-Jonas (13-12): everything of wger added so wger can go, plus own extras; the nutrition part is the
+13-12: everything of wger added so wger can go, plus own extras; the nutrition part is the
 separate plugin `voeding` (tab Nutrition, `docs/voeding.md`).
 
 ## What it does
@@ -82,7 +82,7 @@ routines in the API: then routines do not come along. Nutrition is imported in S
 After importing the dialog shows per kind **in wger** next to **here**, to compare before you turn
 wger off (sessions can be more here: sets without session become one session per day).
 
-### Turning wger off (only after Jonas' ok)
+### Turning wger off (only after the maintainer's ok)
 
 1. Backup of wger (database dump and the folder `media`).
 2. Sport → Workouts → Import from wger, and Sport → Nutrition → Import from wger.

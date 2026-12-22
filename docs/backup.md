@@ -30,4 +30,32 @@ These are a safety net for updates, **not** a backup: they are on the same disk.
 2. Put `DATA_ROOT` (and `.env`) back from your backup.
 3. Run the install script again; it starts the version that is in `/opt/platform/src`.
 
+## One-line install
+
+The data is in the Docker volume `media_platform-data` (the folder name, `media`, plus
+`platform-data`; `docker volume ls` shows it), the settings in `/opt/media/.env`. A copy as a
+tar archive, with the platform stopped for a moment:
+
+```bash
+cd /opt/media
+docker compose stop platform
+docker run --rm -v media_platform-data:/data:ro -v "$PWD":/backup alpine \
+  tar czf /backup/platform-data-$(date +%F).tar.gz -C /data .
+docker compose start platform
+```
+
+Keep that archive and `.env` on another machine. Restore:
+
+```bash
+cd /opt/media
+docker compose stop platform
+docker run --rm -v media_platform-data:/data -v "$PWD":/backup alpine \
+  sh -c 'find /data -mindepth 1 -delete && tar xzf /backup/platform-data-<date>.tar.gz -C /data'
+docker compose up -d
+```
+
+Logs: `cd /opt/media && docker compose logs platform`.
+
+## Cluster
+
 In a cluster, ClusterForge makes database dumps (*Databases → platform → Dumps*) and restores them.

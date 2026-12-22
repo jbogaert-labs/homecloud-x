@@ -1,6 +1,6 @@
 # Jarvis: the AI assistant with speech
 
-Jonas 13-12: "extend the AI assistant into Jarvis with speech recognition", "as a new main tab,
+13-12: "extend the AI assistant into Jarvis with speech recognition", "as a new main tab,
 with integration in our own apps". OpenJarvis was the inspiration; everything is built
 ourselves, except the two speech engines (whisper.cpp, which the subtitler already uses, and
 Piper).

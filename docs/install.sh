@@ -54,16 +54,16 @@ if [ "$(id -u)" != 0 ]; then
   SUDO=sudo
 fi
 
-# Answer yes/no on the terminal, also when the script comes from curl | bash
+# Answer yes/no on the terminal, also when the script comes from curl | bash. Enter = yes
 ask() {
   local answer=""
   if [ "${NONINTERACTIVE:-0}" = 1 ]; then return 0; fi
   if ! { : </dev/tty; } 2>/dev/null; then
     fail "$1 $(en_nl "No terminal to ask on: run again with NONINTERACTIVE=1 to agree." "Geen terminal om het te vragen: start opnieuw met NONINTERACTIVE=1 om akkoord te gaan.")"
   fi
-  printf '%s %s ' "$1" "$(en_nl '[y/N]' '[j/N]')" >/dev/tty
+  printf '%s %s ' "$1" "$(en_nl '[Y/n]' '[J/n]')" >/dev/tty
   read -r answer </dev/tty || true
-  case $answer in y | Y | yes | Yes | j | J | ja | Ja) return 0 ;; *) return 1 ;; esac
+  case $answer in n | N | no | No | nee | Nee) return 1 ;; *) return 0 ;; esac
 }
 
 check_machine() {
@@ -206,7 +206,12 @@ setup_virusscan() {
 
 start_platform() {
   zeg "== Starting" "== Starten"
-  (cd "$DIR" && $SUDO docker compose pull && $SUDO docker compose up -d)
+  (cd "$DIR" && $SUDO docker compose pull) || fail "$(en_nl \
+    "could not download the image (see the Docker message above). Check the internet connection (and a proxy, if any), then run the same command again." \
+    "kon het image niet binnenhalen (zie de melding van Docker hierboven). Controleer de internetverbinding (en een proxy, als die er is) en voer hetzelfde commando opnieuw uit.")"
+  (cd "$DIR" && $SUDO docker compose up -d) || fail "$(en_nl \
+    "could not start the platform (see the Docker message above). Details: cd $DIR && docker compose logs platform" \
+    "kon het platform niet starten (zie de melding van Docker hierboven). Details: cd $DIR && docker compose logs platform")"
   # VIRUSSCAN=uit: a ClamAV container from before keeps running otherwise (naming the service
   # enables its profile for this one command)
   if [ "$VIRUSSCAN_ON" = 0 ]; then

@@ -1,6 +1,6 @@
 # Runbook: replication per library
 
-Jonas (24-11-2026): "Make replication configurable per folder/library (e.g. Movies x2, Series x3),
+24-11-2026: "Make replication configurable per folder/library (e.g. Movies x2, Series x3),
 next to the current cluster-wide 3 copies". This replaces the fixed rule of phase 11 (movies and
 series on 2, `blobs-media/`).
 

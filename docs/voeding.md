@@ -1,6 +1,6 @@
 # Nutrition (plugin `voeding`, the nutrition part of wger)
 
-Jonas (13-12): wger must be able to go, so its nutrition part too. A plugin of its own (on or off
+13-12: wger must be able to go, so its nutrition part too. A plugin of its own (on or off
 separately), the **Nutrition** tab in Sport next to Activities and Workouts (`docs/workouts.md`).
 
 ## What it does

@@ -1,6 +1,6 @@
 # Downloader (plugin `downloader`)
 
-Jonas 13-12: "a downloader plugin that can download everything (among others torrents, which we
+13-12: "a downloader plugin that can download everything (among others torrents, which we
 already have), that we can have scanned by ClamAV (checkbox or not), and download to somewhere in
 the cloud or somewhere on the PC". Replaces pyLoad (the separate container can go).
 

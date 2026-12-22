@@ -1,6 +1,6 @@
 # Find device (plugin `toestel-zoeken`)
 
-As of 7-12-2026. Request from Jonas ("other things to move over"): "find my device + integration
+As of 7-12-2026. Request ("other things to move over"): "find my device + integration
 android app". Built as a plugin: the Android app reports the phone's location, the platform shows
 it on a map and lets the phone ring. No Google services needed.
 

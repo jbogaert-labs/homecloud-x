@@ -1,6 +1,6 @@
 # Insights
 
-As of 1-12-2026, thread "Build the Insights dashboard as a plugin". Request from Jonas: "insights
+As of 1-12-2026, thread "Build the Insights dashboard as a plugin". Request: "insights
 monitoring like powerbi". Plugin `inzichten` (built in, on by default), following
 `docs/plugins.md`. Own code: no Grafana, Metabase or chart library.
 
@@ -18,7 +18,7 @@ monitoring like powerbi". Plugin `inzichten` (built in, on by default), followin
 
 | Part | Where | What |
 |---|---|---|
-| Page | `web/src/insights/InsightsPage.tsx` | `/inzichten/:id?`, for an admin `/beheer/inzichten/:id?` (tab Insights in Admin, Jonas 8-12; `/inzichten` sends an admin there, with the query; no longer in the main menu): on the left the dashboards (default, own, shared), on the right the grid. At the top period, user (admin) and the cross filter: click a bar, row or pie slice and every tile with that grouping filters on it. Refreshes every minute while the page is visible. All tiles in one request (`/queries`). |
+| Page | `web/src/insights/InsightsPage.tsx` | `/inzichten/:id?`, for an admin `/beheer/inzichten/:id?` (tab Insights in Admin, 8-12; `/inzichten` sends an admin there, with the query; no longer in the main menu): on the left the dashboards (default, own, shared), on the right the grid. At the top period, user (admin) and the cross filter: click a bar, row or pie slice and every tile with that grouping filters on it. Refreshes every minute while the page is visible. All tiles in one request (`/queries`). |
 | Charts | `web/src/insights/charts.tsx` | own SVG/HTML: number with difference, line, area, bars (stacked per series), horizontal bars, donut (max 7 + rest), table. Hover with values, legend from two series, a table for screen readers. Colour follows the series name (8 fixed colours, light and dark). |
 | Editing | `web/src/insights/TileEditor.tsx` | add or change a tile (source, measure, grouping or time with series, chart, period); move, wider/narrower, taller/shorter, remove. Default or shared dashboard: "Make a copy". |
 | Menu | `web/src/App.tsx` | "Insights" in the bar, only when the plugin is on (`usePlugins`). The page is an own chunk (`budget.mjs`: `src/insights/` belongs to the plugin modules). |
@@ -54,7 +54,7 @@ changed file is read again automatically.
 - Files: right-click a .csv, .tsv or .xlsx → **Analyse in Insights** (only when the plugin is on).
 - Whoever may not see the file (no owner, no share) gets 404, also in a shared dashboard.
 
-## Extension 7-12 (Jonas: storage, per user, shares)
+## Extension 7-12 (storage, per user, shares)
 
 - Files: also average size, users with files, and grouping per size class.
 - New sources: **Trash** (count, size), **Old versions** (count, size), **Sharing** (shared,

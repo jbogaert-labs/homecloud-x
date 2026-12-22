@@ -1,6 +1,6 @@
 # Mail (plugin `mail`)
 
-As of 7-12-2026, feature "Notification centre + mail client" of Jonas' planning (6/12). A simple
+As of 7-12-2026, feature "Notification centre + mail client" of the planning (6/12). A simple
 mail client of our own in the web app for your **existing** mailbox. The platform is not a mail
 server: the mails stay on your own server; the platform talks IMAP (reading) and SMTP (sending)
 to it. No container, no extra package (Python `imaplib`, `smtplib`, `email`).

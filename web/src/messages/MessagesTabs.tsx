@@ -1,5 +1,5 @@
-// Tab "Communicatie → Mail & meldingen" (Jonas 7-12): de mailclient (plugin mail, /mail), het
-// Meldingscentrum (plugin meldingen, /meldingen: alle meldingen van de cluster, Jonas 8-12; voor de
+// Tab "Communicatie → Mail & meldingen" (7-12): de mailclient (plugin mail, /mail), het
+// Meldingscentrum (plugin meldingen, /meldingen: alle meldingen van de cluster, 8-12; voor de
 // beheerder) en de ntfy-client (plugin ntfy-client, /pushmeldingen) als tabbladen van één onderdeel.
 // Alleen de tabbladen van plugins die aan staan; met één tabblad geen tabbladen.
 

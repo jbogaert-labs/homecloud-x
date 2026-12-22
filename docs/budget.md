@@ -1,6 +1,6 @@
 # Budget (plugin `budget`)
 
-As of 7-12-2026. Request from Jonas: replace Actual Budget ("keep a budget planner"), with at
+As of 7-12-2026. Request: replace Actual Budget ("keep a budget planner"), with at
 least everything Actual does and with importing his existing budget, so Actual can go.
 
 ## What it does

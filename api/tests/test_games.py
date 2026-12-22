@@ -24,7 +24,7 @@ API = "/api/v1/games"
 
 def test_manifest_en_hoesjes():
     p = catalog.by_id()["games"]
-    assert p.builtin and p.default_on and not p.migrations and not p.tasks
+    assert p.builtin and p.old_default_on and not p.migrations and not p.tasks
     assert games.is_cover("Cover.JPG") and games.is_cover("folder.png")
     assert not games.is_cover("cover.txt") and not games.is_cover("screenshot.jpg")
     assert torrents.CATEGORIES["game"] == (1000, 4000) and tpb.CATS["game"].startswith("401")

@@ -1,4 +1,4 @@
-// Moonlight Web ingebed in de tab Gaming (plugin gaming, docs/gaming.md; Jonas 8-12)
+// Moonlight Web ingebed in de tab Gaming (plugin gaming, docs/gaming.md; 8-12)
 import { mixedContent } from "../inbedden/embed";
 
 /** Wat Moonlight Web in het kader mag: volledig scherm, de muis vastzetten, de indeling van het

@@ -15,7 +15,7 @@ ADMIN = "/api/v1/admin/plugins"
 
 def test_manifest():
     p = catalog.by_id()["iptv"]
-    assert p.builtin and p.default_on and p.category == "functie"
+    assert p.builtin and p.old_default_on and p.category == "functie"
     assert set(p.routers) == {"app.routers.iptv:router", "app.routers.admin_iptv:router"}
     assert p.migrations == ("0022",)
 

@@ -1,4 +1,4 @@
-// /netwerk (Jonas 7-12: "beide tabs mogen verwerkt worden naar 1"): Snelheidstest en Site-check op
+// /netwerk (7-12: "beide tabs mogen verwerkt worden naar 1"): Snelheidstest en Site-check op
 // één pagina, elk alleen als zijn plugin aan staat (netwerk-snelheid, netwerk-sitecheck).
 import type { JSX } from "react";
 import { t } from "../i18n";

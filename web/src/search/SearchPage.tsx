@@ -66,7 +66,7 @@ import "./search.css";
 
 // Het raster van zoeken op beeld (X3, Keuze 81): een eigen chunk met het gebied beeld
 const BeeldResults = lazyWithAreas(() => import("./beeld/BeeldResults"), ["beeld"]);
-// Ga naar (pagina's, instellingen, apps, plugins; Jonas 7-12): een eigen chunk met de lijst van goto.ts
+// Ga naar (pagina's, instellingen, apps, plugins; 7-12): een eigen chunk met de lijst van goto.ts
 const GotoResults = lazy(() => import("./GotoResults").then((m) => ({ default: m.GotoResults })));
 
 /** De treffers van één vraag, over alle geladen pagina's. */

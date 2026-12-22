@@ -22,7 +22,7 @@ SERVER = "http://192.168.1.172:8093"
 
 def test_manifest():
     p = catalog.by_id()["ntfy-client"]
-    assert p.builtin and p.default_on and p.migrations == ("0045",)
+    assert p.builtin and p.old_default_on and p.migrations == ("0045",)
     assert p.tasks == ("app.ntfy_client:loop",)
 
 

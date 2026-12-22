@@ -1,5 +1,5 @@
 // De AI-assistent (plugin assistent, docs/assistent.md): een knop rechtsboven in de balk, naast de
-// meldingen (Jonas, 7-12), en een chatpaneel eronder dat meekijkt met de pagina en meehelpt. Een
+// meldingen (7-12), en een chatpaneel eronder dat meekijkt met de pagina en meehelpt. Een
 // eigen chunk die alleen laadt als de plugin aan staat (App.tsx), dus uit = nul kost.
 //
 // Staat er geen model geladen, dan laadt de knop "Model laden" in het paneel hetzelfde model

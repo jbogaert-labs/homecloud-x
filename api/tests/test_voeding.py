@@ -34,7 +34,7 @@ async def rt(settings, client):
 
 def test_manifest():
     p = catalog.by_id()["voeding"]
-    assert p.builtin and p.default_on and p.migrations == ("0064",)
+    assert p.builtin and p.old_default_on and p.migrations == ("0064",)
     assert p.routers == ("app.routers.voeding:router",)
 
 

@@ -30,5 +30,33 @@ Dat is een vangnet voor updates, **geen** back-up: het staat op dezelfde schijf.
 2. Zet `DATA_ROOT` (en `.env`) terug uit je back-up.
 3. Draai het installatiescript opnieuw; het start de versie die in `/opt/platform/src` staat.
 
+## Installatie met één regel
+
+De data staat in het Docker-volume `media_platform-data` (de mapnaam, `media`, plus
+`platform-data`; `docker volume ls` toont het), de instellingen in `/opt/media/.env`. Een kopie als
+tar-archief, terwijl het platform even stilstaat:
+
+```bash
+cd /opt/media
+docker compose stop platform
+docker run --rm -v media_platform-data:/data:ro -v "$PWD":/backup alpine \
+  tar czf /backup/platform-data-$(date +%F).tar.gz -C /data .
+docker compose start platform
+```
+
+Bewaar dat archief en `.env` op een andere machine. Terugzetten:
+
+```bash
+cd /opt/media
+docker compose stop platform
+docker run --rm -v media_platform-data:/data -v "$PWD":/backup alpine \
+  sh -c 'find /data -mindepth 1 -delete && tar xzf /backup/platform-data-<datum>.tar.gz -C /data'
+docker compose up -d
+```
+
+Logboek: `cd /opt/media && docker compose logs platform`.
+
+## Cluster
+
 In een cluster maakt ClusterForge dumps van de database (*Databases → platform → Dumps*) en zet
 ze terug.

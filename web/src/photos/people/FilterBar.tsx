@@ -69,148 +69,162 @@ export default function FilterBar({ filters, onChange, places = NO_PLACES }: Fil
   const countries = useMemo(() => countryChoices(places), [places]);
   const placeList = useMemo(() => placeChoices(places, filters.country), [places, filters.country]);
   const gear = useGear();
+  // On a phone the bar starts folded behind one button (review 22/12: ten fields pushed the first
+  // photo below the screen). On a wider screen the button is hidden and the bar always open.
+  const [open, setOpen] = useState(false);
+  const active = filterCount(filters);
 
   return (
-    <fieldset ref={box} className="photo-filters">
-      <legend>{t("photos_people.filters.title")}</legend>
-      <PersonPicker
-        label={t("photos_people.filters.person")}
-        hint={t("photos_people.filters.personHint")}
-        selected={filters.person}
-        onChange={(person) => onChange({ ...filters, person })}
-      />
-      <MediaDates
-        id={id}
-        type={filters.type}
-        from={filters.from}
-        to={filters.to}
-        onChange={(c) => onChange({ ...filters, ...c })}
-      />
-      {places.length > 0 && (
-        <>
-          <div className="field">
-            <label htmlFor={`${id}-land`}>{t("photos_people.filters.country")}</label>
-            <select
-              id={`${id}-land`}
-              value={filters.country ?? ""}
-              onChange={(e) => onChange(withCountry(filters, e.target.value || null, places))}
-            >
-              <option value="">{t("photos_people.filters.allCountries")}</option>
-              {countries.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor={`${id}-plaats`}>{t("photos_people.filters.place")}</label>
-            <select
-              id={`${id}-plaats`}
-              value={filters.place === null ? "" : String(filters.place)}
-              onChange={(e) =>
-                onChange({
-                  ...filters,
-                  place: e.target.value ? Number(e.target.value) : null,
-                })
-              }
-            >
-              <option value="">{t("photos_people.filters.allPlaces")}</option>
-              {placeList.map((p) => (
-                <option key={p.value} value={String(p.value)}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </>
-      )}
-      <div className="field">
-        <label htmlFor={`${id}-camera`}>{t("photos_people.filters.camera")}</label>
-        <CameraInput
-          id={`${id}-camera`}
-          value={filters.camera}
-          options={gear.cameras}
-          onCamera={(camera) => onChange({ ...filters, camera })}
+    <>
+      <Button
+        className="photo-filters-toggle"
+        aria-expanded={open}
+        aria-controls={`${id}-filters`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {active > 0 ? t("photos_people.filters.toggleCount", { n: active }) : t("photos_people.filters.toggle")}
+      </Button>
+      <fieldset ref={box} id={`${id}-filters`} className={open ? "photo-filters open" : "photo-filters"}>
+        <legend>{t("photos_people.filters.title")}</legend>
+        <PersonPicker
+          label={t("photos_people.filters.person")}
+          hint={t("photos_people.filters.personHint")}
+          selected={filters.person}
+          onChange={(person) => onChange({ ...filters, person })}
         />
-        <span id={`${id}-camera-hint`} className="sr-only">
-          {t("photos_people.filters.cameraHint")}
-        </span>
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-lens`}>{t("photos_people.filters.lens")}</label>
-        <CameraInput
-          id={`${id}-lens`}
-          value={filters.lens}
-          options={gear.lenses}
-          onCamera={(lens) => onChange({ ...filters, lens })}
+        <MediaDates
+          id={id}
+          type={filters.type}
+          from={filters.from}
+          to={filters.to}
+          onChange={(c) => onChange({ ...filters, ...c })}
         />
-        <span id={`${id}-lens-hint`} className="sr-only">
-          {t("photos_people.filters.lensHint")}
-        </span>
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-vorm`}>{t("photos_people.filters.orientation")}</label>
-        <select
-          id={`${id}-vorm`}
-          value={filters.orientation ?? ""}
-          onChange={(e) => onChange({ ...filters, orientation: (e.target.value || null) as Orientation | null })}
-        >
-          <option value="">{t("photos_people.filters.allOrientations")}</option>
-          {ORIENTATIONS.map((o) => (
-            <option key={o} value={o}>
-              {t(`photos_people.filters.orientations.${o}`)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-kleur`}>{t("photos_people.filters.color")}</label>
-        <select
-          id={`${id}-kleur`}
-          value={filters.color ?? ""}
-          onChange={(e) => onChange({ ...filters, color: (e.target.value || null) as PhotoColor | null })}
-        >
-          <option value="">{t("photos_people.filters.allColors")}</option>
-          {COLORS.map((c) => (
-            <option key={c} value={c}>
-              {t(`photos_people.filters.colors.${c}`)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-tekst`}>{t("photos_people.filters.text")}</label>
-        <CameraInput id={`${id}-tekst`} value={filters.q} onCamera={(q) => onChange({ ...filters, q })} />
-        <span id={`${id}-tekst-hint`} className="sr-only">
-          {t("photos_people.filters.textHint")}
-        </span>
-      </div>
-      <label className="check filter-favorite">
-        <input
-          type="checkbox"
-          checked={filters.favorite}
-          onChange={(e) => onChange({ ...filters, favorite: e.target.checked })}
-        />
-        {t("photos_people.filters.favorite")}
-      </label>
-      {filterCount(filters) > 0 && (
-        <>
-          <span className="muted filter-count" role="status">
-            {t("photos_people.filters.active", { n: filterCount(filters) })}
+        {places.length > 0 && (
+          <>
+            <div className="field">
+              <label htmlFor={`${id}-land`}>{t("photos_people.filters.country")}</label>
+              <select
+                id={`${id}-land`}
+                value={filters.country ?? ""}
+                onChange={(e) => onChange(withCountry(filters, e.target.value || null, places))}
+              >
+                <option value="">{t("photos_people.filters.allCountries")}</option>
+                {countries.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor={`${id}-plaats`}>{t("photos_people.filters.place")}</label>
+              <select
+                id={`${id}-plaats`}
+                value={filters.place === null ? "" : String(filters.place)}
+                onChange={(e) =>
+                  onChange({
+                    ...filters,
+                    place: e.target.value ? Number(e.target.value) : null,
+                  })
+                }
+              >
+                <option value="">{t("photos_people.filters.allPlaces")}</option>
+                {placeList.map((p) => (
+                  <option key={p.value} value={String(p.value)}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
+        )}
+        <div className="field">
+          <label htmlFor={`${id}-camera`}>{t("photos_people.filters.camera")}</label>
+          <CameraInput
+            id={`${id}-camera`}
+            value={filters.camera}
+            options={gear.cameras}
+            onCamera={(camera) => onChange({ ...filters, camera })}
+          />
+          <span id={`${id}-camera-hint`} className="sr-only">
+            {t("photos_people.filters.cameraHint")}
           </span>
-          <Button
-            variant="link"
-            onClick={() => {
-              onChange(NO_FILTERS);
-              requestAnimationFrame(() => box.current?.querySelector<HTMLInputElement>("[role=combobox]")?.focus());
-            }}
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-lens`}>{t("photos_people.filters.lens")}</label>
+          <CameraInput
+            id={`${id}-lens`}
+            value={filters.lens}
+            options={gear.lenses}
+            onCamera={(lens) => onChange({ ...filters, lens })}
+          />
+          <span id={`${id}-lens-hint`} className="sr-only">
+            {t("photos_people.filters.lensHint")}
+          </span>
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-vorm`}>{t("photos_people.filters.orientation")}</label>
+          <select
+            id={`${id}-vorm`}
+            value={filters.orientation ?? ""}
+            onChange={(e) => onChange({ ...filters, orientation: (e.target.value || null) as Orientation | null })}
           >
-            {t("photos_people.filters.clear")}
-          </Button>
-        </>
-      )}
-    </fieldset>
+            <option value="">{t("photos_people.filters.allOrientations")}</option>
+            {ORIENTATIONS.map((o) => (
+              <option key={o} value={o}>
+                {t(`photos_people.filters.orientations.${o}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-kleur`}>{t("photos_people.filters.color")}</label>
+          <select
+            id={`${id}-kleur`}
+            value={filters.color ?? ""}
+            onChange={(e) => onChange({ ...filters, color: (e.target.value || null) as PhotoColor | null })}
+          >
+            <option value="">{t("photos_people.filters.allColors")}</option>
+            {COLORS.map((c) => (
+              <option key={c} value={c}>
+                {t(`photos_people.filters.colors.${c}`)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-tekst`}>{t("photos_people.filters.text")}</label>
+          <CameraInput id={`${id}-tekst`} value={filters.q} onCamera={(q) => onChange({ ...filters, q })} />
+          <span id={`${id}-tekst-hint`} className="sr-only">
+            {t("photos_people.filters.textHint")}
+          </span>
+        </div>
+        <label className="check filter-favorite">
+          <input
+            type="checkbox"
+            checked={filters.favorite}
+            onChange={(e) => onChange({ ...filters, favorite: e.target.checked })}
+          />
+          {t("photos_people.filters.favorite")}
+        </label>
+        {active > 0 && (
+          <>
+            <span className="muted filter-count" role="status">
+              {t("photos_people.filters.active", { n: active })}
+            </span>
+            <Button
+              variant="link"
+              onClick={() => {
+                onChange(NO_FILTERS);
+                requestAnimationFrame(() => box.current?.querySelector<HTMLInputElement>("[role=combobox]")?.focus());
+              }}
+            >
+              {t("photos_people.filters.clear")}
+            </Button>
+          </>
+        )}
+      </fieldset>
+    </>
   );
 }
 

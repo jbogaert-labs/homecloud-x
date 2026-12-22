@@ -166,6 +166,15 @@
   touch-action: none;
 }
 
+/* On a phone the header has two rows and the bottom bar sits below: keep the scrubber between them
+   (review 22/12: the years ran over both) */
+@media (max-width: 40rem) {
+  .scrubber {
+    top: 7.5rem;
+    bottom: calc(var(--bottom-bar-h, 0px) + env(safe-area-inset-bottom, 0px) + var(--space-2));
+  }
+}
+
 .scrubber:hover,
 .scrubber:focus-visible,
 .scrubber[data-dragging] {

@@ -123,6 +123,8 @@ const en: Translation<typeof nl> = {
       mono: "Black and white",
     },
     clear: "Clear filters",
+    toggle: "Filters",
+    toggleCount: "Filters ({n})",
     active: { one: "{n} filter on", other: "{n} filters on" },
     empty: "No photos match these filters.",
     beeld: "Search by image",

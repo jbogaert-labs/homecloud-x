@@ -106,6 +106,7 @@ NIEUW = {
     "home_log": 0,
     "home_reminder": 0,
     "home_share": 0,  # 0076
+    "extern_transfer": 0,  # 0077
     "net_result": 0,
     "chat_room": 0,  # 0050 gesprekken
     "chat_member": 0,

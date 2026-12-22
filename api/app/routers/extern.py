@@ -17,6 +17,8 @@ ingelogde gebruiker, niet voor een gast. `path` is altijd vanaf de startmap van 
     POST   /api/v1/extern/{id}/to-files              → {copied} (naar een map in Bestanden)
     POST   /api/v1/extern/{id}/from-files            → {copied} (uit Bestanden hierheen)
 
+The queue, comparing, permissions and FileZilla: routers/extern_transfers.py.
+
 Rechten: wat de server toestaat, en een verbinding met "alleen lezen" weigert elke wijziging
 (extern_readonly). Fouten van de server worden vaste codes (extern_auth, extern_unreachable, …):
 nooit de tekst van de server in een antwoord of log. Wel de naam van de NT-status van SMB en de
@@ -87,6 +89,7 @@ _STATUS = {
     "unsupported": (422, "De server ondersteunt dit niet"),
     "host_key": (409, HOST_KEY_TEXT),
     "too_many": (409, "Te veel verbindingen"),
+    "too_many_items": (409, "Te veel bestanden in een keer"),
     "server": (502, "Fout van de server"),
     "private": (403, "Een server in het eigen netwerk kan alleen een beheerder toevoegen"),
     "admin_only": (403, "Een NFS-verbinding kan alleen een beheerder toevoegen"),
@@ -112,7 +115,7 @@ Me = Annotated[User, Depends(_user)]
 
 class ConnectionIn(BaseModel):
     name: str = Field("", max_length=100)
-    kind: Literal["smb", "sftp", "ftp", "ftps", "nfs"]
+    kind: Literal["smb", "sftp", "ftp", "ftps", "nfs", "webdav", "webdavs"]
     host: str = Field(min_length=1, max_length=253, pattern=r"^[A-Za-z0-9.:\-\[\]_]+$")
     port: int = Field(0, ge=0, le=65535)
     share: str = Field("", max_length=500)
@@ -316,6 +319,7 @@ async def list_dir(
         async with extern.pool.get(user.id, c) as b:
             await _remember(session, user, c, b)
             entries = await b.list(where)
+            can_chmod = b.can_chmod
     except ExternError as e:
         raise _fail(e) from None
     entries.sort(key=lambda e: (not e.is_dir, e.name.casefold()))
@@ -324,6 +328,7 @@ async def list_dir(
         "readonly": c.readonly,
         "entries": [e.public() for e in entries[:MAX_ITEMS]],
         "truncated": len(entries) > MAX_ITEMS,
+        "can_chmod": can_chmod,
     }
 
 

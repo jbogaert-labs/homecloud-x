@@ -26,6 +26,7 @@ from app.extern.base import (
     TIMEOUT,
     Backend,
     ExternError,
+    Progress,
     RemoteEntry,
     file_chunks,
     from_timestamp,
@@ -47,19 +48,20 @@ def _fail(status: int) -> ExternError:
     return ExternError(_STATUS.get(status, "server"), f"nfs {status}")
 
 
-def read_fattr(r: Reader) -> tuple[bool, int, float]:
-    """fattr3 → (map?, grootte, mtime)."""
+def read_fattr(r: Reader) -> tuple[bool, int, float, int]:
+    """fattr3 → (map?, grootte, mtime, rechten)."""
     kind = r.u32()
-    r.u32(), r.u32(), r.u32(), r.u32()  # mode, nlink, uid, gid
+    mode = r.u32()
+    r.u32(), r.u32(), r.u32()  # nlink, uid, gid
     size = r.u64()
     r.u64(), r.u32(), r.u32(), r.u64(), r.u64()  # used, rdev, fsid, fileid
     r.u32(), r.u32()  # atime
     sec, nsec = r.u32(), r.u32()
     r.u32(), r.u32()  # ctime
-    return kind == 2, size, sec + nsec / 1e9
+    return kind == 2, size, sec + nsec / 1e9, mode & 0o7777
 
 
-def post_op_attr(r: Reader) -> tuple[bool, int, float] | None:
+def post_op_attr(r: Reader) -> tuple[bool, int, float, int] | None:
     return read_fattr(r) if r.boolean() else None
 
 
@@ -69,7 +71,9 @@ def skip_wcc(r: Reader) -> None:
     post_op_attr(r)
 
 
-def sattr(w: Writer, mode: int | None = None, size: int | None = None) -> Writer:
+def sattr(
+    w: Writer, mode: int | None = None, size: int | None = None, touch: bool = True
+) -> Writer:
     if mode is None:
         w.u32(0)
     else:
@@ -79,7 +83,7 @@ def sattr(w: Writer, mode: int | None = None, size: int | None = None) -> Writer
         w.u32(0)
     else:
         w.u32(1).u64(size)
-    w.u32(1).u32(1)  # atime, mtime: SET_TO_SERVER_TIME
+    w.u32(int(touch)).u32(int(touch))  # atime, mtime: SET_TO_SERVER_TIME (0: leave)
     return w
 
 
@@ -223,7 +227,7 @@ class NfsBackend(Backend):
         self._handles[path] = fh
         return fh
 
-    async def _getattr(self, fh: bytes) -> tuple[bool, int, float]:
+    async def _getattr(self, fh: bytes) -> tuple[bool, int, float, int]:
         r = await self._nfs(GETATTR, Writer().opaque(fh))
         status = r.u32()
         if status != NFS3_OK:
@@ -255,22 +259,23 @@ class NfsBackend(Backend):
                     child = posixpath.join(path, name)
                     if child_fh:
                         self._handles[child] = child_fh
-                    is_dir, size, mtime = attr or (False, 0, 0.0)
+                    is_dir, size, mtime, mode = attr or (False, 0, 0.0, 0)
                     out.append(RemoteEntry(name, is_dir, 0 if is_dir else size,
-                                           from_timestamp(mtime) if attr else None))  # fmt: skip
+                                           from_timestamp(mtime) if attr else None,
+                                           mode if attr else None))  # fmt: skip
                 if r.boolean():
                     return out
 
     async def stat(self, path: str) -> RemoteEntry:
         async with self._lock:
-            is_dir, size, mtime = await self._getattr(await self._lookup(path))
+            is_dir, size, mtime, mode = await self._getattr(await self._lookup(path))
             return RemoteEntry(posixpath.basename(path) or "/", is_dir, 0 if is_dir else size,
-                               from_timestamp(mtime))  # fmt: skip
+                               from_timestamp(mtime), mode)  # fmt: skip
 
     async def read(self, path: str, offset: int = 0) -> AsyncIterator[bytes]:
         async with self._lock:
             fh = await self._lookup(path)
-            is_dir, _, _ = await self._getattr(fh)
+            is_dir, *_ = await self._getattr(fh)
             if is_dir:
                 raise ExternError("is_dir")
             pos = offset
@@ -305,11 +310,13 @@ class NfsBackend(Backend):
         self._handles[path] = fh
         return fh
 
-    async def write(self, path: str, src: Path) -> None:
+    async def write(
+        self, path: str, src: Path, offset: int = 0, progress: Progress | None = None
+    ) -> None:
         async with self._lock:
-            fh = await self._create(path)
-            pos = 0
-            async for chunk in file_chunks(src, IO):
+            fh = await self._lookup(path) if offset else await self._create(path)
+            pos = offset
+            async for chunk in file_chunks(src, IO, offset):
                 args = Writer().opaque(fh).u64(pos).u32(len(chunk)).u32(0).opaque(chunk)
                 r = await self._nfs(WRITE, args)
                 status = r.u32()
@@ -317,6 +324,8 @@ class NfsBackend(Backend):
                     raise _fail(status)
                 skip_wcc(r)
                 pos += r.u32()
+                if progress:
+                    progress(len(chunk))
             r = await self._nfs(COMMIT, Writer().opaque(fh).u64(0).u32(0))
             status = r.u32()
             if status != NFS3_OK:
@@ -340,6 +349,14 @@ class NfsBackend(Backend):
             if status != NFS3_OK:
                 raise _fail(status)
             self._forget(path)
+
+    async def chmod(self, path: str, mode: int) -> None:
+        async with self._lock:
+            w = sattr(Writer().opaque(await self._lookup(path)), mode, touch=False)
+            r = await self._nfs(SETATTR, w.u32(0))  # no guard on the ctime
+            status = r.u32()
+            if status != NFS3_OK:
+                raise _fail(status)
 
     def _forget(self, path: str) -> None:
         for key in list(self._handles):

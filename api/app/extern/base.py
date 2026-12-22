@@ -8,7 +8,7 @@ van de server in een antwoord of log (die kan een pad of gebruikersnaam bevatten
 from __future__ import annotations
 
 import posixpath
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,6 +17,8 @@ import anyio
 
 CHUNK = 1024 * 1024
 TIMEOUT = 20.0
+# Called with the number of bytes after every chunk that went out; may raise to stop
+Progress = Callable[[int], None]
 
 
 class ExternError(Exception):
@@ -42,6 +44,8 @@ class RemoteEntry:
     is_dir: bool
     size: int
     mtime: datetime | None
+    # The unix permissions (0o644), where the protocol gives them
+    mode: int | None = None
 
     def public(self) -> dict:
         return {
@@ -49,6 +53,7 @@ class RemoteEntry:
             "is_dir": self.is_dir,
             "size": self.size,
             "mtime": self.mtime.astimezone(UTC).isoformat() if self.mtime else None,
+            "mode": f"{self.mode & 0o777:03o}" if self.mode is not None else None,
         }
 
 
@@ -91,6 +96,10 @@ def from_timestamp(ts: float | int | None) -> datetime | None:
 class Backend:
     """Een open verbinding. Elke methode krijgt paden zoals de server ze ziet (join al gedaan)."""
 
+    # Can an upload continue halfway (write with an offset), and can permissions be changed?
+    can_resume = True
+    can_chmod = False
+
     async def connect(self) -> None:  # pragma: no cover - elke backend zelf
         raise NotImplementedError
 
@@ -106,9 +115,16 @@ class Backend:
     def read(self, path: str, offset: int = 0) -> AsyncIterator[bytes]:
         raise NotImplementedError
 
-    async def write(self, path: str, src: Path) -> None:
-        """Het bestand src op path zetten (bestaat het al: overschrijven)."""
+    async def write(
+        self, path: str, src: Path, offset: int = 0, progress: Progress | None = None
+    ) -> None:
+        """Het bestand src op path zetten (bestaat het al: overschrijven). offset: verder vanaf
+        die byte, wat er al staat blijft (alleen met can_resume)."""
         raise NotImplementedError
+
+    async def chmod(self, path: str, mode: int) -> None:
+        """The unix permissions of a file or folder (0o755)."""
+        raise ExternError("unsupported", "chmod")
 
     async def mkdir(self, path: str) -> None:
         raise NotImplementedError
@@ -138,8 +154,10 @@ class Backend:
         return size
 
 
-async def file_chunks(src: Path, size: int) -> AsyncIterator[bytes]:
+async def file_chunks(src: Path, size: int, offset: int = 0) -> AsyncIterator[bytes]:
     """Een lokaal bestand in stukken, zonder de event loop te blokkeren."""
     async with await anyio.open_file(src, "rb") as f:
+        if offset:
+            await f.seek(offset)
         while chunk := await f.read(size):
             yield chunk

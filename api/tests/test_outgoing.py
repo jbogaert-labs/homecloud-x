@@ -80,6 +80,7 @@ ALLOWED = {
     "extern/nfs.py": "extern.connect passes the address that extern.guard checked",
     "extern/sftp.py": "extern.connect passes the address that extern.guard checked",
     "extern/smb.py": "extern.connect passes the address that extern.guard checked",
+    "extern/webdav.py": "extern.connect passes the address that extern.guard checked",
     "media/providers/http.py": "a list of services with their hosts; checks every address itself",
     "netwerk/sitecheck.py": "the transport comes from _guarded, the sockets get a checked ip",
     "ondertekenen/work.py": "the timestamp service from the settings of the admin",

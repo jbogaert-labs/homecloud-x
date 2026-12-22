@@ -1,5 +1,5 @@
-"""Externe opslag (plugin `extern`, docs/externe-opslag.md): verbindingen naar SMB, SFTP, FTP/FTPS
-en NFS die een gebruiker bewaart en in Bestanden → Externe opslag doorbladert en bewerkt.
+"""Externe opslag (plugin `extern`, docs/externe-opslag.md): verbindingen naar SMB, SFTP, FTP/FTPS,
+NFS en WebDAV die een gebruiker bewaart en in Bestanden → Externe opslag doorbladert en bewerkt.
 
 De verbindingen staan per gebruiker in de setting "extern" (geen tabel, geen migratie), het
 wachtwoord en een SSH-sleutel versleuteld (AES-GCM met het app-geheim, zoals mail en ntfy). Ze
@@ -32,8 +32,9 @@ from app.models import Setting
 
 KEY = "extern"
 MAX_CONNECTIONS = 30
-KINDS = ("smb", "sftp", "ftp", "ftps", "nfs")
-DEFAULT_PORT = {"smb": 445, "sftp": 22, "ftp": 21, "ftps": 21, "nfs": 2049}
+KINDS = ("smb", "sftp", "ftp", "ftps", "nfs", "webdav", "webdavs")
+DEFAULT_PORT = {"smb": 445, "sftp": 22, "ftp": 21, "ftps": 21, "nfs": 2049,
+                "webdav": 80, "webdavs": 443}  # fmt: skip
 IDLE_S = 60.0
 
 
@@ -213,7 +214,7 @@ async def guard(c: Connection) -> str:
 
 async def connect(c: Connection) -> Backend:
     """A connected backend. The only way to a server: every connection passes the guard here."""
-    b = _backend(dataclasses.replace(c, host=await guard(c)))
+    b = _backend(dataclasses.replace(c, host=await guard(c)), c.host)
     try:
         await b.connect()
     except BaseException:
@@ -222,8 +223,9 @@ async def connect(c: Connection) -> Backend:
     return b
 
 
-def _backend(c: Connection) -> Backend:
-    """Een (nog niet verbonden) backend voor deze verbinding; gebruik connect."""
+def _backend(c: Connection, name: str) -> Backend:
+    """Een (nog niet verbonden) backend voor deze verbinding; gebruik connect. c.host is het adres
+    waar de verbinding heen gaat, name de naam die de gebruiker invulde (voor het certificaat)."""
     if not c.host:
         raise ExternError("invalid", "adres")
     if c.kind == "sftp":
@@ -243,6 +245,11 @@ def _backend(c: Connection) -> Backend:
         from app.extern.nfs import NfsBackend
 
         return NfsBackend(c.host, c.port, c.share or "/", c.uid, c.gid)
+    if c.kind in ("webdav", "webdavs"):
+        from app.extern.webdav import WebdavBackend
+
+        return WebdavBackend(c.host, c.port, name, c.username, c.password, c.kind == "webdavs",
+                             c.host_key)  # fmt: skip
     raise ExternError("invalid", "soort")
 
 

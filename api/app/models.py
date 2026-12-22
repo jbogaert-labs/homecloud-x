@@ -3964,3 +3964,50 @@ class PlayLog(Base):
     public: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The administrators were told that it started
     told: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class ExternTransfer(Base):
+    """One file or folder in the transfer queue of External storage (plugin extern, migration
+    0077, app/extern/queue.py). path: on the server, from the start folder of the connection.
+    up: node_id (or a staged upload from the browser) goes to path. down: path goes to folder_id."""
+
+    __tablename__ = "extern_transfer"
+    __table_args__ = (
+        CheckConstraint("direction IN ('up', 'down')", name="ck_extern_transfer_direction"),
+        Index("ix_extern_transfer_state", "state", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    connection_id: Mapped[str] = mapped_column(String(64))
+    # Everything that was added at the same time, with what was found in its folders
+    batch: Mapped[uuid.UUID] = mapped_column(Uuid)
+    direction: Mapped[str] = mapped_column(String(4))
+    path: Mapped[str] = mapped_column(Text)
+    is_dir: Mapped[bool] = mapped_column(Boolean, default=False)
+    node_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    folder_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    staged: Mapped[bool] = mapped_column(Boolean, default=False)
+    # How deep below what was added; for a staged upload the number of folders to make for it
+    depth: Mapped[int] = mapped_column(Integer, default=0)
+    # overwrite, skip, different (only when size differs or the source is newer), rename
+    on_exists: Mapped[str] = mapped_column(String(12), default="overwrite")
+    # receiving (from the browser), waiting, running, paused, failed, done, skipped
+    state: Mapped[str] = mapped_column(String(12), default="waiting")
+    size: Mapped[int] = mapped_column(BigInteger, default=0)
+    done: Mapped[int] = mapped_column(BigInteger, default=0)
+    # What the source was at the start: continue only if it still is
+    source_tag: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # What stood on the server before the upload began ("" = nothing), to recognise a partial file
+    target_tag: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    error: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    tries: Mapped[int] = mapped_column(Integer, default=0)
+    next_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

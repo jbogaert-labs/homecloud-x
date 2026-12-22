@@ -3601,13 +3601,34 @@ PLUGINS: tuple[Plugin, ...] = (
         menu="bestanden",
         name="Externe opslag",
         name_en="External storage",
-        description="Verbinden met een andere server via SMB (Windows-shares, NAS), SFTP, FTP/FTPS "
-        "of NFS, de verbinding bewaren en de bestanden in Bestanden → Externe opslag doorbladeren, "
-        "openen, bewerken, uploaden en kopiëren van en naar je eigen bestanden.",
-        description_en="Connect to another server via SMB (Windows shares, NAS), SFTP, FTP/FTPS "
-        "or NFS, save the connection and browse, open, edit, upload and copy the files to and "
-        "from your own files in Files → External storage.",
-        routers=("app.routers.extern:router",),
+        description="Verbinden met een andere server via SMB (Windows-shares, NAS), SFTP, "
+        "FTP/FTPS, NFS of WebDAV, de verbinding bewaren en de bestanden in Bestanden → Externe "
+        "opslag doorbladeren, openen, bewerken, uploaden en kopiëren van en naar je eigen "
+        "bestanden. Met een wachtrij die hervat na een onderbreking, mappen vergelijken, rechten "
+        "wijzigen en de sites van FileZilla overnemen.",
+        description_en="Connect to another server via SMB (Windows shares, NAS), SFTP, FTP/FTPS, "
+        "NFS or WebDAV, save the connection and browse, open, edit, upload and copy the files to "
+        "and from your own files in Files → External storage. With a queue that continues after "
+        "an interruption, comparing folders, changing permissions and importing the sites of "
+        "FileZilla.",
+        # First the queue: /queue and /import are not the id of a connection
+        routers=("app.routers.extern_transfers:router", "app.routers.extern:router"),
+        tasks=("app.extern.transfers:loop",),
+        migrations=("0077",),
+        data_dirs=("extern",),
+        options=(
+            Option(
+                key="parallel",
+                label="Bestanden tegelijk",
+                label_en="Files at once",
+                kind="number",
+                default=3,
+                help="Voor de wachtrij, over alle verbindingen samen (1 tot 10, hoogstens 2 per "
+                "verbinding).",
+                help_en="For the queue, over all connections together (1 to 10, at most 2 per "
+                "connection).",
+            ),
+        ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
     ),
     # QR-codes (Jonas 7-12, "andere zaken om over te zetten"; docs/qr.md): een volwaardige

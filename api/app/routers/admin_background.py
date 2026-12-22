@@ -31,6 +31,8 @@ class BackgroundRound(BaseModel):
     started_at: datetime
     seconds: float
     error: str | None = None
+    # Cancelled (update, restart or plugin off): not a failure
+    stopped: bool = False
 
 
 class Background(BaseModel):
@@ -45,7 +47,10 @@ async def background(
     rows = await session.scalars(select(Setting).where(Setting.key.startswith(PREFIX)))
     rounds = []
     for row in rows:
-        v = row.value if isinstance(row.value, dict) else {}
+        v = dict(row.value) if isinstance(row.value, dict) else {}
+        if str(v.get("error") or "").startswith("CancelledError"):
+            # Recorded before rounds knew "stopped" (webcheck 20/12)
+            v["error"], v["stopped"] = None, True
         try:
             rounds.append(BackgroundRound(name=row.key[len(PREFIX) :], **v))
         except (TypeError, ValueError):

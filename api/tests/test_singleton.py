@@ -72,3 +72,44 @@ async def test_wie_het_laatst_draaide(client, admin, settings):
 
     eva = await new_user(client, headers, "eva@example.nl")
     assert (await client.get("/api/v1/admin/background", headers=eva)).status_code == 403
+
+
+async def test_geannuleerd_is_gestopt_niet_mislukt(client, admin, settings):
+    """Webcheck 20/12: a round cancelled by an update or restart (the downloader queue only ever
+    ends that way) is recorded as stopped, not as "failed: CancelledError". Old records with
+    that error show as stopped too."""
+    import asyncio
+
+    from app.models import Setting
+
+    headers, _ = admin
+
+    async def loop():
+        async with singleton.once(settings, "test-lus"):
+            await asyncio.sleep(3600)
+
+    task = asyncio.create_task(loop())
+    await asyncio.sleep(0.2)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    async with AsyncSession(get_engine(settings)) as session:
+        session.add(
+            Setting(
+                key=singleton.PREFIX + "test-oud",
+                value={
+                    "node": "n1",
+                    "started_at": "2026-12-19T08:20:00+00:00",
+                    "seconds": 5.0,
+                    "error": "CancelledError: ",
+                },
+            )
+        )
+        await session.commit()
+    r = await client.get("/api/v1/admin/background", headers=headers)
+    rounds = {x["name"]: x for x in r.json()["rounds"]}
+    for name in ("test-lus", "test-oud"):
+        assert rounds[name]["error"] is None, rounds[name]
+        assert rounds[name]["stopped"] is True

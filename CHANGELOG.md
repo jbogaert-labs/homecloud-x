@@ -31,6 +31,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   the source stays and the file is listed as skipped. The same applies to staging downloads for
   films, series, music, books and torrents, and to folder sync. Moving on SeaweedFS therefore
   takes longer and temporarily needs room for a second copy. Other file systems still use links.
+- **One name per folder, also when requests arrive together (migration 0074).** Ten "new folder" requests with the same name at the same moment made ten folders; a unique index now lets one through and gives the others 409 `name_taken`. Folders that already hold such twins keep all of them: the oldest keeps its name, the others get a numbered name such as "Photos (1)". Nothing is deleted.
+- **Odd input gives an error message instead of a server error.** A login with a NUL character, a lone surrogate or a 20,000-character address, and a path with `%00`, ended in a 500. They now get 4xx, and the login request has an 8 kB limit.
 - **Self-update: a tag moved upstream no longer blocks the update.** `zelfupdate.sh` now fetches with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag"), so the update stopped with "tag not found" and nothing changed.
 
 ## [0.10.1] - 2026-12-21

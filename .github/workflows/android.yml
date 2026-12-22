@@ -7,7 +7,7 @@ on:
   push:
     # Een tag clients-v* bouwt altijd (paden tellen niet voor tags) en publiceert (14/12)
     tags: ["clients-v*"]
-    branches: ["**"]
+    branches: [main]
     paths:
       - "apps/android/**"
       - ".github/workflows/android.yml"
@@ -27,6 +27,7 @@ env:
 
 jobs:
   build:
+    timeout-minutes: 20
     name: APK bouwen
     runs-on: ubuntu-24.04
     permissions:

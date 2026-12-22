@@ -4,7 +4,7 @@ Leest ci.yml als tekst, zoals test_media_ci.py en test_zoek_ci.py:
 
 - de job draait alleen als git diff een wijziging ziet in de omzetter, tokenizer.py, onnxw.py,
   models.lock of wat de job zelf meet (tools/beeld, de tests beeld_echt en hun lijsten), of als de
-  PR een regel "beeld-model: ja" heeft; geen workflow_dispatch; de bron nooit in een cache, de
+  PR een regel "beeld-model: ja" heeft; alleen bij een push of een PR (niet wekelijks of handmatig); de bron nooit in een cache, de
   foto's van beeld.tsv wel (sinds CI op f16ed5a: actions/cache/restore@v4 vóór BZ4 set en
   actions/cache/save@v4 direct erna, op de sha256 van beeld.tsv, alleen als die er is; bewaren
   ook als de job daarna rood eindigt, maar alleen na een goede set);
@@ -93,8 +93,11 @@ def _cache_stappen() -> tuple[dict, dict]:
 
 def test_alleen_push_en_pull_request_en_alleen_de_set_in_de_cache():
     doc = yaml.safe_load(CI.read_text())
-    # PyYAML leest de sleutel on als True; dus ook geen workflow_dispatch
-    assert set(doc[True]) == {"push", "pull_request"}
+    # PyYAML reads the key `on` as True. ci.yml also has a weekly and a manual run (the report
+    # jobs); beeld-model itself still only runs on a push or a pull request
+    assert set(doc[True]) == {"push", "pull_request", "schedule", "workflow_dispatch"}
+    guard = doc["jobs"]["beeld-model"]["if"]
+    assert "github.event_name == 'push' || github.event_name == 'pull_request'" in guard
     regels = "\n".join(job("beeld-model"))
     # De bron komt nooit uit een cache (geen cache van uv, geen derde stap); alleen de foto's van
     # beeld.tsv (CI op f16ed5a: de robotregels van Wikimedia, zo weinig mogelijk downloads)

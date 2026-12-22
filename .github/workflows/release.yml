@@ -27,6 +27,7 @@ concurrency:
 jobs:
   # Notes checken en de tags bepalen: één keer, voor beide architecturen
   meta:
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -64,6 +65,7 @@ jobs:
           echo "tags=$tags" >> "$GITHUB_OUTPUT"
 
   image:
+    timeout-minutes: 60
     needs: meta
     strategy:
       fail-fast: true
@@ -124,6 +126,7 @@ jobs:
 
   # amd64 en arm64 samen onder X.Y.Z (+ X.Y en latest); docker pull kiest zelf de juiste
   manifest:
+    timeout-minutes: 15
     needs: [meta, image]
     runs-on: ubuntu-latest
     permissions:
@@ -173,6 +176,7 @@ jobs:
           push-to-registry: true
 
   docs:
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     permissions:
       contents: read

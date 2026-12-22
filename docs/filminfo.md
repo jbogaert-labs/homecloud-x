@@ -1,6 +1,6 @@
 # Movie and series info (plugin `filminfo`)
 
-Request from Jonas (6-12): more professional movie and series info: poster, description, actors
+Request (6-12): more professional movie and series info: poster, description, actors
 (free API with a monthly quota or an own AI container). Poster, summary, genres and age rating
 already came from TMDB when matching; this plugin adds the rest, also from TMDB (free, the key
 Media already uses). An own AI container is not needed.

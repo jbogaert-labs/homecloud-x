@@ -1,6 +1,6 @@
 # Tasks (plugin `taken`)
 
-As of 7-12-2026. Request from Jonas: replace Microsoft To Do, with all functions and the existing
+As of 7-12-2026. Request: replace Microsoft To Do, with all functions and the existing
 tasks, so To Do can go. The plugin hangs on the calendar (`requires=("agenda",)`): a task list is
 a calendar that only holds tasks, a task is a VTODO. That way Tasks.org (with DAVx⁵) and
 Thunderbird keep seeing the same tasks via CalDAV, as before with Calendar → Tasks.

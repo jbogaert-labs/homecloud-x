@@ -3,7 +3,7 @@
 // Elke rij of cel heeft data-index; daarbinnen opent [data-open] (de naam), [data-check] (het
 // vinkje) selecteert erbij of eraf en [data-menu] (⋯) opent het menu. In de lijst opent ook de
 // rest van de naamkolom ([data-open-area]: het icoon en de lege ruimte naast de naam) met één
-// klik (Jonas 8-12: "een enkele klik op een mapnaam moet de map openen"); grootte en datum
+// klik (8-12: "een enkele klik op een mapnaam moet de map openen"); grootte en datum
 // selecteren, net als Ctrl, Cmd of Shift erbij.
 
 import {

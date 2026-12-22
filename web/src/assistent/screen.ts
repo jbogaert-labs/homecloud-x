@@ -1,4 +1,4 @@
-// "Scherm meesturen" (Jonas 8-12: "optie om screenshot mee te sturen die automatisch fullscreen
+// "Scherm meesturen" (8-12: "optie om screenshot mee te sturen die automatisch fullscreen
 // is binnen media project"): bij elke vraag vanzelf een schermafbeelding van het tabblad van het
 // platform, voor een model dat kan zien (Qwen 3.5 9B). Een webpagina mag het scherm alleen zien
 // als de gebruiker het deelt: de browser vraagt één keer "dit tabblad delen" (getDisplayMedia,

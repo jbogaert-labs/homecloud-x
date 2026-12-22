@@ -388,7 +388,7 @@ export class GaplessRun {
     if (this.startAt <= 0) return;
     // De duur van de MediaSource is na het eerste stuk alleen wat er al in de buffer staat (een
     // paar seconden). Een sprong verder klemt de browser op die duur: voortspoelen sprong terug
-    // naar het begin (Jonas, 1-12). Dus eerst de duur tot voorbij de start; de rest van het
+    // naar het begin (1-12). Dus eerst de duur tot voorbij de start; de rest van het
     // nummer komt erbij terwijl het element op de data wacht, en endOfStream zet de echte duur.
     const source = this.source;
     try {

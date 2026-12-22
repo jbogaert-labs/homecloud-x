@@ -18,7 +18,7 @@
   font-weight: 600;
 }
 
-/* Mijn bestanden per bibliotheek (LibrarySections, Jonas 8-12): elke sectie is de gewone lijst
+/* Mijn bestanden per bibliotheek (LibrarySections, 8-12): elke sectie is de gewone lijst
    onder één kopregel (geen kaart of blok), in- en uitklapbaar en te verslepen */
 .library-sections {
   display: flex;

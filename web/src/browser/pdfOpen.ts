@@ -1,5 +1,5 @@
 // Een PDF openen in Bestanden (bug 13, 6/12): de viewer rendert elke pagina op de server en is
-// daardoor traag; Jonas: "het voorbeeld mag weg, open meteen om te bewerken". Een klik (of Enter)
+// daardoor traag; de eigenaar: "het voorbeeld mag weg, open meteen om te bewerken". Een klik (of Enter)
 // op een PDF opent daarom meteen een editor die de PDF in de browser zelf tekent: office (als die
 // PDF's bewerkt en je mag schrijven), anders de plugin PDF bewerken. Kan geen van beide, dan de
 // viewer zoals voorheen. De viewer blijft via rechtsklik → Voorbeeld.

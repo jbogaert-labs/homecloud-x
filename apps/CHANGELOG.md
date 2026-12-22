@@ -106,7 +106,7 @@ desktop: "About this app") and on `/apps`.
   steps. Under *Maps* you fetch a region (Belgium, Benelux, ...) to the phone: then the map, your
   location and a route you already planned also work without network. Resumes after an
   interruption, Wi-Fi only by default, and *Update* when the platform has a newer map.
-- **0.5.0** — *Notification centre* (the platform's plugin meldingen, for the admin): the bell at
+- **0.5.0** — *Notification center* (the platform's plugin `meldingen`, for the admin): the bell at
   the top right in Media opens the status board (per application green/yellow/orange/red with the
   open problems) and the list of problems; tap = read, *Mark all read*, filter by channel, open
   or unread. Every 15 minutes new problems arrive as a notification on the phone: down or data

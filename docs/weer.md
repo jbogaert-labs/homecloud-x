@@ -1,7 +1,7 @@
 # Weather (plugin `weer`)
 
 Replaces the separate app weer.example.com (React dev server on docker-host:8050). Specification
-from Jonas, 8/12/2026. Code: `api/app/weer/`, `api/app/routers/weer.py`, `web/src/weer/`. Tests:
+from 8/12/2026. Code: `api/app/weer/`, `api/app/routers/weer.py`, `web/src/weer/`. Tests:
 `api/tests/test_weer.py`.
 
 ## Rules
@@ -71,7 +71,7 @@ Only from the weather cache, only when the Home part is on (`app/weer/thuis.py`)
 outdoor work), vehicles (scrape windows), waste calendar (storm the evening before a collection:
 notification at 18:00), usage (degree days 16.5 °C and sun hours per day, under Home → Usage).
 
-## Finishing (Jonas)
+## Finishing 
 
 When the plugin is live and tested: let NPM host 89 `weer.example.com` redirect to `/weer` in
 media (or remove it) and stop the old container on docker-host.

@@ -1,6 +1,6 @@
 # Conversations (plugin `gesprekken`)
 
-As of 7-12-2026. Request from Jonas: "a chat/video app like Nextcloud Talk, WhatsApp, Messenger +
+As of 7-12-2026. Request: "a chat/video app like Nextcloud Talk, WhatsApp, Messenger +
 integration Android app". Own code, no Nextcloud Talk, Matrix or coturn.
 
 ## What it can do

@@ -1,6 +1,6 @@
 # Waste calendar and own iCal subscriptions
 
-Jonas 7-12: the calendar lacked the waste calendar of the separate Calendar app
+7-12: the calendar lacked the waste calendar of the separate Calendar app
 (http://192.168.1.172:5269, feed `/ics`), and he wants to follow his own ICS/iCal feeds with a
 name, colour and refresh interval per feed.
 

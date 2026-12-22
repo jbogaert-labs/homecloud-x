@@ -1,11 +1,11 @@
 # Replacing separate containers with the platform
 
-Goal (Jonas, 30/11): IT-Tools, Stirling PDF and LibreTranslate (and the like) as built-in
+Goal (30/11): IT-Tools, Stirling PDF and LibreTranslate (and the like) as built-in
 functions of the platform, so those containers can go. This is the state per container: what the
 platform already does, what is still missing and when the container can go.
 
 The containers themselves are not in this repository (they run next to the platform, in
-ClusterForge). Jonas removes them himself, when the list below is right for him.
+ClusterForge). The maintainer removes them, once the list below is right.
 
 ## IT-Tools
 
@@ -28,7 +28,7 @@ ClusterForge). Jonas removes them himself, when the list below is right for him.
 
 \* Not built, with reason: encryption, RSA and bcrypt need `crypto.subtle` (only on https; the
 platform runs on http in the LAN) or an own implementation of something where a mistake does
-real damage. Nobody here uses BIP39, ETA and the stopwatch. If Jonas says he misses one, it gets
+real damage. Nobody here uses BIP39, ETA and the stopwatch. If the maintainer misses one, it gets
 added.
 
 **Can go:** after the PR with part 7 of [tools.md](tools.md).
@@ -50,7 +50,7 @@ added.
 | Select pages with previews | Page previews when choosing and removing |
 | Add password, sign with certificate (digital), change metadata (new values), repair | no: pypdfium2 cannot encrypt, sign or write metadata (clearing works) |
 
-**Can go:** as soon as the stack up to and including the page previews is merged, unless Jonas
+**Can go:** as soon as the stack up to and including the page previews is merged, unless the maintainer
 needs setting a password, digital signing or changing metadata (that would need an extra
 library, such as pikepdf).
 

@@ -516,7 +516,7 @@ a.music-card:hover .music-card-title {
   color: var(--muted);
 }
 
-/* De kanaalnaam bij een video: aanklikbaar zoals op YouTube (Jonas 8-12) */
+/* De kanaalnaam bij een video: aanklikbaar zoals op YouTube (8-12) */
 button.youtube-channel {
   font-weight: 600;
 }

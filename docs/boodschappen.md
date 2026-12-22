@@ -1,6 +1,6 @@
 # Groceries (plugin `boodschappen`)
 
-State: 7-12-2026. Request from Jonas ("other things to move over"): a real shopping list,
+State: 7-12-2026. Request ("other things to move over"): a real shopping list,
 separate from the simple list in Home → Recipes.
 
 ## What it does

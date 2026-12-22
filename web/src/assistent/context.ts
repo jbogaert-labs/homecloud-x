@@ -1,5 +1,5 @@
 // Wat de gebruiker nu ziet, voor de assistent (docs/assistent.md): uit het adres, de gegevens die
-// de pagina van de server laadde (capture.ts) en de DOM, nooit een schermafbeelding (Jonas 8-12:
+// de pagina van de server laadde (capture.ts) en de DOM, nooit een schermafbeelding (8-12:
 // "via de API"). Wat het model krijgt: het onderdeel en het adres, het tabblad, de open map en
 // het open bestand, een open venster, wat er geselecteerd is (met ids), de geselecteerde tekst,
 // de gegevens van de pagina, de tekst van de pagina en de lijst met onderdelen (pages.ts).

@@ -1,4 +1,4 @@
-# RustDesk in de browser (plugin rustdesk, docs/rustdesk.md, Jonas 7-12): de gratis
+# RustDesk in de browser (plugin rustdesk, docs/rustdesk.md, 7-12): de gratis
 # RustDesk-desktopclient in een container met een virtueel scherm, getoond in de browser. De
 # officiële webclient werkt met een eigen server alleen in Pro, en een WASM-build kan geen
 # TCP/UDP. Image van derden: linuxserver/rustdesk (https://github.com/linuxserver/docker-rustdesk,

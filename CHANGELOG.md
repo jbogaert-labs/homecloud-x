@@ -26,6 +26,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   page now lists the GitHub connection of the plugin Client apps.
 - **Admin → About & updates** tells a one-line install how to update, instead of pointing at
   `install.sh`.
+- **Installers**: "Install Docker now?" defaults to yes (`[Y/n]`); before, pressing Enter stopped
+  the installation.
+- **SECURITY.md** states that no human third party has audited the project yet.
+- Internal notes (`CLAUDE.md`, `BACKLOG.md`) left the repository root, and the docs no longer
+  name the maintainer.
 
 ### Added
 
@@ -33,6 +38,13 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   the key filled in.
 - **Installer**: a failed image download now says to check the connection and run the same
   command again, instead of only the raw Docker error.
+- **Install docs**: how to uninstall the one-line install (`docker compose down -v --rmi all`
+  before the folder is deleted, with a warning that all data is gone), and a note for a minimal
+  Debian (`apt install curl` first; as root, leave out sudo).
+- **Image tags with a `v`**: a release now also tags the image `vX.Y.Z` and `vX.Y`, next to
+  `X.Y.Z`, `X.Y` and `latest`.
+- **Repository checks**: the organisation's shared workflow checks for Dutch text in the English
+  version and for dead links on every pull request.
 
 ### Fixed
 

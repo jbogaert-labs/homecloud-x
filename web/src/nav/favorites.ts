@@ -31,7 +31,7 @@ function current(): readonly string[] | null {
     // Een oude server zonder /menu of een netwerkfout: geen favorieten, de rest werkt
     api.request<{ favorites: string[] }>("GET", URL).then(
       (r) => {
-        // Video werd Films en Series (Jonas 8-12): een vastgepinde Video blijft als Films
+        // Video werd Films en Series (8-12): een vastgepinde Video blijft als Films
         ids = r.favorites.map((id) => (id === "video" ? "films" : id));
         emit();
       },

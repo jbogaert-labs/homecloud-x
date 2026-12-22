@@ -27,7 +27,7 @@ const en: Translation<typeof nl> = {
   emptyTitle: "No cameras yet",
   emptyAdmin: "Add a camera with Manage cameras: an RTSP address, or search the network for ONVIF cameras.",
   emptyUser: "There is no camera you may see yet.",
-  // Managing recordings (Recordings.tsx, Jonas 8-12, recorder 1.2.0)
+  // Managing recordings (Recordings.tsx, 8-12, recorder 1.2.0)
   recordings: {
     title: "Recordings",
     usage: { one: "{size} of recordings, kept {n} day", other: "{size} of recordings, kept {n} days" },

@@ -3,7 +3,7 @@
 // dan het platform (zie api/app/chromium/__init__.py): deze pagina haalt een ticket en opent dat
 // adres in een eigen venster, waar het ticket het cookie van dat adres wordt. Dat venster is een
 // pop-upvenster zonder tabbladen en werkbalk, zo groot als het scherm (zoals de Proxmox-console;
-// Jonas 8-12). Echt volledig scherm, ook zonder titelbalk, doet de browser zelf (de knop in zijn
+// 8-12). Echt volledig scherm, ook zonder titelbalk, doet de browser zelf (de knop in zijn
 // zijbalk, of F11): een ander venster mag dat niet vragen.
 import { type JSX, useEffect, useState } from "react";
 import { api } from "../api";

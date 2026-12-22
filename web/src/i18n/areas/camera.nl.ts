@@ -24,7 +24,7 @@ export default {
   emptyTitle: "Nog geen camera's",
   emptyAdmin: "Voeg een camera toe met Camera's beheren: een RTSP-adres, of zoek ONVIF-camera's in het netwerk.",
   emptyUser: "Er is nog geen camera die je mag zien.",
-  // Opnames beheren (Recordings.tsx, Jonas 8-12, opnemer 1.2.0)
+  // Opnames beheren (Recordings.tsx, 8-12, opnemer 1.2.0)
   recordings: {
     title: "Opnames",
     usage: { one: "{size} aan opnames, bewaard {n} dag", other: "{size} aan opnames, bewaard {n} dagen" },

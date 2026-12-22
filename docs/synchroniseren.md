@@ -1,6 +1,6 @@
 # Sync (plugin `sync`)
 
-As of 7-12-2026. Wish from Jonas: a tab *Sync* in Files that replaces Syncthing, with all
+As of 7-12-2026. Wish: a tab *Sync* in Files that replaces Syncthing, with all
 functions Syncthing has now and what is also handy for our cloud. Choice: **compatible with
 Syncthing**. For Syncthing the platform is an ordinary device, so you link the Syncthing on your
 PC, the Syncthing app on your phone or a NAS with Syncthing to it without installing anything new.

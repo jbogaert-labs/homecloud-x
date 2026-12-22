@@ -1,0 +1,21 @@
+# Shared repository checks of the organisation (jbogaert-labs/.github, checks/README.md): Dutch
+# text in the English version, dead links, and own names or private addresses. Exceptions:
+# .language-allow, .links-allow and .release-allow.
+name: Repository checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    uses: jbogaert-labs/.github/.github/workflows/repo-checks.yml@main
+    with:
+      # Off until the internal notes with names are cleaned up (the review of 22/12, point 8)
+      names: false
+    secrets:
+      OWN_NAMES: ${{ secrets.OWN_NAMES }}

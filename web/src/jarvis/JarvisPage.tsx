@@ -1,4 +1,4 @@
-// Het tabblad Jarvis (plugin jarvis, docs/jarvis.md; Jonas 13-12: "een nieuw hoofdtabblad"): een
+// Het tabblad Jarvis (plugin jarvis, docs/jarvis.md; 13-12: "een nieuw hoofdtabblad"): een
 // grote bol die toont wat Jarvis doet, wat je zei en wat hij antwoordde, de knop Spreek, en
 // handsfree aan/uit. Het gesprek is dat van de AI-assistent (ook te zien in het paneel).
 

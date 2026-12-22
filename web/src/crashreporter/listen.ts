@@ -1,4 +1,4 @@
-// Fouten uit de browser naar Beheer → Crashreporter (POST /api/v1/crashreporter/client, Jonas
+// Fouten uit de browser naar Beheer → Crashreporter (POST /api/v1/crashreporter/client, de eigenaar
 // 19/12). Onverwerkte fouten en promises; React 19 meldt een crash bij het tekenen ook als "error".
 // Geladen met het belletje (notify/Bell.tsx), een lazy chunk voor elke ingelogde gebruiker: zo komt
 // er niets bij in de eerste lading. Hoogstens MAX meldingen per pagina, dezelfde fout één keer, en

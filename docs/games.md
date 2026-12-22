@@ -1,6 +1,6 @@
 # Games (plugin `games`)
 
-State: 7-12-2026, feature "New library Games" from Jonas' planning of 6/12. Built in and on by
+State: 7-12-2026, feature "New library Games" from the maintainer's planning of 6/12. Built in and on by
 default. No migration, no container, no background job.
 
 ## Use

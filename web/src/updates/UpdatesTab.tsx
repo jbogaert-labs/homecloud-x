@@ -1,7 +1,7 @@
 // Beheer → Over & updates (plugin updates, docs/updates.md): de versie van deze installatie,
 // releases van GitHub met hun notities (en alles wat nieuw is sinds deze versie op één plek), bijwerken
 // met één klik (alleen zonder ClusterForge) met de uitvoer van het updatelog live erbij, links
-// naar de documentatie en de knoppen "Sponsor on GitHub" en "Buy me a coffee" (Jonas 14/12; alleen
+// naar de documentatie en de knoppen "Sponsor on GitHub" en "Buy me a coffee" (14/12; alleen
 // als het adres is ingevuld, nooit een pop-up). Eigen chunk: met de plugin uit laadt de browser hier niets van.
 
 import { type JSX, useCallback, useEffect, useRef, useState } from "react";

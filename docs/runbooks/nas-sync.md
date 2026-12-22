@@ -2,7 +2,7 @@
 
 Your ordinary files are also on the NAS (TrueNAS) as ordinary files, per user in their own
 folder. What you change on the NAS (via SMB or NFS) arrives in the platform within a few minutes,
-and the other way round. Decided by Jonas on 1-12-2026 (proposal "NAS sync per file"). The code is
+and the other way round. Decided by the maintainer on 1-12-2026 (proposal "NAS sync per file"). The code is
 in `api/app/nassync.py`, the page at /beheer → Storage.
 
 Libraries (movies, series, music, videos) do not take part, not even when they are in someone's
@@ -95,7 +95,7 @@ Order, so nothing is lost and the NAS does not fill up:
 
 1. Turn on NAS sync for everyone and wait until the first round is done (/beheer shows the number
    of files per user; compare with Storage).
-2. Only then, and only with Jonas' approval: turn off the rsync task of the blobs in TrueNAS and
+2. Only then, and only with the maintainer's approval: turn off the rsync task of the blobs in TrueNAS and
    remove the old blob copy. That does not happen by itself and not by the app.
 
 ## Problems

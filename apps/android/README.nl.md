@@ -9,7 +9,7 @@ WorkManager. Eén app voor media (zoals Plex of Jellyfin) en je bestanden (zoals
 
 Per onderwerp; tussen haakjes de versie waarin het kwam. Wat er per versie nieuw is, staat in
 [`apps/CHANGELOG.nl.md`](../CHANGELOG.nl.md); hoe je het test in
-[`docs/fase-11/testlijst-client-apps.md`](../../docs/fase-11/testlijst-client-apps.md).
+`docs/fase-11/testlijst-client-apps.md` (ontwikkelrepo).
 
 ### Inloggen en account
 

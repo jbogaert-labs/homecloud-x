@@ -20,6 +20,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   curl, an app) gets errors in the language chosen in Admin → Branding, then
   `PLATFORM_DEFAULT_LOCALE`, and English when neither is set. Before, it always got Dutch.
 - **Tools can be found by English synonyms** ("resize", "merge", "redact"), not only by Dutch ones.
+- **The server log is in English.** Log messages of the API and its background jobs were Dutch;
+  they are now English, so logs can be read and shared in issue reports. Texts shown to users are
+  unchanged.
+- **Files on a phone: one plus button.** Upload, Upload folder and the New items (folder, text
+  file, note) sit behind one *Add* button instead of five buttons in the header.
 - **A new installation starts with fewer plugins on.** The download and IPTV plugins (The Pirate
   Bay, Movie and series downloads, Lidarr, Downloader, YouTube, Live TV) and every experimental
   plugin except About & updates are now off by default; an admin turns them on in *Admin →
@@ -63,6 +68,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
+- **About & updates in English:** the ClusterForge update steps named the buttons in Dutch.
 - **Phone layout.** The notification panel stays on screen instead of running off the left edge.
   Account, Admin → Users and Admin → Security are no longer wider than the screen. Photos folds
   its ten filters behind one button and keeps the year scrubber between the header and the bottom

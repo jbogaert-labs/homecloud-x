@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as OrmSession
 
 from app import (
+    devicekeys,
     errors,
     jobs,
     loginguard,
@@ -1258,6 +1259,8 @@ class PasswordChange(BaseModel):
     new_password: str = Field(max_length=200)
     # Code uit de authenticator-app of een herstelcode, als 2FA aan staat
     code: str | None = Field(default=None, max_length=32)
+    # Ook app-wachtwoorden en de sleutels van apparaten en feeds intrekken (app.devicekeys)
+    revoke_keys: bool = True
 
 
 class NewPassword(BaseModel):
@@ -1470,6 +1473,8 @@ async def change_password(
     await session.refresh(user)
     await password_verified(session, user, body.new_password)
     await revoke_other_logins(session, user.id, family)
+    if body.revoke_keys:
+        await devicekeys.revoke_all(session, user.id, user.email)
     await session.commit()
     log.info("Gebruiker %s heeft het wachtwoord gewijzigd vanaf %s", user.id, client_ip(request))
     await securitylog.record(session, "password_changed", user_id=user.id, ip=client_ip(request))
@@ -1484,8 +1489,8 @@ async def admin_set_password(
     session: Session,
 ) -> None:
     """Voor wie het wachtwoord kwijt is: de beheerder stelt een nieuw in. Alle sessies van
-    die gebruiker worden beëindigd. Je eigen wachtwoord wijzig je op je accountpagina, met
-    het huidige wachtwoord en je 2FA."""
+    die gebruiker worden beëindigd, en app-wachtwoorden en apparaatsleutels ingetrokken. Je
+    eigen wachtwoord wijzig je op je accountpagina, met het huidige wachtwoord en je 2FA."""
     if user_id == admin.id:
         raise errors.fail(
             422,
@@ -1493,9 +1498,10 @@ async def admin_set_password(
             "Gebruik je accountpagina om je eigen wachtwoord te wijzigen",
         )
     check_new_password(body.new_password)
-    if await session.get(User, user_id) is None:
+    target = await session.get(User, user_id)
+    if target is None:
         raise errors.fail(404, "user_not_found", "Gebruiker niet gevonden")
-    admin_id = admin.id
+    admin_id, email = admin.id, target.email
     await session.commit()  # geen databaseverbinding vasthouden terwijl argon2 rekent
     password_hash = await new_password_hash(body.new_password)
     result = await session.execute(
@@ -1508,6 +1514,7 @@ async def admin_set_password(
         await session.rollback()
         raise errors.fail(404, "user_not_found", "Gebruiker niet gevonden")
     await revoke_other_logins(session, user_id, None)
+    await devicekeys.revoke_all(session, user_id, email)
     await session.commit()
     log.warning(
         "Beheerder %s heeft een nieuw wachtwoord ingesteld voor gebruiker %s (vanaf %s)",

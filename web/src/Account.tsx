@@ -353,6 +353,7 @@ function PasswordChange({
 }) {
   const empty = { current: "", next: "", repeat: "", code: "" };
   const [form, setForm] = useState(empty);
+  const [revokeKeys, setRevokeKeys] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -366,7 +367,7 @@ function PasswordChange({
     }
     setBusy(true);
     try {
-      await api.changePassword(form.current, form.next, totpEnabled ? form.code : undefined);
+      await api.changePassword(form.current, form.next, totpEnabled ? form.code : undefined, revokeKeys);
       setForm(empty);
       setError(null);
       setDone(true);
@@ -422,6 +423,11 @@ function PasswordChange({
             {(c) => <input {...c} autoComplete="one-time-code" required {...field("code")} />}
           </Field>
         )}
+        <label className="check">
+          <input type="checkbox" checked={revokeKeys} onChange={(e) => setRevokeKeys(e.target.checked)} />
+          {t("account.password.revokeKeys")}
+        </label>
+        <p className="muted">{t("account.password.revokeKeysText")}</p>
         <div className="toolbar">
           <Button type="submit" busy={busy}>
             {t("account.password.submit")}

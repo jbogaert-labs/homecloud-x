@@ -31,3 +31,20 @@ def test_bekende_teksten_in_het_engels(dutch: str, english: str) -> None:
 
 def test_onbekend_blijft_staan() -> None:
     assert vertaal.english("connection reset by peer") == "connection reset by peer"
+
+
+def test_standaardnamen_in_de_taal_van_het_verzoek() -> None:
+    from datetime import datetime
+
+    from app.sport import track
+
+    morning = datetime(2026, 12, 22, 8, 0)
+    assert track.default_name("run", morning) == "Ochtendloop"
+    token = vertaal.ENGLISH.set(True)
+    try:
+        assert track.default_name("run", morning) == "Morning run"
+        assert track.default_name("hike", None) == "Hike"
+        assert vertaal.pick("Taken", "Tasks") == "Tasks"
+    finally:
+        vertaal.ENGLISH.reset(token)
+    assert vertaal.pick("Taken", "Tasks") == "Taken"

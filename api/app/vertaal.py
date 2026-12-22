@@ -360,6 +360,11 @@ async def taal(request: Request) -> None:
     ENGLISH.set(wants_english(request))
 
 
+def pick(dutch: str, english: str) -> str:
+    """A name the server makes (a default calendar, an activity) in the request's language."""
+    return english if ENGLISH.get() else dutch
+
+
 def here(text: str | None) -> str | None:
     """english(text) als het huidige verzoek Engels wil (dependency taal), anders de tekst."""
     return english(text) if ENGLISH.get() else text

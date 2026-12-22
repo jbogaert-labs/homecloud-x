@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from app import vertaal
 from app.sport import elevation
 from app.sport.parse import Parsed
 
@@ -417,7 +418,15 @@ def _efforts(t: Sequence[float], dist: Sequence[float], targets: Sequence[float]
 
 
 def default_name(sport: str, start: datetime | None) -> str:
-    """Zoals Strava: "Ochtendloop", "Middagrit", ... in de tijdzone van het platform."""
+    """Zoals Strava: "Ochtendloop", "Middagrit", ... in de tijdzone van het platform. In het
+    Engels als het verzoek Engels wil (vertaal.taal): "Morning run", "Afternoon ride"."""
+    if vertaal.ENGLISH.get():
+        noun = NOUNS_EN.get(sport, "activity")
+        if start is None:
+            return noun.capitalize()
+        h = start.hour
+        part = "Night" if h < 5 else "Morning" if h < 12 else "Afternoon" if h < 18 else "Evening"
+        return f"{part} {noun}"
     noun = NOUNS.get(sport, "activiteit")
     if start is None:
         return noun.capitalize()
@@ -463,4 +472,41 @@ NOUNS = {
     "padel": "padelmatch",
     "golf": "golfronde",
     "other": "activiteit",
+}
+NOUNS_EN = {
+    "run": "run",
+    "trail": "trail run",
+    "vrun": "treadmill run",
+    "ride": "ride",
+    "gravel": "gravel ride",
+    "mtb": "mountain bike ride",
+    "ebike": "e-bike ride",
+    "emtb": "e-mountain bike ride",
+    "vride": "indoor ride",
+    "walk": "walk",
+    "hike": "hike",
+    "mountain": "mountain tour",
+    "snowshoe": "snowshoe hike",
+    "ski": "ski tour",
+    "xcski": "cross-country ski",
+    "skate": "skate",
+    "swim": "swim",
+    "oswim": "open water swim",
+    "row": "row",
+    "kayak": "kayak trip",
+    "canoe": "canoe trip",
+    "sup": "SUP session",
+    "windsurf": "windsurf session",
+    "inline": "inline skate",
+    "tri": "triathlon",
+    "swimrun": "swimrun",
+    "glide": "flight",
+    "climb": "climbing session",
+    "fitness": "workout",
+    "yoga": "yoga session",
+    "football": "football match",
+    "tennis": "tennis match",
+    "padel": "padel match",
+    "golf": "round of golf",
+    "other": "activity",
 }

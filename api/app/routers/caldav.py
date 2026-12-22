@@ -38,13 +38,13 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import ical
+from app import ical, vertaal
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import DavCollection, DavObject, DavShare, GroupMember, User
 from app.nc.auth import app_password_user, matches
 
-router = APIRouter(include_in_schema=False)
+router = APIRouter(include_in_schema=False, dependencies=[Depends(vertaal.taal)])
 Settings_ = Annotated[Settings, Depends(get_settings)]
 
 D, C, CARD, CS, IC = (
@@ -82,6 +82,7 @@ DEFAULTS = {
     "calendar": ("persoonlijk", "Persoonlijk", "#2e7d32"),
     "addressbook": ("contacten", "Contacten", None),
 }
+DEFAULT_NAMES_EN = {"calendar": "Personal", "addressbook": "Contacts"}
 EXT = {"calendar": ".ics", "addressbook": ".vcf"}
 MIME = {"calendar": "text/calendar; charset=utf-8", "addressbook": "text/vcard; charset=utf-8"}
 SLUG = re.compile(r"^[A-Za-z0-9._@-]{1,100}$")
@@ -216,6 +217,7 @@ async def collections(session: AsyncSession, user: User, kind: str) -> list[DavC
     if rows:
         return rows
     slug, name, color = DEFAULTS[kind]
+    name = vertaal.pick(name, DEFAULT_NAMES_EN[kind])
     row = DavCollection(
         owner_id=user.id,
         kind=kind,

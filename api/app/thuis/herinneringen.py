@@ -24,7 +24,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import notify
+from app import notify, vertaal
 from app.config import Settings
 from app.db import get_engine
 from app.models import DavCollection, DavObject, HomeReminder, User
@@ -178,7 +178,7 @@ async def sync_agenda(session: AsyncSession, settings: Settings, user_id: uuid.U
             owner_id=user_id,
             kind="calendar",
             slug=SLUG,
-            name="Thuis",
+            name=vertaal.pick("Thuis", "Home"),
             color="#2e7d32",
             components="VEVENT,VTODO",
             seq=0,

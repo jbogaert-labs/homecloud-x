@@ -21,7 +21,9 @@ from app.routers.photos import owner_only
 from app.security import CurrentUser
 from app.sport import fittrackee
 
-router = APIRouter(prefix="/api/v1/sport/fittrackee", tags=["sport"])
+router = APIRouter(
+    prefix="/api/v1/sport/fittrackee", tags=["sport"], dependencies=[Depends(vertaal.taal)]
+)
 
 
 class FtIn(BaseModel):

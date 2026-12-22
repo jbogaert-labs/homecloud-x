@@ -28,6 +28,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import vertaal
 from app.config import Settings
 from app.errors import fail
 from app.models import DavCollection, DavObject, Node, Setting, User
@@ -133,7 +134,7 @@ async def ensure_default(session: AsyncSession, user: User) -> DavCollection:
         owner_id=user.id,
         kind="calendar",
         slug=DEFAULT_SLUG,
-        name=DEFAULT_NAME,
+        name=vertaal.pick(DEFAULT_NAME, "Tasks"),
         color=DEFAULT_COLOR,
         components="VTODO",
         seq=0,

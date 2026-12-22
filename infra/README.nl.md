@@ -52,6 +52,13 @@ Proxmox 8.1 of nieuwer is nodig, zodat Docker zijn snelle opslagdriver (overlay2
 | IN accept | subnet van de nodes | VRRP (protocol 112) | keepalived |
 | Input policy | | DROP | |
 
+**Nooit bereikbaar van buiten de nodes:** etcd (2379, 2380), PostgreSQL (5432), Patroni (8008),
+SeaweedFS (8081, 8333, 8888, 9333, 9324 tot 9326 en dezelfde poorten + 10000 voor gRPC), de API
+(8000), de web-app (8090) en Traefik intern (8082). De lijst staat in `cluster_only_ports` in
+`group_vars/all.yml`; de rol `base` laat op `vip_interface` alleen de nodes toe. De onderdelen
+vragen ook zelf een wachtwoord of een ondertekend token. Een bestaande installatie: vul eerst de
+nieuwe geheimen uit stap 2 aan in `group_vars/all.local.yml`.
+
 **Router:** stuur alleen TCP 80, TCP 443 en UDP 443 door naar het VIP. **DNS:** een A-record
 `app.<domein>` naar je publieke IP.
 
@@ -84,6 +91,8 @@ $EDITOR group_vars/all.yml                            # VIP, subnet, domein, e-m
 
 # geheimen genereren en versleutelen
 for k in postgres_superuser_password postgres_replication_password postgres_rewind_password \
+         etcd_root_password etcd_patroni_password patroni_restapi_password \
+         seaweedfs_jwt_key seaweedfs_filer_jwt_key \
          seaweedfs_s3_access_key seaweedfs_s3_secret_key keepalived_auth_pass platform_admin_token; do
   echo "$k: $(openssl rand -hex 24)"
 done > group_vars/all.local.yml

@@ -3,6 +3,11 @@
 postgres_superuser_password: VERVANG
 postgres_replication_password: VERVANG
 postgres_rewind_password: VERVANG
+etcd_root_password: VERVANG
+etcd_patroni_password: VERVANG
+patroni_restapi_password: VERVANG
+seaweedfs_jwt_key: VERVANG
+seaweedfs_filer_jwt_key: VERVANG
 seaweedfs_s3_access_key: VERVANG
 seaweedfs_s3_secret_key: VERVANG
 keepalived_auth_pass: VERVANG

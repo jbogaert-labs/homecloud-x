@@ -52,6 +52,13 @@ Proxmox 8.1 or newer is needed, so Docker can use its fast storage driver (overl
 | IN accept | subnet of the nodes | VRRP (protocol 112) | keepalived |
 | Input policy | | DROP | |
 
+**Never reachable from outside the nodes:** etcd (2379, 2380), PostgreSQL (5432), Patroni (8008),
+SeaweedFS (8081, 8333, 8888, 9333, 9324 to 9326, and the same ports + 10000 for gRPC), the API
+(8000), the web app (8090) and Traefik internal (8082). The list is `cluster_only_ports` in
+`group_vars/all.yml`; the `base` role accepts only the nodes on `vip_interface`. The components
+also ask for a password or a signed token themselves. On an existing installation, first add the
+new secrets from step 2 to `group_vars/all.local.yml`.
+
 **Router:** forward only TCP 80, TCP 443 and UDP 443 to the VIP. **DNS:** an A record
 `app.<domain>` pointing to your public IP.
 
@@ -84,6 +91,8 @@ $EDITOR group_vars/all.yml                            # VIP, subnet, domain, ema
 
 # generate and encrypt the secrets
 for k in postgres_superuser_password postgres_replication_password postgres_rewind_password \
+         etcd_root_password etcd_patroni_password patroni_restapi_password \
+         seaweedfs_jwt_key seaweedfs_filer_jwt_key \
          seaweedfs_s3_access_key seaweedfs_s3_secret_key keepalived_auth_pass platform_admin_token; do
   echo "$k: $(openssl rand -hex 24)"
 done > group_vars/all.local.yml

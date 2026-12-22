@@ -477,6 +477,10 @@ textarea {
 }
 
 .table-wrap {
+  /* Positioned, so absolute children (the .sr-only header of an actions column) stay inside the
+     scroll box. Without it they hung at the table's far edge and made the whole page wider than
+     a phone screen (Account, Admin → Users and Security; review 22/12). */
+  position: relative;
   overflow-x: auto;
 }
 

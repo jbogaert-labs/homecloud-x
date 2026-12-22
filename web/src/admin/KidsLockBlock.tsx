@@ -66,30 +66,32 @@ export default function KidsLockBlock(): JSX.Element {
       </div>
       <p className="muted">{t("admin.media.kidsLock.intro")}</p>
       {error && <p role="alert">{error}</p>}
-      <table className="admin-table" data-arr="kids-lock">
-        <tbody>
-          {users.map((u) => (
-            <tr key={u.id}>
-              <th scope="row">{u.display_name}</th>
-              <td>
-                <select
-                  aria-label={t("admin.media.kidsLock.for", {
-                    name: u.display_name,
-                  })}
-                  value={limits[u.id] === undefined ? "" : String(limits[u.id])}
-                  onChange={(e) => void change(u, e.target.value)}
-                >
-                  {AGES.map((a) => (
-                    <option key={String(a)} value={a === null ? "" : String(a)}>
-                      {ageLabel(a)}
-                    </option>
-                  ))}
-                </select>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="table-wrap">
+        <table className="admin-table" data-arr="kids-lock">
+          <tbody>
+            {users.map((u) => (
+              <tr key={u.id}>
+                <th scope="row">{u.display_name}</th>
+                <td>
+                  <select
+                    aria-label={t("admin.media.kidsLock.for", {
+                      name: u.display_name,
+                    })}
+                    value={limits[u.id] === undefined ? "" : String(limits[u.id])}
+                    onChange={(e) => void change(u, e.target.value)}
+                  >
+                    {AGES.map((a) => (
+                      <option key={String(a)} value={a === null ? "" : String(a)}>
+                        {ageLabel(a)}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

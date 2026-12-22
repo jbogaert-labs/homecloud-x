@@ -54,78 +54,84 @@ export default function StatsBlock(): JSX.Element {
       {error && <p role="alert">{error}</p>}
       {stats && stats.recent.length === 0 && <p className="muted">{t("admin.media.stats.none")}</p>}
       {stats && stats.users.length > 0 && (
-        <table className="admin-table" data-stats="users">
-          <caption>{t("admin.media.stats.users")}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t("admin.media.stats.user")}</th>
-              <th scope="col">{t("admin.media.stats.titles")}</th>
-              <th scope="col">{t("admin.media.stats.watched")}</th>
-              <th scope="col">{t("admin.media.stats.hours")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stats.users.map((u) => (
-              <tr key={u.user}>
-                <th scope="row">{u.user}</th>
-                <td>{u.titles}</td>
-                <td>{u.watched}</td>
-                <td>{u.hours}</td>
+        <div className="table-wrap">
+          <table className="admin-table" data-stats="users">
+            <caption>{t("admin.media.stats.users")}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t("admin.media.stats.user")}</th>
+                <th scope="col">{t("admin.media.stats.titles")}</th>
+                <th scope="col">{t("admin.media.stats.watched")}</th>
+                <th scope="col">{t("admin.media.stats.hours")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {stats.users.map((u) => (
+                <tr key={u.user}>
+                  <th scope="row">{u.user}</th>
+                  <td>{u.titles}</td>
+                  <td>{u.watched}</td>
+                  <td>{u.hours}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {stats && stats.popular.length > 0 && (
-        <table className="admin-table" data-stats="popular">
-          <caption>{t("admin.media.stats.popular")}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t("admin.media.stats.titleCol")}</th>
-              <th scope="col">{t("admin.media.stats.plays")}</th>
-              <th scope="col">{t("admin.media.stats.viewers")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stats.popular.map((p) => (
-              <tr key={p.node_id}>
-                <th scope="row">{p.title}</th>
-                <td>{p.plays}</td>
-                <td>{p.viewers}</td>
+        <div className="table-wrap">
+          <table className="admin-table" data-stats="popular">
+            <caption>{t("admin.media.stats.popular")}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t("admin.media.stats.titleCol")}</th>
+                <th scope="col">{t("admin.media.stats.plays")}</th>
+                <th scope="col">{t("admin.media.stats.viewers")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {stats.popular.map((p) => (
+                <tr key={p.node_id}>
+                  <th scope="row">{p.title}</th>
+                  <td>{p.plays}</td>
+                  <td>{p.viewers}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {stats && stats.recent.length > 0 && (
-        <table className="admin-table" data-stats="recent">
-          <caption>{t("admin.media.stats.recent")}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{t("admin.media.stats.when")}</th>
-              <th scope="col">{t("admin.media.stats.user")}</th>
-              <th scope="col">{t("admin.media.stats.titleCol")}</th>
-              <th scope="col">{t("admin.media.stats.state")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {stats.recent.map((r, i) => (
-              <tr key={`${r.at}-${i}`}>
-                <td>{fmt.dateTime(new Date(r.at))}</td>
-                <td>{r.profile ? `${r.user} (${r.profile})` : r.user}</td>
-                <th scope="row">{r.title}</th>
-                <td>
-                  {r.watched
-                    ? t("admin.media.stats.seen")
-                    : t("admin.media.stats.at", {
-                        time: fmt.duration(r.position_ms / 1000),
-                        total: fmt.duration(r.duration_ms / 1000),
-                      })}
-                </td>
+        <div className="table-wrap">
+          <table className="admin-table" data-stats="recent">
+            <caption>{t("admin.media.stats.recent")}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t("admin.media.stats.when")}</th>
+                <th scope="col">{t("admin.media.stats.user")}</th>
+                <th scope="col">{t("admin.media.stats.titleCol")}</th>
+                <th scope="col">{t("admin.media.stats.state")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {stats.recent.map((r, i) => (
+                <tr key={`${r.at}-${i}`}>
+                  <td>{fmt.dateTime(new Date(r.at))}</td>
+                  <td>{r.profile ? `${r.user} (${r.profile})` : r.user}</td>
+                  <th scope="row">{r.title}</th>
+                  <td>
+                    {r.watched
+                      ? t("admin.media.stats.seen")
+                      : t("admin.media.stats.at", {
+                          time: fmt.duration(r.position_ms / 1000),
+                          total: fmt.duration(r.duration_ms / 1000),
+                        })}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

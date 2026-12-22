@@ -9,6 +9,13 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Changed
+
+- **English loads as fast as Dutch.** The English error texts (56 small catalogs) are now one chunk that loads in the background instead of 56 requests the first screen waited for. Until it is there, errors show the server's text, which is already English. Before, the English first screen took about twice as long as the Dutch one.
+- **Indexes on every foreign key (migration 0073).** 65 foreign-key columns had no index, so deleting a file, a user or a blob made the database scan whole tables per row. Emptying the trash with 200 files went from 10.2 s to 38 ms on a database with 600,000 plays; collecting unused content no longer scans `version` per blob. A test keeps new foreign keys from coming in without an index.
+- **A quieter idle server.** Background rounds that end the same way as last time are recorded at most every 10 minutes instead of after every round, and the downloader queue waits for a change instead of asking the database every second while nothing is queued. Admin → Background still shows the latest round right away.
+- **Admin → Plugins is sent gzip-compressed** (142 kB → 36 kB); it holds no secrets.
+
 ### Fixed
 
 - **Long tracks keep playing after a short network interruption.** When the connection of a track

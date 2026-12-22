@@ -18,11 +18,11 @@ permissions:
 env:
   ARCHIEF: https://github.com/Jonasz1996/alles-in-1-file-office-media-platform
 
-# One run per PR: a new push, a merge or closing the PR stops its older run. A run on main (or a
-# weekly or manual run) has its own group per commit, so a later merge never cancels it, not even
-# while it still waits in the queue (GitHub keeps only one waiting run per group).
+# One run per PR: a new push, a merge or closing the PR stops its older run. On main a run that
+# has started is never cancelled; a run that still waits is replaced by the one of the newest
+# merge (GitHub keeps one waiting run per group), which then tests everything merged so far.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # De jobs die ffmpeg uit apt halen draaien vast op ubuntu-24.04 (ffmpeg 6.1). ubuntu-latest werd

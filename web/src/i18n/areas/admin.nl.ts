@@ -127,6 +127,7 @@ export default {
     https_error: "HTTPS: {reason}",
     https_listener: "HTTPS: {reason}",
     https_expiring: { one: "Het certificaat verloopt over {n} dag.", other: "Het certificaat verloopt over {n} dagen." },
+    proxy_untrusted: "De reverse proxy ({address}) staat niet in TRUSTED_PROXIES. Zet dat adres erin, anders ziet het platform iedereen als één adres.",
     https_expires_today: "Het certificaat verloopt vandaag.",
     office_down: "De document server is al meer dan 2 minuten niet bereikbaar.",
     office_misconfigured: "Office is verkeerd ingesteld (zie het log van de app); bewerken en omzetten staan uit.",

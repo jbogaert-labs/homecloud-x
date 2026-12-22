@@ -15,7 +15,7 @@ import zipfile
 import pytest
 
 from app import libarchive
-from app.routers.archive_tools import Fail, unpack
+from app.archive_work import Fail, unpack
 
 # Geen skip zonder libarchive: het image (api/Dockerfile) en de CI hebben het altijd
 pytestmark = pytest.mark.anyio

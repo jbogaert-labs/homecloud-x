@@ -73,6 +73,8 @@ async def call(
 ) -> Any:
     """The answer of `module:function` for these arguments, worked out in its own process."""
     limits = json.dumps({"cpu_s": cpu_s, "memory_mb": memory_mb}).encode() + b"\n"
+    # The process has another working directory
+    args = tuple(a.absolute() if isinstance(a, Path) else a for a in args)
     request = await asyncio.to_thread(pickle.dumps, (target, args))
     async with _turn():
         code, out, err = await _run(limits + request, wall_s)

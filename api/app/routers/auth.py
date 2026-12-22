@@ -62,6 +62,7 @@ from app.security import (
     login_limiter,
     new_password_hash,
     new_refresh_token,
+    secure_cookie,
     security_config,
 )
 from app.usage import UserUsage, user_usage
@@ -334,7 +335,7 @@ async def issue_tokens(
         refresh,
         max_age=settings.refresh_token_days * 86400,
         httponly=True,
-        secure=settings.secure_cookies or request.url.scheme == "https",
+        secure=secure_cookie(request, settings),
         samesite="strict",
         path="/api/v1/auth",
     )

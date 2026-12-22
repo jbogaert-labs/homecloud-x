@@ -412,8 +412,11 @@ async def test_een_range_zonder_eerdere_download_telt_wel(client, admin, rt):
     # Dezelfde client mag daarna nog hervatten, een nieuwe volledige download niet
     r = await client.get(url, params={"key": key}, headers={"Range": "bytes=50-"})
     assert r.status_code == 206
-    r = await client.get(url, params={"key": key}, headers={"Range": "bytes=2-"})
+    r = await client.get(url, params={"key": key}, headers={"Range": "bytes=50-"})
     assert r.status_code == 206
+    # Samen gaven de hervattingen nu het hele bestand: meer is een nieuwe download
+    r = await client.get(url, params={"key": key}, headers={"Range": "bytes=2-"})
+    assert r.status_code == 410 and code_of(r) == "transfer_used_up"
     r = await client.get(url, params={"key": key})
     assert r.status_code == 410 and code_of(r) == "transfer_used_up"
     detail = (await client.get(f"{API}/{t['id']}", headers=headers)).json()

@@ -7,7 +7,7 @@ Bewust smal:
   formaat mtree leest bijvoorbeeld bestanden van de schijf van de server, en sommige filters
   starten een extern programma als ze niet ingebouwd zijn.
 - Een naam uit het archief komt hier alleen als tekst terug; wie leest, schrijft de inhoud naar
-  een eigen tijdelijke naam (archive_tools.unpack).
+  een eigen tijdelijke naam (archive_work.unpack).
 - Schrijven: alleen 7z, met gewone mappen en bestanden.
 
 Zonder libarchive op de server geeft available() False; dan zegt archive_tools dat het archief

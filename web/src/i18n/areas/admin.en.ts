@@ -127,6 +127,7 @@ const en: Translation<typeof nl> = {
     https_error: "HTTPS: {reason}",
     https_listener: "HTTPS: {reason}",
     https_expiring: { one: "The certificate expires in {n} day.", other: "The certificate expires in {n} days." },
+    proxy_untrusted: "The reverse proxy ({address}) is not in TRUSTED_PROXIES. Add that address, or the platform sees everyone as one address.",
     https_expires_today: "The certificate expires today.",
     office_down: "The document server has been unreachable for more than 2 minutes.",
     office_misconfigured: "Office is misconfigured (see the app log); editing and conversion are off.",

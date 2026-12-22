@@ -80,6 +80,22 @@ def nep(monkeypatch):
     updates.reset_cache()
 
 
+async def test_commit_is_een_hash_niet_de_tag(settings):
+    """Webcheck 20/12: ClusterForge set PLATFORM_COMMIT to the tag (v0.10.0) and About & updates
+    showed that as the commit. A hash from the image or versie.json wins over a tag; a tag is
+    only shown when nothing better is known."""
+    sha = "1282173" + "a" * 33
+    s = settings.model_copy(update={"commit": "v0.10.0", "build_commit": sha})
+    assert updates.commit_of(s, {}) == sha
+    s = settings.model_copy(update={"commit": "v0.10.0", "build_commit": ""})
+    assert updates.commit_of(s, {"commit": "ABCDEF1"}) == "abcdef1"
+    assert updates.commit_of(s, {}) == "v0.10.0"
+    s = settings.model_copy(update={"commit": "deadbeef", "build_commit": sha})
+    assert updates.commit_of(s, {}) == "deadbeef"
+    s = settings.model_copy(update={"commit": "", "build_commit": ""})
+    assert updates.commit_of(s, {}) == ""
+
+
 async def test_overzicht_en_releases(client, admin, rt, nep, settings):
     headers, _ = admin
     r = await client.get(API, headers=headers)

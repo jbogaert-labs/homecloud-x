@@ -149,6 +149,9 @@ class Settings(BaseSettings):
     lan_address: str = ""
     # De commit van deze versie (ClusterForge zet hem), naast het versienummer op /beheer
     commit: str = ""
+    # The commit the image was built from (Dockerfile ARG PLATFORM_REVISION, set by release.yml).
+    # Used when PLATFORM_COMMIT is empty or a tag such as v0.10.0 (webcheck 20/12).
+    build_commit: str = ""
     # Wanneer deze versie gebouwd is (install.sh zet hem: de eerste build van deze commit), voor
     # Beheer → Over & updates. Leeg = onbekend.
     build_date: str = ""

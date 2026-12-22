@@ -62,14 +62,14 @@ from fastapi import BackgroundTasks
 from sqlalchemy import func, or_, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import access, events, jobs, photodate
+from app import access, events, jobs, photodate, render_meta
 from app.config import Settings
 from app.db import get_engine
 from app.media import hooks as media_hooks
 from app.mime import read_head, sniff
 from app.models import Blob, Job, Node
 from app.office import convert
-from app.render import ERR, OUT
+from app.render import ERR, OUT, kind_of
 from app.storage import BlobStore
 
 log = logging.getLogger("platform.previews")
@@ -146,6 +146,24 @@ async def queue(session: AsyncSession, sha: str) -> None:
     """Een preview laten maken van nieuwe inhoud, in de transactie van de aanroeper; de
     workers beginnen zodra die commit."""
     await jobs.enqueue(session, TYPE, {"sha": sha}, key=key(sha))
+
+
+def needs_job(mime: str | None, head: bytes, name: str) -> bool:
+    """Does new content need a preview job at all? No for content the renderer has nothing for
+    (render.kind_of gives ""), that is not media and that the document server does not convert
+    to PDF: a .bin, an .exe, an unknown format. Such a job only started a render process to
+    write "none" (nakijkronde 22/12: one job and about 0.1 s CPU per small upload)."""
+    if kind_of(mime, head, name):
+        return True
+    return photodate.is_media(mime) or convert.ext_of(mime) is not None
+
+
+# What a new blob without a preview job gets right away: the state the job would have written
+NO_PREVIEW = {"preview": "none", "preview_meta": {"sizes": []}}
+
+
+def no_preview_columns() -> dict[str, Any]:
+    return {**NO_PREVIEW, "render_version": RENDER_VERSION, "meta_version": render_meta.VERSION}
 
 
 AGAIN = ("failed", "none")

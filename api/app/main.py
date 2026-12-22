@@ -378,6 +378,13 @@ class Edge:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        if "\x00" in scope["path"]:
+            # /%00: no route, file or proxied address can hold a NUL, and the file system
+            # refuses it with a ValueError (a 500) where the web app looks for a file
+            error = errors.fail(404, "not_found", "Niet gevonden")
+            return await JSONResponse({"detail": error.detail}, status_code=404)(
+                scope, receive, send
+            )
         certs: CertManager | None = getattr(scope["app"].state, "certs", None)
         secure = scope.get("scheme") == "https"
         if (
@@ -827,6 +834,7 @@ app.add_middleware(OwnHosts)  # een plugin met een eigen hostnaam: daar geen API
 app.add_middleware(Edge)  # de buitenste: beveiligingsheaders op elk antwoord
 app.add_exception_handler(RequestValidationError, errors.invalid_input)
 app.add_exception_handler(StarletteHTTPException, errors.http_error)
+app.add_exception_handler(UnicodeEncodeError, errors.bad_text)
 for _kind in errors.database_down_types():
     app.add_exception_handler(_kind, errors.database_down)
 app.include_router(auth.router)
@@ -921,6 +929,7 @@ internal_app = FastAPI(title="Platform intern", openapi_url=None, docs_url=None,
 internal_app.add_middleware(Edge)
 internal_app.add_exception_handler(RequestValidationError, errors.invalid_input)
 internal_app.add_exception_handler(StarletteHTTPException, errors.http_error)
+internal_app.add_exception_handler(UnicodeEncodeError, errors.bad_text)
 for _kind in errors.database_down_types():
     internal_app.add_exception_handler(_kind, errors.database_down)
 internal_app.include_router(office_internal.router)

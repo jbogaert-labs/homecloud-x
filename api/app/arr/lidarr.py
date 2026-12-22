@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import errno
 import logging
 import os
 import shutil
@@ -37,6 +36,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
+
+from app import safecopy
 
 log = logging.getLogger("platform.arr.lidarr")
 
@@ -294,15 +295,12 @@ def local_path(data_dir: str | Path, inner: str) -> Path | None:
 def _link_or_copy(src: Path, dest: Path) -> None:
     """Een harde link als het bestand nog maar één naam heeft; anders (nog een naam in de
     downloads van qBittorrent, of een ander bestandssysteem) een kopie: de import verplaatst
-    alleen een bestand met precies één naam."""
+    alleen een bestand met precies één naam. On SeaweedFS always a copy. Every copy is read back
+    and compared before it counts (app/safecopy.py), because src is removed afterwards."""
     if src.stat().st_nlink == 1:
-        try:
-            os.link(src, dest)
-            return
-        except OSError as exc:
-            if exc.errno not in (errno.EXDEV, errno.EPERM, errno.ENOTSUP, errno.EMLINK):
-                raise
-    shutil.copy2(src, dest)
+        safecopy.link_or_copy(src, dest)
+    else:
+        safecopy.copy_verified(src, dest)
 
 
 def stage_album(data_dir: str | Path, album_id: int, files: list[Path]) -> Path | None:
@@ -321,6 +319,8 @@ def stage_album(data_dir: str | Path, album_id: int, files: list[Path]) -> Path 
             continue
         dest = top.joinpath(*rest.parts)
         dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists() and not safecopy.same_content(src, dest):
+            dest.unlink()  # an older or incomplete file of the same name; src is still complete
         if not dest.exists():
             _link_or_copy(src, dest)
         placed.append(src)

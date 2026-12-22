@@ -776,7 +776,10 @@ class Folder:
                 .limit(1)
             )
         if same and await anyio.Path(self.fs.blob_path(same)).exists():
-            return await self.fs.link_blob(same), same
+            try:
+                return await self.fs.link_blob(same), same
+            except OSError as e:  # our own copy is unreadable or damaged: ask the other device
+                log.warning("sync: local copy of %s not usable: %s", full.name, e)
         bs = full.block_size or proto.MIN_BLOCK
         hashes = store.hashes_of(full.blocks or b"")
         if len(hashes) != (size + bs - 1) // bs:

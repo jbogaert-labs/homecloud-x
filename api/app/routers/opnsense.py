@@ -241,7 +241,9 @@ async def remove(version_id: uuid.UUID, admin: AdminUser, session: Session) -> R
     row = await _row(session, version_id)
     await session.delete(row)
     await session.commit()
-    log.info("OPNsense: version %s deleted by %s", version_id, logtext.clean(admin.email))
+    log.info(
+        "OPNsense: version %s deleted by %s", logtext.clean(version_id), logtext.clean(admin.email)
+    )
     return Response(status_code=204)
 
 
@@ -501,7 +503,7 @@ async def restore(
         raise _fail(e) from None
     log.info(
         "OPNsense: version %s restored by %s (%s)",
-        version_id,
+        logtext.clean(version_id),
         logtext.clean(admin.email),
         logtext.clean(body.method),
     )

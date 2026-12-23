@@ -18,12 +18,13 @@ from app.models import Setting, now
 
 async def put(session: AsyncSession, key: str, value: Any) -> None:
     """Set `key` to `value` in the caller's transaction (the caller commits)."""
-    insert = dbdialect.of(session).insert(Setting.__table__)
-    stmt = insert.values(key=key, value=value, updated_at=now()).on_conflict_do_update(
-        index_elements=["key"],
-        set_={"value": insert.excluded.value, "updated_at": insert.excluded.updated_at},
+    dialect = dbdialect.of(session)
+    stamp = now()
+    await session.execute(
+        dialect.insert(Setting.__table__)
+        .values(key=key, value=value, updated_at=stamp)
+        .on_conflict_do_update(index_elements=["key"], set_={"value": value, "updated_at": stamp})
     )
-    await session.execute(stmt)
     # An ORM copy of this row in the session would still show the old value
     for loaded in list(session.identity_map.values()):
         if isinstance(loaded, Setting) and loaded.key == key:

@@ -55,7 +55,7 @@ of changedetection.io (or an own extension that can do more later).
 
 Without it, the server sees a page that builds its content only with JavaScript as empty. Such a
 site often has a JSON address you can follow instead. When that is not possible, run
-[`infra/page-browser`](https://github.com/jbogaert-labs/media/tree/main/infra/page-browser): one
+`infra/page-browser` (a folder in the repository, with its own README): one
 container with Chromium (amd64 and arm64), on the machine of the platform or on another one. Fill in
 its address and token at Admin → Plugins → Website changes.
 

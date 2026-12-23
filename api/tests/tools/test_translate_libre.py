@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import platform
+import time
 
 import pytest
 
@@ -122,3 +123,11 @@ async def test_arm64(settings, monkeypatch):
     assert all("aarch64" in url for url, _ in local.WHEELS[("cp312", "aarch64")])
     monkeypatch.setattr(platform, "machine", lambda: "riscv64")
     assert local.wheels() is None
+
+
+async def test_html_that_never_closes_is_read_once():
+    start = time.monotonic()
+    for piece in ("<!", "<!--", "<script", "<b "):
+        markup.split(piece * 100_000)
+    assert time.monotonic() - start < 5
+    assert markup.split("a <b>c</b> d <b").texts == ("a ", "c", " d ")

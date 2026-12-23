@@ -140,18 +140,52 @@ export function decodeEntities(s: string): string {
 
 const BLOCK_TAGS: Record<string, BlockKind> = { h1: "h1", h2: "h2", h3: "h3", h4: "h3", h5: "h3", h6: "h3", p: "p", div: "p", pre: "pre", tr: "p", dt: "p", dd: "p", figcaption: "p", caption: "p" };
 
+const SKIP = new Set(["script", "style", "head", "svg", "math"]);
+
+/** De HTML zonder wat geen tekst is: commentaar, instructies, scripts, stijlen en de kop. Van een
+ * SVG blijft de afbeelding over (zo staat de omslag vaak in een EPUB), van CDATA de tekst. In één
+ * keer van voor naar achter; wat niet afgesloten is, loopt tot het eind. */
+function textParts(html: string): string {
+  const low = html.toLowerCase();
+  const out: string[] = [];
+  let at = 0;
+  /** Vanaf hier tot voorbij `end`; geeft wat ertussen stond. */
+  const until = (from: number, end: string): string => {
+    const stop = low.indexOf(end, from);
+    at = stop < 0 ? html.length : stop + end.length;
+    return html.slice(from, stop < 0 ? html.length : stop);
+  };
+  while (at < html.length) {
+    const open = html.indexOf("<", at);
+    if (open < 0) break;
+    out.push(html.slice(at, open));
+    if (low.startsWith("<!--", open)) until(open + 4, "-->");
+    else if (low.startsWith("<![cdata[", open)) out.push(escapeHtml(until(open + 9, "]]>")));
+    else if (low.startsWith("<?", open)) until(open + 2, "?>");
+    else if (low.startsWith("<!", open)) until(open + 2, ">");
+    else {
+      const tag = /^[a-z][\w-]*/.exec(low.slice(open + 1, open + 12))?.[0] ?? "";
+      if (!SKIP.has(tag)) {
+        out.push("<");
+        at = open + 1;
+        continue;
+      }
+      const start = until(open, ">");
+      if (start.endsWith("/")) continue;
+      const inner = until(at, `</${tag}`);
+      until(at, ">");
+      const href = tag === "svg" ? /<(?:\w+:)?image\s([^>]*)/i.exec(inner)?.[1] : undefined;
+      const src = href && attrOf(href, "(?:xlink:)?href");
+      if (src) out.push(`<img src="${escapeHtml(src)}"/>`);
+    }
+  }
+  if (at < html.length) out.push(html.slice(at));
+  return out.join("");
+}
+
 /** HTML naar blokken: een verdraagzame tokenizer, geen volledige parser. */
 export function htmlToBlocks(html: string, find?: FindImage): Block[] {
-  const src = html
-    // Een omslag staat vaak als <image> in een SVG
-    .replace(/<svg\b[\s\S]*?<\/svg\s*>/gi, (svg) => {
-      const href = /<(?:\w+:)?image\b[^>]*?href\s*=\s*("[^"]*"|'[^']*')/i.exec(svg)?.[1];
-      return href ? `<img src=${href}/>` : "";
-    })
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<\?[\s\S]*?\?>|<!(?!\[CDATA\[)[^>]*>/g, "")
-    .replace(/<(script|style|head|svg|math)\b[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, t: string) => escapeHtml(t));
+  const src = textParts(html);
   const blocks: Block[] = [];
   let cur: Block | null = null;
   const lists: ("ul" | "ol")[] = [];
@@ -293,7 +327,7 @@ export function htmlToBlocks(html: string, find?: FindImage): Block[] {
 }
 
 function titleOf(html: string): string {
-  return decodeEntities(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1].replace(/<[^>]+>/g, "").trim() ?? "");
+  return decodeEntities(/<title[^>]*>([^<]*)/i.exec(html)?.[1].trim() ?? "");
 }
 
 // --- de andere formaten lezen ---
@@ -329,7 +363,7 @@ export function docxXmlToBlocks(xml: string, find?: FindImage): Block[] {
       for (const piece of r.match(/<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>|<w:tab\/>|<w:br\/>/g) ?? []) {
         if (piece === "<w:tab/>") t += "\t";
         else if (piece === "<w:br/>") t += "\n";
-        else t += decodeEntities(piece.replace(/<[^>]+>/g, ""));
+        else t += decodeEntities(piece.slice(piece.indexOf(">") + 1, piece.lastIndexOf("<")));
       }
       if (!t) continue;
       const run: Run = { text: t };

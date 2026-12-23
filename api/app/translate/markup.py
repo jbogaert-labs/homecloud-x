@@ -7,9 +7,11 @@ import html
 import re
 from dataclasses import dataclass
 
-# Everything that is not text; the second part takes an element with its content
+# Everything that is not text; the second part takes an element with its content. What is not
+# closed runs to the end, so that every character is looked at once.
 _KEEP = re.compile(
-    r"<!--.*?(?:-->|\Z)|<(script|style|code|pre|textarea)\b[^>]*>.*?(?:</\1\s*>|\Z)|<[a-zA-Z/!?][^>]*>",
+    r"<!--.*?(?:-->|\Z)|<(script|style|code|pre|textarea)\b[^>]*>.*?(?:</\1\s*>|\Z)"
+    r"|<[a-zA-Z/!?][^>]*(?:>|\Z)",
     re.S | re.I,
 )
 

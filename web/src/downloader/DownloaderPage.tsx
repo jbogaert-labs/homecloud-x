@@ -184,7 +184,7 @@ function AddForm({
   }, [crypted, jk]);
   const found = findLinks(text);
   const hasVideo = found.some((u) => /youtu|vimeo|dailymotion|twitch|tiktok|instagram|facebook|soundcloud/i.test(u));
-  const hasTorrent = found.some((u) => /^magnet:|\.torrent(\?|$)/i.test(u));
+  const hasTorrent = found.some((u) => /^(?:magnet:|.*\.torrent(?:\?|$))/i.test(u));
 
   async function readFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];

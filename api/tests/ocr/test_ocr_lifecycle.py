@@ -64,16 +64,9 @@ async def test_photo_ocr_per_node(client, mensen, aan, tmp_path):
 
 
 @motoren.needs_fts
-async def test_ocr_searchable(client, mensen, aan, tmp_path, monkeypatch):
+async def test_ocr_searchable(client, mensen, aan, tmp_path):
     """De OCR van een PDF hoort bij de inhoud: elke node met die sha vindt hem (de triggers
     werken FTS bij), ook een kopie die er later bij komt."""
-    # This test is about which text matched, not about speed: on a slow runner the snippet
-    # budget ran out and the label fell back to "text" (the budgets have their own tests).
-    from app.search import engine, snippets
-
-    monkeypatch.setattr(snippets, "REQUEST_MS", 10_000.0)
-    monkeypatch.setattr(snippets, "APP_MS", 10_000.0)
-    monkeypatch.setattr(engine, "total_ms", lambda a_ms: 10_000.0)
     (eva, _), _ = mensen
     data = pdf_scan(WORD)
     eerst = await upload(client, eva, "scan.pdf", data)

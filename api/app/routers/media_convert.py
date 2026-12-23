@@ -374,10 +374,11 @@ async def jobs(user: CurrentUser):
 
 
 @router.get("/jobs/{job_id}/download")
-async def download(user: CurrentUser, job_id: uuid.UUID):
+async def download(user: CurrentUser, session: Session, job_id: uuid.UUID):
     job = _mine(user, job_id)
     if job.state != "done" or job.out is None or not job.out.exists():
         raise errors.fail(404, "not_found", "Niet (meer) klaar om te downloaden")
+    await session.close()  # F1: zie files.download
     return FileResponse(
         job.out,
         media_type=MIME[job.target],

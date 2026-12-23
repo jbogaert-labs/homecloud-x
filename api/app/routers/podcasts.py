@@ -442,6 +442,7 @@ async def audio(
     mime = ep.mime if ep.mime.startswith("audio/") else "audio/mpeg"
     path = service.file_path(settings, ep)
     if path is not None and await asyncio.to_thread(path.is_file):
+        await session.close()  # F1: zie files.download
         return FileResponse(
             path, media_type=mime, headers={"Cache-Control": "private, max-age=0, must-revalidate"}
         )
@@ -513,6 +514,7 @@ async def cover(feed_id: uuid.UUID, sig: str, session: Session, settings: Config
     for mime, ext in COVER_TYPES.items():
         path = folder / f"cover{ext}"
         if await asyncio.to_thread(path.is_file):
+            await session.close()  # F1: zie files.download
             return FileResponse(path, media_type=mime, headers=cache)
     owner = await session.get(User, feed.owner_id)
     admin = owner is not None and owner.role == "admin"

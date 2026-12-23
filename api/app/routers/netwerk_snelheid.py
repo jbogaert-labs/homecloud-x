@@ -42,7 +42,7 @@ async def ping(user: Me) -> Response:
 
 
 @router.get("/download")
-async def download(user: Me, mb: float = 25) -> StreamingResponse:
+async def download(user: Me, session: Session, mb: float = 25) -> StreamingResponse:
     size = int(max(0.01, min(mb, MAX_MB)) * 1024 * 1024)
 
     async def body():
@@ -54,6 +54,7 @@ async def download(user: Me, mb: float = 25) -> StreamingResponse:
             yield _RANDOM[start : start + n]
             sent += n
 
+    await session.close()  # F1: zie files.download
     return StreamingResponse(
         body(),
         media_type="application/octet-stream",

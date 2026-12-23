@@ -123,7 +123,7 @@ async def test_zoeken_op_beeld_logt_de_vraag_niet(client, admin, caplog):
 
 
 async def test_een_databasefout_bij_zoeken_zet_q_niet_in_de_log(client, admin, settings, caplog):
-    """Een fout van de database tijdens het zoeken (hier: "database is locked") komt met zijn
+    """Een fout van de database tijdens het zoeken (hier: "disk I/O error") komt met zijn
     SQL in de foutlog van uvicorn. De parameters daarvan, met q, horen er niet in
     (hide_parameters op de engine; review Z0, veilig F6)."""
     headers, _ = admin
@@ -136,7 +136,7 @@ async def test_een_databasefout_bij_zoeken_zet_q_niet_in_de_log(client, admin, s
 
     def op_slot(cursor, statement, parameters, context):
         if any(vraag in str(p) for p in parameters or ()):
-            raise fout_van_de_driver("database is locked")
+            raise fout_van_de_driver("disk I/O error")
 
     caplog.set_level(logging.DEBUG)
     event.listen(engine, "do_execute", op_slot)
@@ -147,8 +147,30 @@ async def test_een_databasefout_bij_zoeken_zet_q_niet_in_de_log(client, admin, s
         event.remove(engine, "do_execute", op_slot)
     # Zoals uvicorn een fout in de app logt
     logging.getLogger("uvicorn.error").error("Exception in ASGI application", exc_info=fout.value)
-    assert "database is locked" in str(fout.value)
+    assert "disk I/O error" in str(fout.value)
     assert vraag not in str(fout.value)
     assert any(r.exc_info for r in caplog.records)
+    for record in caplog.records:
+        assert vraag not in logging.Formatter().format(record), record.name
+
+
+@pytest.mark.sqlite_only("the write lock of SQLite")
+async def test_a_locked_database_gives_503_without_q_in_the_log(client, admin, settings, caplog):
+    """Waiting too long for another writer is a 503 (db.unavailable); q stays out of that too."""
+    headers, _ = admin
+    engine = get_engine(settings).sync_engine
+    vraag = "".join(("geheim", "woord8"))
+
+    def locked(cursor, statement, parameters, context):
+        if any(vraag in str(p) for p in parameters or ()):
+            raise engine.dialect.dbapi.OperationalError("database is locked")
+
+    caplog.set_level(logging.DEBUG)
+    event.listen(engine, "do_execute", locked)
+    try:
+        r = await client.get("/api/v1/search", params={"q": vraag}, headers=headers)
+    finally:
+        event.remove(engine, "do_execute", locked)
+    assert r.status_code == 503 and vraag not in r.text
     for record in caplog.records:
         assert vraag not in logging.Formatter().format(record), record.name

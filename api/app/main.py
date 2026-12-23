@@ -38,6 +38,7 @@ from app import (
     photometa,
     plugins,
     previews,
+    retention,  # noqa: F401 - registreert het opruimwerk
     seal_at_rest,
     tmpclean,
     toolslots,
@@ -1018,17 +1019,23 @@ async def _ready_checks(settings: Settings) -> Ready:
     terwijl de API faalde, zodat het cluster niets deed)."""
     from sqlalchemy import text as sql_text
 
-    from app.db import get_engine
+    from app.db import get_engine, read_only
 
     checks: dict[str, str] = {}
 
-    async def db() -> None:
-        async with get_engine(settings).connect() as conn:
+    async def db() -> str:
+        engine = get_engine(settings)
+        async with engine.connect() as conn:
             await conn.execute(sql_text("SELECT 1"))
+            if not await read_only(conn):
+                return "ok"
+        # The old primary became a replica: drop these connections, so the next check (and every
+        # request) looks for the server that accepts writes
+        await engine.dispose()
+        return "alleen lezen"
 
     try:
-        await asyncio.wait_for(db(), READY_TIMEOUT)
-        checks["database"] = "ok"
+        checks["database"] = await asyncio.wait_for(db(), READY_TIMEOUT)
     except TimeoutError:
         checks["database"] = "geen antwoord"
     except Exception as exc:  # noqa: BLE001 - de reden in het antwoord, nooit een 500

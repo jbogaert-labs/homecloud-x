@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     # Leeg = SQLite in data_dir; anders bijv. postgresql+asyncpg://user:pw@host/db
     database_url: str = ""
+    # Verbindingen per proces: zoveel blijven open, en zoveel komen er hooguit bij als het druk is
+    db_pool_size: int = Field(5, ge=1)
+    db_pool_overflow: int = Field(10, ge=0)
+    # PostgreSQL: zo lang (seconden) mag één statement duren, ook als de server niets meer zegt
+    # (een node die wegvalt zonder de verbinding te sluiten). 0 = geen enkele tijdslimiet
+    db_command_timeout: float = Field(120, ge=0)
     # Plugins (docs/plugins.md): leeg = de stand uit /beheer; "uit" of "aan" = alle plugins uit of
     # aan, ongeacht de stand (voor het perf-budget in CI, e2e/perf/plugins_budget.py)
     plugins_force: str = ""

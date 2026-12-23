@@ -977,8 +977,11 @@ async def new_folder(
     session.add(folder)
     try:
         await session.commit()
-    except IntegrityError:
-        await session.rollback()  # de map is intussen definitief verwijderd
+    except IntegrityError as e:
+        await session.rollback()
+        if errors.name_clash(e):  # a concurrent request came first (index of 0074)
+            raise errors.fail(409, "name_taken", "Er bestaat al iets met deze naam") from None
+        # the folder was deleted for good in the meantime
         raise errors.fail(404, "folder_not_found", "Map niet gevonden") from None
     await notify(session, folder, "node.created")
     return await one_out(session, user, folder, found.child(folder))

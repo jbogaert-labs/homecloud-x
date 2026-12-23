@@ -68,12 +68,14 @@ def db(tmp_path_factory):
     teller = 0
     for groep, vormen in GROEPEN.items():
         for vorm in vormen:
+            # A number per name: some forms differ only in case, and a folder holds one live
+            # name without regard to case (migration 0074)
             naam_id = uuid.uuid4().hex
             con.execute(
                 "INSERT INTO node (id, parent_id, owner_id, name, kind, size, created_at, "
                 "modified_at, search_name) VALUES (?, ?, ?, ?, 'file', 1, ?, ?, ?)",
-                (naam_id, root, user, f"{vorm}.txt", spike.NU.isoformat(), spike.NU.isoformat(),
-                 fold(f"{vorm}.txt")),
+                (naam_id, root, user, f"{vorm} ({len(waar)}).txt", spike.NU.isoformat(),
+                 spike.NU.isoformat(), fold(f"{vorm} ({len(waar)}).txt")),
             )  # fmt: skip
             waar[naam_id] = f"{groep}: naam {vorm}"
             sha = uuid.uuid4().hex * 2

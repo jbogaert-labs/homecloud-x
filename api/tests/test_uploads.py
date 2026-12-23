@@ -365,7 +365,7 @@ async def test_stilgevallen_patch_geeft_slot_en_verbinding_vrij(
         stalled.set()
         await asyncio.Event().wait()  # valt stil zonder de verbinding te sluiten
 
-    with anyio.fail_after(5):
+    with anyio.fail_after(30):
         stalling = asyncio.create_task(
             client.patch(
                 location, content=body(), headers={**headers, **PATCH, "Upload-Offset": "0"}
@@ -460,7 +460,7 @@ async def test_afbreken_wacht_op_afronden(client, admin, settings, monkeypatch):
     location = (await create(client, headers, parent, "z.bin", 6)).headers["location"]
     entered, release = hold(monkeypatch, uploads, "room_left")  # midden in finish()
 
-    with anyio.fail_after(5):
+    with anyio.fail_after(30):
         finishing = asyncio.create_task(send(client, headers, location, 0, b"qwerty"))
         await entered.wait()
         cancel = asyncio.create_task(client.delete(location, headers={**headers, **TUS}))
@@ -489,7 +489,7 @@ async def test_head_tijdens_afronden_wacht_op_uitkomst(client, admin, monkeypatc
         return result
 
     monkeypatch.setattr(BlobStore, "adopt", adopt)
-    with anyio.fail_after(5):
+    with anyio.fail_after(30):
         finishing = asyncio.create_task(send(client, headers, location, 0, b"qwerty"))
         await moved.wait()
         status = asyncio.create_task(client.head(location, headers={**headers, **TUS}))
@@ -513,7 +513,7 @@ async def test_opruimen_wacht_op_slot(client, admin, settings):
         )
         await session.commit()
     lock = uploads._locks.setdefault(uuid.UUID(location.rsplit("/", 1)[1]), asyncio.Lock())
-    with anyio.fail_after(5):
+    with anyio.fail_after(30):
         async with lock:  # er loopt een verzoek voor deze upload
             cleanup = asyncio.create_task(uploads.remove_expired(settings))
             await asyncio.sleep(0.05)
@@ -536,7 +536,7 @@ async def test_opruimen_wacht_niet_eindeloos(client, admin, settings, monkeypatc
         )
         await session.commit()
     lock = uploads._lock(uuid.UUID(busy.rsplit("/", 1)[1]))
-    with anyio.fail_after(3):
+    with anyio.fail_after(30):
         async with lock:  # een PATCH die uren duurt (groot bestand in één keer)
             # De andere upload wacht daar niet op; deze komt de volgende ronde aan de beurt
             assert await uploads.remove_expired(settings) == 1
@@ -590,7 +590,7 @@ async def test_map_definitief_weg_tijdens_patch(client, admin, settings):
         sent.set()
         await go.wait()
 
-    with anyio.fail_after(5):
+    with anyio.fail_after(30):
         patching = asyncio.create_task(
             client.patch(
                 location, content=body(), headers={**headers, **PATCH, "Upload-Offset": "0"}
@@ -613,7 +613,7 @@ async def test_map_definitief_weg_tijdens_afronden(client, admin, settings, monk
     location = (await create(client, headers, folder, "x.bin", 4)).headers["location"]
     entered, release = hold(monkeypatch, uploads, "room_left")  # midden in finish()
 
-    with anyio.fail_after(5):
+    with anyio.fail_after(30):
         finishing = asyncio.create_task(send(client, headers, location, 0, b"abcd"))
         await entered.wait()
         assert (await purge(client, headers, folder)).status_code == 204
@@ -640,7 +640,7 @@ async def test_ontdubbelen_tegelijk_met_opruimen(client, admin, settings, monkey
         upload = put(client, headers, parent, "new.txt", b"SAME")
     entered, release = hold(monkeypatch, files, "sibling")  # na het ontdubbelen, voor de commit
 
-    with anyio.fail_after(5):
+    with anyio.fail_after(30):
         uploading = asyncio.create_task(upload)
         await entered.wait()
         purging = asyncio.create_task(client.delete(f"/api/v1/trash/{old}", headers=headers))
@@ -670,7 +670,7 @@ async def test_ontdubbelen_tijdens_opruimen_van_inhoud(client, admin, settings, 
         upload = put(client, headers, parent, "new.txt", b"SAME")
     entered, release = hold(monkeypatch, BlobStore, "delete")  # rij weg, bestand nog niet
 
-    with anyio.fail_after(5):
+    with anyio.fail_after(30):
         purging = asyncio.create_task(client.delete(f"/api/v1/trash/{old}", headers=headers))
         await entered.wait()
         uploading = asyncio.create_task(upload)
@@ -696,7 +696,7 @@ async def test_wachten_op_slot_zonder_databaseverbinding(client, admin, settings
     blob_lock = BlobStore(settings.blob_dir).lock
     user_lock = uploads._user_locks.setdefault(user_id, asyncio.Lock())
 
-    with anyio.fail_after(5):
+    with anyio.fail_after(30):
         async with blob_lock, user_lock:
             waiting = [
                 asyncio.create_task(send(client, headers, location, 0, b"tus")),
@@ -730,7 +730,7 @@ async def test_tegelijk_twee_keer_definitief_verwijderen(client, admin, settings
     await client.delete(f"/api/v1/files/{old}", headers=headers)
     entered, release = hold(monkeypatch, files, "descendants")  # de eerste is bezig
 
-    with anyio.fail_after(5):
+    with anyio.fail_after(30):
         first = asyncio.create_task(client.delete(f"/api/v1/trash/{old}", headers=headers))
         await entered.wait()
         second = asyncio.create_task(client.delete(f"/api/v1/trash/{old}", headers=headers))

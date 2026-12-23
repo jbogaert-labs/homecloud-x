@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   pull_request:
+    # closed: a closed or merged PR stops its run that still waits (every job skips itself);
+    # ready_for_review: a draft only runs the fast jobs, ready for review runs everything
+    types: [opened, synchronize, reopened, ready_for_review, closed]
+  schedule:
+    - cron: "23 3 * * 1" # weekly, Monday 03:23 UTC: the two report jobs and a full run of main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,12 +18,12 @@ permissions:
 env:
   ARCHIEF: https://github.com/Jonasz1996/alles-in-1-file-office-media-platform
 
-# Eén run per PR (of per branch bij een push): een nieuwe push annuleert de run van dezelfde PR die
-# nog loopt of wacht. Zo staan er geen verouderde runs in de wachtrij (30-11-2026: zes projecten
-# samen, max 20 jobs tegelijk op Free)
+# One run per PR: a new push, a merge or closing the PR stops its older run. On main a run that
+# has started is never cancelled; a run that still waits is replaced by the one of the newest
+# merge (GitHub keeps one waiting run per group), which then tests everything merged so far.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # De jobs die ffmpeg uit apt halen draaien vast op ubuntu-24.04 (ffmpeg 6.1). ubuntu-latest werd
 # in november 2026 Ubuntu 26.04 met ffmpeg 8.0, en daar geeft de probe van de worker geen
@@ -28,6 +34,8 @@ jobs:
   # exceptions in .lekscan-allow and .gitleaks.toml). LEKSCAN_EXTRA is a repo variable with words
   # of your own that may not be in the repo themselves.
   lekscan:
+    if: github.event.action != 'closed'
+    timeout-minutes: 10
     name: Lekscan
     runs-on: ubuntu-latest
     steps:
@@ -37,6 +45,8 @@ jobs:
           LEKSCAN_EXTRA: ${{ vars.LEKSCAN_EXTRA }}
 
   api:
+    if: github.event.action != 'closed'
+    timeout-minutes: 150
     name: API (lint en tests)
     runs-on: ubuntu-24.04  # ffmpeg 6.1 van Ubuntu, zie de noot boven jobs
     defaults:
@@ -69,6 +79,7 @@ jobs:
   # gemigreerde sjabloondatabase per run). Hij blokkeert (release 0.8.2, P3): wat op PostgreSQL
   # niet draait, staat met naam en reden in docs/fase-6/i3/pg-tests-ci.md.
   api-postgres:
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     name: API op PostgreSQL (cluster)
     runs-on: ubuntu-24.04
     # De hele suite: lokaal 42,6 min (4 cores), in CI geschat ±30 min (docs/fase-6/i3/w2.md).
@@ -145,6 +156,7 @@ jobs:
   # zelf de uitsluitingen daarvan (tests/test_postgres_ci.py), behalve beeld_echt: die tests
   # staan alleen in tests_analyse/ (tests/analyse/test_beeld_ci.py).
   api-postgres-15:
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     name: API op PostgreSQL 15 (eigenaar, geen superuser)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -242,6 +254,7 @@ jobs:
   # Ubuntu), naast de rest. Alles onder taskset -c 0-2: de tests, de worker en elke ffmpeg op 3
   # cores, zoals op de LXC. De job api slaat media over (addopts in api/pyproject.toml).
   api-media:
+    if: github.event.action != 'closed'
     name: API media (lokale worker en echte ffmpeg)
     runs-on: ubuntu-24.04  # ffmpeg 6.1 van Ubuntu, zie de noot boven jobs
     timeout-minutes: 20
@@ -312,6 +325,7 @@ jobs:
   # beelden of vectoren: alleen laag3.json (tijden en maxrss). Daarna de licenties naast
   # models.lock tegen die van opencv_zoo op dezelfde commit, byte voor byte (a0.md, Open 6).
   api-analyse:
+    if: github.event.action != 'closed'
     name: API analyse (tests_analyse met de extra, laag 2 en 3)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -417,6 +431,7 @@ jobs:
   # overslaan telt als mislukt. Aan het eind van het log "=== kort ===" met de regels "OCR:", de
   # uitkomst van de e2e en de regels "OCR-poort".
   ocr:
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     name: OCR (echte tesseract, marker ocr)
     runs-on: ubuntu-24.04  # zoals api-media, zie de noot boven jobs
     # pytest ±2 min, de web-build en Chromium ±3 min, de e2e ±1 min, de poort ±7 min
@@ -515,6 +530,7 @@ jobs:
   # tools/zoekbench/bench.py --vormen; en world-110m.<hash>.json uit Natural Earth (S6, ≤ 60 kB
   # gzip). Alles op 3 cores (taskset), en aan het eind van het log het blok "=== kort ===".
   zoek-perf:
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     name: Zoek-perf (spike Z0 op SQLite 3.46.1)
     runs-on: ubuntu-24.04
     container: python:3.12-slim
@@ -657,6 +673,7 @@ jobs:
   # ≤ 50. De app zoekt met de zoekindex van 0014. PostgreSQL 17 zoals api-postgres; de test en de
   # app onder taskset -c 0-2, zoals zoek-perf; PostgreSQL zelf als service, niet vastgezet.
   zoek-perf-pg:
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     name: Zoek-perf op PostgreSQL 17 (§4.4 met de zoekindex van 0014)
     runs-on: ubuntu-24.04
     # Lokaal (4 cores, PostgreSQL 16): de boom ±5 min, het meten ±9 min (docs/fase-6/i3/pg-fts.md)
@@ -746,6 +763,8 @@ jobs:
           if [ -f "$d/zoek_100k.txt" ]; then cat "$d/zoek_100k.txt"; else echo "§4.4: liep niet of brak af"; fi
 
   acme:
+    if: github.event.action != 'closed'
+    timeout-minutes: 10
     name: HTTPS (certificaat van Pebble, de test-CA van Let's Encrypt)
     runs-on: ubuntu-latest
     defaults:
@@ -774,6 +793,8 @@ jobs:
         run: cat "${TMPDIR:-/tmp}/pebble/pebble.log" || true
 
   web:
+    if: github.event.action != 'closed'
+    timeout-minutes: 15
     name: Web (typecheck, tests en build)
     runs-on: ubuntu-latest
     defaults:
@@ -796,6 +817,8 @@ jobs:
         run: npm run budget
 
   e2e:
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
+    timeout-minutes: 90
     name: e2e (Playwright tegen de echte server)
     runs-on: ubuntu-24.04  # ffmpeg 6.1 van Ubuntu, zie de noot boven jobs
     needs: [web]
@@ -837,6 +860,7 @@ jobs:
         run: uv run --with playwright==1.65.2 python -m pytest ../e2e -m office
 
   office:
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     name: Office (de echte DS 10.0.0.1, marker office_real)
     runs-on: ubuntu-latest
     needs: [web]
@@ -899,6 +923,8 @@ jobs:
         run: bash ../e2e/office_ds.sh stop
 
   perf:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    timeout-minutes: 30
     name: Prestaties (alleen rapport)
     runs-on: ubuntu-24.04  # ffmpeg 6.1 van Ubuntu, zie de noot boven jobs
     needs: [web]
@@ -944,6 +970,7 @@ jobs:
   # Fase 5 (§4.8): e2e van media met de lokale worker, echte ffmpeg en Chrome for Testing (zoals
   # e2e), naast de rest. Het harnas: e2e/media_harness.py en docs/fase-5/e2e.md.
   e2e-media:
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     name: e2e media (lokale worker, echte ffmpeg)
     runs-on: ubuntu-24.04  # ffmpeg 6.1 van Ubuntu, zie de noot boven jobs
     needs: [web]
@@ -1022,6 +1049,7 @@ jobs:
   # (S13 van de spike). Ma en Mb komen met M6. Fase 6 (Z7): daarna zoek_samen --kort en
   # zoek_backfill, ook als rapport (±10 minuten erbij, daarom 35 in plaats van 20).
   e2e-media-perf:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     name: e2e media-prestaties (alleen rapport, S13)
     runs-on: ubuntu-24.04  # ffmpeg 6.1 van Ubuntu, zie de noot boven jobs
     needs: [web]
@@ -1137,6 +1165,7 @@ jobs:
           fi
 
   docs:
+    if: github.event.action != 'closed'
     name: Docs (mkdocs build --strict)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -1149,6 +1178,7 @@ jobs:
       - run: pip install -r requirements-docs.txt && mkdocs build --strict
 
   infra:
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     name: Infra (lint, templates en images)
     runs-on: ubuntu-latest
     # Z7: de installatietest van zoeken bouwt het platform drie keer (0.7.1, deze versie en een
@@ -1370,6 +1400,7 @@ jobs:
           done
 
   install-update:
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     name: Installatietest van office (test_install_update.sh, fase 4)
     runs-on: ubuntu-latest
     # P10 (0.8.2): de installatietest van fase 4 (O6) op een schone runner, met de echte
@@ -1432,6 +1463,8 @@ jobs:
           echo "=== einde samenvatting ==="
 
   images:
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
+    timeout-minutes: 30
     name: Images bouwen
     runs-on: ubuntu-latest
     needs: [api, web]
@@ -1697,6 +1730,7 @@ jobs:
   # M10 voegt toe: het bewijs van R12 (installeren vanaf de commit van 0.6.0, bijwerken naar deze
   # versie, een transcode via curl en dan docker top) en de rooktest van de belastingtest.
   media-image:
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     name: Media-image (de kern van de worker in het image)
     runs-on: ubuntu-latest
     # M10: de installatietest bouwt het platform drie keer (0.6.0, deze versie en een commit
@@ -1832,6 +1866,7 @@ jobs:
   # scan in de e2e) en, achter een eigen poort, X3: de echte bron van SigLIP 2 in de dienst
   # analyse-omzetten met beeld_model van install.sh (test_omzetter_echt.sh; x3a.md Open 9).
   analyse-image:
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
     name: Analyse-image (de container analyse met de echte modellen)
     runs-on: ubuntu-latest
     # 45 min voor alles tot X2b; daarbij hooguit 15 min voor de echte bron in analyse-omzetten
@@ -2039,6 +2074,10 @@ jobs:
   # laatste stap de job rood. Een mens zet de regels erin, nooit de job. De tests met marker
   # beeld_echt draaien alleen hier. Aan het eind van het log het blok "=== kort ===".
   beeld-model:
+    # Not on the weekly or a manual run: it only runs for a change in what it measures
+    if: >-
+      github.event.action != 'closed' && !github.event.pull_request.draft
+      && (github.event_name == 'push' || github.event_name == 'pull_request')
     name: Beeld-model (SigLIP 2 omzetten, tokenizer en de kwaliteitspoort)
     runs-on: ubuntu-24.04
     # De bron ±1,5 GB, drie omzettingen, 120 foto's van Commons, BZ4 in int8 en fp32. Op 3148c2f

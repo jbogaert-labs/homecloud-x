@@ -126,8 +126,8 @@ def _wrong_secret(state: OfficeState, was: str, problem: str | None) -> None:
     problem is de reden van de vorige ronde: alleen bij een overgang een regel in het log."""
     if was != "misconfigured" or problem != SECRET_PROBLEM:
         log.error(
-            "office: the document server refuses our signed commands (error 6): the office key "
-            "does not match the document server's; editing and conversion are off"
+            "office: PLATFORM_OFFICE_SECRET does not match JWT_SECRET of the document server, "
+            "which refuses our signed commands (error 6); editing and conversion are off"
         )
     state.health = "misconfigured"
     state.problem = SECRET_PROBLEM

@@ -5,6 +5,7 @@ import asyncio
 import contextlib
 
 import pytest
+from fastapi import HTTPException
 
 from app import main, photometa, previews
 from app.config import Settings, get_settings
@@ -99,3 +100,24 @@ async def test_uit_geen_429(client, admin, monkeypatch):
     wrong = {"email": ADMIN["email"], "password": "verkeerd-wachtwoord"}
     for _ in range(12):
         assert (await client.post("/api/v1/auth/login", json=wrong)).status_code == 401
+
+
+def _allowed(keys) -> int:
+    limiter, n = RateLimiter(limit=5, window_seconds=60), 0
+    for key in keys:
+        try:
+            limiter.check(key)
+        except HTTPException:
+            continue
+        n += 1
+    return n
+
+
+def test_ipv6_counts_per_network():
+    assert _allowed(f"2001:db8:1:1::{i:x}" for i in range(1, 21)) == 5
+    assert _allowed(f"flow:2001:db8:1:1::{i:x}" for i in range(1, 21)) == 5
+    assert _allowed(f"2001:db8:1:{i:x}::1" for i in range(1, 21)) == 20
+    assert _allowed(f"192.0.2.{i}" for i in range(1, 21)) == 20
+    assert _allowed(f"::ffff:192.0.2.{i}" for i in range(1, 21)) == 20
+    assert _allowed(f"fe80::{i:x}" for i in range(1, 21)) == 20
+    assert _allowed(["u7f0c"] * 20) == 5

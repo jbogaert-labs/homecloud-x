@@ -53,6 +53,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app import errors, jobs, previews, render
 from app.config import Settings, get_settings
 from app.db import Session, get_engine
+from app.etag import matches as etag_matches
 from app.models import Blob, Node
 from app.office import convert as office_convert
 from app.routers import files, public
@@ -444,7 +445,7 @@ def _etag(sha: str, n: int, width: int, v: int = 0) -> str:
 
 
 def _matches(if_none_match: str | None, etag: str) -> bool:
-    return bool(if_none_match) and etag in [t.strip() for t in (if_none_match or "").split(",")]
+    return etag_matches(if_none_match, etag)
 
 
 def _check_width(width: int) -> None:

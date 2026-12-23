@@ -42,6 +42,7 @@ from app.access import Grant, Step
 from app.config import Settings, get_settings
 from app.db import Session
 from app.dbgate import BoostLock
+from app.etag import matches as etag_matches
 from app.media import hooks as media_hooks
 from app.mime import read_head, served, sniff
 from app.models import (
@@ -1881,7 +1882,7 @@ async def send_file(
         raise errors.fail(422, "not_a_file", "Geen bestand")
     sha = version.blob_id if version is not None else node.blob_id
     etag = f'"{sha}"'
-    if if_none_match and etag in [t.strip() for t in if_none_match.split(",")]:
+    if etag_matches(if_none_match, etag):
         return Response(status_code=304, headers={"ETag": etag})
     path = BlobStore(settings.blob_dir).path(sha)
     headers = {"ETag": etag, "Cache-Control": "private, max-age=0, must-revalidate"}

@@ -50,6 +50,7 @@ from app.bodylimit import ToolsBodyLimit
 from app.bodylimit import install as install_body_limits
 from app.certs import CertManager
 from app.config import Settings, get_settings
+from app.etag import matches as etag_matches
 from app.extract import step as extract_step  # noqa: F401 - registreert de stap text (Z2)
 from app.media import analysis as media_analysis  # noqa: F401 - registreert media.analyse
 from app.media import integrity as media_integrity  # noqa: F401 - media.controle en media.herstel
@@ -410,9 +411,12 @@ class Edge:
         if secure and certs is not None and certs.active and certs.settings.hsts:
             extra.append(HSTS)
         started = time.monotonic()
+        answered = False
 
         async def send_with_headers(message):
+            nonlocal answered
             if message["type"] == "http.response.start":
+                answered = True
                 present = {k.lower() for k, _ in message.get("headers", [])}
                 message["headers"] = [
                     *message.get("headers", []),
@@ -421,7 +425,17 @@ class Edge:
                 _note_slow(scope, message.get("status", 0), time.monotonic() - started)
             await send(message)
 
-        await self.app(scope, _bounded(receive), send_with_headers)
+        try:
+            await self.app(scope, _bounded(receive), send_with_headers)
+        except Exception:
+            # Starlette's own 500 comes from outside this middleware: plain text without the
+            # headers above. Answer here, and raise on for the log and the crash reporter.
+            if not answered:
+                error = errors.fail(500, "internal_error", "Er ging iets mis op de server")
+                detail = errors.localized(Request(scope), error.detail)
+                response = JSONResponse({"detail": detail}, status_code=500)
+                await response(scope, receive, send_with_headers)
+            raise
 
 
 class OwnHosts:
@@ -1109,16 +1123,6 @@ def _etag(st: os.stat_result) -> str:
     return f'W/"{st.st_mtime_ns}-{st.st_size}"'
 
 
-def _etag_matches(header: str, etag: str) -> bool:
-    """If-None-Match vergelijkt zwak (W/ telt niet mee); "*" past altijd."""
-    wanted = etag.removeprefix("W/")
-    for tag in header.split(","):
-        tag = tag.strip()
-        if tag == "*" or tag.removeprefix("W/") == wanted:
-            return True
-    return False
-
-
 def _web_file(request: Request, file: Path, rel: str) -> Response:
     """Eén bestand van de web-app: voorgecomprimeerd als dat kan, met ETag en 304."""
     media_type = WEB_TYPES.get(file.suffix.lower()) or mimetypes.guess_type(file.name)[0]
@@ -1152,7 +1156,7 @@ def _web_file(request: Request, file: Path, rel: str) -> Response:
         # Een andere CSP (een plugin bedt iets in) is een ander antwoord: geen 304 met de oude
         etag = f'{etag[:-1]}-{zlib.crc32(csp.encode()):08x}"'
     headers["ETag"] = etag
-    if _etag_matches(request.headers.get("if-none-match", ""), etag):
+    if etag_matches(request.headers.get("if-none-match", ""), etag):
         return Response(status_code=304, headers=headers)
     return FileResponse(
         chosen,

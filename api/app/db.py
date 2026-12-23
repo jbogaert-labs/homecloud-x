@@ -73,7 +73,14 @@ def _engine(url: str) -> AsyncEngine:
     # (SELECT 1) kostte met aiosqlite bij elk verzoek vier keer heen en weer naar zijn thread
     # (review golf 1 van fase 6, H2)
     sqlite = url.startswith("sqlite")
-    engine = create_async_engine(url, pool_pre_ping=not sqlite, hide_parameters=True)
+    # PostgreSQL zonder JIT: de vragen van de app zijn kort, maar een plan met een hoge geschatte
+    # kost (een subquery die zelden draait telt mee als draaide hij voor elke rij) liet LLVM
+    # eerst ~750 ms compileren voor een tijdlijn die zelf ~100 ms kost. JIT helpt alleen lange
+    # analytische vragen, en die stelt de app niet.
+    connect_args = {"server_settings": {"jit": "off"}} if "+asyncpg" in url else {}
+    engine = create_async_engine(
+        url, pool_pre_ping=not sqlite, hide_parameters=True, connect_args=connect_args
+    )
     if sqlite:
         event.listen(engine.sync_engine, "connect", sqlite_pragmas)
 

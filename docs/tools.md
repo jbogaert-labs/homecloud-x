@@ -235,6 +235,19 @@ Whatever cannot go to the chosen format (or already is in it) is skipped. The of
 on; the conversion limit (10 per 10 minutes per user) applies here too. Markdown and HTML to PDF is
 something the office server cannot do: that stays open.
 
+### E-books
+
+Tool **E-books en documenten** (`/tools/ebook`) works in the browser (`web/src/tools/lib/ebook.ts` and
+`mobi.ts`); the file does not go to the server. It reads EPUB, Kindle books (MOBI, AZW, AZW3), Word,
+FB2, Markdown, HTML and text, and writes EPUB, MOBI, Word, FB2, Markdown, HTML, text and PDF (print).
+Headings, bold and italic, lists, links and images come along; in Markdown and text only the
+description of an image does. The book is rebuilt from its content, so colours, fonts and the page
+layout of the original are gone.
+
+- **MOBI** is MOBI 6, which every Kindle reads over a USB cable. Send to Kindle no longer accepts
+  MOBI: use EPUB there. AZW3 is read, not written.
+- A Kindle book **with copy protection** (DRM) is refused.
+
 ## Part 7: more from IT-Tools
 
 Sixteen more helpers, so the IT-Tools container can go (which tool is where:

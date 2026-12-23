@@ -1,9 +1,10 @@
 // E-books en documenten omzetten (ConvertX/calibre/pandoc-achtig, eigen code): EPUB, FB2, Word
-// (docx), Markdown, HTML en tekst naar elkaar. Alles gaat via één eenvoudig model: blokken
-// (koppen, alinea's, lijstpunten, citaten, code, lijnen) met stukjes tekst (vet, schuin, code,
-// link). Lezen kan zonder DOM (eigen tokenizer), zodat het ook in de tests werkt.
+// (docx), Kindle (MOBI, AZW3: alleen lezen), Markdown, HTML en tekst naar elkaar. Alles gaat via
+// één eenvoudig model: blokken (koppen, alinea's, lijstpunten, citaten, code, lijnen, afbeeldingen)
+// met stukjes tekst (vet, schuin, code, link). Lezen kan zonder DOM (eigen tokenizer), zodat het ook in de tests werkt.
 
 import { escapeHtml, markdownToHtml } from "./markdown";
+import { type MobiBook, readMobi, writeMobi } from "./mobi";
 import { say } from "./say";
 import { readZip, writeZip, type ZipEntry } from "./zip";
 
@@ -15,24 +16,34 @@ export interface Run {
   href?: string;
 }
 
-export type BlockKind = "h1" | "h2" | "h3" | "p" | "li" | "oli" | "quote" | "pre" | "hr";
+export type BlockKind = "h1" | "h2" | "h3" | "p" | "li" | "oli" | "quote" | "pre" | "hr" | "img";
 
 export interface Block {
   kind: BlockKind;
+  /** Bij een afbeelding: de omschrijving */
   runs: Run[];
+  /** De sleutel van de afbeelding in Doc.images */
+  src?: string;
+}
+
+export interface Picture {
+  mime: string;
+  data: Uint8Array;
 }
 
 export interface Doc {
   title: string;
   author: string;
   blocks: Block[];
+  images?: Map<string, Picture>;
+  /** De sleutel van de omslag */
+  cover?: string;
 }
 
-export type InFormat = "md" | "html" | "txt" | "epub" | "docx" | "fb2";
-export type OutFormat = "md" | "html" | "txt" | "epub" | "docx" | "fb2";
+export type OutFormat = "md" | "html" | "txt" | "epub" | "docx" | "fb2" | "mobi";
+export type InFormat = OutFormat;
 
-export const IN_FORMATS: readonly InFormat[] = ["epub", "docx", "fb2", "md", "html", "txt"];
-export const OUT_FORMATS: readonly OutFormat[] = ["epub", "docx", "fb2", "md", "html", "txt"];
+export const IN_FORMATS: readonly InFormat[] = ["epub", "mobi", "docx", "fb2", "md", "html", "txt"];
 
 const dec = new TextDecoder();
 const enc = new TextEncoder();
@@ -43,10 +54,75 @@ export function formatOf(name: string): InFormat | null {
   if (ext === "markdown") return "md";
   if (ext === "htm" || ext === "xhtml") return "html";
   if (ext === "text") return "txt";
+  if (ext === "azw" || ext === "azw3" || ext === "prc") return "mobi";
   return (IN_FORMATS as readonly string[]).includes(ext) ? (ext as InFormat) : null;
 }
 
 export const plain = (b: Block): string => b.runs.map((r) => r.text).join("");
+
+// --- afbeeldingen ---
+
+/** De soort volgens de eerste bytes; null = geen afbeelding die we kennen. */
+export function imageMime(d: Uint8Array): string | null {
+  const head = String.fromCharCode(...d.subarray(0, 12));
+  if (head.startsWith("\xff\xd8\xff")) return "image/jpeg";
+  if (head.startsWith("\x89PNG")) return "image/png";
+  if (head.startsWith("GIF8")) return "image/gif";
+  if (head.startsWith("RIFF") && head.endsWith("WEBP")) return "image/webp";
+  if (/<svg[\s>]/.test(dec.decode(d.subarray(0, 1000)))) return "image/svg+xml";
+  return null;
+}
+
+/** Breedte en hoogte van JPEG, PNG en GIF (voor Word), of null. */
+export function imageSize(p: Picture): [number, number] | null {
+  const d = p.data;
+  const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
+  if (p.mime === "image/png" && d.length > 24) return [v.getUint32(16), v.getUint32(20)];
+  if (p.mime === "image/gif" && d.length > 10) return [v.getUint16(6, true), v.getUint16(8, true)];
+  if (p.mime !== "image/jpeg") return null;
+  for (let at = 2; at + 9 < d.length; ) {
+    const m = d[at + 1];
+    if (d[at] !== 0xff) return null;
+    if (m === 0xff) at++;
+    else if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return [v.getUint16(at + 7), v.getUint16(at + 5)];
+    else at += 2 + v.getUint16(at + 2);
+  }
+  return null;
+}
+
+function toBase64(d: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode(...d.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+function fromBase64(s: string): Uint8Array | null {
+  try {
+    return Uint8Array.from(atob(s.replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
+/** Verzamelt de afbeeldingen van een boek: elk bestand één keer. */
+class Pictures {
+  readonly map = new Map<string, Picture>();
+  add(key: string, data: Uint8Array | null | undefined): string | null {
+    if (this.map.has(key)) return key;
+    const mime = data ? imageMime(data) : null;
+    if (!data || !mime) return null;
+    this.map.set(key, { mime, data });
+    return key;
+  }
+}
+
+/** Van het adres in de HTML naar de sleutel van de afbeelding (null: alleen de omschrijving). */
+type FindImage = (src: string) => string | null;
+
+const attrOf = (attrs: string, name: string): string | null => {
+  const m = new RegExp(`(?:^|\\s)${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, "i").exec(attrs);
+  return m ? decodeEntities(m[2] ?? m[3]) : null;
+};
 
 // --- HTML lezen (ook XHTML uit epub en het omgezette FB2) ---
 
@@ -65,8 +141,13 @@ export function decodeEntities(s: string): string {
 const BLOCK_TAGS: Record<string, BlockKind> = { h1: "h1", h2: "h2", h3: "h3", h4: "h3", h5: "h3", h6: "h3", p: "p", div: "p", pre: "pre", tr: "p", dt: "p", dd: "p", figcaption: "p", caption: "p" };
 
 /** HTML naar blokken: een verdraagzame tokenizer, geen volledige parser. */
-export function htmlToBlocks(html: string): Block[] {
+export function htmlToBlocks(html: string, find?: FindImage): Block[] {
   const src = html
+    // Een omslag staat vaak als <image> in een SVG
+    .replace(/<svg\b[\s\S]*?<\/svg\s*>/gi, (svg) => {
+      const href = /<(?:\w+:)?image\b[^>]*?href\s*=\s*("[^"]*"|'[^']*')/i.exec(svg)?.[1];
+      return href ? `<img src=${href}/>` : "";
+    })
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<\?[\s\S]*?\?>|<!(?!\[CDATA\[)[^>]*>/g, "")
     .replace(/<(script|style|head|svg|math)\b[\s\S]*?<\/\1\s*>/gi, "")
@@ -192,8 +273,15 @@ export function htmlToBlocks(html: string): Block[] {
         break;
       }
       case "img": {
-        const alt = /alt\s*=\s*("([^"]*)"|'([^']*)')/i.exec(attrs);
-        if (alt && (alt[2] ?? alt[3])) text(`[${alt[2] ?? alt[3]}]`);
+        const alt = attrOf(attrs, "alt");
+        const key = find?.(attrOf(attrs, "src") ?? "") ?? null;
+        if (key) {
+          const kind: BlockKind = (cur as Block | null)?.kind ?? "p";
+          close();
+          blocks.push({ kind: "img", runs: alt ? [{ text: alt }] : [], src: key });
+          // De tekst na de afbeelding hoort nog bij dezelfde alinea
+          if (kind !== "p") open(kind);
+        } else if (alt) text(`[${alt}]`);
         break;
       }
       default:
@@ -224,7 +312,7 @@ function attr(xml: string, name: string): string | null {
 }
 
 /** Word: word/document.xml (koppen volgens de stijl, vet/schuin per stuk, lijsten via numPr). */
-export function docxXmlToBlocks(xml: string): Block[] {
+export function docxXmlToBlocks(xml: string, find?: FindImage): Block[] {
   const blocks: Block[] = [];
   for (const p of xml.match(/<w:p[ >][\s\S]*?<\/w:p>|<w:p\/>/g) ?? []) {
     const style = /<w:pStyle w:val="([^"]+)"/.exec(p)?.[1] ?? "";
@@ -250,6 +338,10 @@ export function docxXmlToBlocks(xml: string): Block[] {
       runs.push(run);
     }
     if (runs.length) blocks.push({ kind, runs });
+    for (const m of p.matchAll(/<a:blip\b[^>]*r:embed="([^"]+)"/g)) {
+      const key = find?.(m[1]);
+      if (key) blocks.push({ kind: "img", runs: [], src: key });
+    }
   }
   return blocks;
 }
@@ -264,6 +356,9 @@ export function fb2ToDoc(xml: string): Doc {
     .filter(Boolean)
     .map((s) => decodeEntities(s as string))
     .join(" ");
+  const pics = new Pictures();
+  for (const m of xml.matchAll(/<binary\b([^>]*)>([\s\S]*?)<\/binary>/g)) pics.add(attrOf(m[1], "id") ?? "", fromBase64(m[2]));
+  const cover = /<coverpage>[\s\S]*?href="#([^"]*)"/.exec(info)?.[1];
   const body = (xml.match(/<body(?![^>]*name="notes")[^>]*>[\s\S]*?<\/body>/g) ?? []).join("");
   // Titels naar koppen volgens de diepte van de sectie
   let depth = 0;
@@ -279,8 +374,34 @@ export function fb2ToDoc(xml: string): Doc {
     .replace(/<(\/?)subtitle>/g, "<$1h3>")
     .replace(/<(\/?)cite>/g, "<$1blockquote>")
     .replace(/<(\/?)epigraph>/g, "<$1blockquote>")
+    .replace(/<image\b[^>]*href="#([^"]*)"[^>]*>/g, '<img src="$1"/>')
     .replace(/<a [^>]*l:href="([^"]*)"[^>]*>/g, '<a href="$1">');
-  return { title, author, blocks: htmlToBlocks(html) };
+  const blocks = htmlToBlocks(html, (src) => (pics.map.has(src) ? src : null));
+  return withPictures({ title, author, blocks }, pics, cover);
+}
+
+/** Alleen de velden zetten als er iets is: een boek zonder afbeeldingen blijft klein. */
+function withPictures(d: Doc, pics: Pictures, cover?: string | null): Doc {
+  if (pics.map.size) d.images = pics.map;
+  if (cover && pics.map.has(cover)) d.cover = cover;
+  return d;
+}
+
+/** Een Kindle-boek: hoofdstukken zonder kop beginnen na een paginasprong. */
+export function mobiToDoc(book: MobiBook): Doc {
+  const pics = new Pictures();
+  const find: FindImage = (src) => pics.add(src, book.images.get(src));
+  const pages = book.html.split(/<mbp:pagebreak\b[^>]*>/i).map((p) => htmlToBlocks(p, find));
+  if (!pages.some((p) => p.some((b) => b.kind === "h1" || b.kind === "h2"))) {
+    for (const p of pages) {
+      const first = p.find((b) => b.kind !== "img");
+      if (pages.length < 2 || first?.kind !== "p" || plain(first).length > 80) continue;
+      first.kind = "h1";
+      first.runs = [{ text: plain(first) }]; // vet hoort al bij een kop
+    }
+  }
+  if (book.cover) find(book.cover);
+  return withPictures({ title: book.title, author: book.author, blocks: pages.flat() }, pics, book.cover);
 }
 
 function dirOf(path: string): string {
@@ -310,20 +431,26 @@ export async function epubToDoc(bytes: Uint8Array): Promise<Doc> {
   const opf = text(opfPath) ?? "";
   const base = dirOf(opfPath);
   const manifest = new Map<string, string>();
+  const pics = new Pictures();
+  const find = (path: string) => pics.add(path, files.get(path));
+  let cover: string | null = null;
+  const coverId = attrOf(/<(?:opf:)?meta\s[^>]*name="cover"[^>]*>/.exec(opf)?.[0] ?? "", "content");
   for (const item of opf.match(/<(?:opf:)?item\s[^>]*>/g) ?? []) {
     const id = attr(item, "id");
     const href = attr(item, "href");
     if (id && href) manifest.set(id, href);
+    if (href && (id === coverId || /\bcover-image\b/.test(attr(item, "properties") ?? ""))) cover = find(resolve(base, decodeEntities(href)));
   }
   const blocks: Block[] = [];
   for (const ref of opf.match(/<(?:opf:)?itemref\s[^>]*>/g) ?? []) {
     const href = manifest.get(attr(ref, "idref") ?? "");
-    const page = href ? text(resolve(base, href)) : null;
-    if (page) blocks.push(...htmlToBlocks(page));
+    const path = href ? resolve(base, decodeEntities(href)) : "";
+    const page = path ? text(path) : null;
+    if (page) blocks.push(...htmlToBlocks(page, (src) => (/^[a-z]+:/i.test(src) ? null : find(resolve(dirOf(path), src)))));
   }
   const title = decodeEntities(/<dc:title[^>]*>([\s\S]*?)<\/dc:title>/.exec(opf)?.[1].trim() ?? "");
   const author = decodeEntities(/<dc:creator[^>]*>([\s\S]*?)<\/dc:creator>/.exec(opf)?.[1].trim() ?? "");
-  return { title, author, blocks };
+  return withPictures({ title, author, blocks }, pics, cover);
 }
 
 /** Een bestand lezen in het gekozen formaat. */
@@ -334,17 +461,30 @@ export async function readDoc(format: InFormat, bytes: Uint8Array, name = ""): P
       const d = await epubToDoc(bytes);
       return { ...d, title: d.title || stem };
     }
+    case "mobi": {
+      const d = mobiToDoc(readMobi(bytes));
+      return { ...d, title: d.title || stem };
+    }
     case "docx": {
       const files = await readZip(bytes);
       const xml = files.get("word/document.xml");
       if (!xml) throw new Error(say("geen document.xml", "no document.xml"));
       const core = files.get("docProps/core.xml");
       const coreXml = core ? dec.decode(core) : "";
-      return {
+      const rels = files.get("word/_rels/document.xml.rels");
+      const targets = new Map((rels ? dec.decode(rels) : "").match(/<Relationship\s[^>]*>/g)?.map((r) => [attrOf(r, "Id") ?? "", attrOf(r, "Target") ?? ""]));
+      const pics = new Pictures();
+      const find: FindImage = (id) => {
+        const target = targets.get(id);
+        const path = target ? resolve(target.startsWith("/") ? "" : "word/", target) : "";
+        return pics.add(path, files.get(path));
+      };
+      const d: Doc = {
         title: decodeEntities(/<dc:title>([\s\S]*?)<\/dc:title>/.exec(coreXml)?.[1] ?? "") || stem,
         author: decodeEntities(/<dc:creator>([\s\S]*?)<\/dc:creator>/.exec(coreXml)?.[1] ?? ""),
-        blocks: docxXmlToBlocks(dec.decode(xml)),
+        blocks: docxXmlToBlocks(dec.decode(xml), find),
       };
+      return withPictures(d, pics);
     }
     case "fb2": {
       const d = fb2ToDoc(dec.decode(bytes));
@@ -352,7 +492,12 @@ export async function readDoc(format: InFormat, bytes: Uint8Array, name = ""): P
     }
     case "html": {
       const html = dec.decode(bytes);
-      return { title: titleOf(html) || stem, author: "", blocks: htmlToBlocks(html) };
+      const pics = new Pictures();
+      const blocks = htmlToBlocks(html, (src) => {
+        const data = /^data:image\/[^;,]+;base64,([\s\S]*)$/i.exec(src)?.[1];
+        return data ? pics.add(`${data.length}:${data.slice(-64)}`, fromBase64(data)) : null;
+      });
+      return withPictures({ title: titleOf(html) || stem, author: "", blocks }, pics);
     }
     case "md": {
       const md = dec.decode(bytes);
@@ -378,7 +523,8 @@ function runsHtml(runs: readonly Run[], xhtml = false): string {
     .join("");
 }
 
-export function blocksToHtml(blocks: readonly Block[], xhtml = false): string {
+/** Zonder adres voor een afbeelding komt haar omschrijving in de plaats. */
+export function blocksToHtml(blocks: readonly Block[], xhtml = false, link?: (key: string) => string | null): string {
   const out: string[] = [];
   let list: "ul" | "ol" | null = null;
   for (const b of blocks) {
@@ -391,7 +537,11 @@ export function blocksToHtml(blocks: readonly Block[], xhtml = false): string {
     const inner = runsHtml(b.runs, xhtml);
     if (b.kind === "li" || b.kind === "oli") out.push(`<li>${inner}</li>`);
     else if (b.kind === "hr") out.push(xhtml ? "<hr/>" : "<hr>");
-    else if (b.kind === "quote") out.push(`<blockquote><p>${inner}</p></blockquote>`);
+    else if (b.kind === "img") {
+      const attrs = link?.(b.src ?? "");
+      if (attrs) out.push(`<p><img ${attrs} alt="${escapeHtml(plain(b))}"${xhtml ? "/" : ""}></p>`);
+      else if (plain(b)) out.push(`<p>[${inner}]</p>`);
+    } else if (b.kind === "quote") out.push(`<blockquote><p>${inner}</p></blockquote>`);
     else if (b.kind === "pre") out.push(`<pre>${escapeHtml(plain(b))}</pre>`);
     else out.push(`<${b.kind}>${inner}</${b.kind}>`);
   }
@@ -400,7 +550,11 @@ export function blocksToHtml(blocks: readonly Block[], xhtml = false): string {
 }
 
 export function docToHtml(d: Doc): string {
-  return `<!doctype html>\n<html><head><meta charset="utf-8"><title>${escapeHtml(d.title)}</title></head><body>\n${blocksToHtml(d.blocks)}\n</body></html>\n`;
+  const link = (key: string) => {
+    const p = d.images?.get(key);
+    return p ? `style="max-width:100%" src="data:${p.mime};base64,${toBase64(p.data)}"` : null;
+  };
+  return `<!doctype html>\n<html><head><meta charset="utf-8"><title>${escapeHtml(d.title)}</title></head><body>\n${blocksToHtml(d.blocks, false, link)}\n</body></html>\n`;
 }
 
 function mdRuns(runs: readonly Run[]): string {
@@ -425,10 +579,11 @@ export function docToMarkdown(d: Doc): string {
   let n = 0;
   let prev: BlockKind | null = null;
   for (const b of d.blocks) {
+    if (b.kind === "img" && !plain(b)) continue;
     n = b.kind === "oli" ? (prev === "oli" ? n + 1 : 1) : 0;
     const t = mdRuns(b.runs);
     const line =
-      b.kind === "h1" ? `# ${t}` : b.kind === "h2" ? `## ${t}` : b.kind === "h3" ? `### ${t}` : b.kind === "li" ? `- ${t}` : b.kind === "oli" ? `${n}. ${t}` : b.kind === "quote" ? `> ${t}` : b.kind === "pre" ? `\`\`\`\n${plain(b)}\n\`\`\`` : b.kind === "hr" ? "---" : t;
+      b.kind === "h1" ? `# ${t}` : b.kind === "h2" ? `## ${t}` : b.kind === "h3" ? `### ${t}` : b.kind === "li" ? `- ${t}` : b.kind === "oli" ? `${n}. ${t}` : b.kind === "quote" ? `> ${t}` : b.kind === "pre" ? `\`\`\`\n${plain(b)}\n\`\`\`` : b.kind === "hr" ? "---" : b.kind === "img" ? `\\[${t}\\]` : t;
     const tight = (b.kind === "li" || b.kind === "oli") && (prev === "li" || prev === "oli");
     out.push(tight ? `\n${line}` : `${out.length ? "\n\n" : ""}${line}`);
     prev = b.kind;
@@ -438,7 +593,8 @@ export function docToMarkdown(d: Doc): string {
 
 export function docToText(d: Doc): string {
   return `${d.blocks
-    .map((b) => (b.kind === "hr" ? "* * *" : b.kind === "li" || b.kind === "oli" ? `• ${plain(b)}` : plain(b)))
+    .filter((b) => b.kind !== "img" || plain(b))
+    .map((b) => (b.kind === "img" ? `[${plain(b)}]` : b.kind === "hr" ? "* * *" : b.kind === "li" || b.kind === "oli" ? `• ${plain(b)}` : plain(b)))
     .join("\n\n")}\n`;
 }
 
@@ -459,7 +615,15 @@ function uuid(): string {
   return crypto.randomUUID();
 }
 
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp", "image/svg+xml": "svg" };
+
 export async function docToEpub(d: Doc, lang = "nl"): Promise<Uint8Array> {
+  const pics = [...(d.images ?? [])].map(([key, p], i) => ({ key, ...p, id: `img${i + 1}`, href: `images/${i + 1}.${EXT[p.mime]}` }));
+  const link = (key: string) => {
+    const p = pics.find((q) => q.key === key);
+    return p ? `src="${p.href}"` : null;
+  };
+  const coverId = pics.find((p) => p.key === d.cover)?.id;
   const id = `urn:uuid:${uuid()}`;
   const chs = chapters(d);
   const page = (title: string, body: string) =>
@@ -470,9 +634,10 @@ export async function docToEpub(d: Doc, lang = "nl"): Promise<Uint8Array> {
       name: "META-INF/container.xml",
       data: enc.encode('<?xml version="1.0" encoding="UTF-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>\n'),
     },
-    { name: "OEBPS/style.css", data: enc.encode("body{font-family:serif;line-height:1.5}h1,h2,h3{font-family:sans-serif}pre{white-space:pre-wrap}blockquote{margin-left:1.5em;font-style:italic}\n") },
+    { name: "OEBPS/style.css", data: enc.encode("body{font-family:serif;line-height:1.5}h1,h2,h3{font-family:sans-serif}pre{white-space:pre-wrap}blockquote{margin-left:1.5em;font-style:italic}img{max-width:100%}\n") },
   ];
-  chs.forEach((c, i) => files.push({ name: `OEBPS/h${i + 1}.xhtml`, data: enc.encode(page(c.title, blocksToHtml(c.blocks, true))) }));
+  chs.forEach((c, i) => files.push({ name: `OEBPS/h${i + 1}.xhtml`, data: enc.encode(page(c.title, blocksToHtml(c.blocks, true, link))) }));
+  for (const p of pics) files.push({ name: `OEBPS/${p.href}`, data: p.data, store: p.mime !== "image/svg+xml" });
   const nav = chs.map((c, i) => `<li><a href="h${i + 1}.xhtml">${x(c.title || `${i + 1}`)}</a></li>`).join("");
   files.push({ name: "OEBPS/nav.xhtml", data: enc.encode(page(d.title, `<nav epub:type="toc" id="toc"><h1>${x(d.title)}</h1><ol>${nav}</ol></nav>`)) });
   const ncx = chs.map((c, i) => `<navPoint id="n${i + 1}" playOrder="${i + 1}"><navLabel><text>${x(c.title || `${i + 1}`)}</text></navLabel><content src="h${i + 1}.xhtml"/></navPoint>`).join("");
@@ -482,11 +647,12 @@ export async function docToEpub(d: Doc, lang = "nl"): Promise<Uint8Array> {
   });
   const modified = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const items = chs.map((_, i) => `<item id="h${i + 1}" href="h${i + 1}.xhtml" media-type="application/xhtml+xml"/>`).join("");
+  const images = pics.map((p) => `<item id="${p.id}" href="${p.href}" media-type="${p.mime}"${p.id === coverId ? ' properties="cover-image"' : ""}/>`).join("");
   const spine = chs.map((_, i) => `<itemref idref="h${i + 1}"/>`).join("");
   files.push({
     name: "OEBPS/content.opf",
     data: enc.encode(
-      `<?xml version="1.0" encoding="UTF-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="${lang}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">${id}</dc:identifier><dc:title>${x(d.title || "Boek")}</dc:title>${d.author ? `<dc:creator>${x(d.author)}</dc:creator>` : ""}<dc:language>${lang}</dc:language><meta property="dcterms:modified">${modified}</meta></metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="css" href="style.css" media-type="text/css"/>${items}</manifest><spine toc="ncx">${spine}</spine></package>\n`,
+      `<?xml version="1.0" encoding="UTF-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="${lang}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="bookid">${id}</dc:identifier><dc:title>${x(d.title || "Boek")}</dc:title>${d.author ? `<dc:creator>${x(d.author)}</dc:creator>` : ""}<dc:language>${lang}</dc:language><meta property="dcterms:modified">${modified}</meta>${coverId ? `<meta name="cover" content="${coverId}"/>` : ""}</metadata><manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="css" href="style.css" media-type="text/css"/>${items}${images}</manifest><spine toc="ncx">${spine}</spine></package>\n`,
     ),
   });
   return writeZip(files);
@@ -504,11 +670,29 @@ function docxRuns(runs: readonly Run[]): string {
     .join("");
 }
 
+/** Een afbeelding op haar eigen regel, hooguit zo breed en hoog als het vlak met tekst (A4). */
+function docxImage(id: string, n: number, alt: string, [w, h]: [number, number]): string {
+  const EMU = 9525; // per pixel, bij 96 per inch
+  const scale = Math.min(1, 600 / w, 900 / h);
+  const size = `cx="${Math.max(1, Math.round(w * scale * EMU))}" cy="${Math.max(1, Math.round(h * scale * EMU))}"`;
+  const A = "http://schemas.openxmlformats.org/drawingml/2006";
+  return `<w:p><w:r><w:drawing><wp:inline xmlns:wp="${A}/wordprocessingDrawing"><wp:extent ${size}/><wp:docPr id="${n}" name="Image ${n}" descr="${x(alt)}"/><a:graphic xmlns:a="${A}/main"><a:graphicData uri="${A}/picture"><pic:pic xmlns:pic="${A}/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="Image ${n}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+}
+
 export async function docToDocx(d: Doc): Promise<Uint8Array> {
   const STYLE: Partial<Record<BlockKind, string>> = { h1: "Heading1", h2: "Heading2", h3: "Heading3", quote: "Quote", li: "ListParagraph", oli: "ListParagraph", pre: "Code" };
   let n = 0;
   let prev: BlockKind | null = null;
+  const pics = [...(d.images ?? [])].flatMap(([key, p], i) => {
+    const size = imageSize(p);
+    return size && size[0] && size[1] ? [{ key, data: p.data, size, id: `rIdImg${i + 1}`, file: `media/image${i + 1}.${EXT[p.mime]}` }] : [];
+  });
+  let drawn = 0;
   const paras = d.blocks.map((b) => {
+    if (b.kind === "img") {
+      const p = pics.find((q) => q.key === b.src);
+      return p ? docxImage(p.id, ++drawn, plain(b), p.size) : plain(b) ? `<w:p>${docxRuns([{ text: `[${plain(b)}]` }])}</w:p>` : "";
+    }
     if (b.kind === "hr") return '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>* * *</w:t></w:r></w:p>';
     n = b.kind === "oli" ? (prev === "oli" ? n + 1 : 1) : 0;
     prev = b.kind;
@@ -525,7 +709,7 @@ export async function docToDocx(d: Doc): Promise<Uint8Array> {
     {
       name: "[Content_Types].xml",
       data: enc.encode(
-        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>',
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Default Extension="gif" ContentType="image/gif"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>',
       ),
     },
     {
@@ -536,9 +720,10 @@ export async function docToDocx(d: Doc): Promise<Uint8Array> {
     },
     {
       name: "word/_rels/document.xml.rels",
-      data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/styles" Target="styles.xml"/></Relationships>`),
+      data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/styles" Target="styles.xml"/>${pics.map((p) => `<Relationship Id="${p.id}" Type="${rel}/image" Target="${p.file}"/>`).join("")}</Relationships>`),
     },
     { name: "word/document.xml", data: enc.encode(doc) },
+    ...pics.map((p) => ({ name: `word/${p.file}`, data: p.data, store: true })),
     { name: "word/styles.xml", data: enc.encode(STYLES) },
     { name: "docProps/core.xml", data: enc.encode(core) },
   ]);
@@ -558,6 +743,10 @@ function fb2Runs(runs: readonly Run[]): string {
 
 export function docToFb2(d: Doc, lang = "nl"): string {
   const chs = chapters(d);
+  // FB2 kent alleen JPEG en PNG
+  const pics = [...(d.images ?? [])].filter(([, p]) => p.mime === "image/jpeg" || p.mime === "image/png").map(([key, p], i) => ({ key, ...p, id: `img${i + 1}.${EXT[p.mime]}` }));
+  const picId = (key?: string) => pics.find((p) => p.key === key)?.id;
+  const cover = picId(d.cover);
   const [first, ...rest] = d.author.trim().split(/\s+/).filter(Boolean);
   const author = d.author.trim() ? `<author><first-name>${x(first ?? "")}</first-name><last-name>${x(rest.join(" "))}</last-name></author>` : "<author><nickname>-</nickname></author>";
   const sections = chs
@@ -566,6 +755,10 @@ export function docToFb2(d: Doc, lang = "nl"): string {
         .map((b, i) => {
           if (i === 0 && (b.kind === "h1" || b.kind === "h2") && plain(b) === c.title) return `<title><p>${fb2Runs(b.runs)}</p></title>`;
           if (b.kind === "hr") return "<empty-line/>";
+          if (b.kind === "img") {
+            const id = picId(b.src);
+            return id ? `<image l:href="#${id}"/>` : plain(b) ? `<p>[${fb2Runs(b.runs)}]</p>` : "";
+          }
           if (b.kind === "h1" || b.kind === "h2" || b.kind === "h3") return `<subtitle>${fb2Runs(b.runs)}</subtitle>`;
           if (b.kind === "quote") return `<cite><p>${fb2Runs(b.runs)}</p></cite>`;
           const lead = b.kind === "li" ? "• " : "";
@@ -575,13 +768,63 @@ export function docToFb2(d: Doc, lang = "nl"): string {
       return `<section>\n${inner || "<empty-line/>"}\n</section>`;
     })
     .join("\n");
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><genre>prose</genre>${author}<book-title>${x(d.title || "Boek")}</book-title><lang>${lang}</lang></title-info><document-info><author><nickname>platform</nickname></author><id>${uuid()}</id><version>1.0</version></document-info></description><body>\n${sections}\n</body></FictionBook>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><genre>prose</genre>${author}<book-title>${x(d.title || "Boek")}</book-title>${cover ? `<coverpage><image l:href="#${cover}"/></coverpage>` : ""}<lang>${lang}</lang></title-info><document-info><author><nickname>platform</nickname></author><id>${uuid()}</id><version>1.0</version></document-info></description><body>\n${sections}\n</body>${pics.map((p) => `<binary id="${p.id}" content-type="${p.mime}">${toBase64(p.data)}</binary>`).join("")}</FictionBook>\n`;
+}
+
+/** Een Kindle toont in MOBI alleen JPEG en GIF zeker; de browser maakt van de rest JPEG. */
+async function toJpeg(p: Picture): Promise<Uint8Array | null> {
+  if (p.mime === "image/jpeg" || p.mime === "image/gif") return p.data;
+  if (typeof document === "undefined") return p.mime === "image/png" ? p.data : null;
+  const url = URL.createObjectURL(new Blob([p.data as BlobPart], { type: p.mime }));
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth || 800;
+    canvas.height = img.naturalHeight || 800;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.9));
+    return blob && new Uint8Array(await blob.arrayBuffer());
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function docToMobi(d: Doc, lang = "nl", convert = toJpeg): Promise<Uint8Array> {
+  const images: Uint8Array[] = [];
+  const index = new Map<string, number>();
+  for (const [key, p] of d.images ?? []) {
+    const data = await convert(p);
+    if (data) index.set(key, images.push(data));
+  }
+  const link = (key: string) => {
+    const n = index.get(key);
+    return n ? `recindex="${String(n).padStart(5, "0")}"` : null;
+  };
+  const cover = d.cover ? index.get(d.cover) : undefined;
+  return writeMobi({
+    title: d.title || "Boek",
+    author: d.author,
+    lang,
+    chapters: chapters(d).map((c) => ({ title: c.title, html: blocksToHtml(c.blocks, true, link) })),
+    images,
+    cover: cover && cover - 1,
+    escape: x,
+  });
 }
 
 export const MIME: Record<OutFormat, string> = {
   epub: "application/epub+zip",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   fb2: "application/x-fictionbook+xml",
+  mobi: "application/x-mobipocket-ebook",
   md: "text/markdown",
   html: "text/html",
   txt: "text/plain",
@@ -592,6 +835,8 @@ export async function writeDoc(d: Doc, format: OutFormat, lang = "nl"): Promise<
   switch (format) {
     case "epub":
       return docToEpub(d, lang);
+    case "mobi":
+      return docToMobi(d, lang);
     case "docx":
       return docToDocx(d);
     case "fb2":

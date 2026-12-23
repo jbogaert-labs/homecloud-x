@@ -1,16 +1,17 @@
-// E-books en documenten omzetten (ConvertX/calibre/pandoc-achtig): EPUB, FB2, Word, Markdown,
-// HTML en tekst naar elkaar, of naar PDF via het afdrukvenster. Alles in de browser
+// E-books en documenten omzetten (ConvertX/calibre/pandoc-achtig): EPUB, Kindle, FB2, Word,
+// Markdown, HTML en tekst naar elkaar, of naar PDF via het afdrukvenster. Alles in de browser
 // (lib/ebook.ts); het bestand verlaat je computer niet.
 
 import { type JSX, useState } from "react";
-import { errorText, t } from "../../i18n";
+import { errorText, locale, t } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { docToHtml, type Doc, formatOf, MIME, type OutFormat, readDoc, writeDoc } from "../lib/ebook";
+import { DrmError } from "../lib/mobi";
 import { downloadBlob, FilePicker, Pick, Row, TextBox } from "../parts";
 
 type Target = OutFormat | "pdf";
 
-const ACCEPT = ".epub,.docx,.fb2,.md,.markdown,.html,.htm,.xhtml,.txt";
+const ACCEPT = ".epub,.mobi,.azw,.azw3,.prc,.docx,.fb2,.md,.markdown,.html,.htm,.xhtml,.txt";
 
 export function Ebook(): JSX.Element {
   const [doc, setDoc] = useState<Doc | null>(null);
@@ -33,8 +34,8 @@ export function Ebook(): JSX.Element {
       setDoc(d);
       setName(file.name.replace(/\.[^.]+$/, ""));
       setTarget(format === "epub" ? "docx" : "epub");
-    } catch {
-      setError(t("tools.ebook.unreadable"));
+    } catch (e) {
+      setError(t(e instanceof DrmError ? "tools.ebook.drm" : "tools.ebook.unreadable"));
     }
   }
 
@@ -53,7 +54,7 @@ export function Ebook(): JSX.Element {
     }
     setBusy(true);
     try {
-      const bytes = await writeDoc(doc, target);
+      const bytes = await writeDoc(doc, target, locale());
       downloadBlob(new Blob([bytes as BlobPart], { type: MIME[target] }), `${name || "boek"}.${target}`);
     } catch (e) {
       setError(errorText(e));
@@ -70,7 +71,7 @@ export function Ebook(): JSX.Element {
       {error && <p className="tools-bad">{error}</p>}
       {doc && (
         <>
-          <p className="muted">{t("tools.ebook.read", { blocks: doc.blocks.length, chapters })}</p>
+          <p className="muted">{t("tools.ebook.read", { blocks: doc.blocks.length, chapters, images: doc.images?.size ?? 0 })}</p>
           <Row>
             <TextBox label={t("tools.ebook.title")} value={doc.title} onChange={(v) => setDoc({ ...doc, title: v })} rows={1} mono={false} />
             <TextBox label={t("tools.ebook.author")} value={doc.author} onChange={(v) => setDoc({ ...doc, author: v })} rows={1} mono={false} />
@@ -81,6 +82,7 @@ export function Ebook(): JSX.Element {
               value={target}
               options={[
                 ["epub", "EPUB (e-reader)"],
+                ["mobi", "MOBI (Kindle)"],
                 ["docx", "Word (.docx)"],
                 ["fb2", "FB2"],
                 ["md", "Markdown"],

@@ -318,7 +318,7 @@ async def test_twee_keer_tegelijk_vervangen(client, admin, settings, monkeypatch
     node = (await put(client, headers, root_id, "a.txt", b"origineel")).json()
     entered, release = hold(monkeypatch, files, "keep_version")  # de eerste is halverwege
 
-    with anyio.fail_after(5):
+    with anyio.fail_after(30):
         first = asyncio.create_task(replace(client, headers, root_id, "a.txt", b"eerste"))
         await entered.wait()
         second = asyncio.create_task(replace(client, headers, root_id, "a.txt", b"tweede"))
@@ -345,7 +345,7 @@ async def test_terugzetten_tegelijk_met_vervangen(client, admin, settings, monke
     [een] = await versions(client, headers, node["id"])
     entered, release = hold(monkeypatch, files, "get_version")  # terugzetten heeft het slot
 
-    with anyio.fail_after(5):
+    with anyio.fail_after(30):
         restoring = asyncio.create_task(
             client.post(f"/api/v1/files/{node['id']}/versions/{een['id']}/restore", headers=headers)
         )

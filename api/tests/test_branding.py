@@ -20,8 +20,11 @@ def _lege_cache():
     branding._cache.clear()
 
 
-async def test_logo_en_achtergrond(client, admin):
+async def test_logo_en_achtergrond(client, admin, monkeypatch):
     headers, _ = admin
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "default_locale", "")  # conftest sets nl for the tests
     assert (await client.get("/api/v1/branding")).json() == {
         "logo": None,
         "background": None,
@@ -108,11 +111,12 @@ async def test_accentkleur(client, admin):
 
 async def test_standaardtaal_van_de_installatie(client, admin, monkeypatch):
     headers, _ = admin
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "default_locale", "")  # conftest sets nl for the tests
     r = await client.get("/api/v1/branding")
     assert r.json()["locale"] is None and r.json()["locale_set"] is False
     # Met PLATFORM_DEFAULT_LOCALE, zonder keuze in Beheer
-    from app.config import get_settings
-
     monkeypatch.setattr(get_settings(), "default_locale", "en")
     assert (await client.get("/api/v1/branding")).json()["locale"] == "en"
     # Een keuze in Beheer wint, en raakt de accentkleur niet

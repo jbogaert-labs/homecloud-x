@@ -8,6 +8,25 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("photoSettings", () => {
+  it("callers at the same moment share one request; a later call asks again", async () => {
+    const request = vi.spyOn(api, "request").mockResolvedValue({ faces: "aan" });
+    const [a, b, c] = await Promise.all([people.photoSettings(), people.photoSettings(), people.photoSettings()]);
+    expect(a).toBe(b);
+    expect(b).toBe(c);
+    expect(request).toHaveBeenCalledTimes(1);
+    await people.photoSettings();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("a failed read is not kept", async () => {
+    const request = vi.spyOn(api, "request").mockRejectedValueOnce(new Error("weg")).mockResolvedValue({});
+    await expect(people.photoSettings()).rejects.toThrow("weg");
+    await people.photoSettings();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("de aanroepen van personen, herinneringen en slimme albums (§3.4, Z6)", () => {
   it("elke functie gebruikt de methode en het pad van het contract", async () => {
     const request = vi.spyOn(api, "request").mockResolvedValue({});

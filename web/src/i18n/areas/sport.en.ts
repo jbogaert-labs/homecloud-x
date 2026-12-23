@@ -6,7 +6,7 @@ const en: Translation<typeof nl> = {
   off: "Sport is off. An admin turns it on in Admin → Plugins; your activities are kept.",
   activity: "Activity",
   intro:
-    "Your own activities from GPX, TCX and FIT files, or entered by hand, with an elevation filter for when GPS drops out.",
+    "Your own activities from GPX, TCX and FIT files, or entered manually, with an elevation filter for when GPS drops out.",
   import: {
     button: "Import",
     fromFiles: "Import into Sport",
@@ -26,7 +26,7 @@ const en: Translation<typeof nl> = {
   },
   empty: {
     title: "No activities yet",
-    body: "Import a GPX, TCX or FIT file, or a zip with an export, or enter an activity by hand. In Files you can also select a GPX and choose “Import into Sport”.",
+    body: "Import a GPX, TCX or FIT file, or a zip with an export, or enter an activity manually. In Files you can also select a GPX and choose “Import into Sport”.",
   },
   sports: {
     all: "All sports",
@@ -160,7 +160,7 @@ const en: Translation<typeof nl> = {
     folder: "Open the folder",
   },
   manual: {
-    button: "Enter by hand",
+    button: "Enter manually",
     title: "Enter an activity",
     editTitle: "Edit figures",
     edit: "Edit figures",
@@ -228,10 +228,10 @@ const en: Translation<typeof nl> = {
     back: "Back to Sport",
     map: "Map",
     profile: "Elevation profile",
-    profileLabel: "Elevation profile: from {min} to {max} metres",
+    profileLabel: "Elevation profile: from {min} to {max} meters",
     raw: "Raw GPS elevation",
     filtered: "Filtered elevation",
-    splits: "Splits per kilometre",
+    splits: "Splits per kilometer",
     km: "Km",
     time: "Time",
     elev: "Elev.",
@@ -256,7 +256,7 @@ const en: Translation<typeof nl> = {
     deleted: "Activity deleted",
     saved: "Saved",
     noTime: "This file has no times: only distance and elevation.",
-    manual: "Entered by hand, without a file and without a map.",
+    manual: "Entered manually, without a file and without a map.",
     noTrack:
       "This file has no route (indoors or without GPS): the figures come from the device itself.",
     zoomIn: "Zoom in",

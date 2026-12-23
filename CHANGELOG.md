@@ -11,6 +11,15 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Changed
 
+- **One English vocabulary.** The English texts of the web app and the Android app use American
+  spelling (color, favorite, recognize, center, license), "sign in" instead of a mix of "log in",
+  "login" and "sign in", "movies and shows" as in the menu, "two-factor" and "manually". Option
+  values in English texts read `on`/`off` (the installer accepts both, `PRINTSERVER=on` too).
+  Counts such as "1 users" are singular where they should be.
+- **API errors in the installation's language.** A client without `Accept-Language` (a script,
+  curl, an app) gets errors in the language chosen in Admin → Branding, then
+  `PLATFORM_DEFAULT_LOCALE`, and English when neither is set. Before, it always got Dutch.
+- **Tools can be found by English synonyms** ("resize", "merge", "redact"), not only by Dutch ones.
 - **A new installation starts with fewer plugins on.** The download and IPTV plugins (The Pirate
   Bay, Movie and series downloads, Lidarr, Downloader, YouTube, Live TV) and every experimental
   plugin except About & updates are now off by default; an admin turns them on in *Admin →
@@ -35,6 +44,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Indexes on every foreign key (migration 0073).** 65 foreign-key columns had no index, so deleting a file, a user or a blob made the database scan whole tables per row. Emptying the trash with 200 files went from 10.2 s to 38 ms on a database with 600,000 plays; collecting unused content no longer scans `version` per blob. A test keeps new foreign keys from coming in without an index.
 - **A quieter idle server.** Background rounds that end the same way as last time are recorded at most every 10 minutes instead of after every round, and the downloader queue waits for a change instead of asking the database every second while nothing is queued. Admin → Background still shows the latest round right away.
 - **Admin → Plugins is sent gzip-compressed** (142 kB → 36 kB); it holds no secrets.
+- **No preview job for files that cannot have a preview.** Every upload queued a preview job, also for archives, binaries and other content without a thumbnail, media data or conversion; the worker then woke up only to record "no preview". Such files now get that result at upload, so a folder of 1,000 of them adds no work to the queue.
+- **The photo settings are fetched once per page.** The three photo blocks on the Account page each asked for the same settings at the same time; they now share one request.
 
 ### Added
 
@@ -60,6 +71,25 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
+- **Phone layout.** The notification panel stays on screen instead of running off the left edge.
+  Account, Admin → Users and Admin → Security are no longer wider than the screen. Photos folds
+  its ten filters behind one button and keeps the year scrubber between the header and the bottom
+  bar. Files, Photos and Admin keep their buttons and tabs in one row that scrolls sideways. The
+  viewer gives the file name its own row. Touch screens get larger checkboxes and no keyboard
+  shortcuts in menus or the search field.
+- **A page of a plugin that is off** says so, with a link to Admin → Plugins, instead of
+  "Not found".
+- **Sign-in page:** "Show password" sits next to its checkbox, and the product name is shown.
+- **No raw error text on screen:** a failed release check and the client-app round on `/apps`
+  explain what went wrong; the technical cause goes to the log or under "Technical details".
+- **Interrupted upgrades on SQLite.** A failed or interrupted upgrade no longer leaves the
+  database half migrated: the schema changes and the recorded revision now commit or roll back
+  together, so the next start continues instead of stopping with "table ... already exists".
+- **Monthly events that started years ago** no longer disappear from the calendar and their
+  reminders (after about three years for monthly, longer with an interval).
+- **Photo timeline on PostgreSQL.** The app's connections now turn PostgreSQL's JIT
+  compiler off. The month list of a large photo library had a high estimated cost, so
+  PostgreSQL first spent about 0.75 s compiling the query, which itself takes about 0.1 s.
 - **Long tracks keep playing after a short network interruption.** When the connection of a track
   that is still loading drops, the music player now continues with a Range request from the first
   missing byte, instead of starting the download over and stopping with "network error". What is
@@ -73,6 +103,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   the source stays and the file is listed as skipped. The same applies to staging downloads for
   films, series, music, books and torrents, and to folder sync. Moving on SeaweedFS therefore
   takes longer and temporarily needs room for a second copy. Other file systems still use links.
+- **One name per folder, also when requests arrive together (migration 0074).** Ten "new folder" requests with the same name at the same moment made ten folders; a unique index now lets one through and gives the others 409 `name_taken`. Folders that already hold such twins keep all of them: the oldest keeps its name, the others get a numbered name such as "Photos (1)". Nothing is deleted.
+- **Weather and the notification board no longer log errors when two rounds meet.** The background round and a page request that wrote the same new setting at once failed on its unique key (a 500 or "weather: round failed" in the crash reporter). Settings are now written with an upsert and the weather fetch takes one lock. The Refresh button and the background round of the notification board now take turns, and a problem that another round stored first is skipped quietly.
+- **The downloader queue works after the server restarts its event loop.** Its wake-up event was created once per process and bound to the first loop, so a later loop stopped the queue with "bound to a different event loop".
+- **Odd input gives an error message instead of a server error.** A login with a NUL character, a lone surrogate or a 20,000-character address, and a path with `%00`, ended in a 500. They now get 4xx, and the login request has an 8 kB limit.
 - **Self-update: a tag moved upstream no longer blocks the update.** `zelfupdate.sh` now fetches with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag"), so the update stopped with "tag not found" and nothing changed.
 
 ## [0.10.1] - 2026-12-21

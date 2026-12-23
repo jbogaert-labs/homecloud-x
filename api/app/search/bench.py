@@ -450,6 +450,21 @@ class _Boom:
             return f"Foto's {rng.choice(PLEKKEN)[0]}"
         return f"{rng.choice(NAAMWOORDEN).capitalize()} {rng.choice(NAAMWOORDEN)}"
 
+    def maak_uniek(self) -> None:
+        """One live name per folder, as the unique index of migration 0074 demands: a later
+        twin (without regard to case) gets a number, like a copy in the app ("x (1).jpg")."""
+        gezien: set[tuple[str, str]] = set()
+        for node in self.nodes:
+            if node.parent is None or node.weg:
+                continue
+            naam, i = node.name, 0
+            while (node.parent, naam.lower()) in gezien:
+                i += 1
+                stam, punt, ext = node.name.rpartition(".")
+                naam = f"{stam} ({i}).{ext}" if punt and stam else f"{node.name} ({i})"
+            node.name = naam
+            gezien.add((node.parent, naam.lower()))
+
     # -- bestanden
 
     def maak_bestanden(self) -> None:
@@ -699,6 +714,7 @@ def plan_boom(plan: Plan) -> _Boom:
     boom.maak_gebruikers()
     boom.maak_mappen()
     boom.maak_bestanden()
+    boom.maak_uniek()
     return boom
 
 

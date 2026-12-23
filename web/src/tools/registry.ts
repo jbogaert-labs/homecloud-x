@@ -5,6 +5,7 @@
 import type { ComponentType } from "react";
 import type { IconName } from "../ui/Icon";
 import { loadAreas } from "../i18n";
+import { KEYWORDS_EN } from "./keywords.en";
 
 export type ToolCategory = "convert" | "pdf" | "text" | "data" | "security" | "numbers" | "network";
 export const CATEGORIES: readonly ToolCategory[] = ["convert", "pdf", "text", "data", "security", "numbers", "network"];
@@ -65,7 +66,7 @@ const more5 = () => import("./dev/MoreTools5");
 // De editors-plugins met de bridge of los (tools/craft, tools/editors.ts)
 const craft = (id: string) => () => import("./craft/CraftEditor").then((m) => m.editorPage(id));
 
-export const TOOLS: readonly ToolDef[] = [
+const DEFS: readonly ToolDef[] = [
   // Omzetten (fase 10): afbeeldingen; audio en video volgen
   { id: "image", cat: "convert", icon: "image", keywords: "afbeelding foto omzetten heic jpg png webp avif verkleinen exif gps metadata draaien bijsnijden crop", plugin: "tools", load: () => conv().then((m) => m.ImageConvert) },
   { id: "media", cat: "convert", icon: "video", keywords: "audio video omzetten converteren mp4 mkv webm mov avi gif mp3 m4a aac ogg opus flac wav resolutie knippen inkorten geluid eruit dempen convertx ffmpeg", plugin: "tools", load: () => import("./convert/MediaConvert").then((m) => m.MediaConvert) },
@@ -224,6 +225,10 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "benchmark", cat: "numbers", icon: "list", keywords: "benchmark metingen vergelijken gemiddelde mediaan", load: () => more5().then((x) => x.Benchmark) },
   { id: "vcard-csv", cat: "convert", icon: "user", keywords: "vcard vcf contacten csv excel omzetten adresboek", load: () => more4().then((x) => x.VcardCsv) },
 ];
+
+/** The tools with their English search words added (keywords.en.ts): search finds a tool by a
+ * Dutch or an English synonym, whatever the language of the app. */
+export const TOOLS: readonly ToolDef[] = DEFS.map((d) => (KEYWORDS_EN[d.id] ? { ...d, keywords: `${d.keywords} ${KEYWORDS_EN[d.id]}` } : d));
 
 export function findTool(id: string): ToolDef | undefined {
   return TOOLS.find((x) => x.id === id);

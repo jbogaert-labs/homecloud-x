@@ -3,7 +3,7 @@ import type nl from "./about.nl";
 
 const en: Translation<typeof nl> = {
   title: "About this platform",
-  intro: "This platform uses data and models made by others. This page says where they come from and under which licence.",
+  intro: "This platform uses data and models made by others. This page says where they come from and under which license.",
   map: {
     title: "Map and places",
     places: "Place names: {source} (as {file} from {from}), {license}.",
@@ -14,12 +14,12 @@ const en: Translation<typeof nl> = {
   analyse: {
     title: "Faces and search by image",
     intro:
-      "These models only run when the analysis is on for this server (ANALYSE=aan). They run on this server; nothing goes outside.",
+      "These models only run when the analysis is on for this server (ANALYSE=on). They run on this server; nothing goes outside.",
     yunet: "Finding faces: {name} from {from}, {license}, {notice}.",
-    sface: "Recognising faces: {name} from {from}, {license}.",
+    sface: "Recognizing faces: {name} from {from}, {license}.",
     siglip: "Search by image: {name} from {from}, {license}.",
     changed: "The platform converts SigLIP 2 to int8 on this server itself: what runs is a modified form of the model.",
-    texts: "The full licence texts are next to the models (by default in {models}) and in the source code, in {folder}.",
+    texts: "The full license texts are next to the models (by default in {models}) and in the source code, in {folder}.",
   },
   packages: {
     title: "Packages of the analysis",
@@ -41,7 +41,8 @@ const en: Translation<typeof nl> = {
     refreshHint: "The platform also fetches the apps GitHub builds by itself, every 6 hours.",
     refreshed: "The latest apps are on the platform.",
     lastRound: "Last fetch round: {date}.",
-    lastError: "It failed: {error}",
+    lastError: "It failed: GitHub could not be reached or gave an error. The next round tries again.",
+    errorDetails: "Technical details",
     fetched: "· on the platform since {date}",
     later: "Coming later.",
     webos: {
@@ -88,7 +89,7 @@ const en: Translation<typeof nl> = {
   },
   account: {
     title: "About this platform",
-    link: "Sources and licences",
+    link: "Sources and licenses",
   },
 };
 

@@ -67,7 +67,7 @@ const en: Translation<typeof nl> = {
     cancel: "Cancel",
     saved: "Saved",
     date: "Date taken",
-    dateSet: "set by hand",
+    dateSet: "set manually",
     resetDate: "Date from the photo",
     raw: "Also as RAW: {name}",
     rawDownload: "Download RAW",

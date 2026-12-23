@@ -94,13 +94,24 @@ export function unhideMemories(kind: HideKind, ref: string): Promise<void> {
 
 // --- de instellingen voor foto's ---
 
-/** GET /me/photo-settings */
+let settingsInFlight: Promise<PhotoSettings> | null = null;
+
+/** GET /me/photo-settings. Callers at the same moment share one request: the Account page
+ * mounts three blocks that each ask for it. */
 export function photoSettings(): Promise<PhotoSettings> {
-  return api.request<PhotoSettings>("GET", `${API}/me/photo-settings`);
+  if (settingsInFlight) return settingsInFlight;
+  const p = api.request<PhotoSettings>("GET", `${API}/me/photo-settings`);
+  settingsInFlight = p;
+  const done = () => {
+    if (settingsInFlight === p) settingsInFlight = null;
+  };
+  p.then(done, done);
+  return p;
 }
 
 /** PATCH /me/photo-settings: alleen wat verandert (ook faces en beeld, X2 en X3). */
 export function updatePhotoSettings(patch: PhotoSettingsPatch): Promise<PhotoSettings> {
+  settingsInFlight = null; // a read that started before this change must not be shared after it
   return api.request<PhotoSettings>("PATCH", `${API}/me/photo-settings`, patch);
 }
 

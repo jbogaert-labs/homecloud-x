@@ -84,49 +84,51 @@ export default function LinksBlock(): JSX.Element {
       {page && page.links.length === 0 && <p className="muted">{t("admin.links.empty")}</p>}
       {page && page.links.length > 0 && (
         <div>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>{t("admin.links.what")}</th>
-                <th>{t("admin.links.owner")}</th>
-                <th>{t("admin.links.kind")}</th>
-                <th>{t("admin.links.since")}</th>
-                <th>{t("admin.links.until")}</th>
-                <th>
-                  <span className="sr-only">{t("admin.links.revoke")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {page.links.map((l) => (
-                <tr key={l.id} data-expired={l.expired || undefined}>
-                  <td>
-                    {l.node_name}
-                    {l.label && <span className="muted"> · {l.label}</span>}
-                  </td>
-                  <td>
-                    {l.owner_name} <span className="muted">{l.owner_email}</span>
-                  </td>
-                  <td>
-                    {t(l.permission === "upload" ? "admin.links.upload" : "admin.links.read")}
-                    {linkNotes(l).length > 0 && <span className="muted"> ({linkNotes(l).join(", ")})</span>}
-                  </td>
-                  <td>{fmt.date(l.created_at)}</td>
-                  <td>{l.expires_at ? fmt.date(l.expires_at) : t("admin.links.never")}</td>
-                  <td>
-                    <Button
-                      variant="danger"
-                      busy={busy === l.id}
-                      aria-label={`${t("admin.links.revoke")}: ${l.node_name}`}
-                      onClick={() => void revoke(l)}
-                    >
-                      {t("admin.links.revoke")}
-                    </Button>
-                  </td>
+          <div className="table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>{t("admin.links.what")}</th>
+                  <th>{t("admin.links.owner")}</th>
+                  <th>{t("admin.links.kind")}</th>
+                  <th>{t("admin.links.since")}</th>
+                  <th>{t("admin.links.until")}</th>
+                  <th>
+                    <span className="sr-only">{t("admin.links.revoke")}</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {page.links.map((l) => (
+                  <tr key={l.id} data-expired={l.expired || undefined}>
+                    <td>
+                      {l.node_name}
+                      {l.label && <span className="muted"> · {l.label}</span>}
+                    </td>
+                    <td>
+                      {l.owner_name} <span className="muted">{l.owner_email}</span>
+                    </td>
+                    <td>
+                      {t(l.permission === "upload" ? "admin.links.upload" : "admin.links.read")}
+                      {linkNotes(l).length > 0 && <span className="muted"> ({linkNotes(l).join(", ")})</span>}
+                    </td>
+                    <td>{fmt.date(l.created_at)}</td>
+                    <td>{l.expires_at ? fmt.date(l.expires_at) : t("admin.links.never")}</td>
+                    <td>
+                      <Button
+                        variant="danger"
+                        busy={busy === l.id}
+                        aria-label={`${t("admin.links.revoke")}: ${l.node_name}`}
+                        onClick={() => void revoke(l)}
+                      >
+                        {t("admin.links.revoke")}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
       {page?.more && <p className="muted">{t("admin.links.more")}</p>}

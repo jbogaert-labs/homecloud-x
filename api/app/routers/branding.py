@@ -89,6 +89,8 @@ def _out(value: dict[str, Any]) -> BrandingOut:
     accent = value.get("accent")
     own = value.get("locale") if value.get("locale") in LOCALES else None
     env = get_settings().default_locale
+    # API errors for clients without a language follow this choice (errors.wants_english)
+    errors.installation_locale[0] = own
     return BrandingOut(
         locale=own or (env if env in LOCALES else None),
         locale_set=own is not None,

@@ -49,7 +49,7 @@ import { LOCALES } from "./i18n/locale";
 import { Link } from "./links";
 import { Login } from "./Login";
 import { mediaEvents, musicBar, resetMedia, showMediaNav, useMediaStatus } from "./media";
-import { type App, appAt, CATEGORIES, currentApp, HUBS, sections, visibleApps } from "./nav/apps";
+import { type App, type AppDef, appAt, CATEGORIES, currentApp, HUBS, pluginOffApp, sections, visibleApps } from "./nav/apps";
 import { noteRecent, resetFavorites, setLauncher, useFavorites, useLauncher } from "./nav/favorites";
 import { useFitFavorites } from "./nav/fit";
 import { officeListener } from "./office/listener";
@@ -67,7 +67,7 @@ import {
 import { startPage } from "./recent/start";
 import { allowed, isPublicPath, publicRoutes, type Resolved, resolve } from "./routes";
 import { AppBarSearch } from "./search/AppBarSearch";
-import { NoAccess } from "./shellPages";
+import { NoAccess, PluginOff } from "./shellPages";
 import { DialogHost } from "./ui/dialogs";
 import { formatCombo, useShortcuts } from "./ui/keys";
 import type { MenuItem } from "./ui/menu";
@@ -82,7 +82,7 @@ import { OfflineScreen } from "./ui/OfflineScreen";
 import { setTheme, type Theme, useTheme } from "./ui/theme";
 import { announce, ToastRegion } from "./ui/toast";
 import { uploadStatus } from "./uploadStatus";
-import { usePlugins } from "./plugins";
+import { usePlugins, usePluginsPick } from "./plugins";
 
 // --- pagina's laden ---
 
@@ -223,6 +223,32 @@ const NO_ACCESS: RouteDef = {
   section: null,
   load: () => Promise.resolve({ default: () => <NoAccess /> }),
 };
+
+/** The page of a plugin that is off (shellPages.tsx), one route per app so PageArea keeps it. */
+const PLUGIN_OFF = new Map<string, RouteDef>();
+function pluginOffRoute(app: AppDef, admin: boolean): RouteDef {
+  const key = `${app.id}:${admin}`;
+  let def = PLUGIN_OFF.get(key);
+  if (!def) {
+    def = {
+      pattern: "*",
+      areas: [],
+      title: app.label,
+      section: null,
+      load: () => Promise.resolve({ default: () => <PluginOff label={app.label} admin={admin} /> }),
+    };
+    PLUGIN_OFF.set(key, def);
+  }
+  return def;
+}
+
+/** The page, or the page of a plugin that is off. Its own component, so that the plugin list
+ * re-renders only this and not the whole shell. */
+function PluginGate({ route, path, admin }: { route: Resolved; path: string; admin: boolean }): JSX.Element {
+  const off = usePluginsPick((on) => (on ? pluginOffApp(path, on) : null));
+  if (off) return <PageArea route={{ def: pluginOffRoute(off, admin), params: {} }} path={path} />;
+  return <PageArea route={route} path={path} />;
+}
 
 function Loading(): JSX.Element {
   return <main className="center">{t("common.loading")}</main>;
@@ -480,7 +506,8 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
   // Geen toegang gaat ook door PageArea: titel, focus naar de kop en de aankondiging zoals bij
   // elke andere pagina
   else if (!allowed(route.def, user.role)) page = <PageArea route={{ def: NO_ACCESS, params: {} }} path={path} />;
-  else page = <PageArea route={route} path={setupRequired ? "/account" : path} />;
+  else if (setupRequired) page = <PageArea route={route} path="/account" />;
+  else page = <PluginGate route={route} path={path} admin={user.role === "admin"} />;
 
   return (
     <CurrentUser.Provider value={user}>

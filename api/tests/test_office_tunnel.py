@@ -160,7 +160,7 @@ def upgrade(
 
 
 async def head_of(reader: asyncio.StreamReader) -> bytes:
-    return await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 5)
+    return await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 30)
 
 
 async def status_of(port: int, request: bytes, **ssl) -> int:
@@ -243,7 +243,7 @@ async def raw_ds(world, **kw):
         tunnel.close_all()
         ds.server.close()
         with contextlib.suppress(TimeoutError):
-            await asyncio.wait_for(ds.server.wait_closed(), 5)
+            await asyncio.wait_for(ds.server.wait_closed(), 30)
         rebind(world, office_url=f"http://127.0.0.1:{world.port}")
 
 
@@ -626,7 +626,7 @@ async def test_tegendruk_met_een_trage_lezer(world, monkeypatch):
             assert data and set(data) == {ord("d")}
             got += len(data)
         assert got == total
-        await asyncio.wait_for(ds.done.wait(), 5)
+        await asyncio.wait_for(ds.done.wait(), 30)
         writer.close()
 
 

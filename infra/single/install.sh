@@ -1193,7 +1193,11 @@ compose_files() {
 }
 
 printserver_wanted() {
-  [ "$(sed -n 's/^PRINTSERVER=//p' "$ENV_FILE" 2>/dev/null | tail -n 1)" = aan ]
+  # aan, or on in English (the app's English texts say PRINTSERVER=on)
+  case "$(sed -n 's/^PRINTSERVER=//p' "$ENV_FILE" 2>/dev/null | tail -n 1)" in
+    aan | on | On | ON) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 
 # De poorten van de printserver (IPP_PORT en LPD_PORT uit .env, raw 9100-9109) die op deze machine
@@ -1935,7 +1939,7 @@ slot_analyse() {
     zeg "  Opnieuw proberen: $script | ${pre}bash" "  Try again: $script | ${pre}bash"
     zeg "  Uit: $script | ${pre}ANALYSE=uit bash" "  Off: $script | ${pre}ANALYSE=uit bash"
   elif [ "${ANALYSE:-$ANALYSE_STANDAARD}" = uit ]; then
-    zeg "Gezichten (de container analyse): uit (ANALYSE=uit)." "Faces (the analysis container): off (ANALYSE=uit)."
+    zeg "Gezichten (de container analyse): uit (ANALYSE=uit)." "Faces (the analysis container): off (ANALYSE=off)."
     if [ -d "${MODELLEN_ROOT-}" ]; then
       zeg "  De modellen blijven in $MODELLEN_ROOT tot je die map weggooit." "  The models stay in $MODELLEN_ROOT until you delete that folder."
     fi

@@ -183,13 +183,13 @@ const en: Translation<typeof nl> = {
   instant: {
     open: "Quick scrape",
     intro:
-      "Enter an address: the lists and tables on the page are recognised automatically, with nothing to set up. Then rename or remove columns, go through the next pages and export everything to CSV, Excel or JSON.",
+      "Enter an address: the lists and tables on the page are recognized automatically, with nothing to set up. Then rename or remove columns, go through the next pages and export everything to CSV, Excel or JSON.",
     url: "Address of the page",
-    go: "Recognise",
+    go: "Recognize",
     more: "Page with a login or JavaScript, or a saved page",
     markTitle: "Bookmarklet",
     markIntro:
-      "Drag this button to your bookmarks bar. Then click it on the page you want to scrape: that page arrives here as your browser shows it, also when you have to log in or when the content only appears with JavaScript. Click it again on every next page to add the rows.",
+      "Drag this button to your bookmarks bar. Then click it on the page you want to scrape: that page arrives here as your browser shows it, also when you have to sign in or when the content only appears with JavaScript. Click it again on every next page to add the rows.",
     mark: "Quick scrape",
     markHint: "Some websites do not allow this; save the page instead and open the file below.",
     markDrag: "Drag the button to your bookmarks bar; it does nothing here.",
@@ -202,7 +202,7 @@ const en: Translation<typeof nl> = {
       "No page has arrived yet. Some websites do not allow the bookmarklet: save the page (Ctrl+S) and open the file above.",
     incoming: "A page arrived from {host}.",
     append: "Add to the rows",
-    restart: "Recognise again",
+    restart: "Recognize again",
     ignore: "Ignore",
     tooBig: "This page is too large (more than 6 MB).",
     gone: "The page from your browser is gone: click the bookmarklet again.",
@@ -273,7 +273,7 @@ const en: Translation<typeof nl> = {
   share: {
     feed: "Feed",
     feedIntro:
-      "Follow the results in an RSS reader, Home Assistant or another program. The address works without logging in: only share it with people who may see it.",
+      "Follow the results in an RSS reader, Home Assistant or another program. The address works without signing in: only share it with people who may see it.",
     feedOn: "Turn feed on",
     feedOff: "Turn feed off",
     feedNew: "New key",

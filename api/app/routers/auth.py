@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Cookie, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, EmailStr, Field
 from sqlalchemy import delete, event, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -179,12 +179,23 @@ class NewUser(NewUserBase):
     quota_bytes: int | None = Field(default=None, ge=0)
 
 
+def _storable(value: str) -> str:
+    """No NUL and no lone UTF-16 surrogate: PostgreSQL, UTF-8 and argon2 refuse those."""
+    if "\x00" in value or any("\ud800" <= c <= "\udfff" for c in value):
+        raise ValueError("contains a character that cannot be stored")
+    return value
+
+
+Storable = Annotated[str, AfterValidator(_storable)]
+
+
 class Login(BaseModel):
-    email: str
-    password: str
+    # 320: the longest address SMTP allows; 1024: well above any password this app sets (200)
+    email: Storable = Field(max_length=320)
+    password: Storable = Field(max_length=1024)
     # Code uit de authenticator-app of een herstelcode, als 2FA aan staat
-    code: str | None = Field(default=None, max_length=32)
-    device: str = Field(default="", max_length=200)
+    code: Storable | None = Field(default=None, max_length=32)
+    device: Storable = Field(default="", max_length=200)
 
 
 class ResetAsk(BaseModel):

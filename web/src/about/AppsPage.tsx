@@ -144,10 +144,19 @@ function Apps(_: RouteProps): JSX.Element {
         </p>
       )}
       {admin && status?.at && (
-        <p className="muted" data-apps-status="">
-          {t("about.apps.lastRound", { date: formatDate(status.at) })}
-          {status.error ? ` ${t("about.apps.lastError", { error: status.error })}` : ""}
-        </p>
+        <div className="muted" data-apps-status="">
+          <p>
+            {t("about.apps.lastRound", { date: formatDate(status.at) })}
+            {status.error ? ` ${t("about.apps.lastError")}` : ""}
+          </p>
+          {/* The technical cause folded away (review 22/12: a whole Python error was on screen) */}
+          {status.error && (
+            <details>
+              <summary>{t("about.apps.errorDetails")}</summary>
+              <code>{status.error}</code>
+            </details>
+          )}
+        </div>
       )}
       {error && <p role="alert">{error}</p>}
       {apps?.map((app) => (

@@ -4,7 +4,7 @@ import type nl from "./qr.nl";
 
 const en: Translation<typeof nl> = {
   title: "QR codes",
-  intro: "Make a QR code for a link, wifi, contact card, appointment and more. Choose colours, style and a logo, and save it as PNG or SVG on your computer or in Files.",
+  intro: "Make a QR code for a link, wifi, contact card, appointment and more. Choose colors, style and a logo, and save it as PNG or SVG on your computer or in Files.",
   contentLabel: "Content",
   kindLabel: "Kind of QR code",
   kind: {
@@ -56,8 +56,8 @@ const en: Translation<typeof nl> = {
     description: "Description",
   },
   styleTitle: "Look",
-  fg: "Colour of the dots",
-  eye: "Colour of the corners",
+  fg: "Color of the dots",
+  eye: "Color of the corners",
   bg: "Background",
   transparent: "Transparent background",
   dots: "Dots",

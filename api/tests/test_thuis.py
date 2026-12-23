@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import httpx
 import pytest
@@ -25,9 +25,41 @@ V = "/api/v1/thuis/voertuigen"
 P = "/api/v1/thuis/planten"
 
 
+# A fixed clock: 00:30 in Amsterdam on 23 December, when UTC (and a CI runner) is still on the
+# 22nd. The tests compare with store.today(), the app's day, and must not depend on the hour.
+NU = datetime(2026, 12, 22, 23, 30, tzinfo=UTC)
+
+
+class _Klok(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return NU.astimezone(tz) if tz is not None else NU.replace(tzinfo=None)
+
+
+@pytest.fixture(autouse=True)
+def vaste_klok(monkeypatch):
+    monkeypatch.setattr(store, "datetime", _Klok)
+
+
+def test_vandaag_is_de_dag_van_de_app_ook_als_utc_nog_gisteren_is(monkeypatch):
+    """Just after midnight in Amsterdam the app is on the new day, whatever the server's own
+    time zone; with another zone it follows that zone."""
+    from app.config import get_settings
+
+    assert NU.date() == date(2026, 12, 22)
+    for zone, day in (
+        ("Europe/Amsterdam", date(2026, 12, 23)),
+        ("UTC", date(2026, 12, 22)),
+        ("America/New_York", date(2026, 12, 22)),
+        ("Pacific/Kiritimati", date(2026, 12, 23)),
+    ):
+        monkeypatch.setattr(get_settings(), "timezone", zone)
+        assert store.today() == day, zone
+
+
 def dag(delta: int) -> str:
     """Een dag ten opzichte van vandaag: de overzichten tellen vanaf nu terug."""
-    return (date.today() + timedelta(days=delta)).isoformat()
+    return (store.today() + timedelta(days=delta)).isoformat()
 
 
 @pytest.fixture
@@ -88,7 +120,7 @@ def test_getallen_datums_perioden():
 
 async def test_voertuig_verbruik_en_herinneringen(client, admin, settings, rt):
     headers, _ = admin
-    keuring = (date.today() + timedelta(days=20)).isoformat()
+    keuring = (store.today() + timedelta(days=20)).isoformat()
     r = await client.post(
         V,
         json={"title": "Golf", "data": {"merk": "VW", "km_start": 10000, "keuring_tot": keuring}},
@@ -136,7 +168,7 @@ async def test_voertuig_verbruik_en_herinneringen(client, admin, settings, rt):
     assert await H.run_round(settings, date.fromisoformat(keuring)) == 1
 
     # Nieuwe keuringsdatum: de herinnering schuift mee en meldt opnieuw
-    later = (date.today() + timedelta(days=400)).isoformat()
+    later = (store.today() + timedelta(days=400)).isoformat()
     r = await client.patch(f"{V}/{vid}", json={"data": {"keuring_tot": later}}, headers=headers)
     assert r.json()["reminders"][0]["due"] == later
     # Een vaste herinnering wijzig je via het ding
@@ -159,7 +191,7 @@ async def test_voertuig_verbruik_en_herinneringen(client, admin, settings, rt):
 
 async def test_eigen_herinnering_gedaan_en_agenda(client, admin, settings, rt):
     headers, tokens = admin
-    due = date.today().isoformat()
+    due = store.today().isoformat()
     r = await client.post(
         "/api/v1/thuis/herinneringen",
         json={"title": "Rookmelders testen", "due": due, "every": 3, "unit": "month"},
@@ -184,7 +216,7 @@ async def test_eigen_herinnering_gedaan_en_agenda(client, admin, settings, rt):
         await session.refresh(c)
         assert c.seq == seq
     r = await client.post(f"/api/v1/thuis/herinneringen/{rid}/gedaan", json={}, headers=headers)
-    assert r.json()["due"] == K.add_period(date.today(), 3, "month").isoformat()
+    assert r.json()["due"] == K.add_period(store.today(), 3, "month").isoformat()
     r = await client.post(
         f"/api/v1/thuis/herinneringen/{rid}/uitstellen", json={"days": 7}, headers=headers
     )
@@ -214,9 +246,9 @@ async def test_planten_water_en_map(client, admin, settings, rt):
     plant = r.json()
     keys = {x["key"]: x for x in plant["reminders"]}
     assert set(keys) == {"water", "bemest"}
-    assert keys["water"]["due"] == (date.today() + timedelta(days=7)).isoformat()
+    assert keys["water"]["due"] == (store.today() + timedelta(days=7)).isoformat()
     # Water gegeven 3 dagen geleden: vervalt over 4 dagen
-    ago = (date.today() - timedelta(days=3)).isoformat()
+    ago = (store.today() - timedelta(days=3)).isoformat()
     await client.post(f"{P}/{plant['id']}/log", json={"kind": "water", "at": ago}, headers=headers)
     one = (await client.get(f"{P}/{plant['id']}", headers=headers)).json()
     water = next(x for x in one["reminders"] if x["key"] == "water")
@@ -224,7 +256,7 @@ async def test_planten_water_en_map(client, admin, settings, rt):
     # Gedaan via de herinnering = een log water van vandaag
     await client.post(f"/api/v1/thuis/herinneringen/{water['id']}/gedaan", json={}, headers=headers)
     one = (await client.get(f"{P}/{plant['id']}", headers=headers)).json()
-    assert one["summary"]["last_water"] == date.today().isoformat()
+    assert one["summary"]["last_water"] == store.today().isoformat()
     assert next(x for x in one["reminders"] if x["key"] == "water")["days_left"] == 7
     r = await client.post(
         f"{P}/water", json={"ids": [plant["id"], str(uuid.uuid4())]}, headers=headers
@@ -722,7 +754,7 @@ async def test_recepten_en_boodschappen(client, admin, settings, rt, monkeypatch
 
 async def test_kosten_inventaris_documenten(client, admin, settings, rt):
     headers, _ = admin
-    nxt = (date.today() + timedelta(days=1)).isoformat()
+    nxt = (store.today() + timedelta(days=1)).isoformat()
     for title, data in (
         (
             "Netflix",

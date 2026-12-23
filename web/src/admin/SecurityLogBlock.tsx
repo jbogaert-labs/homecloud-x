@@ -133,44 +133,46 @@ export default function SecurityLogBlock(): JSX.Element {
       )}
       {page && page.events.length > 0 && (
         <div>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>{t("admin.securityLog.when")}</th>
-                <th>{t("admin.securityLog.what")}</th>
-                <th>{t("admin.securityLog.who")}</th>
-                <th>{t("admin.securityLog.ip")}</th>
-                <th>{t("admin.securityLog.detail")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {page.events.map((e) => (
-                <tr key={e.id} data-kind={e.kind}>
-                  <td>{fmt.dateTime(e.at)}</td>
-                  <td>
-                    {isAlarm(e.kind) ? (
-                      <strong className="badge down">
-                        {kindLabel(e.kind)}
-                      </strong>
-                    ) : (
-                      kindLabel(e.kind)
-                    )}
-                  </td>
-                  <td>
-                    {e.user_name ?? e.email ?? "—"}
-                    {e.actor_name && (
-                      <span className="muted">
-                        {" "}
-                        · {t("admin.securityLog.by", { name: e.actor_name })}
-                      </span>
-                    )}
-                  </td>
-                  <td>{e.ip ?? ""}</td>
-                  <td>{e.detail ?? ""}</td>
+          <div className="table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>{t("admin.securityLog.when")}</th>
+                  <th>{t("admin.securityLog.what")}</th>
+                  <th>{t("admin.securityLog.who")}</th>
+                  <th>{t("admin.securityLog.ip")}</th>
+                  <th>{t("admin.securityLog.detail")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {page.events.map((e) => (
+                  <tr key={e.id} data-kind={e.kind}>
+                    <td>{fmt.dateTime(e.at)}</td>
+                    <td>
+                      {isAlarm(e.kind) ? (
+                        <strong className="badge down">
+                          {kindLabel(e.kind)}
+                        </strong>
+                      ) : (
+                        kindLabel(e.kind)
+                      )}
+                    </td>
+                    <td>
+                      {e.user_name ?? e.email ?? "—"}
+                      {e.actor_name && (
+                        <span className="muted">
+                          {" "}
+                          · {t("admin.securityLog.by", { name: e.actor_name })}
+                        </span>
+                      )}
+                    </td>
+                    <td>{e.ip ?? ""}</td>
+                    <td>{e.detail ?? ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
       {page?.next && (

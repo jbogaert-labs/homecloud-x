@@ -103,7 +103,7 @@ const en: Translation<typeof nl> = {
     account: "Account",
     look: "Language and display",
     password: "Change password",
-    twoFactor: "Two-step verification",
+    twoFactor: "Two-factor authentication",
     sessions: "Sessions",
     devices: "Devices",
     storage: "My storage",

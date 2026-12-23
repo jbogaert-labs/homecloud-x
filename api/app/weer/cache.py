@@ -21,6 +21,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import settingstore
 from app.models import Setting
 
 MEM_S = 20.0
@@ -84,11 +85,8 @@ async def get(session: AsyncSession, key: str, *, mem: bool = True) -> Any:
 
 
 async def put(session: AsyncSession, key: str, value: Any) -> None:
-    row = await session.get(Setting, key)
-    if row is None:
-        session.add(Setting(key=key, value=value))
-    else:
-        row.value = value
+    # One upsert: the round and a request may create the same new key at once (audit L3)
+    await settingstore.put(session, key, value)
     await session.commit()
     _mem[key] = (time.monotonic(), value)
 

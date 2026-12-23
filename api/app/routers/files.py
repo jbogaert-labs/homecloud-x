@@ -977,8 +977,11 @@ async def new_folder(
     session.add(folder)
     try:
         await session.commit()
-    except IntegrityError:
-        await session.rollback()  # de map is intussen definitief verwijderd
+    except IntegrityError as e:
+        await session.rollback()
+        if errors.name_clash(e):  # a concurrent request came first (index of 0074)
+            raise errors.fail(409, "name_taken", "Er bestaat al iets met deze naam") from None
+        # the folder was deleted for good in the meantime
         raise errors.fail(404, "folder_not_found", "Map niet gevonden") from None
     await notify(session, folder, "node.created")
     return await one_out(session, user, folder, found.child(folder))
@@ -1022,8 +1025,10 @@ async def add_ref(
     mime: str | None = None,
     pdf_state: str | None = None,
     owner: uuid.UUID | None = None,
+    needs_preview: bool = True,
 ) -> None:
-    """ref_count + 1 in de database zelf, of een nieuwe blob-rij (en dan een taak voor de
+    """needs_preview False (previews.needs_job): a new blob gets "no preview" at once and no
+    preview job. ref_count + 1 in de database zelf, of een nieuwe blob-rij (en dan een taak voor de
     preview, die begint zodra de aanroeper commit). pdf_state geldt alleen voor een nieuwe
     blob (fase 4: "ask" voor een upload via een link). Bestaat de inhoud al, dan krijgt een
     mislukte preview (of een foto of video zonder) een nieuwe kans (previews.requeue), en een
@@ -1044,6 +1049,17 @@ async def add_ref(
     if result.rowcount:
         await previews.requeue(session, sha)
         search_hooks.blob_reused_after_commit(session, sha, owner)
+    elif not needs_preview:
+        session.add(
+            Blob(
+                sha256=sha,
+                size=size,
+                ref_count=1,
+                mime=mime,
+                pdf_state=pdf_state,
+                **previews.no_preview_columns(),
+            )
+        )
     else:
         session.add(
             Blob(
@@ -1158,7 +1174,9 @@ async def place_file(
     if exact and (only is None or conflict != "replace"):
         raise ValueError("exact kan alleen met only en conflict replace")
     # Het soort volgt uit de inhoud; de naam helpt alleen waar de inhoud niets zegt
-    mime = sniff(await anyio.to_thread.run_sync(read_head, source), name)
+    head = await anyio.to_thread.run_sync(read_head, source)
+    mime = sniff(head, name)
+    needs_preview = previews.needs_job(mime, head, name)
     tz = tz or get_settings().timezone
     pdf_state = "ask" if actor is None else None
     moved, created = False, False
@@ -1201,7 +1219,7 @@ async def place_file(
             new_content = not replacing or existing.blob_id != sha
             if replacing:
                 if existing.blob_id != sha:
-                    await add_ref(session, sha, size, mime, pdf_state, owner.id)
+                    await add_ref(session, sha, size, mime, pdf_state, owner.id, needs_preview)
                     if squashing:
                         await drop_ref(session, existing.blob_id)
                     elif existing.blob_id:
@@ -1211,7 +1229,7 @@ async def place_file(
                 existing.modified_at = now
                 node = existing
             else:
-                await add_ref(session, sha, size, mime, pdf_state, owner.id)
+                await add_ref(session, sha, size, mime, pdf_state, owner.id, needs_preview)
                 if existing:
                     name = await free_name(session, parent.id, name)
                 node = Node(

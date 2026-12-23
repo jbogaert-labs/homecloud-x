@@ -251,6 +251,22 @@
   border: 0;
 }
 
+/* The fold button: only on a phone (below) */
+.btn.photo-filters-toggle {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  .btn.photo-filters-toggle {
+    display: inline-flex;
+    margin: 0 0 var(--space-3);
+  }
+
+  .photo-filters:not(.open) {
+    display: none;
+  }
+}
+
 .photo-filters legend {
   position: absolute;
   width: 1px;

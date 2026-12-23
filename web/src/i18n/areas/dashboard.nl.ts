@@ -45,8 +45,8 @@ const nl = {
   of: "van {total}",
   noQuota: "geen limiet",
   status: { ok: "Alles in orde", degraded: "Beperkt", down: "Storing" },
-  nodes: "{n} nodes",
-  users: "{n} gebruikers",
+  nodes: { one: "{n} node", other: "{n} nodes" },
+  users: { one: "{n} gebruiker", other: "{n} gebruikers" },
   toAdmin: "Naar beheer",
 };
 

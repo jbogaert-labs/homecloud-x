@@ -7,13 +7,13 @@ export default {
   email_taken: { en: "An account with this email address already exists" },
   invalid_token: { en: "Invalid or expired token" },
   wrong_token_type: { en: "Wrong kind of token" },
-  logged_out: { en: "You have been logged out on this device; please log in again" },
+  logged_out: { en: "You have been signed out on this device; please sign in again" },
   user_gone: { en: "This user no longer exists" },
   own_password_via_account: {
     en: "Use your account page to change your own password",
   },
   password_changed_elsewhere: {
-    en: "Your password was just changed elsewhere; please log in again",
+    en: "Your password was just changed elsewhere; please sign in again",
   },
   password_too_short: { en: "Choose a password of at least {min} characters" },
   password_unchanged: { en: "Choose a password other than your current one" },

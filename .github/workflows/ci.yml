@@ -39,7 +39,7 @@ jobs:
     name: Lekscan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: tools/lekscan.sh
         env:
           LEKSCAN_EXTRA: ${{ vars.LEKSCAN_EXTRA }}
@@ -53,8 +53,8 @@ jobs:
       run:
         working-directory: api
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
       - name: ffmpeg voor de previews van video's
@@ -103,8 +103,8 @@ jobs:
     env:
       PLATFORM_TEST_DATABASE_URL: postgresql+asyncpg://platform:platform@127.0.0.1:5432/postgres
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
       - name: ffmpeg voor de previews van video's
@@ -141,7 +141,7 @@ jobs:
       - run: >-
           uv run pytest -q -rf -o faulthandler_timeout=600
           --junitxml="$RUNNER_TEMP/api-postgres.xml"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: api-postgres-junit
@@ -179,8 +179,8 @@ jobs:
       # test_copy_without_superuser: de rol (naam:wachtwoord) die de superuser vooraf maakt
       PLATFORM_TEST_PG_ROLE: kopie:kopie
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
       - run: uv sync --frozen
@@ -243,7 +243,7 @@ jobs:
           -m "not pg and not media and not media_perf and not provider_real and not zoek_perf and not belasting and not ocr and not geo"
           --junitxml="$RUNNER_TEMP/pg15-rest.xml"
           tests/test_pg_dialect.py tests/test_migration_0*.py tests/search/test_migration_0*.py
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: api-postgres-15-junit
@@ -262,8 +262,8 @@ jobs:
       run:
         working-directory: api
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
       - name: ffmpeg (6.1 van Ubuntu)
@@ -365,8 +365,8 @@ jobs:
       ANALYSE_TESTS: "331"
       ANALYSE_DESELECTED: "16"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
       - run: uv sync --frozen --extra analyse
@@ -381,7 +381,7 @@ jobs:
           if [ "$n" -ge 3 ]; then cores=0-2; else cores="0-$((n - 1))"; echo "::warning::maar $n cores: taskset -c $cores"; fi
           echo "CORES=$cores" >> "$GITHUB_ENV"
       - name: De modellen van models.lock (cache op de sha256 van de lock)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/analyse-modellen
           key: analyse-modellen-${{ hashFiles('api/app/analyse/models.lock') }}
@@ -411,7 +411,7 @@ jobs:
             cmp "$RUNNER_TEMP/LICENSE" "app/analyse/licenties/${paar#*:}"
             echo "${paar#*:}: byte voor byte models/${paar%%:*}/LICENSE van opencv_zoo op $commit"
           done
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: api-analyse
@@ -440,11 +440,11 @@ jobs:
       run:
         working-directory: api
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -484,7 +484,7 @@ jobs:
             echo "e2e van OCR overgeslagen" && exit 1
           fi
           grep -Eq "[0-9]+ passed" "$RUNNER_TEMP/ocr-e2e.txt"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: e2e-ocr
@@ -547,8 +547,8 @@ jobs:
         shell: bash
         working-directory: api
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Versies en cores
         run: |
           mkdir -p "$RUNNER_TEMP/zoek-perf"
@@ -637,7 +637,7 @@ jobs:
           # byte voor byte zijn wat maak_wereld.py uit de vaste bron maakt, en er staat niets naast
           diff -r "$RUNNER_TEMP/zoek-perf/kaart" ../web/public/kaart
           echo "gelijk aan de bron: $(ls ../web/public/kaart)" | tee "$RUNNER_TEMP/zoek-perf/kaart-web.txt"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: zoek-perf
@@ -696,8 +696,8 @@ jobs:
         shell: bash
         working-directory: api
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
       - run: uv sync --frozen
@@ -745,7 +745,7 @@ jobs:
           set -o pipefail
           ZOEK_PERF_UIT="$RUNNER_TEMP/zoek-perf-pg" taskset -c "$CORES" uv run pytest -q -s -m zoek_perf \
             tests/search/test_perf_100k.py | tee "$RUNNER_TEMP/zoek-perf-pg/perf_100k.txt"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: zoek-perf-pg
@@ -771,12 +771,12 @@ jobs:
       run:
         working-directory: api
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.24"
           cache: false
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
       - run: uv sync --frozen
@@ -801,8 +801,8 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -826,11 +826,11 @@ jobs:
       run:
         working-directory: api
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -869,7 +869,7 @@ jobs:
       run:
         working-directory: api
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Als eerste: DS bouwt zijn fonts terwijl de web-app bouwt (fase 4 §4.5, docs/fase-4/e2e.md).
       # Op digest, eerst van mirror.gcr.io en dan van Docker Hub; de geheimen maakt het script zelf.
       - name: DS starten
@@ -878,10 +878,10 @@ jobs:
           # De instellingen van de installatie (O6, §4.5 stap 2, spike A21): 8 pogingen voor een
           # callback, docbuilder en AI uit, en de grenzen van de invoercontrole
           OFFICE_DS_CONFIG: ${{ github.workspace }}/infra/single/office/local-production-linux.json
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -912,7 +912,7 @@ jobs:
         env:
           E2E_ARTIFACTS: ${{ runner.temp }}/office-artefacten
         run: bash ../e2e/office_ds.sh logs
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: office
@@ -937,11 +937,11 @@ jobs:
       run:
         working-directory: api
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -960,7 +960,7 @@ jobs:
         run: uv run --with playwright python ../e2e/perf/zoek_ui.py
       - name: Plugins alles uit tegenover alles aan (docs/plugins.md, richtlijn 7; plugins_budget.json)
         run: uv run python ../e2e/perf/plugins_budget.py --runs 3
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: prestaties
@@ -983,11 +983,11 @@ jobs:
       run:
         working-directory: api
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -1014,7 +1014,7 @@ jobs:
             echo "Tests met media overgeslagen: ffmpeg ontbreekt" && exit 1
           fi
           grep -Eq "[0-9]+ passed" "$RUNNER_TEMP/pytest.txt"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: e2e-media
@@ -1064,11 +1064,11 @@ jobs:
       run:
         working-directory: api
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -1134,7 +1134,7 @@ jobs:
           uv run python ../e2e/perf/zoek_backfill.py --n 500 --keer 1 \
             --json "$E2E_PERF_OUT/zoek-backfill.json" | tee "$E2E_PERF_OUT/zoek-backfill.txt" \
             || echo "zoek_backfill gaf exitcode $?"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: media-prestaties
@@ -1170,8 +1170,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       # Alleen bouwen: publiceren naar Pages gebeurt centraal via de org-workflow
@@ -1187,14 +1187,14 @@ jobs:
     # groene run (23-11-2026) duurde --stappen ±8 min en de hele job ±11 min
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0  # Z7: de installatietest begint bij 0.7.1 (80d5bb8)
       - name: Old versions from the archive (the test starts at a version from before 20/12)
         # Until 20/12 development lived in a separate repo (now an archive, publicly readable).
         # The install tests start at versions from that history; this step fetches them.
         run: git fetch -q --no-tags "$ARCHIEF" +main:refs/heads/archief
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: pip install ansible ansible-lint yamllint shellcheck-py==0.12.0.1
@@ -1378,7 +1378,7 @@ jobs:
           set -o pipefail
           mkdir -p "$RUNNER_TEMP/infra"
           bash infra/single/tests/test_install_search.sh --stappen-081 2>&1 | tee "$RUNNER_TEMP/infra/installatietest-081.log"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: infra-installatietest
@@ -1413,14 +1413,14 @@ jobs:
     # PLAYWRIGHT_BROWSERS_PATH staat per stap: de context runner bestaat niet in env van een
     # job (daar was de hele workflow ongeldig, 24-11-2026: geen enkele job liep)
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0  # de test begint bij fase 3 (3ccee0a)
       - name: Old versions from the archive (the test starts at a version from before 20/12)
         # Until 20/12 development lived in a separate repo (now an archive, publicly readable).
         # The install tests start at versions from that history; this step fetches them.
         run: git fetch -q --no-tags "$ARCHIEF" +main:refs/heads/archief
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
       - name: Chromium voor Playwright (stap S, de echte editor)
@@ -1443,7 +1443,7 @@ jobs:
           sudo -E env "PATH=$PATH" "UV_CACHE_DIR=$RUNNER_TEMP/uv-root" \
             "PLAYWRIGHT_BROWSERS_PATH=$PLAYWRIGHT_BROWSERS_PATH" "INSTALL_TEST_LOGS=$INSTALL_TEST_LOGS" \
             bash infra/single/tests/test_install_update.sh 2>&1 | tee "$RUNNER_TEMP/install-update/test.log"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: install-update
@@ -1487,9 +1487,9 @@ jobs:
       MODULE_SYNTAX: >-
         (^|[;}])[[:space:]]*(import[[:space:]]*[{*"]|import[[:space:]]+[a-zA-Z_$]|export[[:space:]]*[{*]|export[[:space:]]+[a-z])
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
           push: false
@@ -1737,17 +1737,17 @@ jobs:
     # erbovenop)
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0  # M10: de installatietest begint bij 0.6.0 (263abd7)
       - name: Old versions from the archive (the test starts at a version from before 20/12)
         # Until 20/12 development lived in a separate repo (now an archive, publicly readable).
         # The install tests start at versions from that history; this step fetches them.
         run: git fetch -q --no-tags "$ARCHIEF" +main:refs/heads/archief
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Platform-image bouwen (de cache van images)
         id: bouw
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: false
@@ -1813,7 +1813,7 @@ jobs:
         run: |
           set -o pipefail
           bash infra/single/tests/test_install_media.sh --stappen 2>&1 | tee "$RUNNER_TEMP/media-image/installatietest.log"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: media-image
@@ -1873,13 +1873,13 @@ jobs:
     # (de timeout-minutes van die stap; alleen als de poort ja zegt)
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0  # git diff over de push of de PR (de poort van de omzetter)
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Platform-image bouwen (de cache van images)
         id: bouw
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: false
@@ -1902,7 +1902,7 @@ jobs:
             [ "$kb" -le 1024 ]
           '
       - name: De modellen van models.lock (cache op de sha256 van de lock)
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/analyse-modellen
           key: analyse-modellen-${{ hashFiles('api/app/analyse/models.lock') }}
@@ -1917,7 +1917,7 @@ jobs:
         run: bash infra/single/tests/test_analyse_container.sh
       # X2b: de e2e met de echte scan (marker analyse_echt) tegen hetzelfde image en dezelfde
       # modellen, in een eigen compose-project. Precies 1 passed; overgeslagen is rood
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: ${{ !cancelled() && steps.bouw.outcome == 'success' }}
         with:
           python-version: "3.12"
@@ -2026,7 +2026,7 @@ jobs:
         run: |
           mkdir -p "$OMZETTER_OUT"
           bash infra/single/tests/test_omzetter_echt.sh
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: analyse-image
@@ -2106,7 +2106,7 @@ jobs:
         shell: bash
         working-directory: api
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0  # git diff over de push of de PR
       # De tekst van de PR gaat via env (nooit in het script zelf) en komt niet in het log
@@ -2149,7 +2149,7 @@ jobs:
           fi
           echo "draaien=$draaien" >> "$GITHUB_OUTPUT"
           echo "beeld-model: draaien $draaien ($reden)" | tee "$WERK/kort.txt"
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: steps.poort.outputs.draaien == 'ja'
         with:
           python-version: "3.12"
@@ -2207,7 +2207,7 @@ jobs:
       - name: BZ4 de foto's van beeld.tsv uit de cache (op de sha256 van beeld.tsv)
         id: set-cache
         if: ${{ !cancelled() && steps.poort.outputs.draaien == 'ja' && hashFiles('api/tests/analyse/sets/beeld.tsv') != '' }}
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/beeld/set
           key: beeld-set-${{ hashFiles('api/tests/analyse/sets/beeld.tsv') }}
@@ -2224,7 +2224,7 @@ jobs:
         if: >-
           ${{ !cancelled() && steps.poort.outputs.draaien == 'ja' && steps.set.outcome == 'success'
           && steps.set-cache.outputs.cache-hit != 'true' && hashFiles('api/tests/analyse/sets/beeld.tsv') != '' }}
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/beeld/set
           key: beeld-set-${{ hashFiles('api/tests/analyse/sets/beeld.tsv') }}
@@ -2274,7 +2274,7 @@ jobs:
         run: python3 -I ../tools/beeld/beeld_model.py uitslag --werk "$WERK"
       # Het verslag: de voorstellen, de logs en de JSON van BZ3–BZ7; nooit de bron, het model of
       # de foto's
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && steps.poort.outputs.draaien == 'ja' }}
         with:
           name: beeld-model

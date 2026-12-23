@@ -66,6 +66,8 @@ async def test_protocol(people, client, rt):  # noqa: F811
         await put(client, a, snap("1"), headers={"Authorization": "Bearer fout"})
     ).status_code == 401
     assert (await put(client, "abc", snap("1"))).status_code == 422
+    # An id with a line break behind it would become a file name (and a log line) with one
+    assert (await put(client, f"{a}%0A", snap("1"))).status_code == 422
     assert (await put(client, a, b"geen snapshot")).status_code == 422
     r = await put(client, a, snap("1"))
     assert r.status_code == 201, r.text

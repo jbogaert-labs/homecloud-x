@@ -85,6 +85,9 @@ _TEXT: dict[str, dict[str, str]] = {
         "test": "Testmelding: je meldingen komen aan",
         "weer.open": "{title}: {text}",
         "weer.resolved": "Voorbij: {title}",
+        "systeem.open": "Systeem: {text}",
+        "systeem.down": "Platform plat: {text}",
+        "systeem.resolved": "Systeem weer in orde: {text}",
         "device.on": "{browser} op {os}",
         "device.unknown": "een onbekend apparaat",
         "unknown": "Melding",
@@ -162,6 +165,9 @@ _TEXT: dict[str, dict[str, str]] = {
         "test": "Test notification: your notifications arrive",
         "weer.open": "{title}: {text}",
         "weer.resolved": "Over: {title}",
+        "systeem.open": "System: {text}",
+        "systeem.down": "Platform down: {text}",
+        "systeem.resolved": "System back to normal: {text}",
         "device.on": "{browser} on {os}",
         "device.unknown": "an unknown device",
         "unknown": "Notification",
@@ -197,6 +203,9 @@ PRIORITY = {
     "media_damaged.resolved": 3,
     "meldingen_stil": 4,
     "upscaler_gpu": 3,
+    "systeem.down": 5,
+    "systeem.open": 4,
+    "systeem.resolved": 3,
 }
 TAGS = {
     "share": "link",
@@ -234,6 +243,9 @@ TAGS = {
     "thuis": "house",
     "chat": "speech_balloon",
     "call": "telephone_receiver",
+    "systeem.down": "rotating_light",
+    "systeem.open": "warning",
+    "systeem.resolved": "white_check_mark",
     "test": "bell",
 }
 
@@ -385,6 +397,15 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
         if lang == "en" and (p["title_en"] or p["text_en"]):
             p = _Safe({**p, "title": p["title_en"], "text": p["text_en"]})
         key = "weer.resolved" if state == "resolved" else "weer.open"
+        return key, words[key].format_map(p)
+    if kind == "systeem":
+        # Systeemwacht (app/systeemwacht.py): de tekst van /beheer, ook in het Engels (text_en)
+        if lang == "en" and p["text_en"]:
+            p = _Safe({**p, "text": p["text_en"]})
+        if state == "resolved":
+            key = "systeem.resolved"
+        else:
+            key = "systeem.down" if p["level"] == "down" else "systeem.open"
         return key, words[key].format_map(p)
     if kind == "reminder":
         # Testronde 13/12: de tijd in de tijdzone van het platform (niet in UTC), en bij een

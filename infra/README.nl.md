@@ -136,5 +136,9 @@ WebDAV komen op elke node via `LISTEN/NOTIFY` van PostgreSQL (`api/app/livebridg
 aan met PostgreSQL, uit met `PLATFORM_LIVE_CLUSTER=false`): een upload op node 1 verschijnt live
 bij wie via node 2 verbonden is.
 
-Nog niet in deze stap (fase 1 deel 2): offsite-backups (pgBackRest en restic), alerts per e-mail
-of push, en de failover-test zelf.
+Meldingen over nodes en databases in het cluster komen van ClusterForge, niet van het platform.
+De eigen systeemwacht van het platform (`PLATFORM_ALERT_WATCH`, zie *Configuratie*) is voor een
+losse server en doet in het cluster niets.
+
+Nog niet in deze stap (fase 1 deel 2): offsite-backups (pgBackRest en restic) en de
+failover-test zelf.

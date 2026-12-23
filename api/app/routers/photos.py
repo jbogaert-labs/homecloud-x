@@ -54,8 +54,9 @@ from app.search.like import check_library, own_tag
 from app.search.types import FileType, SearchParams
 from app.security import CurrentUser
 
-# Een plaats-id past in een INTEGER: een groter getal gaf een 500 (bugaudit L5)
-MAX_INT32 = 2_147_483_647
+# Een plaats-id past in een BIGINT (48 bits in gebruik, 0013): een groter getal gaf een 500
+# (bugaudit L5)
+MAX_PLACE = 2**63 - 1
 
 router = APIRouter(prefix="/api/v1", tags=["foto's"])
 MAX_PAGE = 500
@@ -321,7 +322,7 @@ def photo_filters(
     date_from: Annotated[date | None, Query(alias="from")] = None,
     date_to: Annotated[date | None, Query(alias="to")] = None,
     person: Annotated[list[uuid.UUID], Query()] = [],  # noqa: B006
-    place: Annotated[int | None, Query(ge=0, le=MAX_INT32)] = None,
+    place: Annotated[int | None, Query(ge=0, le=MAX_PLACE)] = None,
     country: Annotated[str | None, Query(max_length=8)] = None,
     tag: Annotated[list[uuid.UUID], Query()] = [],  # noqa: B006
     library: uuid.UUID | None = None,

@@ -16,7 +16,7 @@ from conftest import enable_2fa, totp_code
 pytestmark = pytest.mark.p1
 
 FORGOT_NL = "Wachtwoord vergeten of kan niet inloggen?"
-FORGOT_EN = "Forgot your password or can't log in?"
+FORGOT_EN = "Forgot your password or can't sign in?"
 LOCKED_NL = re.compile(r"^Te veel foute codes\. Probeer het over \d+ \w+ opnieuw\.$")
 
 
@@ -166,16 +166,16 @@ def test_engels(new_context, user_factory):
     account = user_factory(name="English")
     page = new_context(locale="en-US").new_page()
     page.goto("/")
-    expect(page.get_by_role("heading", name="Log in", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Sign in", exact=True)).to_be_visible()
     assert page.evaluate("document.documentElement.lang") == "en"
     page.get_by_label("Email address", exact=True).fill(account.email)
     page.get_by_label("Password", exact=True).fill("helemaal-fout-123")
     expect(page.get_by_role("button", name=FORGOT_EN, exact=True)).to_be_visible()
-    page.get_by_role("button", name="Log in", exact=True).click()
+    page.get_by_role("button", name="Sign in", exact=True).click()
     # De fout op code vertaald (de server stuurt Nederlands)
     expect(page.get_by_role("alert")).to_have_text(
         "Email address or password is incorrect. After many wrong attempts you have to wait a while."
     )
     page.get_by_label("Password", exact=True).fill(account.password)
-    page.get_by_role("button", name="Log in", exact=True).click()
+    page.get_by_role("button", name="Sign in", exact=True).click()
     expect(page.get_by_role("navigation", name="Main menu")).to_be_visible()

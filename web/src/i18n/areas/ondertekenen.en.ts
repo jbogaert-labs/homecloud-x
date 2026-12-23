@@ -61,7 +61,7 @@ const en: Translation<typeof nl> = {
     stepFinish: "Finishing and saving…",
     done: "Signed by {name}.",
     tsaFailed: "Without a timestamp: the timestamp service did not answer. The signature is valid; the time then comes from the server.",
-    cancelled: "Signing was cancelled.",
+    cancelled: "Signing was canceled.",
     timeout: "Waited too long for the card or the PIN. Try again.",
     pending: "A Web eID window is already open.",
     failed: "Web eID returned an error ({code}).",
@@ -103,7 +103,7 @@ const en: Translation<typeof nl> = {
   pad: {
     title: "New signature",
     label: "Drawing area: draw your signature with the mouse, a pen or your finger",
-    color: "Colour",
+    color: "Color",
     black: "Black",
     blue: "Blue",
     width: "Thickness",

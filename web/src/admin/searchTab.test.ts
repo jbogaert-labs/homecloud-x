@@ -32,10 +32,10 @@ const BEELD_NL =
   '<p class="muted">Zoeken op beeld draait niet op deze server: de analyse staat uit, of is niet helemaal geïnstalleerd. Waarom staat in de eindtekst van het installatiescript, bij Gezichten (de container analyse). Stond daar ANALYSE=uit, draai het script dan opnieuw met ANALYSE=aan; daarna zet ieder het zelf aan bij Account → Foto&#x27;s. Zie docs/runbooks/analyse.md.</p></section>';
 const FACES_EN =
   '<section aria-labelledby="admin-faces-title"><h3 id="admin-faces-title">Faces</h3>' +
-  '<p class="muted">Face recognition is not running on this server: the analysis is off, or not fully installed. The end text of the install script says why, at Gezichten (de container analyse). If it says ANALYSE=uit, run the script again with ANALYSE=aan; then everyone turns it on for themselves under Account → Photos. See docs/runbooks/analyse.md.</p></section>';
+  '<p class="muted">Face recognition is not running on this server: the analysis is off, or not fully installed. The end text of the install script says why, under Faces (the analysis container). If it says ANALYSE=off, run the script again with ANALYSE=on; then everyone turns it on for themselves under Account → Photos. See docs/runbooks/analyse.md.</p></section>';
 const BEELD_EN =
   '<section aria-labelledby="admin-beeld-title"><h3 id="admin-beeld-title">Search by image</h3>' +
-  '<p class="muted">Search by image is not running on this server: the analysis is off, or not fully installed. The end text of the install script says why, at Gezichten (de container analyse). If it says ANALYSE=uit, run the script again with ANALYSE=aan; then everyone turns it on for themselves under Account → Photos. See docs/runbooks/analyse.md.</p></section>';
+  '<p class="muted">Search by image is not running on this server: the analysis is off, or not fully installed. The end text of the install script says why, under Faces (the analysis container). If it says ANALYSE=off, run the script again with ANALYSE=on; then everyone turns it on for themselves under Account → Photos. See docs/runbooks/analyse.md.</p></section>';
 
 // Laden: alleen de kop en "laden" (de eerste GET loopt nog)
 const LOADING_NL =
@@ -364,7 +364,7 @@ describe("de tab Zoeken en foto's (Z7)", () => {
     expect(view(state())).not.toMatch(/admin\.search|\{[a-z]+\}/);
     const ocr = view(state({ ocr: { installed: true, on: true, pages_queued: 2 } }));
     expect(field(ocr, "ocr-queued")).toBe("2 contents (PDFs and photos)");
-    expect(ocr).toMatch(/data-search="rebuild-ocr"[^>]*>Recognise everything again</);
+    expect(ocr).toMatch(/data-search="rebuild-ocr"[^>]*>Recognize everything again</);
     expect(ocr).not.toMatch(/admin\.search|\{[a-z]+\}/);
     expect(view(state())).toContain("OCR: not installed.");
     const at = "2026-11-08T03:00:00+00:00";

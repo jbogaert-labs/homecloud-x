@@ -20,7 +20,7 @@ const en: Translation<typeof nl> = {
     lastOk: "Last backup",
     next: "Next backup",
     never: "never",
-    manualOnly: "by hand only",
+    manualOnly: "manually only",
     every: { one: "every hour", other: "every {n} hours" },
     keep: { one: "keep {n} version", other: "keep {n} versions" },
     failed: "Last attempt failed: {error}",

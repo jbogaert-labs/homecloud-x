@@ -1006,6 +1006,19 @@ def zonder_010(boom: list[str], key: str) -> list[str]:
     return uit
 
 
+def zonder_merk(boom: list[str]) -> list[str]:
+    """Without the product name above the sign-in heading (usability review 22/12, Login.tsx)."""
+    return [
+        r
+        for i, r in enumerate(boom)
+        if not (
+            r.strip().startswith("- text: ")
+            and i + 1 < len(boom)
+            and boom[i + 1].strip() == '- heading "Inloggen" [level=#]'
+        )
+    ]
+
+
 def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: Browsers) -> None:
     nu: dict[str, Any] = {}
     antwoorden: dict[str, set[int]] = {}
@@ -1031,7 +1044,9 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
             pagina["boom"] = zonder_menu(met_081(key, [eenheid(r) for r in pagina["boom"]]))
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
     for key, pagina in nu.items():
-        boom = zonder_ntfy(zonder_inzichten(zonder_passkeys(zonder_log(pagina["boom"]))))
+        boom = zonder_ntfy(
+            zonder_inzichten(zonder_passkeys(zonder_log(zonder_merk(pagina["boom"]))))
+        )
         boom = zonder_loskoppelen(boom)
         pagina["boom"] = zonder_010(zonder_menu(zonder_nieuw(boom, key)), key)
         pagina["api"] = [

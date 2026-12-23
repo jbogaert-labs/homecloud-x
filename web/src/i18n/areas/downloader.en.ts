@@ -34,7 +34,7 @@ const en: Translation<typeof nl> = {
   start: "Download",
   cancel: "Cancel",
   needFolder: "Choose a folder first",
-  noVideo: "Video links only work with the YouTube helper (YOUTUBE=aan).",
+  noVideo: "Video links only work with the YouTube helper (YOUTUBE=on).",
   noTorrent: "Torrents go through Media → Torrents: admins only, with Movie and series downloads on, and only to a folder in Files.",
   none: "Nothing downloaded yet",
   noneText: "Choose Add downloads and paste your links.",

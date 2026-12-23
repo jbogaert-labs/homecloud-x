@@ -166,6 +166,9 @@ export default {
     label: "Zoeken",
     placeholder: "Zoeken ({keys})",
     placeholderFolder: "Zoeken in deze map ({keys})",
+    // On a touch screen without a keyboard: no shortcut in the field (review 22/12)
+    placeholderTouch: "Zoeken",
+    placeholderFolderTouch: "Zoeken in deze map",
     key: "Naar het zoekveld",
   },
   account: {
@@ -219,6 +222,12 @@ export default {
     title: "Pagina niet gevonden",
     text: "Deze pagina bestaat niet (meer).",
     home: "Naar het begin",
+  },
+  pluginOff: {
+    title: "{name} staat uit",
+    admin: "Zet de plugin aan onder Beheer → Plugins om deze pagina te gebruiken.",
+    user: "Een beheerder kan hem aanzetten onder Beheer → Plugins.",
+    open: "Plugins openen",
   },
   noAccess: {
     title: "Geen toegang",

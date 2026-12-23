@@ -53,7 +53,7 @@ const en: Translation<typeof nl> = {
     on: "on",
     mask: "Masks",
     maskCount: { one: "{n} cell does not count", other: "{n} cells do not count" },
-    maskHint: "Colour what should not count as motion, such as a street or a tree. Drag over the picture, or use the arrow keys and the space bar.",
+    maskHint: "Color what should not count as motion, such as a street or a tree. Drag over the picture, or use the arrow keys and the space bar.",
     maskNoImage: "No picture from this camera yet. Save it first and open this window again.",
     maskCell: "Row {row}, column {col}",
     maskClear: "Clear all",

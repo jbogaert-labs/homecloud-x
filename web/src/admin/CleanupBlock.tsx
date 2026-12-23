@@ -121,39 +121,41 @@ export default function CleanupBlock(): JSX.Element {
           {view.items.length === 0 ? (
             <p className="muted">{t("admin.media.cleanup.empty")}</p>
           ) : (
-            <table className="admin-table" data-arr="cleanup-list">
-              <tbody>
-                {view.items.map((i) => (
-                  <tr key={i.id}>
-                    <th scope="row">{i.title}</th>
-                    <td>{t(`admin.media.cleanup.kind.${i.kind}`)}</td>
-                    <td>{state(i)}</td>
-                    <td>
-                      {!i.done_at && (
-                        <span className="toolbar">
-                          <Button
-                            busy={busy === `keep-${i.id}`}
-                            onClick={() =>
-                              void call(`keep-${i.id}`, "POST", `/${i.id}/keep`, { kept: !i.kept })
-                            }
-                          >
-                            {i.kept ? t("admin.media.cleanup.release") : t("admin.media.cleanup.keep")}
-                          </Button>
-                          {!i.kept && (
+            <div className="table-wrap">
+              <table className="admin-table" data-arr="cleanup-list">
+                <tbody>
+                  {view.items.map((i) => (
+                    <tr key={i.id}>
+                      <th scope="row">{i.title}</th>
+                      <td>{t(`admin.media.cleanup.kind.${i.kind}`)}</td>
+                      <td>{state(i)}</td>
+                      <td>
+                        {!i.done_at && (
+                          <span className="toolbar">
                             <Button
-                              busy={busy === `now-${i.id}`}
-                              onClick={() => void call(`now-${i.id}`, "POST", `/${i.id}/now`)}
+                              busy={busy === `keep-${i.id}`}
+                              onClick={() =>
+                                void call(`keep-${i.id}`, "POST", `/${i.id}/keep`, { kept: !i.kept })
+                              }
                             >
-                              {t("admin.media.cleanup.now")}
+                              {i.kept ? t("admin.media.cleanup.release") : t("admin.media.cleanup.keep")}
                             </Button>
-                          )}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                            {!i.kept && (
+                              <Button
+                                busy={busy === `now-${i.id}`}
+                                onClick={() => void call(`now-${i.id}`, "POST", `/${i.id}/now`)}
+                              >
+                                {t("admin.media.cleanup.now")}
+                              </Button>
+                            )}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       )}

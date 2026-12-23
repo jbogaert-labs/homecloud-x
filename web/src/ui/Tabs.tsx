@@ -1,4 +1,4 @@
-import { type JSX, type KeyboardEvent, useId, useRef } from "react";
+import { type JSX, type KeyboardEvent, useEffect, useId, useRef } from "react";
 import { Link } from "../links";
 
 export interface TabDef {
@@ -44,12 +44,25 @@ export function Tabs({
   idPrefix?: string;
 }): JSX.Element {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const bar = useRef<HTMLElement & HTMLDivElement>(null);
   const ownId = useId();
   const prefix = idPrefix ?? ownId;
 
+  // On a phone the row scrolls sideways (ui.css): keep the current tab in view. Only the row
+  // itself scrolls, never the page (scrollIntoView would also move the page vertically).
+  useEffect(() => {
+    const box = bar.current;
+    const tab = box?.querySelector<HTMLElement>(".tab.current");
+    if (!box || !tab || box.scrollWidth <= box.clientWidth) return;
+    const b = box.getBoundingClientRect();
+    const r = tab.getBoundingClientRect();
+    if (r.left < b.left) box.scrollLeft += r.left - b.left - 16;
+    else if (r.right > b.right) box.scrollLeft += r.right - b.right + 16;
+  }, [current]);
+
   if (tabs.every((tab) => tab.href)) {
     return (
-      <nav className="tabs" aria-label={label}>
+      <nav ref={bar} className="tabs" aria-label={label}>
         {tabs.map((tab) => (
           <Link
             key={tab.id}
@@ -80,7 +93,7 @@ export function Tabs({
   }
 
   return (
-    <div className="tabs" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
+    <div ref={bar} className="tabs" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
       {tabs.map((tab, i) => (
         <button
           key={tab.id}

@@ -12,6 +12,10 @@ from httpx import ASGITransport, AsyncClient
 # Tests maken hun eerste beheerder zonder de setup-code van de console (app/setupcode.py);
 # tests/test_setupcode.py zet hem zelf aan
 os.environ.setdefault("PLATFORM_SETUP_CODE", "uit")
+# The test client sends no Accept-Language, so API errors follow the installation's language
+# (errors.wants_english). Most tests compare the Dutch texts: a Dutch installation by default.
+# tests/test_errors_engels.py covers the English default.
+os.environ.setdefault("PLATFORM_DEFAULT_LOCALE", "nl")
 # The suite tests every built-in plugin, so all of them on by default, as up to 0.10.1;
 # tests/test_plugin_defaults.py checks the defaults of a new installation
 os.environ.setdefault("PLATFORM_PLUGIN_DEFAULTS", "aan")
@@ -86,6 +90,17 @@ def _vrije_schijf(monkeypatch):
     from app.routers import notifications
 
     monkeypatch.setattr(notifications, "disk_usage", lambda path: (10, 100))
+
+
+@pytest.fixture(autouse=True)
+def _installation_locale():
+    """The installation's language for clients without one is module state (errors.py), set by
+    the branding endpoints: a test that picks a language must not leak it into the next one."""
+    from app import errors
+
+    errors.installation_locale[0] = None
+    yield
+    errors.installation_locale[0] = None
 
 
 @pytest.fixture(autouse=True)

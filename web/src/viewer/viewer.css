@@ -57,6 +57,30 @@
   justify-content: flex-end;
 }
 
+/* On a phone the dozen tool buttons left one letter of the file name ("i…", review 22/12): there
+   the name gets its own row and the tools a row that scrolls sideways */
+@media (max-width: 40rem) {
+  .viewer-head {
+    flex-wrap: wrap;
+  }
+
+  .viewer-title {
+    flex-basis: 100%;
+  }
+
+  .viewer-tools {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .viewer-tools > * {
+    flex: none;
+  }
+}
+
 .viewer-main {
   display: flex;
   min-height: 0;

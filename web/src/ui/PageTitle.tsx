@@ -36,7 +36,20 @@ export function focusPage(): void {
   document.getElementById("inhoud")?.focus({ preventScroll: true });
 }
 
-export function PageTitle({ children, actions }: { children: string; actions?: ReactNode }): JSX.Element {
+/**
+ * actionsRow: on a phone the actions stay in one row that scrolls sideways instead of wrapping
+ * over several rows (Files and Photos, review 22/12). Only for plain buttons and links: a
+ * dropdown that is not portaled would be clipped by the scroll box.
+ */
+export function PageTitle({
+  children,
+  actions,
+  actionsRow = false,
+}: {
+  children: string;
+  actions?: ReactNode;
+  actionsRow?: boolean;
+}): JSX.Element {
   const ref = useRef<HTMLHeadingElement>(null);
   const explain = usePlugins()?.has("uitleg") ?? false;
 
@@ -60,7 +73,7 @@ export function PageTitle({ children, actions }: { children: string; actions?: R
       {explain && (
         <IconButton icon="info" label={t("shell.explain")} className="page-explain" onClick={() => void openExplain()} />
       )}
-      {actions && <div className="page-title-actions">{actions}</div>}
+      {actions && <div className={actionsRow ? "page-title-actions scroll-row" : "page-title-actions"}>{actions}</div>}
     </div>
   );
 }

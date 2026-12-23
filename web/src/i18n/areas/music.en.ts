@@ -182,7 +182,7 @@ const en: Translation<typeof nl> = {
     },
     off: {
       title: "YouTube is not enabled",
-      text: "The administrator enables the YouTube module with YOUTUBE=aan in install.sh (or in the ClusterForge template).",
+      text: "The administrator enables the YouTube module with YOUTUBE=on in install.sh (or in the ClusterForge template).",
     },
   },
   queue: {

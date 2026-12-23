@@ -172,8 +172,8 @@ function Nodes({ status }: { status: AdminStatus }): JSX.Element {
       </div>
       <p className="muted">
         {t("admin.overview.counts", {
-          users: status.users,
-          files: status.files,
+          users: t("admin.overview.usersCount", { n: status.users }),
+          files: t("admin.overview.filesCount", { n: status.files }),
           stored: fmt.bytes(status.stored_bytes),
           logical: fmt.bytes(status.logical_bytes),
         })}

@@ -128,7 +128,7 @@ const en: Translation<typeof nl> = {
     network: "Network",
     weather: "Weather",
     navigation: "Navigation",
-    favorites: "Favourites",
+    favorites: "Favorites",
     quick: "Shortcuts",
   },
   launcher: {
@@ -137,7 +137,7 @@ const en: Translation<typeof nl> = {
     openKey: "All apps ({keys})",
     key: "Open all apps",
     all: "All",
-    search: "Search an app…",
+    search: "Search for an app…",
     results: "Apps found",
     none: "No app found.",
     recent: "Recently used",
@@ -151,6 +151,9 @@ const en: Translation<typeof nl> = {
     label: "Search",
     placeholder: "Search ({keys})",
     placeholderFolder: "Search this folder ({keys})",
+    // On a touch screen without a keyboard: no shortcut in the field (review 22/12)
+    placeholderTouch: "Search",
+    placeholderFolderTouch: "Search this folder",
     key: "Go to the search field",
   },
   account: {
@@ -161,7 +164,7 @@ const en: Translation<typeof nl> = {
     language: "Language",
     shortcuts: "Keyboard shortcuts",
     tour: "Tour",
-    logout: "Log out",
+    logout: "Sign out",
   },
   theme: {
     label: "Theme",
@@ -204,6 +207,12 @@ const en: Translation<typeof nl> = {
     title: "Page not found",
     text: "This page does not exist (any more).",
     home: "Go to the start",
+  },
+  pluginOff: {
+    title: "{name} is turned off",
+    admin: "Turn on the plugin under Admin → Plugins to use this page.",
+    user: "An administrator can turn it on under Admin → Plugins.",
+    open: "Open Plugins",
   },
   noAccess: {
     title: "No access",

@@ -20,8 +20,8 @@ import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-/** "en" als het toestel Engels is (dan toont Android values-en), anders "nl" (values). */
-fun appLanguage(): String = if (Locale.getDefault().language == "en") "en" else "nl"
+/** "nl" when the device is Dutch (Android then shows values-nl), otherwise "en" (values). */
+fun appLanguage(): String = if (Locale.getDefault().language == "nl") "nl" else "en"
 
 /** Een fout van het platform: de HTTP-status en de code uit {"detail": {"code", "message"}}. */
 class ApiException(val status: Int, val code: String?, message: String) : IOException(message)
@@ -34,7 +34,7 @@ class Api(private val session: Session) {
     val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
 
     val http: OkHttpClient = OkHttpClient.Builder()
-        // De taal van de app (values = Nederlands, values-en = Engels): de server geeft foutmeldingen
+        // De taal van de app (values = Engels, values-nl = Nederlands): de server geeft foutmeldingen
         // en redenen dan in dezelfde taal (errors.wants_english, vertaal.taal). Een eigen header
         // van een verzoek (zeldzaam) blijft staan.
         .addInterceptor { chain ->

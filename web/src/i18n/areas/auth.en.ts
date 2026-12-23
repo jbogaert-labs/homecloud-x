@@ -2,7 +2,7 @@ import type { Translation } from "../types";
 import type nl from "./auth.nl";
 
 const en: Translation<typeof nl> = {
-  title: "Log in",
+  title: "Sign in",
   setupTitle: "Welcome",
   codeTitle: "Enter code",
   setupIntro: "Create the first account; it becomes the administrator.",
@@ -17,10 +17,10 @@ const en: Translation<typeof nl> = {
   passwordHint: "At least {min} characters.",
   code: "Code from your authenticator app",
   codeHint: "Lost your phone? Use one of your recovery codes.",
-  submit: "Log in",
+  submit: "Sign in",
   createAccount: "Create account",
   back: "Back",
-  cantLogIn: "Forgot your password or can't log in?",
+  cantLogIn: "Forgot your password or can't sign in?",
   locked: "Too many wrong codes. Try again {when}.",
   lockedOver: "You can try again now.",
   sso: {

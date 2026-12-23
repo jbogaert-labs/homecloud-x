@@ -54,7 +54,7 @@ const en: Translation<typeof nl> = {
   step: {
     connect: "connecting",
     negotiate: "negotiating (SMB version)",
-    login: "logging in",
+    login: "signing in",
     shares: "listing the shares",
     share: "opening the share",
   },
@@ -62,7 +62,7 @@ const en: Translation<typeof nl> = {
   errStatus: "SMB code {status}",
   errStep: "Failed while {step}",
   tip: {
-    auth: "Tip for TrueNAS: log in with a local user that may use SMB (on the user: Samba Authentication on). Set that user's password again if SMB was turned on later, and check the permissions (ACL) of the share.",
+    auth: "Tip for TrueNAS: sign in with a local user that may use SMB (on the user: Samba Authentication on). Set that user's password again if SMB was turned on later, and check the permissions (ACL) of the share.",
     closed: "The server does not allow the platform's IP address. Add it to \"hosts allow\" of the SMB service (or empty that list) and check any firewall.",
     noShareList: "Enter the name of the share under Share (in Dolphin: smb://server/name). On TrueNAS the name is under Shares → SMB.",
     noShare: "Click Fetch shares to see the names the server gives.",

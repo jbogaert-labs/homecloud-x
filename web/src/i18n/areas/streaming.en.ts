@@ -15,7 +15,7 @@ const en: Translation<typeof nl> = {
   atService: "Open on {name}",
   frame: "{name} (embedded)",
   blocked: "The browser does not allow this address here yet. Reload the page, or open it in its own window.",
-  siteHint: "Stays empty, or asks you to log in and that fails? Open the service in its own window instead.",
+  siteHint: "Stays empty, or asks you to sign in and that fails? Open the service in its own window instead.",
   mode: {
     frame: "Plays right here in the page",
     wait: "Checking whether it works here…",
@@ -34,7 +34,7 @@ const en: Translation<typeof nl> = {
   },
   pins: {
     title: "My players",
-    intro: "Paste a link to a track, album, playlist, artist or podcast from Spotify, Apple Music, Deezer, SoundCloud, Tidal or YouTube: it becomes that service's player, right here in the page. Full tracks when you are logged in to that service in this browser, otherwise previews.",
+    intro: "Paste a link to a track, album, playlist, artist or podcast from Spotify, Apple Music, Deezer, SoundCloud, Tidal or YouTube: it becomes that service's player, right here in the page. Full tracks when you are signed in to that service in this browser, otherwise previews.",
     link: "Link",
     name: "Name (optional)",
     add: "Add player",
@@ -43,7 +43,7 @@ const en: Translation<typeof nl> = {
   },
   why: {
     title: "What works and what does not?",
-    drm: "Netflix, Prime Video, Apple TV, Disney+, YouTube and YouTube Music cannot be put inside another site: they forbid it with X-Frame-Options or frame-ancestors, and their video is DRM-protected (Widevine, PlayReady, FairPlay) and only plays in their own site or app. That is why media opens them in their own window, and the Android app (Android TV too) starts their own app. Logging in and playback happen there, as always.",
+    drm: "Netflix, Prime Video, Apple TV, Disney+, YouTube and YouTube Music cannot be put inside another site: they forbid it with X-Frame-Options or frame-ancestors, and their video is DRM-protected (Widevine, PlayReady, FairPlay) and only plays in their own site or app. That is why media opens them in their own window, and the Android app (Android TV too) starts their own app. Signing in and playback happen there, as always.",
     music: "Spotify, Apple Music, Deezer, SoundCloud, Tidal and YouTube make their own players for embedding: a link becomes such a player here. Stremio Web is embedded here when the site allows it; to watch, Stremio needs a streaming server (the Stremio app on your computer or your own container).",
     apps: "In the Android app, Streaming is on the Media tab: a tap starts the service's app when it is installed, otherwise the site. Your players open there in the service's app. The desktop app opens separate windows in your normal browser, where DRM does work.",
     admin: "Choose services, set up Stremio Web or add your own services: Admin → Plugins → Streaming",

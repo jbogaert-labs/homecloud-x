@@ -52,3 +52,15 @@ export function usePlugins(): ReadonlySet<string> | null {
     () => null,
   );
 }
+
+/** Only what `pick` takes from the list (null: not loaded yet); re-renders only when that changes. */
+export function usePluginsPick<T>(pick: (on: ReadonlySet<string> | null) => T): T {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => pick(current()),
+    () => pick(null),
+  );
+}

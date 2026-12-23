@@ -169,6 +169,22 @@ export function sections(apps: readonly App[], cat: Category): { sub: string | n
   ];
 }
 
+/**
+ * The app of a plugin whose page you opened while none of its plugins is on, or null. Without this
+ * such a page (a bookmark, an old link) only said "Not found" (review 22/12). The longest address
+ * that fits the path decides; an app is on as soon as one of its plugins is (Sport with only
+ * Workouts on).
+ */
+export function pluginOffApp(path: string, plugins: ReadonlySet<string>): AppDef | null {
+  let best: AppDef | null = null;
+  for (const a of APPS) {
+    if (a.to === "/" || !(path === a.to || path.startsWith(`${a.to}/`))) continue;
+    if (!best || a.to.length > best.to.length) best = a;
+  }
+  if (!best?.plugins || best.plugins.some((p) => plugins.has(p))) return null;
+  return best;
+}
+
 function under(path: string, href: string): boolean {
   return href === "/" || path === href || path.startsWith(`${href}/`);
 }

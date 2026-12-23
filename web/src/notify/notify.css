@@ -2,6 +2,11 @@
 .notify {
   position: relative;
 }
+/* The badge hangs from the bell itself, also when the panel hangs from the header (phone) */
+.notify-anchor {
+  position: relative;
+  display: inline-flex;
+}
 .notify-badge {
   position: absolute;
   top: -0.2rem;
@@ -30,6 +35,27 @@
   background: var(--surface);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
 }
+/* On a phone the bell sits at the start of the header's second row, so a panel hung from the
+   bell's right edge ran off the left side of the screen. There it hangs from the header instead
+   and spans its full width, just below it. */
+@media (max-width: 40rem) {
+  .topbar {
+    position: relative;
+  }
+
+  .notify {
+    position: static;
+  }
+
+  .notify-panel {
+    top: 100%;
+    right: var(--space-2);
+    left: var(--space-2);
+    width: auto;
+    max-height: calc(100dvh - 100% - var(--bottom-bar-h, 0px) - 1rem);
+  }
+}
+
 .notify-head {
   display: flex;
   justify-content: space-between;

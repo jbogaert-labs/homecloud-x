@@ -11,6 +11,15 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Changed
 
+- **One English vocabulary.** The English texts of the web app and the Android app use American
+  spelling (color, favorite, recognize, center, license), "sign in" instead of a mix of "log in",
+  "login" and "sign in", "movies and shows" as in the menu, "two-factor" and "manually". Option
+  values in English texts read `on`/`off` (the installer accepts both, `PRINTSERVER=on` too).
+  Counts such as "1 users" are singular where they should be.
+- **API errors in the installation's language.** A client without `Accept-Language` (a script,
+  curl, an app) gets errors in the language chosen in Admin → Branding, then
+  `PLATFORM_DEFAULT_LOCALE`, and English when neither is set. Before, it always got Dutch.
+- **Tools can be found by English synonyms** ("resize", "merge", "redact"), not only by Dutch ones.
 - **A new installation starts with fewer plugins on.** The download and IPTV plugins (The Pirate
   Bay, Movie and series downloads, Lidarr, Downloader, YouTube, Live TV) and every experimental
   plugin except About & updates are now off by default; an admin turns them on in *Admin →
@@ -54,6 +63,17 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
+- **Phone layout.** The notification panel stays on screen instead of running off the left edge.
+  Account, Admin → Users and Admin → Security are no longer wider than the screen. Photos folds
+  its ten filters behind one button and keeps the year scrubber between the header and the bottom
+  bar. Files, Photos and Admin keep their buttons and tabs in one row that scrolls sideways. The
+  viewer gives the file name its own row. Touch screens get larger checkboxes and no keyboard
+  shortcuts in menus or the search field.
+- **A page of a plugin that is off** says so, with a link to Admin → Plugins, instead of
+  "Not found".
+- **Sign-in page:** "Show password" sits next to its checkbox, and the product name is shown.
+- **No raw error text on screen:** a failed release check and the client-app round on `/apps`
+  explain what went wrong; the technical cause goes to the log or under "Technical details".
 - **Interrupted upgrades on SQLite.** A failed or interrupted upgrade no longer leaves the
   database half migrated: the schema changes and the recorded revision now commit or roll back
   together, so the next start continues instead of stopping with "table ... already exists".

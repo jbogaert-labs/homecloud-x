@@ -946,7 +946,7 @@ def test_zonder_analyse_ziet_niemand_iets_nieuws(
     weg = server.call(lisa, "GET", f"{API}/people/faces/status")
     assert (weg.status_code, weg.json()["detail"]) == (
         501,
-        {"message": "Nog niet gebouwd (X2)", "code": "not_built", "params": {"package": "X2"}},
+        {"message": "This is not available yet", "code": "not_built", "params": {"package": "X2"}},
     )
     assert server.call(admin, "GET", f"{API}/admin/search", expect=200).json()["faces"] is None
 

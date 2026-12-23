@@ -108,8 +108,9 @@ describe("de zinnen als de server gezichten of zoeken op beeld niet kent (review
       for (const zin of [t("beeld.notReady"), t("photos_faces.notReady")]) {
         expect(zin).not.toContain("ANALYSE=uit in");
         expect(zin).not.toContain(".env");
-        expect(zin).toContain("Gezichten (de container analyse)");
-        expect(zin).toContain("ANALYSE=aan");
+        // The label of the installer's end text, in the same language (infra/single/install.sh)
+        expect(zin).toContain(taal === "nl" ? "Gezichten (de container analyse)" : "Faces (the analysis container)");
+        expect(zin).toContain(taal === "nl" ? "ANALYSE=aan" : "ANALYSE=on");
       }
     });
   }

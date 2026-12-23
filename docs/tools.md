@@ -41,7 +41,7 @@ web app = by `split_size`).
 - [Markdown to HTML](#markdown-to-html)
 - [Photo info](#photo-info)
 - [Crop an image](#crop-an-image)
-- [Colours from an image](#colours-from-an-image)
+- [Colors from an image](#colors-from-an-image)
 - [Editing photos](#editing-photos)
 - [Exact size](#exact-size)
 - [Search with a typo](#search-with-a-typo)
@@ -51,7 +51,7 @@ web app = by `split_size`).
 - [PDF redaction](#pdf-redaction)
 - [Strip PDF metadata](#strip-pdf-metadata)
 - [Cropping with the keyboard](#cropping-with-the-keyboard)
-- [Colours from an image: reading reduced](#colours-from-an-image-reading-reduced)
+- [Colors from an image: reading reduced](#colors-from-an-image-reading-reduced)
 - [Barcode](#barcode)
 - [Favicon package](#favicon-package)
 - [Collage](#collage)
@@ -73,7 +73,7 @@ Everything runs in the browser: what you enter does not go to the server. Except
 | Text | regex, case (camelCase, slug, …), edit lines, text statistics, text diff, lorem ipsum |
 | Data and formats | Base64 (also files), URL encode and parse, HTML entities, JSON, CSV ↔ JSON |
 | Security | read JWT, hashes (MD5, SHA-1, SHA-256, SHA-512, HMAC), UUID v4/v7 and ULID, password, QR code (also Wi-Fi), barcode (Code 128, EAN-13) |
-| Numbers, time and colour | timestamp, number bases, colour (hex/rgb/hsl and contrast), calculator, units, dates (difference, working days, week number), cron, Roman numerals |
+| Numbers, time and color | timestamp, number bases, color (hex/rgb/hsl and contrast), calculator, units, dates (difference, working days, week number), cron, Roman numerals |
 | Network and system | IPv4 subnet, chmod, docker run → compose, IPv6 (short/long, type, ULA prefix), MAC addresses, HTTP status codes |
 
 The star on a card (or next to a tool's title) adds a tool to **Favourites**, at the top of the
@@ -147,7 +147,7 @@ API: `GET/PUT /api/v1/tools/translate/config`, `POST /api/v1/tools/translate`,
 Tool **Afbeeldingen omzetten** (Convert images, Convert group): format (JPG, PNG, WebP, AVIF, GIF,
 BMP, TIFF, ICO, PDF or the same), quality, longest side (only shrinking), rotate, mirror, and keep
 metadata, remove only the location or remove everything. HEIC becomes JPG. The EXIF orientation is
-always applied; the colour profile stays. Presets: HEIC to JPG, smaller for WhatsApp, without
+always applied; the color profile stays. Presets: HEIC to JPG, smaller for WhatsApp, without
 location, without metadata, for a website (WebP).
 
 - Sources: from your computer (result as a download) or from Files: pick photos → **Omzetten…**
@@ -244,7 +244,7 @@ or save next to the original). The work is in `api/app/pdftools/work.py`, tested
 - **Crop**: margins in mm per side, as you see the page (also when it is rotated).
 - **N-up or booklet**: 2, 4, 6 or 9 per sheet on A4 or Letter (2 and 6 per sheet = landscape
   sheet), or with 2 per sheet as a booklet (folding order, padded to a multiple of four).
-- **Scale to A4/Letter**: every page fitted and centred, as vector (nothing becomes image); without
+- **Scale to A4/Letter**: every page fitted and centerd, as vector (nothing becomes image); without
   a choice each sheet keeps the orientation of its page.
 - **Remove blank pages**: render small and count the share of dark pixels (default ≤ 0.5 %).
 - **Extract images**: JPEG and JPEG 2000 as they are in the PDF, the rest as PNG; a zip when there
@@ -275,7 +275,7 @@ image), not a digital signature with a certificate.
 ## Text from an image
 
 Tool **Tekst uit afbeelding** (`/tools/ocr-image`): pick, drag or paste a photo, scan or
-screenshot; the server has the media worker recognise the text (`POST /api/v1/tools/ocr`, Op.OCR
+screenshot; the server has the media worker recognize the text (`POST /api/v1/tools/ocr`, Op.OCR
 with kind image, like the OCR of photos in the search index) and returns it to copy. Also from
 Files with `?ids=<id>`. At most 50 MB; counts as a heavy tool (1 per user, 2 on the server).
 Nothing is stored. Without media worker or without OCR: 422 pdf_ocr.
@@ -316,26 +316,26 @@ innerHTML anywhere.
 ## Photo info
 
 Tool **Foto-informatie** (`/tools/image-info`): `POST /api/v1/tools/convert/info` (upload or `id`
-from Files) reads, with Pillow in the worker, the format, dimensions, colour mode, number of
-frames, whether there is a colour profile, the EXIF fields (camera, lens, date, exposure) and the
+from Files) reads, with Pillow in the worker, the format, dimensions, color mode, number of
+frames, whether there is a color profile, the EXIF fields (camera, lens, date, exposure) and the
 GPS location. The worker runs with 512 MB and counts as a heavy tool (`SLOTS`, kind `info`). The
 browser cannot read HEIC, which is why it happens on the server. The location is shown as latitude
 and longitude (to copy); **Locatie eruit** in Convert images removes it.
 
 ## Crop an image
 
-In **Afbeeldingen omzetten** you pick **Bijsnijden** (crop): an aspect ratio in the centre (1:1,
+In **Afbeeldingen omzetten** you pick **Bijsnijden** (crop): an aspect ratio in the center (1:1,
 4:3, 3:2, 16:9 and portrait), for one or many images at once, or **Vrij** (free): drag a box over
 the preview or fill in left, top, width and height in percent (only for one image; HEIC has no
 preview, the percentages do work). The worker gets `aspect` or `crop` (`{x, y, w, h}` as fractions
 from 0 to 1) and crops after applying EXIF orientation, before rotating and shrinking, as the
 browser shows the preview.
 
-## Colours from an image
+## Colors from an image
 
 Tool **Kleuren uit afbeelding** (`/tools/image-colors`): entirely in the browser. The image is put
 on a canvas reduced (at most 200 px); `lib/palette.ts` counts the pixels in buckets of 4 bits per
-channel, takes the largest buckets that are at least 48 apart (a shade counts towards the colour it
+channel, takes the largest buckets that are at least 48 apart (a shade counts towards the color it
 resembles) and drops shades under 1%. Output: hex, rgb, share and a block of CSS variables. The
 browser cannot read HEIC: convert first.
 
@@ -349,7 +349,7 @@ Options `gray`, `brightness`, `contrast`, `sharpness`; also as the preset "Zwart
 ## Exact size
 
 In **Afbeeldingen omzetten**, under **Formaat** you can pick, besides "Langste zijde", an exact
-width and height: crop to fit (the centre stays, `ImageOps.fit`), pad with white or transparent
+width and height: crop to fit (the center stays, `ImageOps.fit`), pad with white or transparent
 (`ImageOps.pad`) or stretch. Option `size: {w, h, fit}`; `max_side` then does not count.
 
 ## Search with a typo
@@ -405,7 +405,7 @@ info** (`inspect`).
 The preview in **Vrij** cropping can be focused (Tab): the arrow keys move the box by 1% (with
 Shift 10%), with Alt they make it larger or smaller. `nudge()` in `convert/CropBox.tsx`.
 
-## Colours from an image: reading reduced
+## Colors from an image: reading reduced
 
 `createImageBitmap(file, { resizeWidth: 200 })` lets the browser decode the photo small right away,
 instead of first all pixels of e.g. 48 MP (almost 200 MB RGBA) and then shrinking. If the browser
@@ -429,7 +429,7 @@ Tools → Convert → **Favicon-pakket** turns one image into a zip for a websit
 without transparency, on the chosen background), `maskable-512x512.png` (for Android: the logo
 small in the safe zone on the background, so a round or drop-shaped mask cuts nothing off),
 `site.webmanifest` and `favicon.html` with the lines for the `<head>` (also shown on screen after
-creating). A non-square image is padded (transparent) or cropped in the centre. The work is done by
+creating). A non-square image is padded (transparent) or cropped in the center. The work is done by
 the convert worker (`favicon()` in `app/convert/work.py`) in its own process, with the same limits
 as converting; route `POST /api/v1/tools/convert/favicon`.
 
@@ -437,7 +437,7 @@ as converting; route `POST /api/v1/tools/convert/favicon`.
 
 Tools → Convert → **Collage** puts 2 to 20 images side by side (same height), stacked (same width)
 or in a grid (each image fits in a square cell, the number of columns automatic or chosen), with
-spacing and background colour, as JPG or PNG. From your computer or from Files (`?ids=`). The work
+spacing and background color, as JPG or PNG. From your computer or from Files (`?ids=`). The work
 is done by the convert worker (`collage()` in `app/convert/work.py`); the whole stays under 40
 megapixels. Route `POST /api/v1/tools/convert/collage`.
 
@@ -454,8 +454,8 @@ with `interleave` (`_interleave()` in `app/pdftools/work.py`).
 
 Tools → Convert → **Animatie (GIF)** turns 2 to 100 images into an animated GIF or WebP, in the
 order of the list (the same list with arrows as for Collage). You pick the time per frame (20 ms
-to 10 s), the size of the frame (50 to 1000 px; smaller images are centred on the background
-colour) and whether it loops. The work is done by the convert worker (`animate()` in
+to 10 s), the size of the frame (50 to 1000 px; smaller images are centerd on the background
+color) and whether it loops. The work is done by the convert worker (`animate()` in
 `app/convert/work.py`); collage and animation share `_combine()` in the router (uploads and ids,
 order, saving next to the first). Route `POST /api/v1/tools/convert/animate`.
 
@@ -504,14 +504,14 @@ more.
 highest quality (up to the chosen one) that stays under the limit; if it does not fit at quality
 20, the image is scaled to 80% and tried again, repeatedly.
 
-**Kleurcontrast** (colour contrast; Tools → Numbers): text colour on background, with the ratio and
+**Kleurcontrast** (color contrast; Tools → Numbers): text color on background, with the ratio and
 the WCAG 2.2 verdict (AA and AAA, normal and large text, buttons and borders). The verdict uses the
 unrounded number.
 
 **Kader** (border) in Convert images: a plain border in percent of the short side (so a series of
-photos of different sizes looks the same), in a colour of your choice.
+photos of different sizes looks the same), in a color of your choice.
 
-**Rond (profielfoto)** (round, profile photo) in Convert images: the centre as a circle, outside
+**Rond (profielfoto)** (round, profile photo) in Convert images: the center as a circle, outside
 transparent for PNG, WebP or AVIF (white for JPG), with a soft edge.
 
 ## Video editing
@@ -634,7 +634,7 @@ web app (`src/tools/docs.test.ts`) checks that this list follows `TOOLS` in `reg
 | `pdf-overlay` | Overlay PDFs | PDF |
 | `pdf-single_page` | One long page | PDF |
 | `pdf-export` | PDF to Word or Excel | PDF |
-| `pdf-recolor` | Adjust colours | PDF |
+| `pdf-recolor` | Adjust colors | PDF |
 | `pdf-scan` | Scan effect | PDF |
 | `pdf-remove_images` | Remove images | PDF |
 | `pdf-javascript` | Show JavaScript | PDF |
@@ -662,11 +662,11 @@ web app (`src/tools/docs.test.ts`) checks that this list follows `TOOLS` in `reg
 | `password` | Password | Security |
 | `qr` | QR code | Security |
 | `barcode` | Barcode | Security |
-| `time` | Timestamp | Numbers, time and colour |
-| `base` | Number bases | Numbers, time and colour |
-| `color` | Colour | Numbers, time and colour |
-| `contrast` | Colour contrast | Numbers, time and colour |
-| `image-colors` | Colours from image | Numbers, time and colour |
+| `time` | Timestamp | Numbers, time and color |
+| `base` | Number bases | Numbers, time and color |
+| `color` | Color | Numbers, time and color |
+| `contrast` | Color contrast | Numbers, time and color |
+| `image-colors` | Colors from image | Numbers, time and color |
 | `subnet` | IPv4 subnet | Network and system |
 | `chmod` | chmod | Network and system |
 | `totp` | TOTP codes | Security |
@@ -681,11 +681,11 @@ web app (`src/tools/docs.test.ts`) checks that this list follows `TOOLS` in `reg
 | `numeronym` | Numeronym | Text |
 | `obfuscate` | Hide text | Text |
 | `chars` | Inspect characters | Text |
-| `calc` | Calculator | Numbers, time and colour |
-| `units` | Unit converter | Numbers, time and colour |
-| `dates` | Dates | Numbers, time and colour |
-| `cron` | Cron | Numbers, time and colour |
-| `roman` | Roman numerals | Numbers, time and colour |
+| `calc` | Calculator | Numbers, time and color |
+| `units` | Unit converter | Numbers, time and color |
+| `dates` | Dates | Numbers, time and color |
+| `cron` | Cron | Numbers, time and color |
+| `roman` | Roman numerals | Numbers, time and color |
 | `docker` | docker run to compose | Network and system |
 | `ipv6` | IPv6 | Network and system |
 | `mac` | MAC addresses | Network and system |
@@ -695,8 +695,8 @@ web app (`src/tools/docs.test.ts`) checks that this list follows `TOOLS` in `reg
 | `useragent` | Read user agent | Network and system |
 | `keycode` | Key codes | Network and system |
 | `pwstrength` | Password strength | Security |
-| `percent` | Percentage | Numbers, time and colour |
-| `iban` | Check IBAN | Numbers, time and colour |
+| `percent` | Percentage | Numbers, time and color |
+| `iban` | Check IBAN | Numbers, time and color |
 | `lists` | Compare lists | Text |
 | `bcrypt` | Bcrypt | Security |
 | `encrypt` | Encrypt text | Security |
@@ -708,7 +708,7 @@ web app (`src/tools/docs.test.ts`) checks that this list follows `TOOLS` in `reg
 | `url-parse` | URL parser | Network and system |
 | `device` | Device info | Network and system |
 | `meta-tags` | Meta tag generator | Network and system |
-| `svg-placeholder` | SVG placeholder | Numbers, time and colour |
+| `svg-placeholder` | SVG placeholder | Numbers, time and color |
 | `camera` | Camera recorder | Convert |
 | `git` | Git cheat sheet | Network and system |
 | `regex-cheat` | Regex cheat sheet | Text |
@@ -716,13 +716,13 @@ web app (`src/tools/docs.test.ts`) checks that this list follows `TOOLS` in `reg
 | `email-normalize` | Email normalizer | Text |
 | `ipv4-convert` | IPv4 converter | Network and system |
 | `ipv4-range` | IPv4 range to CIDR | Network and system |
-| `eta` | Time left (ETA) | Numbers, time and colour |
-| `stopwatch` | Stopwatch | Numbers, time and colour |
+| `eta` | Time left (ETA) | Numbers, time and color |
+| `stopwatch` | Stopwatch | Numbers, time and color |
 | `emoji` | Emoji search | Text |
 | `ascii-art` | ASCII art | Text |
-| `phone` | Phone number | Numbers, time and colour |
+| `phone` | Phone number | Numbers, time and color |
 | `html-editor` | HTML editor | Text |
-| `benchmark` | Benchmark comparison | Numbers, time and colour |
+| `benchmark` | Benchmark comparison | Numbers, time and color |
 | `vcard-csv` | Contacts to CSV | Convert |
 | `raster-svg` | Image to SVG | Convert |
 | `ebook` | E-books and documents | Convert |

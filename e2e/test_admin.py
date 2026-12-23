@@ -345,7 +345,7 @@ def test_huisstijl_logo_en_achtergrond(context_as, new_context, server, ui_admin
     assert "branding/background" in layer, layer
     assert page.evaluate("getComputedStyle(document.body, '::before').backgroundSize") == "cover"
     # De meldingen klappen over het paneel van de pagina uit, niet erachter (Jonas, 2-12)
-    page.locator(".notify > button").click()
+    page.locator(".notify-anchor > button").click()
     panel = page.locator(".notify-panel")
     expect(panel).to_be_visible()
     box = panel.bounding_box()

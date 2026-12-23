@@ -111,7 +111,7 @@ describe("de pagina /over", () => {
     ]);
     expect(modelLines()).toEqual([
       "Finding faces: YuNet 2026may from opencv_zoo, MIT, Copyright (c) 2020 Shiqi Yu.",
-      "Recognising faces: SFace 2021dec from opencv_zoo, Apache-2.0.",
+      "Recognizing faces: SFace 2021dec from opencv_zoo, Apache-2.0.",
       "Search by image: SigLIP 2 B/32-256 from Google (google/siglip2-base-patch32-256), Apache-2.0.",
     ]);
     expect(packageLines()).toEqual(PACKAGE_LINES);
@@ -198,6 +198,6 @@ describe("de link op /account", () => {
     expect([t("about.account.title"), t("about.account.link")]).toEqual(["Over dit platform", "Bronnen en licenties"]);
     resetI18nForTests("en");
     await loadAreas(["about"]);
-    expect([t("about.account.title"), t("about.account.link")]).toEqual(["About this platform", "Sources and licences"]);
+    expect([t("about.account.title"), t("about.account.link")]).toEqual(["About this platform", "Sources and licenses"]);
   });
 });

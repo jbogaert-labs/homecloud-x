@@ -110,7 +110,7 @@ const en: Translation<typeof nl> = {
     playOn: "Play on {name}",
     continue: "Continue watching",
     albums: "Albums",
-    nothingToPlay: "Nothing to choose: no films, series or music in your libraries.",
+    nothingToPlay: "Nothing to choose: no movies, shows or music in your libraries.",
     autoplay: "A browser only lets a tab make sound once you have clicked in it; otherwise it starts paused.",
   },
 };

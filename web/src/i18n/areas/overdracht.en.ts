@@ -133,7 +133,7 @@ const en: Translation<typeof nl> = {
   nasNoProtocols: "No NAS protocol is turned on (Admin → Plugins).",
   nasNfsHint: "NFS has no password: under More options, fill in the IP addresses that may mount it.",
   curlTitle: "Upload with curl (like transfer.sh)",
-  curlText: "Every upload becomes its own transfer. Log in with your email address and an app password. The response is the link; the X-Url-Delete header is an address to remove it again (curl -X DELETE).",
+  curlText: "Every upload becomes its own transfer. Sign in with your email address and an app password. The response is the link; the X-Url-Delete header is an address to remove it again (curl -X DELETE).",
   curlAppPassword: "Create an app password (Account)",
   public: {
     title: "File transfer",

@@ -208,6 +208,35 @@ a.btn:hover {
   border-bottom: 1px solid var(--line);
 }
 
+/* On a phone a row of tabs (Admin has twelve) or of page actions stays one line that scrolls
+   sideways instead of wrapping over four (review 22/12). Tabs.tsx scrolls the current tab into
+   view. */
+@media (max-width: 40rem) {
+  .tabs,
+  .page-title-actions.scroll-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar,
+  .page-title-actions.scroll-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .page-title-actions.scroll-row {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .tabs > *,
+  .page-title-actions.scroll-row > * {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
 .tab {
   display: inline-flex;
   gap: var(--space-2);
@@ -351,6 +380,13 @@ kbd {
 .menu-shortcut {
   border: 0;
   background: none;
+}
+
+/* A phone has no F2 or Ctrl+X: no shortcuts in menus on a touch screen without a mouse */
+@media (hover: none) and (pointer: coarse) {
+  .menu-shortcut {
+    display: none;
+  }
 }
 
 /* Gevirtualiseerde lijst: de rijen staan absoluut in een vlak van de volle hoogte */

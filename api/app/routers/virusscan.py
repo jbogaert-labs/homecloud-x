@@ -5,7 +5,10 @@ GET  /api/v1/admin/virusscan                 de stand: clamd bereikbaar, telling
 
 Bestanden (wie het bestand mag lezen):
 GET  /api/v1/virusscan/files/{id}            de laatste uitslag van dit bestand:
-     {status: schoon|besmet|te_groot|fout|niet_gescand, signature, scanned_at}
+     {status: schoon|besmet|te_groot|fout|niet_gescand, signature, scanned_at, retry_at}
+     signature: bij besmet wat clamd vond, bij fout de reden ("missing" = bestand ontbreekt),
+     bij te_groot "clamd" als de grens van clamd de reden was. retry_at: wanneer een fout
+     vanzelf opnieuw geprobeerd wordt (leeg: de scan geeft het op).
 POST /api/v1/virusscan/files/{id}            nu scannen (rechtsklik, Virusscan) -> idem.
      Besmet: zoals op de achtergrond (prullenbak als quarantaine aan staat, meldingen).
 GET  /api/v1/virusscan/folders/{id}          de bestanden onder deze map om te scannen, één
@@ -50,12 +53,18 @@ class ScanOut(BaseModel):
     status: str
     signature: str | None = None
     scanned_at: datetime | None = None
+    retry_at: datetime | None = None
 
 
 def _out(row: VirusResult | None) -> ScanOut:
     if row is None:
         return ScanOut(status="niet_gescand")
-    return ScanOut(status=row.status, signature=row.signature, scanned_at=row.scanned_at)
+    return ScanOut(
+        status=row.status,
+        signature=row.signature,
+        scanned_at=row.scanned_at,
+        retry_at=row.retry_at,
+    )
 
 
 async def _file(session, user, node_id: uuid.UUID) -> Node:

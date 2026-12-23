@@ -676,7 +676,7 @@ def owner_id(settings: Settings) -> str:
 
 def _orphaned(settings: Settings, at: datetime, starting: bool):
     """De taken op running waarvan het proces weg is: hun hartslag is te oud, of (bij het
-    starten) ze zijn van een vorig proces op deze node, of van vóór de eigenaar (0074). Een
+    starten) ze zijn van een vorig proces op deze node, of van vóór de eigenaar (0075). Een
     taak van een ander, levend proces (overlap bij een overschakeling, of meer actieve nodes)
     blijft staan (bugaudit M5)."""
     stale = or_(Job.beat_at.is_(None), Job.beat_at < at - timedelta(seconds=STALE_S))

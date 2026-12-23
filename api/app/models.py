@@ -2311,7 +2311,13 @@ class InsightDashboard(Base):
 class VirusResult(Base):
     """De laatste virusscan van een inhoud (plugin virusscan, migratie 0044): van de ronde op de
     achtergrond of op aanvraag (rechtsklik). Blob = inhoud: alle bestanden met die inhoud delen
-    hem. status: schoon, besmet, te_groot of fout."""
+    hem. status: schoon, besmet, te_groot of fout.
+
+    signature: bij besmet wat clamd vond; bij fout de reden (het antwoord van clamd, of
+    "missing": het bestand ontbreekt op schijf); bij te_groot "clamd" als de grens van clamd
+    zelf (StreamMaxLength) en niet de optie max_mb de reden was. Een fout wordt later vanzelf
+    opnieuw geprobeerd (retry_at, oplopende wachttijd, migratie 0075); na MAX_ATTEMPTS pogingen
+    blijft retry_at leeg en geeft de scan het op."""
 
     __tablename__ = "virus_result"
 
@@ -2321,6 +2327,10 @@ class VirusResult(Base):
     status: Mapped[str] = mapped_column(String(12))
     signature: Mapped[str | None] = mapped_column(String(200), nullable=True)
     scanned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    retry_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
 
 
 class NtfyMessage(Base):

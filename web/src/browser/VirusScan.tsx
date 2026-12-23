@@ -13,6 +13,14 @@ export interface ScanResult {
   status: "schoon" | "besmet" | "te_groot" | "fout" | "niet_gescand";
   signature: string | null;
   scanned_at: string | null;
+  /** Bij fout: wanneer de scan vanzelf opnieuw probeert; leeg = opgegeven. */
+  retry_at?: string | null;
+}
+
+/** Waarom een inhoud niet gescand is (signature bij fout): "missing" of het antwoord van clamd. */
+function reasonText(reason: string | null): string {
+  if (reason === "missing") return t("browser.virus.missing");
+  return reason || "?";
 }
 
 export const scanStatus = (id: string) => api.request<ScanResult>("GET", `/api/v1/virusscan/files/${encodeURIComponent(id)}`);
@@ -27,9 +35,14 @@ export function scanText(r: ScanResult): string {
     case "besmet":
       return t("browser.virus.infected", { name: r.signature ?? "?" }) + when;
     case "te_groot":
-      return t("browser.virus.tooBig") + when;
+      return t(r.signature === "clamd" ? "browser.virus.tooBigScanner" : "browser.virus.tooBig") + when;
     case "fout":
-      return t("browser.virus.error") + when;
+      return (
+        t("browser.virus.failed", { reason: reasonText(r.signature) }) +
+        " " +
+        (r.retry_at ? t("browser.virus.retry", { when: fmt.dateTime(r.retry_at) }) : t("browser.virus.gaveUp")) +
+        when
+      );
     default:
       return t("browser.virus.notScanned");
   }

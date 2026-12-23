@@ -167,7 +167,12 @@ async def test_status_per_bestand_en_scannen_op_aanvraag(client, admin, settings
     r._mount(catalog.by_id()["virusscan"])
     try:
         got = await client.get(f"/api/v1/virusscan/files/{ok['id']}", headers=eva)
-        assert got.json() == {"status": "niet_gescand", "signature": None, "scanned_at": None}
+        assert got.json() == {
+            "status": "niet_gescand",
+            "signature": None,
+            "scanned_at": None,
+            "retry_at": None,
+        }
         got = await client.post(f"/api/v1/virusscan/files/{ok['id']}", headers=eva)
         assert got.status_code == 200 and got.json()["status"] == "schoon"
         assert got.json()["scanned_at"]
@@ -199,3 +204,132 @@ async def test_status_per_bestand_en_scannen_op_aanvraag(client, admin, settings
         r._unmount("virusscan")
     # Uit: geen route
     assert (await client.get(f"/api/v1/virusscan/files/{ok['id']}", headers=eva)).status_code == 404
+
+
+@pytest.fixture
+async def flaky_clamd():
+    """Een nep-clamd die eerst wel PONG zegt maar elke scan afbreekt (zoals tijdens een herstart
+    van clamd), en daarna normaal scant: mode["scan"] = "breek" | "ok" | "te_groot"."""
+    mode = {"scan": "breek"}
+    seen: list[bytes] = []
+
+    async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        cmd = (await reader.readuntil(b"\0")).rstrip(b"\0")
+        if cmd == b"zPING":
+            writer.write(b"PONG\0")
+        else:
+            data = b""
+            while True:
+                (n,) = struct.unpack("!L", await reader.readexactly(4))
+                if not n:
+                    break
+                data += await reader.readexactly(n)
+            if mode["scan"] == "breek":
+                writer.write(b"COMMAND READ TIMED OUT. ERROR\0")
+            elif mode["scan"] == "te_groot":
+                writer.write(b"INSTREAM size limit exceeded. ERROR\0")
+            else:
+                seen.append(data)
+                writer.write(b"stream: OK\0")
+        await writer.drain()
+        writer.close()
+
+    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    yield port, mode, seen
+    server.close()
+
+
+async def _result(settings, sha):
+    from app.models import VirusResult
+
+    async with maker(settings)() as s:
+        return await s.get(VirusResult, sha)
+
+
+async def _due_now(settings, sha) -> None:
+    """De wachttijd voorbij laten zijn."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.models import VirusResult
+
+    async with maker(settings)() as s:
+        row = await s.get(VirusResult, sha)
+        row.retry_at = datetime.now(UTC) - timedelta(seconds=1)
+        await s.commit()
+
+
+async def test_fout_wordt_later_opnieuw_gescand(settings, flaky_clamd):
+    """Een scan die faalt terwijl clamd wel antwoordt, komt later vanzelf opnieuw; is clamd op
+    dat moment onbereikbaar, dan blijft de poging staan; is hij terug, dan wordt het gescand."""
+    port, mode, seen = flaky_clamd
+    await _set(settings, host="127.0.0.1", port=port, existing=True)
+    async with maker(settings)() as s:
+        eva = await create_user(s, "eva@example.nl", display_name="Eva")
+        f = await create_file(s, eva, name="a.txt", data=b"a", blobs=BlobStore(settings.blob_dir))
+        await s.commit()
+        sha = f.blob_id
+
+    assert await virusscan.run_once(settings) == 1
+    row = await _result(settings, sha)
+    assert row.status == "fout" and row.attempts == 1
+    assert row.signature == "COMMAND READ TIMED OUT. ERROR"  # de reden, zonder het adres
+    assert row.retry_at is not None
+    # Nog niet aan de beurt: er gebeurt niets
+    assert await virusscan.run_once(settings) == 0
+
+    # clamd onbereikbaar op het moment van de nieuwe poging: niets veranderd
+    await _due_now(settings, sha)
+    await _set(settings, host="127.0.0.1", port=1, existing=True)
+    assert await virusscan.run_once(settings) == 0
+    row = await _result(settings, sha)
+    assert row.status == "fout" and row.attempts == 1
+    async with maker(settings)() as s:
+        assert (await virusscan.status(s))["clamd"] == "onbereikbaar"
+
+    # clamd terug en scant weer: het bestand wordt gescand
+    mode["scan"] = "ok"
+    await _set(settings, host="127.0.0.1", port=port, existing=True)
+    assert await virusscan.run_once(settings) == 1
+    row = await _result(settings, sha)
+    assert row.status == "schoon" and row.retry_at is None and row.attempts == 0
+    assert seen == [b"a"]
+
+
+async def test_wachttijd_loopt_op_en_geeft_het_op(settings, flaky_clamd):
+    port, mode, seen = flaky_clamd
+    await _set(settings, host="127.0.0.1", port=port, existing=True)
+    async with maker(settings)() as s:
+        eva = await create_user(s, "eva@example.nl", display_name="Eva")
+        f = await create_file(s, eva, name="a.txt", data=b"a", blobs=BlobStore(settings.blob_dir))
+        await s.commit()
+        sha = f.blob_id
+
+    waits = [virusscan.retry_wait(n).total_seconds() for n in range(1, virusscan.MAX_ATTEMPTS)]
+    assert waits == sorted(waits) and waits[0] == virusscan.RETRY_FIRST_S
+    assert max(waits) <= virusscan.RETRY_MAX_S
+
+    assert await virusscan.run_once(settings) == 1
+    for n in range(2, virusscan.MAX_ATTEMPTS + 1):
+        await _due_now(settings, sha)
+        assert await virusscan.run_once(settings) == 1
+        assert (await _result(settings, sha)).attempts == n
+    row = await _result(settings, sha)
+    assert row.status == "fout" and row.retry_at is None  # opgegeven, de reden blijft
+    assert row.signature
+    assert await virusscan.run_once(settings) == 0
+    assert seen == []
+
+
+async def test_te_groot_voor_clamd_is_blijvend(settings, flaky_clamd):
+    port, mode, seen = flaky_clamd
+    mode["scan"] = "te_groot"
+    await _set(settings, host="127.0.0.1", port=port, existing=True)
+    async with maker(settings)() as s:
+        eva = await create_user(s, "eva@example.nl", display_name="Eva")
+        f = await create_file(s, eva, name="a.txt", data=b"a", blobs=BlobStore(settings.blob_dir))
+        await s.commit()
+        sha = f.blob_id
+    assert await virusscan.run_once(settings) == 1
+    row = await _result(settings, sha)
+    assert (row.status, row.signature, row.retry_at) == ("te_groot", "clamd", None)

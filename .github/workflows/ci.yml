@@ -2217,7 +2217,8 @@ jobs:
             echo "$ref staat op $gekregen, beeld_fotos.ref zegt $commit" && exit 1
           fi
           mkdir -p "$WERK/fotos"
-          git archive refs/beeld-fotos | tar -x -C "$WERK/fotos"
+          # vanuit de wortel: git archive in api/ neemt alleen de map api/ van de tag (leeg)
+          git -C .. archive refs/beeld-fotos | tar -x -C "$WERK/fotos"
       - name: BZ4 de 120 foto's (beeld.tsv, of een voorstel uit Commons)
         id: set
         if: ${{ !cancelled() && steps.poort.outputs.draaien == 'ja' }}

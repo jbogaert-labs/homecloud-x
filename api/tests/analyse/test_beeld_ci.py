@@ -125,7 +125,9 @@ def test_de_foto_s_komen_uit_de_tag_op_een_vast_commit_nooit_van_commons():
     assert "grep -v '^#' tests/analyse/sets/beeld_fotos.ref" in run
     assert 'git fetch --no-tags origin "+$ref:refs/beeld-fotos"' in run
     assert "git rev-parse 'refs/beeld-fotos^{commit}'" in run and '!= "$commit"' in run
-    assert 'git archive refs/beeld-fotos | tar -x -C "$WERK/fotos"' in run
+    # vanuit de wortel van het repository: in api/ (working-directory) neemt git archive alleen
+    # de map api/ van de tag, en die is er niet (CI op 372bea7: 120 van 120 ontbraken)
+    assert 'git -C .. archive refs/beeld-fotos | tar -x -C "$WERK/fotos"' in run
     # set: --fotos alleen met beeld.tsv (een voorstel heeft geen foto's om na te kijken)
     assert (
         'if [ -f tests/analyse/sets/beeld.tsv ]; then fotos=(--fotos "$WERK/fotos"); fi'

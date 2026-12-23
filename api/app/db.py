@@ -51,6 +51,19 @@ def privacy(conn) -> None:
     cur.close()
 
 
+def sqlite_pragmas(conn, _record=None) -> None:
+    """De pragma's op elke nieuwe SQLite-verbinding (ook die van de migraties, app/migrate.py)."""
+    cur = conn.cursor()
+    cur.execute("PRAGMA journal_mode=WAL")
+    cur.execute("PRAGMA foreign_keys=ON")
+    cur.execute("PRAGMA busy_timeout=5000")
+    # Het checkpoint van de WAL niet in een COMMIT, terwijl die het schrijfslot heeft:
+    # dat doet de checkpointer van app/dbgate.py, op een eigen verbinding
+    cur.execute("PRAGMA wal_autocheckpoint=0")
+    cur.close()
+    privacy(conn)
+
+
 @lru_cache
 def _engine(url: str) -> AsyncEngine:
     # hide_parameters: een DBAPIError (database is locked, schijf vol) zet de parameters niet
@@ -60,20 +73,16 @@ def _engine(url: str) -> AsyncEngine:
     # (SELECT 1) kostte met aiosqlite bij elk verzoek vier keer heen en weer naar zijn thread
     # (review golf 1 van fase 6, H2)
     sqlite = url.startswith("sqlite")
-    engine = create_async_engine(url, pool_pre_ping=not sqlite, hide_parameters=True)
+    # PostgreSQL zonder JIT: de vragen van de app zijn kort, maar een plan met een hoge geschatte
+    # kost (een subquery die zelden draait telt mee als draaide hij voor elke rij) liet LLVM
+    # eerst ~750 ms compileren voor een tijdlijn die zelf ~100 ms kost. JIT helpt alleen lange
+    # analytische vragen, en die stelt de app niet.
+    connect_args = {"server_settings": {"jit": "off"}} if "+asyncpg" in url else {}
+    engine = create_async_engine(
+        url, pool_pre_ping=not sqlite, hide_parameters=True, connect_args=connect_args
+    )
     if sqlite:
-
-        @event.listens_for(engine.sync_engine, "connect")
-        def _sqlite_pragmas(conn, _record):
-            cur = conn.cursor()
-            cur.execute("PRAGMA journal_mode=WAL")
-            cur.execute("PRAGMA foreign_keys=ON")
-            cur.execute("PRAGMA busy_timeout=5000")
-            # Het checkpoint van de WAL niet in een COMMIT, terwijl die het schrijfslot heeft:
-            # dat doet de checkpointer van app/dbgate.py, op een eigen verbinding
-            cur.execute("PRAGMA wal_autocheckpoint=0")
-            cur.close()
-            privacy(conn)
+        event.listen(engine.sync_engine, "connect", sqlite_pragmas)
 
         # Eén schrijver tegelijk, op volgorde (de nacontrole van golf 4, app/dbgate.py)
         dbgate.install(engine)

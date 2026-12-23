@@ -92,7 +92,7 @@ NIEUW = {
     # Inzichten (0041): de wandeling maakt geen dashboard en de meter draait niet
     "insight_sample": 0,
     "insight_dashboard": 0,
-    # Kijkstatistieken (0075): de wandeling speelt niets af
+    # Kijkstatistieken (0082): de wandeling speelt niets af
     "play_log": 0,
     # Virusscan per bestand (0044): de wandeling scant niets
     "virus_result": 0,
@@ -100,6 +100,8 @@ NIEUW = {
     "ntfy_message": 0,  # 0045 ntfy
     "web_watch": 0,  # 0046 websites
     "web_snapshot": 0,
+    # De opslagteller (0075): één rij per gebruiker, door triggers bijgehouden
+    "user_usage": 3,
     "transfer": 0,  # 0048 overdracht
     "transfer_log": 0,
     "home_item": 0,  # 0049 thuis en netwerk testen

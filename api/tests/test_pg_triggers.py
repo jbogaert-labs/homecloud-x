@@ -29,7 +29,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app import db as app_db
-from app import photodate
+from app import photodate, usage_counter
 from app.config import Settings
 from app.db import get_engine
 from app.migrate import upgrade
@@ -104,7 +104,8 @@ async def test_de_triggers_functies_en_kolommen_staan_er(settings):
     zoek = {(name, table) for name, table, _when, _func in _migration_0014().TRIGGERS}
     # En de rangvector van zoeken (0020)
     zoek.add(("fts_node_rank", "fts_node"))
-    assert set(found) == set(m.TRIGGERS) | zoek
+    # En de opslagteller (0074)
+    assert set(found) == set(m.TRIGGERS) | zoek | set(usage_counter.NAMES)
     for signature in m.FUNCTIONS:
         [(ok,)] = await rows(settings, "SELECT to_regprocedure(:s) IS NOT NULL", s=signature)
         assert ok, signature

@@ -2602,7 +2602,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "with export. Administrators see everyone, others only themselves.",
         routers=("app.routers.kijkstatistieken:router",),
         tasks=("app.kijkstatistieken:loop",),
-        migrations=("0075",),
+        migrations=("0082",),
         options=(
             Option(
                 key="bewaar_dagen",

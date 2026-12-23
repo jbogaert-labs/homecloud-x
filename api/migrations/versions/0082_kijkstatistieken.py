@@ -1,21 +1,21 @@
 """watch statistics: play_log (plugin kijkstatistieken)
 
-Revision ID: 0075
-Revises: 0074
+Revision ID: 0082
+Revises: 0081
 Create Date: 2026-12-22 10:30:00.000000
 
 docs/kijkstatistieken.md: one row per time someone played something, with the device and how it
 was played. The title is copied, so the history stays when a file is deleted (node_id is then
 empty). Only a new table: existing data does not change.
 
-Chain: ... -> 0073 (fk_indexes) -> 0074 (unique_live_name) -> 0075 (this one).
+Chain: ... -> 0080 (sync) -> 0081 (db_upkeep) -> 0082 (this one).
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0075"
-down_revision = "0074"
+revision = "0082"
+down_revision = "0081"
 branch_labels = None
 depends_on = None
 

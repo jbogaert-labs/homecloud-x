@@ -8,7 +8,7 @@ docs/thuis.md, "Sharing": a vehicle or plant shared with a user or a group, to l
 up together. file_share_id is the share of its folder in Files that came with it, so that one goes
 away again with the sharing. Only a new table: existing data does not change.
 
-Chain: ... -> 0075 (play_log) -> 0076 (website changes) -> 0077 (this one).
+Chain: ... -> 0075 (user_usage) -> 0076 (website changes) -> 0077 (this one).
 """
 
 import sqlalchemy as sa

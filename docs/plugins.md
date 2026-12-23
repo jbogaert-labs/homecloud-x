@@ -333,7 +333,7 @@ Each piece was a PR of its own:
     take, the largest files and folders, usage per type and age, removing older versions, and for
     administrators the disk of the server. No migration, no task. See `docs/schijfgebruik.md`.
 38. **Watch statistics** (`kijkstatistieken`, built in, on): replaces Tautulli. Every play of a film,
-    episode or video, with charts, history and export. Migration 0075, task
+    episode or video, with charts, history and export. Migration 0082, task
     `app.kijkstatistieken:loop`. See `docs/kijkstatistieken.md`.
 39. **Translate for other apps** (`vertaal-api`, built in, **off** by default): the API of LibreTranslate
     under `/api/v1/tools/libretranslate`, with an app password as the key. No migration, no task. See

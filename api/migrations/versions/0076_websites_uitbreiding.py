@@ -9,7 +9,7 @@ send its own headers and steps (private, encrypted) and only notify under condit
 A version keeps the price and stock it found (facts) and a picture of the page (shot).
 Only new columns with a default: existing websites keep working as they did.
 
-Chain: ... -> 0074 (unique_live_name) -> 0075 (play_log) -> 0076 (this one).
+Chain: ... -> 0074 (unique_live_name) -> 0075 (user_usage) -> 0076 (this one).
 """
 
 import sqlalchemy as sa

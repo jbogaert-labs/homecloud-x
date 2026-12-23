@@ -124,9 +124,9 @@ QUICK_TIMEOUT = 3.0
 # TP-Link Tapo en VIGI 2020, Foscam 888, sommige 8080 of 8899 (XMEye).
 ONVIF_PORTS = (80, 8000, 2020, 888, 8080, 8899)
 
-CAMERA_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
-DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-SEGMENT = re.compile(r"^\d{6}\.mp4$")
+CAMERA_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}\Z")
+DAY = re.compile(r"^\d{4}-\d{2}-\d{2}\Z")
+SEGMENT = re.compile(r"^\d{6}\.mp4\Z")
 # Een clip (downloaden, kopiëren): hoogstens zo lang; een stuk dat zo kort geleden nog
 # geschreven werd, blijft bij verwijderen staan (ffmpeg schrijft het nog)
 CLIP_MAX_S = 86400.0
@@ -2181,7 +2181,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     return self._file(
                         rec_dir(cid) / seg[3] / seg[4], "video/mp4", "private, max-age=60"
                     )
-                if len(seg) == 4 and seg[2] == "events" and re.match(r"^\d+\.jpg$", seg[3]):
+                if len(seg) == 4 and seg[2] == "events" and re.match(r"^\d+\.jpg\Z", seg[3]):
                     return self._file(
                         DATA / "events" / cid / seg[3], "image/jpeg", "private, max-age=3600"
                     )

@@ -46,9 +46,9 @@ media_router = APIRouter(prefix="/api/v1/camera/media", tags=["camera"])
 admin_router = APIRouter(prefix="/api/v1/admin/camera", tags=["camera"])
 Config = Annotated[Settings, Depends(get_settings)]
 
-DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-SEGMENT = re.compile(r"^\d{6}\.mp4$")
-CAMERA_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+DAY = re.compile(r"^\d{4}-\d{2}-\d{2}\Z")
+SEGMENT = re.compile(r"^\d{6}\.mp4\Z")
+CAMERA_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}\Z")
 # Zoals de opnemer: een clip hoogstens een dag, vastzetten en verwijderen hoogstens 31 dagen
 CLIP_MAX_S = camera_clip.MAX_S
 MANAGE_MAX_S = 31 * 86400.0

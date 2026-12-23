@@ -161,6 +161,47 @@ class _Backend(httpcore.AsyncNetworkBackend):
         await self._inner.sleep(seconds)
 
 
+class _HomeBackend(httpcore.AsyncNetworkBackend):
+    """Connects to `host` at its address in the own network only; other names as usual."""
+
+    def __init__(self, host: str) -> None:
+        self._inner = httpcore.AnyIOBackend()
+        self._host = host.strip("[]").lower()
+
+    async def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,  # noqa: ASYNC109 - the httpcore interface
+        local_address: str | None = None,
+        socket_options: Any = None,
+    ) -> httpcore.AsyncNetworkStream:
+        targets = [host]
+        if host.strip("[]").lower() == self._host:
+            try:
+                infos = await anyio.getaddrinfo(self._host, port, type=socket.SOCK_STREAM)
+            except (OSError, UnicodeError) as exc:
+                raise Refused(f"{host} cannot be resolved") from exc
+            found = dict.fromkeys(str(info[4][0]) for info in infos)
+            targets = [ip for ip in found if not public(ip)]
+        last: Exception = Refused(f"{host} is not in the own network")
+        for target in targets:
+            try:
+                return await self._inner.connect_tcp(
+                    target, port, timeout=timeout, local_address=local_address,
+                    socket_options=socket_options,
+                )  # fmt: skip
+            except (httpcore.ConnectError, httpcore.ConnectTimeout) as exc:
+                last = exc
+        raise last
+
+    async def connect_unix_socket(self, path: str, timeout=None, socket_options=None):  # noqa: ASYNC109
+        raise Refused("no local sockets")
+
+    async def sleep(self, seconds: float) -> None:
+        await self._inner.sleep(seconds)
+
+
 class _SyncBackend(httpcore.NetworkBackend):
     """_Backend for httpx.Client."""
 
@@ -196,14 +237,21 @@ def sync_transport() -> httpx.HTTPTransport:
 class GuardedTransport(httpx.AsyncHTTPTransport):
     """httpx.AsyncHTTPTransport that only connects to checked public addresses."""
 
-    def __init__(self, *, verify: Any = True, http2: bool = False, retries: int = 0) -> None:
+    def __init__(
+        self,
+        *,
+        verify: Any = True,
+        http2: bool = False,
+        retries: int = 0,
+        backend: httpcore.AsyncNetworkBackend | None = None,
+    ) -> None:
         super().__init__(verify=verify, http2=http2, retries=retries)
         self._pool = httpcore.AsyncConnectionPool(
             ssl_context=httpx.create_ssl_context(verify=verify),
             http1=True,
             http2=http2,
             retries=retries,
-            network_backend=_Backend(),
+            network_backend=backend or _Backend(),
         )
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
@@ -217,6 +265,13 @@ class GuardedTransport(httpx.AsyncHTTPTransport):
 def transport(allow_lan: bool, **kw: Any) -> httpx.AsyncBaseTransport:
     """The transport for a client that fetches an address a user chose (see the module)."""
     return httpx.AsyncHTTPTransport(**kw) if allow_lan else GuardedTransport(**kw)
+
+
+def home_transport(host: str) -> httpx.AsyncBaseTransport:
+    """The transport for an address that counts as the own network (`in_lan`). What comes from it
+    may name other addresses there, so it must really come from the own network: a name whose
+    answer changes between the check and the connection is refused."""
+    return GuardedTransport(backend=_HomeBackend(host))
 
 
 async def _guard(request: httpx.Request) -> None:

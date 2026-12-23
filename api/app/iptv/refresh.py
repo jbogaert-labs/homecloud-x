@@ -57,11 +57,12 @@ class FetchError(Exception):
     """Ophalen mislukte (vaste reden, nooit het adres)."""
 
 
-def http_client(allow_lan: bool) -> httpx.AsyncClient:
-    """De client naar de aanbieder en de gids."""
+def http_client(allow_lan: bool, home: str | None = None) -> httpx.AsyncClient:
+    """De client naar de aanbieder en de gids. home: deze naam alleen op zijn adres in het eigen
+    netwerk (netguard.home_transport)."""
     return httpx.AsyncClient(
         trust_env=False,
-        transport=netguard.transport(allow_lan),
+        transport=netguard.home_transport(home) if home else netguard.transport(allow_lan),
         follow_redirects=True,
         timeout=TIMEOUT,
         headers={"User-Agent": USER_AGENT},
@@ -83,9 +84,9 @@ async def in_lan(url: str) -> bool:
         return False
 
 
-async def _download(url: str, limit: int, sink, allow_lan: bool) -> None:
+async def _download(url: str, limit: int, sink, allow_lan: bool, home: str | None = None) -> None:
     try:
-        async with http_client(allow_lan) as client, client.stream("GET", url) as res:
+        async with http_client(allow_lan, home) as client, client.stream("GET", url) as res:
             if res.status_code in (401, 403):
                 raise FetchError(f"de server weigert de toegang ({res.status_code})")
             if res.status_code != 200:
@@ -106,24 +107,36 @@ async def _download(url: str, limit: int, sink, allow_lan: bool) -> None:
         raise FetchError(f"geen verbinding ({exc.__class__.__name__})") from None
 
 
-async def fetch_text(url: str, limit: int = PLAYLIST_MAX, *, allow_lan: bool) -> str:
+async def fetch_list(url: str) -> tuple[str, bool]:
+    """De lijst op het adres dat de beheerder invulde, en of die uit het eigen netwerk komt. Alleen
+    dan mogen de adressen in de lijst daar ook liggen."""
+    lan = await in_lan(url)
+    home = httpx.URL(url).host if lan else None
+    return await fetch_text(url, allow_lan=lan, home=home), lan
+
+
+async def fetch_text(
+    url: str, limit: int = PLAYLIST_MAX, *, allow_lan: bool, home: str | None = None
+) -> str:
     parts: list[bytes] = []
 
     async def sink(chunk: bytes) -> None:
         parts.append(chunk)
 
-    await _download(check_url(url), limit, sink, allow_lan)
+    await _download(check_url(url), limit, sink, allow_lan, home)
     return b"".join(parts).decode("utf-8", "replace")
 
 
-async def fetch_file(url: str, path: Path, limit: int = GUIDE_MAX, *, allow_lan: bool) -> None:
+async def fetch_file(
+    url: str, path: Path, limit: int = GUIDE_MAX, *, allow_lan: bool, home: str | None = None
+) -> None:
     f = await asyncio.to_thread(open, path, "wb")
     try:
 
         async def sink(chunk: bytes) -> None:
             await asyncio.to_thread(f.write, chunk)
 
-        await _download(check_url(url), limit, sink, allow_lan)
+        await _download(check_url(url), limit, sink, allow_lan, home)
     finally:
         await asyncio.to_thread(f.close)
 
@@ -242,8 +255,7 @@ async def refresh(settings: Settings) -> dict[str, Any]:
     lan = True
     try:
         if conf.playlist_kind == "url":
-            lan = await in_lan(conf.playlist)
-            text = await fetch_text(conf.playlist, allow_lan=lan)
+            text, lan = await fetch_list(conf.playlist)
         else:
             text = conf.playlist
         playlist = m3u.parse(text)
@@ -267,7 +279,8 @@ async def refresh(settings: Settings) -> dict[str, Any]:
     try:
         # Zelf ingevuld: het adres bepaalt het; uit de lijst van de aanbieder: zoals die lijst
         near = await in_lan(guide_url) if conf.guide_url else lan
-        await fetch_file(guide_url, path, allow_lan=near)
+        home = httpx.URL(guide_url).host if conf.guide_url and near else None
+        await fetch_file(guide_url, path, allow_lan=near, home=home)
         programmes = await asyncio.to_thread(_read_guide, path, ids)
         async with maker() as session:
             last["programmes"] = await store_programmes(session, ids, programmes)

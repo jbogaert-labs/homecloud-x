@@ -190,6 +190,39 @@ async def test_iptv_only_reaches_the_own_network_for_an_own_list(settings):
             pass
 
 
+async def test_a_list_from_the_own_network_really_comes_from_there(monkeypatch):
+    """The name of the list is looked up twice; only its own network address is used."""
+    answers: list[list[str]] = []
+    asked: list[str] = []
+
+    async def lookup(host, port, **kw):
+        found = answers.pop(0)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, port or 0)) for ip in found]
+
+    async def connect(self, host, port, **kw):
+        asked.append(host)
+        raise netguard.httpcore.ConnectError("closed")
+
+    monkeypatch.setattr(netguard.anyio, "getaddrinfo", lookup)
+    monkeypatch.setattr(netguard.httpcore.AnyIOBackend, "connect_tcp", connect)
+    # In the own network for the check, somewhere else for the connection
+    answers[:] = [["192.168.0.9"], ["9.9.9.9"]]
+    with pytest.raises(refresh.FetchError):
+        await refresh.fetch_list("http://tv.example.com/list.m3u")
+    assert asked == [] and answers == []
+    # A name with both (IPv6 at home is often public): the address in the own network
+    answers[:] = [["9.9.9.9", "192.168.0.9"], ["9.9.9.9", "192.168.0.9"]]
+    with pytest.raises(refresh.FetchError):
+        await refresh.fetch_list("http://tv.example.com/list.m3u")
+    assert asked == ["192.168.0.9"]
+    # Outside: nothing in the own network, also when the answer changes
+    asked.clear()
+    answers[:] = [["9.9.9.9"], ["192.168.0.9"]]
+    with pytest.raises(refresh.FetchError):
+        await refresh.fetch_list("http://tv.example.com/list.m3u")
+    assert asked == []
+
+
 def test_the_video_helper_stays_out_of_the_own_network():
     from yt_dlp.downloader.external import FFmpegFD
 

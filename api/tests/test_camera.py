@@ -329,6 +329,13 @@ def test_opnemer_logt_de_fout_van_ffmpeg(data, monkeypatch, tmp_path, capsys):
 # --- de opnemer: opslag en opruimen ------------------------------------------------------------
 
 
+def test_namen_zonder_regeleinde():
+    for pattern in (op.CAMERA_ID, op.DAY, op.SEGMENT):
+        good = {op.CAMERA_ID: "tuin", op.DAY: "2026-12-23", op.SEGMENT: "120000.mp4"}[pattern]
+        assert pattern.match(good) and not pattern.match(good + "\n")
+        assert not pattern.match("../" + good)
+
+
 def test_opnemer_instellingen_alleen_voor_de_eigenaar(tmp_path, monkeypatch):
     path = tmp_path / "config.json"
     # Een achtergebleven tijdelijk bestand met ruimere rechten telt niet mee
@@ -1031,8 +1038,9 @@ async def test_opnames_beheren(client, admin, settings, rt, recorder):
     assert r.status_code == 404 and r.json()["detail"]["code"] == "camera_pin_not_found"
     r = await client.post(f"{ADMIN_API}/cameras/voordeur/delete", json=period, headers=headers)
     assert r.json()["deleted"] == 1 and not one.exists()
-    r = await client.post(f"{ADMIN_API}/cameras/x!/delete", json=period, headers=headers)
-    assert r.status_code == 404
+    for wrong in ("x!", "voordeur%0A"):
+        r = await client.post(f"{ADMIN_API}/cameras/{wrong}/delete", json=period, headers=headers)
+        assert r.status_code == 404
 
     # Intussen opgeruimd: de taak mislukt met een reden, en de laatste poging geeft een melding
     me = (await client.get("/api/v1/auth/me", headers=headers)).json()["id"]

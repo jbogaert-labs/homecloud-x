@@ -360,9 +360,9 @@ def insert_new(dialect: str, rows: list[dict[str, Any]]):
 
     De index staat er niet bij: dan werkt dit ook op een database die nog op een oudere migratie
     staat."""
-    table = Job.__table__
-    make = pg_insert if dialect == "postgresql" else sqlite_insert
-    return make(table).values(rows).on_conflict_do_nothing().returning(table.c.id)
+    if dialect == "postgresql":
+        return pg_insert(Job).values(rows).on_conflict_do_nothing().returning(Job.id)
+    return sqlite_insert(Job).values(rows).on_conflict_do_nothing().returning(Job.id)
 
 
 async def _insert(session: AsyncSession, rows: list[dict[str, Any]]) -> int:

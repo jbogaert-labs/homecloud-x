@@ -1,6 +1,8 @@
 """Databasemigraties met Alembic, automatisch bij het starten van de app."""
 
 import logging
+import sys
+from functools import partial
 from pathlib import Path
 
 from alembic import command
@@ -43,11 +45,13 @@ async def upgrade(settings: Settings) -> None:
             return command.upgrade(cfg, "head")
         # Deze twee regels leest infra/single/install.sh (migrating): zolang wacht hij.
         # print: tijdens het starten heeft de log van de app nog geen uitvoer voor info
-        print(f"Database bijwerken: begin ({now or 'leeg'} -> {head})", flush=True)
+        # stderr: de uitvoer van een opdracht (app.cli, zoekbench) blijft schoon
+        say = partial(print, file=sys.stderr, flush=True)
+        say(f"Database bijwerken: begin ({now or 'leeg'} -> {head})")
         try:
             command.upgrade(cfg, "head")
         finally:
-            print("Database bijwerken: klaar", flush=True)
+            say("Database bijwerken: klaar")
 
     if settings.db_url.startswith("postgresql"):
         engine = get_engine(unlimited(settings))  # een index op een grote tabel mag lang duren

@@ -181,9 +181,15 @@ def _skip(rule: Rule, first: date, before: date) -> int:
     """Hoeveel perioden we zonder COUNT mogen overslaan om dicht bij `before` te beginnen."""
     if rule.count is not None or before <= first:
         return 0
-    days = (before - first).days
-    size = {"DAILY": 1, "WEEKLY": 7, "MONTHLY": 28, "YEARLY": 365}[rule.freq] * rule.interval
-    return max(0, days // size - 2)
+    # Maanden en jaren exact tellen: met een maand van 28 dagen sloeg dit na ruim drie jaar meer
+    # perioden over dan er verstreken waren, en vielen afspraken uit het venster (bugaudit H2)
+    if rule.freq == "MONTHLY":
+        passed = (before.year - first.year) * 12 + before.month - first.month
+    elif rule.freq == "YEARLY":
+        passed = before.year - first.year
+    else:
+        passed = (before - first).days // (1 if rule.freq == "DAILY" else 7)
+    return max(0, passed // rule.interval - 2)
 
 
 @dataclass

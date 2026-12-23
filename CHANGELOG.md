@@ -52,6 +52,14 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
+- **Interrupted upgrades on SQLite.** A failed or interrupted upgrade no longer leaves the
+  database half migrated: the schema changes and the recorded revision now commit or roll back
+  together, so the next start continues instead of stopping with "table ... already exists".
+- **Monthly events that started years ago** no longer disappear from the calendar and their
+  reminders (after about three years for monthly, longer with an interval).
+- **Photo timeline on PostgreSQL.** The app's connections now turn PostgreSQL's JIT
+  compiler off. The month list of a large photo library had a high estimated cost, so
+  PostgreSQL first spent about 0.75 s compiling the query, which itself takes about 0.1 s.
 - **Long tracks keep playing after a short network interruption.** When the connection of a track
   that is still loading drops, the music player now continues with a Range request from the first
   missing byte, instead of starting the download over and stopping with "network error". What is

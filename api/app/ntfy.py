@@ -3,7 +3,8 @@ ntfy-server, zodat de gratis ntfy-app (Android, iOS) of een browser de meldingen
 (app/notify.py) meteen toont, ook als de web-app dicht is. Geen ntfy-server of container nodig.
 
 Elke gebruiker krijgt een geheim onderwerp (topic): wie het kent, leest de meldingen van die
-gebruiker. Het staat in setting "ntfy_topics" ({topic: user_id}, geen migratie) en is pas
+gebruiker. Het staat versleuteld in setting "ntfy_topics" ({sha256(topic): {"user", "topic"}},
+geen migratie; vroeger leesbaar als {topic: user_id}, convert_stored zet dat om) en is pas
 aangemaakt als de gebruiker het opvraagt in Account. Een nieuw onderwerp maakt het oude ongeldig.
 
 Hier: onderwerpen, de tekst van een melding (zoals web/src/notify/api.ts, nl en en) en het
@@ -12,16 +13,19 @@ bericht in de vorm van ntfy (https://docs.ntfy.sh/subscribe/api/).
 
 from __future__ import annotations
 
+import hashlib
 import secrets
 import uuid
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import sealbox
 from app.models import Notification, Setting
 from app.notify_text import _TEXT, PRIORITY, TAGS, lang_of, text  # noqa: F401 (lang_of: routers/ntfy)
 
 KEY = "ntfy_topics"
+SEAL = "ntfy topic"
 PREFIX = "p"  # een onderwerp is "p" + 32 tekens: geen botsing met een ntfy-pad als "v1"
 
 
@@ -30,15 +34,52 @@ def new_topic() -> str:
 
 
 async def _all(session: AsyncSession) -> tuple[Setting | None, dict[str, str]]:
+    """De rij en {onderwerp: gebruiker}."""
     row = await session.get(Setting, KEY)
-    return row, dict(row.value) if row and isinstance(row.value, dict) else {}
+    stored = row.value if row is not None and isinstance(row.value, dict) else {}
+    out = {}
+    for key, entry in stored.items():
+        if isinstance(entry, str):  # nog leesbaar bewaard
+            out[key] = entry
+        elif isinstance(entry, dict):
+            user = str(entry.get("user") or "")
+            raw = sealbox.unseal_text(SEAL, user, str(entry.get("topic") or ""))
+            if raw is not None:
+                out[raw.decode()] = user
+    return row, out
+
+
+def _hash(topic: str) -> str:
+    return hashlib.sha256(topic.encode()).hexdigest()
+
+
+def _sealed(topics: dict[str, str]) -> dict[str, Any]:
+    return {
+        _hash(t): {"user": u, "topic": sealbox.seal_text(SEAL, u, t.encode())}
+        for t, u in topics.items()
+    }
+
+
+async def convert_stored(session: AsyncSession, *, to_sealed: bool) -> int:
+    """Leesbare onderwerpen versleutelen, of alles weer leesbaar voor een downgrade."""
+    row, topics = await _all(session)
+    if row is None or not isinstance(row.value, dict):
+        return 0
+    count = sum(isinstance(v, str) == to_sealed for v in row.value.values())
+    if count:
+        row.value = _sealed(topics) if to_sealed else topics
+        await session.commit()
+    return count
 
 
 async def user_of(session: AsyncSession, topic: str) -> uuid.UUID | None:
     if not topic.startswith(PREFIX) or len(topic) != 33:
         return None
-    _, topics = await _all(session)
-    found = topics.get(topic)
+    row = await session.get(Setting, KEY)
+    stored = row.value if row is not None and isinstance(row.value, dict) else {}
+    found = stored.get(_hash(topic)) or stored.get(topic)
+    if isinstance(found, dict):
+        found = found.get("user")
     return uuid.UUID(found) if found else None
 
 
@@ -53,9 +94,9 @@ async def topic_of(session: AsyncSession, user_id: uuid.UUID, *, renew: bool = F
     topic = new_topic()
     topics[topic] = str(user_id)
     if row is None:
-        session.add(Setting(key=KEY, value=topics))
+        session.add(Setting(key=KEY, value=_sealed(topics)))
     else:
-        row.value = topics
+        row.value = _sealed(topics)
     await session.commit()
     return topic
 
@@ -70,7 +111,7 @@ async def forget(session: AsyncSession, user_id: uuid.UUID) -> None:
     row, topics = await _all(session)
     left = {t: u for t, u in topics.items() if u != str(user_id)}
     if row is not None and left != topics:
-        row.value = left
+        row.value = _sealed(left)
         await session.commit()
 
 

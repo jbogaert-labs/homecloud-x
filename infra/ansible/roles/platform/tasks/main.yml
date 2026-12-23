@@ -7,6 +7,11 @@
     - postgres_superuser_password
     - postgres_replication_password
     - postgres_rewind_password
+    - etcd_root_password
+    - etcd_patroni_password
+    - patroni_restapi_password
+    - seaweedfs_jwt_key
+    - seaweedfs_filer_jwt_key
     - seaweedfs_s3_access_key
     - seaweedfs_s3_secret_key
     - keepalived_auth_pass
@@ -65,6 +70,7 @@
     - { src: compose.yaml.j2, dest: compose.yaml, mode: "0600" }
     - { src: patroni.yml.j2, dest: postgres/patroni.yml, mode: "0644" }
     - { src: seaweedfs/s3.json.j2, dest: seaweedfs/s3.json, mode: "0644" }
+    - { src: seaweedfs/security.toml.j2, dest: seaweedfs/security.toml, mode: "0644" }
     - { src: traefik/traefik.yml.j2, dest: traefik/traefik.yml }
     - { src: traefik/routes.yml.j2, dest: traefik/dynamic/routes.yml }
   loop_control:
@@ -76,6 +82,38 @@
     build: always
     remove_orphans: true
     state: present
+
+# Patroni meldt zich van bij de start aan; etcd vraagt het pas na `auth enable`. De wachtwoorden
+# gaan via de omgeving, niet via de opdrachtregel. Ook goed als het al aan staat.
+- name: Aanmelden bij etcd verplichten
+  ansible.builtin.shell: |
+    set -euo pipefail
+    ctl() { docker compose exec -T -e ETCDCTL_USER -e ETCDCTL_PASSWORD etcd etcdctl "$@"; }
+    if ETCDCTL_USER=root ETCDCTL_PASSWORD="$ROOT" ctl auth status 2>/dev/null | grep -q 'Status: true'; then
+      exit 0
+    fi
+    add() { ctl user get "$1" >/dev/null 2>&1 || printf '%s\n' "$2" | ctl user add "$1" --interactive=false; }
+    add root "$ROOT"
+    add patroni "$PATRONI"
+    ctl role get patroni >/dev/null 2>&1 || ctl role add patroni
+    ctl role grant-permission patroni readwrite --prefix=true /service/
+    ctl user grant-role patroni patroni
+    ctl user grant-role root root
+    ctl auth enable
+    echo aangezet
+  args:
+    executable: /bin/bash
+    chdir: "{{ platform_root }}"
+  environment:
+    ROOT: "{{ etcd_root_password }}"
+    PATRONI: "{{ etcd_patroni_password }}"
+  no_log: true
+  register: platform_etcd_auth
+  changed_when: "'aangezet' in platform_etcd_auth.stdout"
+  retries: 10
+  delay: 6
+  until: platform_etcd_auth.rc == 0
+  run_once: true
 
 - name: Wachten tot PostgreSQL een primary heeft
   ansible.builtin.uri:

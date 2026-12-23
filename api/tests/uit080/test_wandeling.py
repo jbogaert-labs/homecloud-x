@@ -92,6 +92,8 @@ NIEUW = {
     # Inzichten (0041): de wandeling maakt geen dashboard en de meter draait niet
     "insight_sample": 0,
     "insight_dashboard": 0,
+    # Kijkstatistieken (0075): de wandeling speelt niets af
+    "play_log": 0,
     # Virusscan per bestand (0044): de wandeling scant niets
     "virus_result": 0,
     # De plugins van 7 en 8/12 (0045 tot 0059): met alles uit maakt de wandeling er geen rijen in
@@ -103,6 +105,8 @@ NIEUW = {
     "home_item": 0,  # 0049 thuis en netwerk testen
     "home_log": 0,
     "home_reminder": 0,
+    "home_share": 0,  # 0077
+    "extern_transfer": 0,  # 0078
     "net_result": 0,
     "chat_room": 0,  # 0050 gesprekken
     "chat_member": 0,

@@ -11,7 +11,13 @@ dezelfde teller als WebDAV.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import logging
 import uuid
+from collections import Counter
+from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from fastapi import HTTPException
@@ -26,6 +32,71 @@ KEY = "nas_access"
 Level = Literal["off", "read", "write"]
 LEVELS: tuple[Level, ...] = ("off", "read", "write")
 PROTOCOLS = ("sftp", "ftp", "nfs", "smb")
+# Zo vaak kijkt een open verbinding of de login nog geldt (watch), ook als er niets gebeurt
+WATCH_S = 10.0
+# Zoveel verbindingen tegelijk per adres (SFTP en FTP; een sync-programma opent er enkele)
+MAX_CONNECTIONS = 64
+_connections: Counter[tuple[str, str]] = Counter()
+log = logging.getLogger("app.nas")
+
+
+@dataclass(frozen=True)
+class Lease:
+    """Waarop een open verbinding steunt: het app-wachtwoord en het recht bij het inloggen."""
+
+    password_id: uuid.UUID
+    protocol: str
+    level: Level
+
+
+async def holds(session: AsyncSession, user: User, lease: Lease) -> bool:
+    """Geldt de login nog? Een ingetrokken app-wachtwoord of een ander recht: opnieuw inloggen."""
+    row = await session.get(AppPassword, lease.password_id, populate_existing=True)
+    if row is None or row.user_id != user.id or user.role == "guest":
+        return False
+    return level(await load(session), user.id, lease.protocol) == lease.level
+
+
+@contextlib.contextmanager
+def slot(protocol: str, ip: str):
+    """Een plaats voor een verbinding vanaf dit adres; False als er al te veel zijn."""
+    key = (protocol, ip)
+    ok = _connections[key] < MAX_CONNECTIONS
+    _connections[key] += 1
+    try:
+        yield ok
+    finally:
+        _connections[key] -= 1
+        if _connections[key] <= 0:
+            del _connections[key]
+
+
+async def watch(alive: Callable[[], Awaitable[bool]], close: Callable[[], Any]) -> None:
+    """Sluit een verbinding zodra haar login niet meer geldt (ingetrokken, verlopen, een ander
+    recht, een uitgeschakeld account), ook met een bestand open. Een fout van de database telt
+    niet: dan bij de volgende ronde opnieuw."""
+    while True:
+        await asyncio.sleep(WATCH_S)
+        try:
+            ok = await alive()
+        except Exception:  # noqa: BLE001
+            log.debug("nas: login niet nagekeken", exc_info=True)
+            continue
+        if not ok:
+            log.info("nas: verbinding gesloten, de login geldt niet meer")
+            close()
+            return
+
+
+@contextlib.asynccontextmanager
+async def watched(
+    alive: Callable[[], Awaitable[bool]], close: Callable[[], Any]
+) -> AsyncIterator[None]:
+    task = asyncio.create_task(watch(alive, close))
+    try:
+        yield
+    finally:
+        task.cancel()
 
 
 async def load(session: AsyncSession) -> dict[str, Any]:
@@ -68,9 +139,9 @@ async def set_level(
 
 async def login(
     session: AsyncSession, name: str, password: str, ip: str, protocol: str
-) -> tuple[User, Level] | None:
-    """De gebruiker en zijn recht voor dit protocol, of None (fout wachtwoord, geen toegang,
-    uitgeschakeld, of te veel pogingen vanaf dit IP)."""
+) -> tuple[User, Lease] | None:
+    """De gebruiker en waarop zijn verbinding steunt (met zijn recht), of None (fout
+    wachtwoord, geen toegang, uitgeschakeld, of te veel pogingen vanaf dit IP)."""
     try:
         dav_limiter.refuse(ip)
     except HTTPException:
@@ -87,4 +158,4 @@ async def login(
     got = level(await load(session), user.id, protocol)
     if got == "off":
         return None
-    return user, got
+    return user, Lease(row.id, protocol, got)

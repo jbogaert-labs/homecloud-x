@@ -16,6 +16,7 @@ op je eigen server (Gmail, Outlook, je provider, een eigen Dovecot …).
 
 from __future__ import annotations
 
+import dataclasses
 import email
 import email.policy
 import imaplib
@@ -32,9 +33,10 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import netguard
 from app.config import Settings
 from app.media.providers.secrets import seal, unseal
-from app.models import Setting
+from app.models import Setting, User
 
 KEY = "mail_accounts"
 PAGE = 50
@@ -69,6 +71,14 @@ class Account:
     smtp_security: str = "auto"
     # Uit: versturen zonder login (een relay die je netwerk vertrouwt)
     smtp_login: bool = True
+    # Servers in het eigen netwerk: alle (een beheerder) of enkel deze relay (app.netguard)
+    allow_lan: bool = False
+    relay_host: str = ""
+
+    def lan(self, host: str) -> bool:
+        return self.allow_lan or bool(
+            self.relay_host and host.strip().lower() == self.relay_host.lower()
+        )
 
     def smtp_mode(self) -> str:
         if self.smtp_security in ("tls", "starttls", "none"):
@@ -114,7 +124,22 @@ def _from_row(settings: Settings, raw: dict[str, Any]) -> Account:
 
 async def accounts(session: AsyncSession, settings: Settings, user_id: uuid.UUID) -> list[Account]:
     _, everyone = await _all(session)
-    return [_from_row(settings, a) for a in everyone.get(str(user_id), [])]
+    may = await reach(session, user_id)
+    return [
+        dataclasses.replace(_from_row(settings, a), **may) for a in everyone.get(str(user_id), [])
+    ]
+
+
+async def reach(session: AsyncSession, user_id: uuid.UUID) -> dict[str, Any]:
+    """Welke servers in het eigen netwerk deze gebruiker mag gebruiken (velden van Account)."""
+    from app import plugins
+
+    user = await session.get(User, user_id)
+    relay = relay_of(await plugins.read(session))
+    return {
+        "allow_lan": user is not None and user.role == "admin",
+        "relay_host": relay[0] if relay else "",
+    }
 
 
 async def account(
@@ -174,16 +199,44 @@ async def remove(session: AsyncSession, user_id: uuid.UUID, account_id: str) -> 
 # --- IMAP (synchroon: via asyncio.to_thread) ---------------------------------------------
 
 
+def _tls() -> ssl.SSLContext:
+    context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    return context
+
+
+class _Imap(imaplib.IMAP4):
+    """IMAP over een socket uit netguard.connect; tls: meteen versleuteld."""
+
+    def __init__(self, a: Account, tls: bool) -> None:
+        self._account, self._tls = a, tls
+        super().__init__(a.imap_host, a.imap_port, timeout=TIMEOUT)
+
+    def _create_socket(self, timeout):
+        a = self._account
+        sock = netguard.connect(a.imap_host, a.imap_port, timeout, a.lan(a.imap_host))
+        if not self._tls:
+            return sock
+        return _tls().wrap_socket(sock, server_hostname=a.imap_host)
+
+
+class _Smtp(smtplib.SMTP):
+    allow_lan = False
+
+    def _get_socket(self, host, port, timeout):
+        return netguard.connect(host, port, timeout, self.allow_lan)
+
+
+class _SmtpTls(smtplib.SMTP_SSL, _Smtp):
+    """SMTP_SSL legt TLS over de socket van _Smtp."""
+
+
 def _imap(a: Account) -> imaplib.IMAP4:
     try:
+        conn = _Imap(a, a.imap_port != 143)
         if a.imap_port == 143:
-            conn: imaplib.IMAP4 = imaplib.IMAP4(a.imap_host, a.imap_port, timeout=TIMEOUT)
-            conn.starttls(ssl.create_default_context())
-        else:
-            conn = imaplib.IMAP4_SSL(
-                a.imap_host, a.imap_port, ssl_context=ssl.create_default_context(), timeout=TIMEOUT
-            )
-    except (OSError, imaplib.IMAP4.error) as e:
+            conn.starttls(_tls())
+    except (OSError, netguard.Refused, imaplib.IMAP4.error) as e:
         raise MailError("unreachable") from e
     try:
         conn.login(a.username, a.password)
@@ -463,17 +516,22 @@ def build(
     return msg
 
 
-def _smtp(host: str, port: int, mode: str) -> smtplib.SMTP:
+def _smtp(host: str, port: int, mode: str, allow_lan: bool = False) -> smtplib.SMTP:
     try:
+        server: _Smtp
         if mode == "tls":
-            return smtplib.SMTP_SSL(
-                host, port, timeout=TIMEOUT, context=ssl.create_default_context()
-            )
-        server = smtplib.SMTP(host, port, timeout=TIMEOUT)
+            server = _SmtpTls(timeout=TIMEOUT, context=_tls())
+        else:
+            server = _Smtp(timeout=TIMEOUT)
+        server.allow_lan = allow_lan
+        server._host = host  # de naam voor het certificaat
+        code, _ = server.connect(host, port)
+        if code != 220:
+            raise MailError("unreachable")
         if mode == "starttls":
-            server.starttls(context=ssl.create_default_context())
+            server.starttls(context=_tls())
         return server
-    except (OSError, smtplib.SMTPException) as e:
+    except (OSError, netguard.Refused, smtplib.SMTPException) as e:
         raise MailError("unreachable") from e
 
 
@@ -499,7 +557,7 @@ def send(a: Account, msg: EmailMessage) -> None:
     rcpt = _addresses(str(msg.get("To", ""))) + _addresses(str(msg.get("Cc", "")))
     if not rcpt:
         raise MailError("no_recipient")
-    server = _smtp(a.smtp_host, a.smtp_port, a.smtp_mode())
+    server = _smtp(a.smtp_host, a.smtp_port, a.smtp_mode(), a.lan(a.smtp_host))
     _deliver(server, msg, rcpt, (a.username, a.password) if a.smtp_login else None)
     # Een kopie in Verzonden (de meeste servers doen dat niet zelf); mislukt = geen fout
     try:
@@ -568,5 +626,5 @@ async def _notify(bind, relay, sender, base, users, kind, params, link) -> None:
         msg["Date"] = email.utils.format_datetime(datetime.now(UTC))
         msg["Message-ID"] = make_msgid()
         msg.set_content(body + (f"\n\n{base}{link}\n" if link and base else "\n"))
-        server = await asyncio.to_thread(_smtp, relay[0], relay[1], "none")
+        server = await asyncio.to_thread(_smtp, relay[0], relay[1], "none", True)
         await asyncio.to_thread(_deliver, server, msg, [address])

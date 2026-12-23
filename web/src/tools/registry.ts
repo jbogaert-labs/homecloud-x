@@ -137,6 +137,7 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "pdf-attach", cat: "pdf", icon: "pdf", keywords: "pdf bijlage toevoegen insluiten attachment embed bestand", plugin: "tools", load: () => pdf().then((m) => m.PdfAttach) },
   { id: "pdf-attachments", cat: "pdf", icon: "pdf", keywords: "pdf bijlagen eruit halen uitpakken attachments extract", plugin: "tools", load: () => pdf().then((m) => m.PdfAttachments) },
   { id: "pdf-inspect", cat: "pdf", icon: "info", keywords: "pdf info eigenschappen metadata lettertypen versie beveiliging", plugin: "tools", load: () => pdf().then((m) => m.PdfInspect) },
+  { id: "pdf-sequence", cat: "pdf", icon: "list", keywords: "pdf reeks bewerkingen na elkaar map pipeline automatiseren sequence batch workflow", plugin: "tools", load: () => import("./pdf/PdfSequence").then((m) => m.PdfSequence) },
   { id: "pdf-compare", cat: "pdf", icon: "pdf", keywords: "pdf vergelijken compare verschil diff twee versies", plugin: "tools", load: () => import("./pdf/PdfCompare").then((m) => m.PdfCompare) },
   // Vertalen (LibreTranslate-achtig): via de motor die een beheerder instelt
   { id: "translate", cat: "text", icon: "language", keywords: "vertalen translate taal ondertitels srt libretranslate", plugin: "tools", load: () => tr().then((m) => m.Translate) },
@@ -162,7 +163,7 @@ export const TOOLS: readonly ToolDef[] = [
   { id: "base", cat: "numbers", icon: "list", keywords: "binair hex octaal decimaal base radix", load: () => num().then((m) => m.Base) },
   { id: "color", cat: "numbers", icon: "image", keywords: "kleur color hex rgb hsl contrast", load: () => num().then((m) => m.Color) },
   { id: "contrast", cat: "numbers", icon: "image", keywords: "contrast wcag kleur toegankelijkheid a11y leesbaarheid aa aaa", load: () => import("./dev/Contrast").then((m) => m.Contrast) },
-  { id: "ebook", cat: "convert", icon: "file", keywords: "ebook e-book epub fb2 kindle word docx markdown html tekst boek omzetten calibre pandoc", load: () => import("./convert/Ebook").then((m) => m.Ebook) },
+  { id: "ebook", cat: "convert", icon: "file", keywords: "ebook e-book epub fb2 kindle mobi azw azw3 word docx markdown html tekst boek omzetten calibre pandoc", load: () => import("./convert/Ebook").then((m) => m.Ebook) },
   { id: "raster-svg", cat: "convert", icon: "image", keywords: "foto afbeelding naar svg vectoriseren vector trace potrace vtracer png jpg logo", load: () => import("./convert/RasterSvg").then((m) => m.RasterSvg) },
   { id: "image-colors", cat: "numbers", icon: "image", keywords: "kleuren palet afbeelding foto kleur hex huisstijl", load: () => import("./convert/ImageColors").then((m) => m.ImageColors) },
   { id: "subnet", cat: "network", icon: "share", keywords: "ip ipv4 subnet cidr netmask", load: () => num().then((m) => m.Subnet) },

@@ -15,7 +15,7 @@ import zipfile
 import pytest
 
 from app import libarchive
-from app.routers.archive_tools import Fail, unpack
+from app.archive_work import Fail, unpack
 
 # Geen skip zonder libarchive: het image (api/Dockerfile) en de CI hebben het altijd
 pytestmark = pytest.mark.anyio
@@ -80,7 +80,7 @@ def test_rar5_met_mappen_en_unicode(tmp_path):
     assert first.mtime is not None and first.mtime.year == 2020
 
 
-def test_rar_links_vallen_weg_en_wachtwoord_is_onleesbaar(tmp_path):
+def test_rar_links_vallen_weg_en_wachtwoord_nodig(tmp_path):
     out = tmp_path / "out"
     out.mkdir()
     src = tmp_path / "links.rar"
@@ -91,7 +91,7 @@ def test_rar_links_vallen_weg_en_wachtwoord_is_onleesbaar(tmp_path):
     src.write_bytes(RAR3_WACHTWOORD)
     with pytest.raises(Fail) as e:
         unpack(src, out, 10_000)
-    assert e.value.code == "archive_unreadable"
+    assert e.value.code == "archive_password"
 
     src.write_bytes(b"Rar!\x1a\x07\x01\x00" + b"\xff" * 200)  # kapot na de kop
     with pytest.raises(Fail) as e:

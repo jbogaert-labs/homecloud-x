@@ -27,11 +27,24 @@
         - { role: platform, src: compose.yaml.j2, dest: compose.yaml }
         - { role: platform, src: patroni.yml.j2, dest: postgres/patroni.yml }
         - { role: platform, src: seaweedfs/s3.json.j2, dest: seaweedfs/s3.json }
+        - { role: platform, src: seaweedfs/security.toml.j2, dest: seaweedfs/security.toml }
+        - { role: base, src: platform-ports.nft.j2, dest: platform-ports.nft }
         - { role: platform, src: traefik/traefik.yml.j2, dest: traefik/traefik.yml }
         - { role: platform, src: traefik/routes.yml.j2, dest: traefik/dynamic/routes.yml }
         - { role: keepalived, src: keepalived.conf.j2, dest: keepalived/keepalived.conf }
       loop_control:
         label: "{{ item.dest }}"
+
+    # Een nieuwe poort in het hostnetwerk hoort bij cluster_only_ports
+    - name: Elke poort van de datalaag staat in cluster_only_ports
+      ansible.builtin.assert:
+        that: (item | int) in cluster_only_ports
+        fail_msg: "Poort {{ item }} staat in compose.yaml maar niet in cluster_only_ports"
+        quiet: true
+      loop: >-
+        {{ lookup('ansible.builtin.file', out ~ '/compose.yaml')
+           | regex_findall('(?:(?:-port|-metricsPort|-s3\.port)=|' ~ (ansible_host | regex_escape) ~ ':)([0-9]{4,5})')
+           | unique }}
 
     - name: Dockerfile van PostgreSQL
       ansible.builtin.copy:

@@ -51,6 +51,7 @@ services:
     network_mode: host
     volumes:
       - {{ data_root }}/seaweedfs/master:/data
+      - ./seaweedfs/security.toml:/etc/seaweedfs/security.toml:ro
     command: >-
       master -ip={{ me }} -ip.bind={{ me }} -port=9333 -mdir=/data
       -peers={{ ips | map('regex_replace', '$', ':9333') | join(',') }}
@@ -63,6 +64,7 @@ services:
     depends_on: [seaweed-master]
     volumes:
       - {{ data_root }}/seaweedfs/volume:/data
+      - ./seaweedfs/security.toml:/etc/seaweedfs/security.toml:ro
     command: >-
       volume -ip={{ me }} -ip.bind={{ me }} -port=8081 -dir=/data -max=0
       -mserver={{ ips | map('regex_replace', '$', ':9333') | join(',') }}
@@ -75,6 +77,7 @@ services:
     depends_on: [seaweed-master]
     volumes:
       - {{ data_root }}/seaweedfs/filer:/data
+      - ./seaweedfs/security.toml:/etc/seaweedfs/security.toml:ro
       - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
     command: >-
       filer -ip={{ me }} -ip.bind={{ me }} -port=8888 -defaultStoreDir=/data

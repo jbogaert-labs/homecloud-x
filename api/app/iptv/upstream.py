@@ -21,6 +21,8 @@ from urllib.parse import urljoin
 
 import httpx
 
+from app import netguard
+
 DEFAULT_UA = "VLC/3.0.21 LibVLC/3.0.21"
 TIMEOUT = httpx.Timeout(10.0, read=20.0)
 PLAYLIST_MAX = 1024 * 1024
@@ -34,10 +36,11 @@ class UpstreamError(Exception):
     """De aanbieder geeft geen stroom (vaste reden)."""
 
 
-def client(ua: str | None) -> httpx.AsyncClient:
+def client(ua: str | None, allow_lan: bool) -> httpx.AsyncClient:
     """De client naar de aanbieder (tests vervangen deze functie)."""
     return httpx.AsyncClient(
         trust_env=False,
+        transport=netguard.transport(allow_lan),
         follow_redirects=True,
         timeout=TIMEOUT,
         headers={"User-Agent": ua or DEFAULT_UA},
@@ -170,9 +173,9 @@ async def _hls(http: httpx.AsyncClient, text: str, url: str) -> AsyncIterator[by
         text, url = await _get_text(http, url)
 
 
-async def read(url: str, ua: str | None) -> AsyncIterator[bytes]:
+async def read(url: str, ua: str | None, *, allow_lan: bool) -> AsyncIterator[bytes]:
     """De bytes van het kanaal (MPEG-TS), tot de aanbieder stopt of de lezer weggaat."""
-    async with client(ua) as http:
+    async with client(ua, allow_lan) as http:
         try:
             async with http.stream("GET", url) as res:
                 if res.status_code != 200:

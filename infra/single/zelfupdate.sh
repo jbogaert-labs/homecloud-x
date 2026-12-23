@@ -7,7 +7,8 @@
 # altijd van de git-remote van deze server, nooit van een adres uit de aanvraag.
 #
 # Stappen, met de stand in <data>/updates/status.json en de uitvoer in <data>/updates/laatste.log:
-#   1. voorbereiden: de tag ophalen en nakijken (een tag die er niet is: afgebroken, niets veranderd)
+#   1. voorbereiden: de tag ophalen en nakijken (een tag die er niet is, een oudere versie of een
+#                    ontbrekende handtekening, zie getekend: afgebroken, niets veranderd)
 #   2. backup:       .env en de commit van nu naar $PLATFORM_ROOT/backup/zelfupdate-<tijd>/ (van
 #                    root, 700), een volledige kopie van platform.db naar
 #                    <data>/backup/zelfupdate-<tijd>/ (de laatste 3 blijven bewaard)
@@ -33,6 +34,7 @@ TAG_RE='^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
 KEEP=3
 APP_UID=10001
 LOG=$PLATFORM_ROOT/.zelfupdate.log
+SIGNERS=$PLATFORM_ROOT/update-signers
 
 # Een commando als de app-gebruiker (als root), anders gewoon (tests, of al die gebruiker)
 as_app() {
@@ -84,6 +86,14 @@ health() {
     sleep "$HEALTH_SLEEP"
   done
   return 1
+}
+
+# Staat er een update-signers (van root; het formaat van allowed_signers in ssh-keygen(1)), dan moet
+# de tag of zijn commit ondertekend zijn met een sleutel daaruit. Zonder dat bestand: geen controle.
+getekend() {
+  [ -e "$SIGNERS" ] || return 0
+  local signed=(git -C "$SRC" -c gpg.format=ssh -c "gpg.ssh.allowedSignersFile=$SIGNERS" -c gpg.minTrustLevel=fully)
+  "${signed[@]}" verify-tag "$1" 2>/dev/null || "${signed[@]}" verify-commit "$2" 2>/dev/null
 }
 
 compose() {
@@ -186,6 +196,16 @@ main() {
     zeg "Deze installatie staat al op $TAG." "This installation is already on $TAG."
     status gelukt controle
     exit 0
+  fi
+  if ! git -C "$SRC" merge-base --is-ancestor "$OLD" "$new"; then
+    zeg "$TAG bouwt niet verder op de versie van nu: een oudere of andere versie. Er is niets veranderd; kan het echt niet anders, gebruik dan install.sh met PLATFORM_SRC_REF." "$TAG does not build on the current version: it is an older or a different one. Nothing has changed; if you really need it, use install.sh with PLATFORM_SRC_REF."
+    status afgebroken voorbereiden
+    exit 1
+  fi
+  if ! getekend "$TAG" "$new"; then
+    zeg "$TAG is niet ondertekend met een sleutel uit $SIGNERS. Er is niets veranderd." "$TAG is not signed with a key from $SIGNERS. Nothing has changed."
+    status afgebroken voorbereiden
+    exit 1
   fi
   tmp_new=$(mktemp) tmp_old=$(mktemp)
   trap 'rm -f "$tmp_new" "$tmp_old"' EXIT

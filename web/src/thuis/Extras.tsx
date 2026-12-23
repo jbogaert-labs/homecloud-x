@@ -22,7 +22,9 @@ export function ListLine({ section, item }: { section: Section; item: Item }): J
   const s = item.summary;
   switch (section.kind) {
     case "vehicle":
-      return <>{[d.nummerplaat, s.km ? `${n(s.km).toLocaleString()} km` : null, s.usage_avg ? `${s.usage_avg} l/100 km` : null].filter(Boolean).join(" · ")}</>;
+      return (
+        <>{[d.nummerplaat, s.km ? `${n(s.km).toLocaleString()} km` : null, s.usage_avg ? `${s.usage_avg} l/100 km` : null, s.kwh_avg ? `${s.kwh_avg} kWh/100 km` : null].filter(Boolean).join(" · ")}</>
+      );
     case "plant":
       return <>{[d.locatie, s.last_water ? t("thuis.plant.lastWater", { date: dateText(String(s.last_water)) }) : t("thuis.plant.neverWater")].filter(Boolean).join(" · ")}</>;
     case "thing":
@@ -83,7 +85,7 @@ export function ListExtra({ section, items, onChanged }: { section: Section; ite
 function PlantBulk({ section, items, onChanged }: { section: Section; items: Item[]; onChanged: () => void }): JSX.Element | null {
   const [kind, setKind] = useState<"water" | "bemest">("water");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const dueOf = (k: string) => items.filter((i) => !i.archived && i.next?.key === k && i.next.days_left <= 0);
+  const dueOf = (k: string) => items.filter((i) => !i.archived && (!i.shared || i.shared.write) && i.next?.key === k && i.next.days_left <= 0);
   const water = dueOf("water");
   const bemest = dueOf("bemest");
   if (!water.length && !bemest.length) return null;
@@ -132,11 +134,11 @@ function PlantBulk({ section, items, onChanged }: { section: Section; items: Ite
 }
 
 interface VehicleStats {
-  years: { year: number; fuel: number; other: number; liters: number }[];
+  years: { year: number; fuel: number; energy: number; other: number; liters: number; kwh: number }[];
   fuel_prices: { at: string; price: number }[];
 }
 
-export function ItemExtra({ section, item, onChanged }: { section: Section; item: Item; onChanged: () => void }): JSX.Element | null {
+export function ItemExtra({ section, item, onChanged, write }: { section: Section; item: Item; onChanged: () => void; write: boolean }): JSX.Element | null {
   const s = item.summary;
   const [stats, setStats] = useState<VehicleStats | null>(null);
   useEffect(() => {
@@ -144,15 +146,31 @@ export function ItemExtra({ section, item, onChanged }: { section: Section; item
     api.request<VehicleStats>("GET", `${section.api}/${item.id}/statistiek`).then(setStats, () => setStats(null));
   }, [section, item]);
   if (section.kind === "vehicle") {
-    const max = Math.max(1, ...(stats?.years ?? []).map((y) => y.fuel + y.other));
+    const max = Math.max(1, ...(stats?.years ?? []).map((y) => y.fuel + y.energy + y.other));
     return (
       <div className="thuis-stats">
         <div className="thuis-tiles">
           <Tile label={t("thuis.vehicle.km")} value={s.km ? `${n(s.km).toLocaleString()} km` : "—"} />
-          <Tile label={t("thuis.vehicle.usage")} value={s.usage_avg ? t("thuis.vehicle.usageValue", { avg: String(s.usage_avg), last: String(s.usage_last) }) : "—"} />
-          <Tile label={t("thuis.vehicle.cost")} value={t("thuis.vehicle.costValue", { total: money(s.total_cost), fuel: money(s.fuel_cost), other: money(s.other_cost) })} />
+          {(!!s.usage_avg || !s.kwh_avg) && (
+            <Tile label={t("thuis.vehicle.usage")} value={s.usage_avg ? t("thuis.vehicle.usageValue", { avg: String(s.usage_avg), last: String(s.usage_last) }) : "—"} />
+          )}
+          {!!s.kwh_avg && <Tile label={t("thuis.vehicle.usageKwh")} value={t("thuis.vehicle.usageKwhValue", { avg: String(s.kwh_avg), last: String(s.kwh_last) })} />}
+          <Tile label={t("thuis.vehicle.cost")} value={t("thuis.vehicle.costValue", { total: money(s.total_cost), fuel: money(n(s.fuel_cost) + n(s.energy_cost)), other: money(s.other_cost) })} />
           <Tile label={t("thuis.vehicle.perKm")} value={s.per_km ? money(s.per_km) : "—"} />
-          <Tile label={t("thuis.vehicle.pricePerLiter")} value={s.price_per_liter ? money(s.price_per_liter) : "—"} />
+          {(!!s.price_per_liter || !s.price_per_kwh) && <Tile label={t("thuis.vehicle.pricePerLiter")} value={s.price_per_liter ? money(s.price_per_liter) : "—"} />}
+          {!!s.price_per_kwh && <Tile label={t("thuis.vehicle.pricePerKwh")} value={money(s.price_per_kwh)} />}
+          {!!s.service_km && (
+            <Tile
+              label={t("thuis.vehicle.service")}
+              value={
+                s.service_left === null
+                  ? `${n(s.service_km).toLocaleString()} km`
+                  : n(s.service_left) > 0
+                    ? t("thuis.vehicle.serviceIn", { km: n(s.service_km).toLocaleString(), left: n(s.service_left).toLocaleString() })
+                    : t("thuis.vehicle.serviceLate", { km: n(s.service_km).toLocaleString(), over: (-n(s.service_left)).toLocaleString() })
+              }
+            />
+          )}
         </div>
         {stats && stats.years.length > 0 && (
           <>
@@ -161,11 +179,11 @@ export function ItemExtra({ section, item, onChanged }: { section: Section; item
               {stats.years.map((y) => (
                 <li key={y.year}>
                   <span>{y.year}</span>
-                  <span className="thuis-bar-pair" style={{ width: `${((y.fuel + y.other) / max) * 100}%` }}>
-                    <span className="thuis-bar" style={{ flex: y.fuel || 0.0001 }} title={`${t("thuis.vehicle.fuel")}: ${money(y.fuel)}`} />
+                  <span className="thuis-bar-pair" style={{ width: `${((y.fuel + y.energy + y.other) / max) * 100}%` }}>
+                    <span className="thuis-bar" style={{ flex: y.fuel + y.energy || 0.0001 }} title={`${t("thuis.vehicle.fuel")}: ${money(y.fuel + y.energy)}`} />
                     <span className="thuis-bar alt" style={{ flex: y.other || 0.0001 }} title={`${t("thuis.vehicle.rest")}: ${money(y.other)}`} />
                   </span>
-                  <span>{money(y.fuel + y.other)}</span>
+                  <span>{money(y.fuel + y.energy + y.other)}</span>
                 </li>
               ))}
             </ul>
@@ -181,17 +199,19 @@ export function ItemExtra({ section, item, onChanged }: { section: Section; item
     }
     return (
       <>
-        <div className="thuis-actions">
-          <Button variant="primary" onClick={() => void log("water")}>
-            <span aria-hidden="true">💧</span> {t("thuis.plant.water")}
-          </Button>{" "}
-          <Button onClick={() => void log("bemest")}>
-            <span aria-hidden="true">🌱</span> {t("thuis.plant.bemest")}
-          </Button>{" "}
-          <Button onClick={() => void log("sproei")}>
-            <span aria-hidden="true">💦</span> {t("thuis.plant.sproei")}
-          </Button>
-        </div>
+        {write && (
+          <div className="thuis-actions">
+            <Button variant="primary" onClick={() => void log("water")}>
+              <span aria-hidden="true">💧</span> {t("thuis.plant.water")}
+            </Button>{" "}
+            <Button onClick={() => void log("bemest")}>
+              <span aria-hidden="true">🌱</span> {t("thuis.plant.bemest")}
+            </Button>{" "}
+            <Button onClick={() => void log("sproei")}>
+              <span aria-hidden="true">💦</span> {t("thuis.plant.sproei")}
+            </Button>
+          </div>
+        )}
         <PlantCare item={item} />
       </>
     );
@@ -205,14 +225,7 @@ export function ItemExtra({ section, item, onChanged }: { section: Section; item
   if (section.kind === "chore") {
     return (
       <div className="thuis-actions">
-        <Button
-          variant="primary"
-          onClick={() =>
-            void api
-              .request("POST", `${section.api}/${item.id}/log`, { kind: "gedaan" })
-              .then(onChanged, (e) => toast(errorText(e), { kind: "error" }))
-          }
-        >
+        <Button variant="primary" onClick={() => void api.request("POST", `${section.api}/${item.id}/log`, { kind: "gedaan" }).then(onChanged, (e) => toast(errorText(e), { kind: "error" }))}>
           ✓ {t("thuis.chore.done")}
         </Button>
       </div>
@@ -348,7 +361,13 @@ function ImportDialog({ section, currentId, onClose }: { section: Section; curre
   }
 
   const title =
-    section.kind === "vehicle" ? t("thuis.vehicle.importTitle") : section.kind === "plant" ? t("thuis.plant.importTitle") : section.kind === "thing" ? t("thuis.thing.importTitle") : t("thuis.recipe.importButton");
+    section.kind === "vehicle"
+      ? t("thuis.vehicle.importTitle")
+      : section.kind === "plant"
+        ? t("thuis.plant.importTitle")
+        : section.kind === "thing"
+          ? t("thuis.thing.importTitle")
+          : t("thuis.recipe.importButton");
   return (
     <Dialog title={title} onClose={() => onClose(false)}>
       {section.kind === "recipe" && (
@@ -409,7 +428,9 @@ function ImportDialog({ section, currentId, onClose }: { section: Section; curre
           {section.kind === "vehicle" && (
             <>
               <Field label={t("thuis.vehicle.username")}>{(p) => <input {...p} value={username} autoComplete="off" onChange={(e) => setUsername(e.target.value)} disabled={!admin} />}</Field>
-              <Field label={t("thuis.vehicle.password")}>{(p) => <input {...p} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={!admin} />}</Field>
+              <Field label={t("thuis.vehicle.password")}>
+                {(p) => <input {...p} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={!admin} />}
+              </Field>
             </>
           )}
           <Field label={section.kind === "vehicle" ? t("thuis.vehicle.apiKey") : t("thuis.plant.apiKey")}>

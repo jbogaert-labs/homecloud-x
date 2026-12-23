@@ -96,6 +96,9 @@ class Option:
     default: str | int | bool = ""
     help: str = ""
     help_en: str = ""
+    # Bij een geheim dat naar een server gaat: de instellingen die bepalen naar welke. Wijzigt er
+    # een, dan moet het geheim opnieuw ingevuld worden (routers/plugins.py)
+    goes_to: tuple[str, ...] = ()
     # "module:functie" die (settings, stand, host in de adresbalk) krijgt en teruggeeft wat er
     # geldt als het veld leeg blijft; Beheer → Plugins toont het grijs in het lege veld
     auto: str = ""
@@ -1454,6 +1457,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "away; the in-browser tools stay.",
         routers=(
             "app.routers.pdf_tools:router",
+            "app.routers.pdf_sequences:router",
             "app.routers.ocr_tools:router",
             "app.routers.translate:router",
             "app.routers.convert_tools:router",
@@ -1709,6 +1713,25 @@ PLUGINS: tuple[Plugin, ...] = (
             ),
         ),
     ),
+    # The API of LibreTranslate for other apps (docs/tools.md, part 3): the address of this server
+    # with an app password as the key. Off = no routes. No migration.
+    Plugin(
+        id="vertaal-api",
+        requires=("tools",),
+        category="integratie",
+        menu="tools",
+        name="Vertalen voor andere apps",
+        name_en="Translate for other apps",
+        description="Andere programma's vertalen via dit platform, alsof het een "
+        "LibreTranslate-server is. Het adres staat bij Tools → Vertalen; de sleutel is een "
+        "app-wachtwoord van je account.",
+        description_en="Other programs translate through this platform, as if it were a "
+        "LibreTranslate server. The address is on Tools → Translate; the key is an app password "
+        "of your account.",
+        routers=("app.routers.translate_libre:router",),
+        permissions=("netwerk",),
+        off_by_default=True,
+    ),
     # Meldingen op je telefoon (feature 6/12, "Meldingscentrum (ntfy)"; docs/ntfy.md): eigen code
     # die praat zoals een ntfy-server, zodat de ntfy-app de meldingen van het belletje toont. Geen
     # container. Uit = geen routes, geen import; de onderwerpen (setting ntfy_topics) blijven.
@@ -1746,6 +1769,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Token (alleen schrijven)",
                 label_en="Token (publish only)",
                 kind="secret",
+                goes_to=("url",),
                 help="Leeg: NTFY_TOKEN uit de omgeving (ClusterForge zet het).",
                 help_en="Empty: NTFY_TOKEN from the environment (set by ClusterForge).",
             ),
@@ -1810,6 +1834,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Token om te sturen",
                 label_en="Publish token",
                 kind="secret",
+                goes_to=("server",),
                 help="Een token van die server dat mag sturen (ntfy token add).",
                 help_en="A token of that server that may publish (ntfy token add).",
             ),
@@ -1932,6 +1957,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Token (lezen)",
                 label_en="Token (read)",
                 kind="secret",
+                goes_to=("url",),
                 help="Een token dat de kanalen mag lezen. Leeg: NTFY_READ_TOKEN uit de omgeving.",
                 help_en="A token that may read the channels. Empty: NTFY_READ_TOKEN.",
             ),
@@ -2272,6 +2298,23 @@ PLUGINS: tuple[Plugin, ...] = (
     # aantal kopieën (app/blobinfo.py). Rechtsklik "Opslag" in Bestanden; eigen chunk. Geen
     # migratie, geen taak. Uit = geen route, geen menu-item.
     Plugin(
+        id="schijfgebruik",
+        category="functie",
+        menu="bestanden",
+        name="Schijfgebruik",
+        name_en="Disk usage",
+        description="Zie wat de ruimte inneemt, zoals met QDirStat: een kaart waarin elk blok zo "
+        "groot is als de map of het bestand, de grootste mappen en bestanden, en het gebruik per "
+        "soort en per leeftijd. Meteen opruimen: naar de prullenbak of oude versies weg. "
+        "Beheerders zien ook de schijf van de server zelf.",
+        description_en="See what takes up the space, like QDirStat: a map in which every block is "
+        "as large as the folder or file, the largest folders and files, and the usage per type "
+        "and per age. Clean up right away: to the trash, or remove old versions. Administrators "
+        "also see the disk of the server itself.",
+        routers=("app.routers.schijfgebruik:router",),
+        permissions=("bestanden-lezen", "bestanden-schrijven"),
+    ),
+    Plugin(
         id="blobinfo",
         category="functie",
         menu="bestanden",
@@ -2541,6 +2584,61 @@ PLUGINS: tuple[Plugin, ...] = (
     # zoveel tijd ophalen, een snapshot bij elke wijziging, de verschillen tonen, meldingen. De
     # Chrome-extensie van changedetection.io werkt mee (zelfde API onder /websites/api/v1).
     # Eigen tabellen (0046); uit = geen routes, geen taak, geen tab; de gegevens blijven.
+    # Watch statistics, like Tautulli (docs/kijkstatistieken.md): the task follows the open media
+    # sessions and keeps every play in play_log. Off = nothing is kept, no page.
+    Plugin(
+        id="kijkstatistieken",
+        category="functie",
+        menu="media",
+        name="Kijkstatistieken",
+        name_en="Watch statistics",
+        description="Wie keek wat, wanneer en waarop, zoals met Tautulli: grafieken per dag en "
+        "uur, de meest bekeken films en series, rechtstreeks of omgezet, en de volledige "
+        "geschiedenis met export. Beheerders zien iedereen, anderen alleen zichzelf.",
+        description_en="Who watched what, when and on which device, like Tautulli: charts per day "
+        "and hour, the most watched films and shows, direct or transcoded, and the full history "
+        "with export. Administrators see everyone, others only themselves.",
+        routers=("app.routers.kijkstatistieken:router",),
+        tasks=("app.kijkstatistieken:loop",),
+        migrations=("0075",),
+        options=(
+            Option(
+                key="bewaar_dagen",
+                label="Bewaren (dagen)",
+                label_en="Keep (days)",
+                kind="number",
+                default=0,
+                help="0: voor altijd",
+                help_en="0: for ever",
+            ),
+            Option(
+                key="bewaar_ip",
+                label="IP-adres bewaren",
+                label_en="Keep the IP address",
+                kind="bool",
+                default=True,
+                help="Alleen beheerders zien het. Uit: ook de adressen van vroeger gaan weg.",
+                help_en="Only administrators see it. Off: earlier addresses are removed too.",
+            ),
+            Option(
+                key="melding_start",
+                label="Melding als iemand begint te kijken",
+                label_en="Notify when someone starts watching",
+                kind="bool",
+                default=False,
+                help="Voor beheerders, na een halve minuut kijken",
+                help_en="For administrators, after half a minute of watching",
+            ),
+            Option(
+                key="melding_stop",
+                label="Melding als iemand stopt met kijken",
+                label_en="Notify when someone stops watching",
+                kind="bool",
+                default=False,
+            ),
+        ),
+        permissions=("achtergrond",),
+    ),
     Plugin(
         id="websites",
         category="functie",
@@ -2549,14 +2647,16 @@ PLUGINS: tuple[Plugin, ...] = (
         name="Websites volgen",
         name_en="Website changes",
         description="Websites om de zoveel tijd laten ophalen, elke versie bewaren en zien wat er "
-        "veranderde, met een melding bij een wijziging. Ook een deel van een pagina (CSS-selector "
-        "of XPath). Werkt met de Chrome-extensie van changedetection.io.",
+        "veranderde, met een melding bij een wijziging of alleen onder een voorwaarde. Ook een "
+        "deel van een pagina (CSS-selector of XPath), of de prijs en voorraad van een product. "
+        "Werkt met de Chrome-extensie van changedetection.io.",
         description_en="Fetch websites every so often, keep every version and see what changed, "
-        "with a notification on a change. Also part of a page (CSS selector or XPath). Works with "
-        "the changedetection.io Chrome extension.",
+        "with a notification on a change or only under a condition. Also part of a page (CSS "
+        "selector or XPath), or the price and stock of a product. Works with the "
+        "changedetection.io Chrome extension.",
         routers=("app.routers.websites:router", "app.routers.websites:compat_router"),
         tasks=("app.websites:loop",),
-        migrations=("0046",),
+        migrations=("0046", "0076"),
         options=(
             Option(
                 key="alleen_internet",
@@ -2569,6 +2669,25 @@ PLUGINS: tuple[Plugin, ...] = (
                 "nooit.",
                 help_en="On (default): the server does not fetch pages from the local network "
                 "(192.168.…, localhost). Off: an admin may; other users never.",
+            ),
+            Option(
+                key="browser_url",
+                label="Adres van de paginabrowser",
+                label_en="Page browser address",
+                kind="url",
+                help="Alleen nodig voor pagina's die hun inhoud pas met JavaScript tonen. Bv. "
+                "http://192.168.1.50:8650 (infra/page-browser).",
+                help_en="Only needed for pages that show their content with JavaScript. E.g. "
+                "http://192.168.1.50:8650 (infra/page-browser).",
+            ),
+            Option(
+                key="browser_token",
+                label="Token van de paginabrowser",
+                label_en="Page browser token",
+                kind="secret",
+                goes_to=("browser_url",),
+                help="Hetzelfde als PAGE_BROWSER_TOKEN van de paginabrowser.",
+                help_en="The same as the page browser's PAGE_BROWSER_TOKEN.",
             ),
         ),
         permissions=("netwerk", "achtergrond"),
@@ -2649,8 +2768,28 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Token van de opnemer",
                 label_en="Recorder token",
                 kind="secret",
+                goes_to=("recorder_url",),
                 help="Hetzelfde als CAMERA_TOKEN van de opnemer.",
                 help_en="The same as the recorder's CAMERA_TOKEN.",
+            ),
+            Option(
+                key="webhook_url",
+                label="Webhook bij beweging",
+                label_en="Webhook on motion",
+                kind="url",
+                help="Leeg = uit. Krijgt een POST met JSON bij elke beweging van de camera's waar "
+                "de webhook aanstaat (bv. voor Home Assistant).",
+                help_en="Empty = off. Gets a POST with JSON on every motion of the cameras that "
+                "have the webhook on (e.g. for Home Assistant).",
+            ),
+            Option(
+                key="webhook_token",
+                label="Token voor de webhook",
+                label_en="Webhook token",
+                kind="secret",
+                goes_to=("webhook_url",),
+                help="Mag leeg. Gaat mee als Authorization: Bearer.",
+                help_en="May be empty. Sent as Authorization: Bearer.",
             ),
         ),
         permissions=("netwerk", "achtergrond"),
@@ -2696,16 +2835,33 @@ PLUGINS: tuple[Plugin, ...] = (
         "komt in een map in Bestanden of op je eigen pc. Hervat na een onderbreking, downloadt "
         "in stukken tegelijk, ook ftp, video's van websites (yt-dlp) en torrents (via Media → "
         "Torrents). Per download een vinkje om eerst met ClamAV te scannen en om archieven uit "
-        "te pakken.",
+        "te pakken, ook met een wachtwoord. Kan wachten tot de nacht.",
         description_en="Download anything like with pyLoad: paste links or a link list, and it "
         "lands in a folder in Files or on your own PC. Resumes after an interruption, downloads "
         "in parallel chunks, also ftp, videos from websites (yt-dlp) and torrents (via Media → "
-        "Torrents). Per download a checkbox to scan with ClamAV first and to unpack archives.",
+        "Torrents). Per download a checkbox to scan with ClamAV first and to unpack archives, "
+        "also with a password. Can wait until the night.",
         routers=("app.routers.downloader:router",),
         tasks=("app.downloader.service:loop",),
-        migrations=("0062",),
+        migrations=("0062", "0079"),
         data_dirs=("downloader",),
         options=(
+            Option(
+                key="from",
+                label="Alleen downloaden vanaf (uu:mm)",
+                label_en="Only download from (hh:mm)",
+                help="Bv. 01:00. Leeg = altijd. Wat al loopt, gaat door; per pakket kan iemand "
+                "kiezen om niet te wachten. Torrents volgen dit niet.",
+                help_en="E.g. 01:00. Empty = always. What is running continues; per package "
+                "people can choose not to wait. Torrents do not follow this.",
+            ),
+            Option(
+                key="to",
+                label="Alleen downloaden tot (uu:mm)",
+                label_en="Only download until (hh:mm)",
+                help="Bv. 07:00.",
+                help_en="E.g. 07:00.",
+            ),
             Option(
                 key="parallel",
                 label="Downloads tegelijk",
@@ -2996,14 +3152,20 @@ PLUGINS: tuple[Plugin, ...] = (
         subgroup="huishouden",
         name="Voertuigen",
         name_en="Vehicles",
-        description="Auto's en moto's: tanken met verbruik, onderhoud, herstellingen, kosten en "
-        "kilometerstanden, met herinneringen voor keuring, verzekering en onderhoud. Vervangt "
-        "LubeLogger (overnemen via zijn API of CSV).",
-        description_en="Cars and motorbikes: fuel-ups with consumption, maintenance, repairs, "
-        "costs and odometer readings, with reminders for inspection, insurance and service. "
-        "Replaces LubeLogger (import via its API or CSV).",
+        description="Auto's en moto's: tanken en laden met verbruik, onderhoud, herstellingen, "
+        "kosten en kilometerstanden, met herinneringen voor keuring, verzekering en onderhoud "
+        "(op datum of kilometerstand), een planning, onderdelen in voorraad, een rapport en "
+        "delen met huisgenoten. Vervangt LubeLogger (overnemen via zijn API of CSV).",
+        description_en="Cars and motorbikes: fuel-ups and charging with consumption, maintenance, "
+        "repairs, costs and odometer readings, with reminders for inspection, insurance and "
+        "service (by date or odometer), a planning board, parts in stock, a report and sharing "
+        "with housemates. Replaces LubeLogger (import via its API or CSV).",
         requires=("thuis",),
-        routers=("app.routers.thuis_voertuigen:router",),
+        migrations=("0077",),
+        routers=(
+            "app.routers.thuis_voertuigen:router",
+            "app.routers.thuis_voertuigplan:router",
+        ),
     ),
     Plugin(
         id="thuis-planten",
@@ -3130,6 +3292,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Long-lived token",
                 label_en="Long-lived token",
                 kind="secret",
+                goes_to=("ha_url",),
                 help="In Home Assistant: je profiel → Beveiliging → Long-lived access tokens.",
                 help_en="In Home Assistant: your profile → Security → Long-lived access tokens.",
             ),
@@ -3380,6 +3543,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Token van de spraakdienst",
                 label_en="Speech service token",
                 kind="secret",
+                goes_to=("url",),
                 help="SPRAAK_TOKEN in infra/spraak/.env.",
                 help_en="SPRAAK_TOKEN in infra/spraak/.env.",
             ),
@@ -3514,13 +3678,34 @@ PLUGINS: tuple[Plugin, ...] = (
         menu="bestanden",
         name="Externe opslag",
         name_en="External storage",
-        description="Verbinden met een andere server via SMB (Windows-shares, NAS), SFTP, FTP/FTPS "
-        "of NFS, de verbinding bewaren en de bestanden in Bestanden → Externe opslag doorbladeren, "
-        "openen, bewerken, uploaden en kopiëren van en naar je eigen bestanden.",
-        description_en="Connect to another server via SMB (Windows shares, NAS), SFTP, FTP/FTPS "
-        "or NFS, save the connection and browse, open, edit, upload and copy the files to and "
-        "from your own files in Files → External storage.",
-        routers=("app.routers.extern:router",),
+        description="Verbinden met een andere server via SMB (Windows-shares, NAS), SFTP, "
+        "FTP/FTPS, NFS of WebDAV, de verbinding bewaren en de bestanden in Bestanden → Externe "
+        "opslag doorbladeren, openen, bewerken, uploaden en kopiëren van en naar je eigen "
+        "bestanden. Met een wachtrij die hervat na een onderbreking, mappen vergelijken, rechten "
+        "wijzigen en de sites van FileZilla overnemen.",
+        description_en="Connect to another server via SMB (Windows shares, NAS), SFTP, FTP/FTPS, "
+        "NFS or WebDAV, save the connection and browse, open, edit, upload and copy the files to "
+        "and from your own files in Files → External storage. With a queue that continues after "
+        "an interruption, comparing folders, changing permissions and importing the sites of "
+        "FileZilla.",
+        # First the queue: /queue and /import are not the id of a connection
+        routers=("app.routers.extern_transfers:router", "app.routers.extern:router"),
+        tasks=("app.extern.transfers:loop",),
+        migrations=("0078",),
+        data_dirs=("extern",),
+        options=(
+            Option(
+                key="parallel",
+                label="Bestanden tegelijk",
+                label_en="Files at once",
+                kind="number",
+                default=3,
+                help="Voor de wachtrij, over alle verbindingen samen (1 tot 10, hoogstens 2 per "
+                "verbinding).",
+                help_en="For the queue, over all connections together (1 to 10, at most 2 per "
+                "connection).",
+            ),
+        ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
     ),
     # QR-codes (Jonas 7-12, "andere zaken om over te zetten"; docs/qr.md): een volwaardige
@@ -3575,15 +3760,17 @@ PLUGINS: tuple[Plugin, ...] = (
         name_en="Sync",
         description="Mappen synchroniseren met je telefoon, pc en NAS, compatibel met Syncthing: "
         "koppel een apparaat met zijn apparaat-ID, deel mappen (verzenden en ontvangen, alleen "
-        "verzenden of alleen ontvangen), met negeerpatronen, conflicten, versies en prullenbak. "
+        "verzenden of alleen ontvangen), versleuteld voor een apparaat dat je niet vertrouwt, met "
+        "snelheidslimieten, negeerpatronen, conflicten, versies en prullenbak. "
         "Tabblad in Bestanden. Opent poort 22000 (TCP) en voor lokale ontdekking 21027 (UDP).",
         description_en="Sync folders with your phone, PC and NAS, compatible with Syncthing: "
         "pair a device by its device ID, share folders (send and receive, send only or receive "
-        "only), with ignore patterns, conflicts, versions and trash. Tab in Files. Opens port "
-        "22000 (TCP) and 21027 (UDP) for local discovery.",
+        "only), encrypted for a device you do not trust, with speed limits, ignore patterns, "
+        "conflicts, versions and trash. Tab in Files. Opens port 22000 (TCP) and 21027 (UDP) for "
+        "local discovery.",
         routers=("app.routers.sync:router",),
         tasks=("app.sync.engine:serve",),
-        migrations=("0053",),
+        migrations=("0053", "0080"),
         options=(
             Option(
                 key="port",
@@ -3617,6 +3804,26 @@ PLUGINS: tuple[Plugin, ...] = (
                 label_en="Local discovery (UDP 21027)",
                 kind="bool",
                 default=True,
+            ),
+            Option(
+                key="send_kib",
+                label="Hoogste snelheid versturen (KiB/s)",
+                label_en="Maximum upload speed (KiB/s)",
+                kind="number",
+                default=0,
+                help="Voor alle apparaten samen; 0 = geen limiet. Per apparaat stel je een limiet "
+                "in op het tabblad Synchroniseren",
+                help_en="For all devices together; 0 = no limit. Set a limit per device in the "
+                "Sync tab",
+            ),
+            Option(
+                key="recv_kib",
+                label="Hoogste snelheid ontvangen (KiB/s)",
+                label_en="Maximum download speed (KiB/s)",
+                kind="number",
+                default=0,
+                help="Voor alle apparaten samen; 0 = geen limiet",
+                help_en="For all devices together; 0 = no limit",
             ),
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "achtergrond"),
@@ -3653,11 +3860,13 @@ PLUGINS: tuple[Plugin, ...] = (
         name="Ondertekenen",
         name_en="Signing",
         description="PDF's ondertekenen met je eID: een gekwalificeerde elektronische "
-        "handtekening (PAdES), wettelijk gelijk aan een handgeschreven. Of je handtekening "
+        "handtekening (PAdES), wettelijk gelijk aan een handgeschreven. Of met een eigen "
+        "certificaat (.p12). Of je handtekening "
         "tekenen, bewaren als PNG in hoge resolutie en vrij op de pagina zetten. Kijkt ook de "
         "handtekeningen in een PDF na. Vervangt LibreSign.",
         description_en="Sign PDFs with your eID card: a qualified electronic signature "
-        "(PAdES), legally equal to a handwritten one. Or draw your signature, keep it as a "
+        "(PAdES), legally equal to a handwritten one. Or with your own certificate (.p12). Or draw "
+        "your signature, keep it as a "
         "high-resolution PNG and place it anywhere on the page. Also checks the signatures in a "
         "PDF. Replaces LibreSign.",
         routers=("app.routers.ondertekenen:router",),
@@ -3668,11 +3877,11 @@ PLUGINS: tuple[Plugin, ...] = (
                 label_en="Timestamp service (RFC 3161)",
                 kind="url",
                 default="http://timestamp.digicert.com",
-                help="Zet een betrouwbare tijd bij elke eID-handtekening (PAdES-B-T), zodat ze "
-                "ook na het verlopen van de kaart na te kijken blijft. Alleen een hash gaat naar "
-                "de dienst. Leeg = zonder tijdstempel.",
-                help_en="Adds a trusted time to every eID signature (PAdES-B-T), so it can "
-                "still be checked after the card expires. Only a hash is sent. Empty = no "
+                help="Zet een betrouwbare tijd bij elke digitale handtekening (PAdES-B-T), "
+                "zodat ze ook na het verlopen van het certificaat na te kijken blijft. Alleen een "
+                "hash gaat naar de dienst. Leeg = zonder tijdstempel.",
+                help_en="Adds a trusted time to every digital signature (PAdES-B-T), so it can "
+                "still be checked after the certificate expires. Only a hash is sent. Empty = no "
                 "timestamp.",
             ),
         ),
@@ -3724,6 +3933,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="API-geheim (secret)",
                 label_en="API secret",
                 kind="secret",
+                goes_to=("url", "verify_tls"),
                 help="Staat in het bestand dat OPNsense geeft bij een nieuwe API-sleutel.",
                 help_en="In the file OPNsense gives you with a new API key.",
             ),
@@ -3870,6 +4080,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Wachtwoord van de container",
                 label_en="Container password",
                 kind="secret",
+                goes_to=("address", "url"),
                 help="PASSWORD in infra/browser/.env (BROWSER_PASSWORD). Het platform logt "
                 "ermee in; je typt het zelf nooit.",
                 help_en="PASSWORD in infra/browser/.env (BROWSER_PASSWORD). The platform logs "
@@ -4016,6 +4227,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Token-geheim",
                 label_en="Token secret",
                 kind="secret",
+                goes_to=("url", "fingerprint"),
                 help="Proxmox toont het één keer, bij het aanmaken van de token.",
                 help_en="Proxmox shows it once, when you create the token.",
             ),
@@ -4058,6 +4270,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="API-token van ClusterForge",
                 label_en="ClusterForge API token",
                 kind="secret",
+                goes_to=("cf_url", "cf_fingerprint"),
                 help="ClusterForge → Instellingen → API-tokens, doel ZFS-handelingen (cfa_…).",
                 help_en="ClusterForge → Settings → API tokens, purpose ZFS actions (cfa_…).",
             ),

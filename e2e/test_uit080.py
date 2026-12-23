@@ -964,6 +964,18 @@ def _diepte(regel: str) -> int:
     return len(regel) - len(regel.lstrip())
 
 
+# Bij een nieuw wachtwoord ook apps en apparaten loskoppelen (web/src/account, test_devicekeys.py)
+LOSKOPPELEN = (
+    '    - checkbox "Koppel ook apps en apparaten los" [checked]',
+    "    - text: Koppel ook apps en apparaten los",
+    "    - paragraph: App-wachtwoorden, gekoppelde telefoons, geheime adressen",
+)
+
+
+def zonder_loskoppelen(boom: list[str]) -> list[str]:
+    return [r for r in boom if not r.startswith(LOSKOPPELEN)]
+
+
 def zonder_010(boom: list[str], key: str) -> list[str]:
     """Zonder de uitbreidingen van 0.10.0 op Foto's en in de viewer (zie FOTO_KNOPPEN_010)."""
     if "/fotos" not in key:
@@ -1020,6 +1032,7 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
     for key, pagina in nu.items():
         boom = zonder_ntfy(zonder_inzichten(zonder_passkeys(zonder_log(pagina["boom"]))))
+        boom = zonder_loskoppelen(boom)
         pagina["boom"] = zonder_010(zonder_menu(zonder_nieuw(boom, key)), key)
         pagina["api"] = [
             r

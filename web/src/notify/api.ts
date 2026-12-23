@@ -139,6 +139,12 @@ export function noticeText(n: Notice): string {
       const vars = { name: str(p.name), new: Number(p.new) || 0, changed: Number(p.changed) || 0 };
       return t(vars.changed ? "notify.scrape.changed" : "notify.scrape.new", vars);
     }
+    case "playback":
+      return t(str(p.state) === "stop" ? "notify.playback.stop" : "notify.playback.start", {
+        who: str(p.who),
+        title: str(p.title),
+        client: str(p.client) || "?",
+      });
     case "transfer":
       return t(
         str(p.event) === "upload"

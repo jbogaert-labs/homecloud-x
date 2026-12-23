@@ -43,7 +43,7 @@ from app.config import Settings
 from app.db import get_engine
 from app.models import User
 from app.nas import access, shares
-from app.nas.vfs import Entry, IdVfs, VfsError
+from app.nas.vfs import Entry, IdVfs, Room, VfsError
 from app.routers import files
 
 log = logging.getLogger("app.nas.nfs")
@@ -275,6 +275,7 @@ class Pending:
     tmp: Path
     fd: int
     size: int
+    room: Room
     touched: float = field(default_factory=time.monotonic)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
@@ -715,7 +716,9 @@ class Server:
                 raise NfsError(ISDIR)
             p = await self._pending(vfs, e, user_id, keep=size > 0)
             async with p.lock:
+                await self._do(p.room.need(size))
                 await anyio.to_thread.run_sync(os.ftruncate, p.fd, size)
+                p.room.shrink(size)
                 p.size, p.touched = size, time.monotonic()
         w.u32(OK).u32(0)
         self._post(w, e, vfs, user_id)
@@ -763,13 +766,16 @@ class Server:
         p = self.pending.get(key)
         if p is not None:
             return p
+        room = await self._do(vfs.room_of(e.id))
+        if keep:
+            await self._do(room.need(e.size))
         tmp = vfs.new_temp()
         if keep and e.size:
             blob, _ = await self._do(vfs.content_of(e.id))
             await anyio.to_thread.run_sync(shutil.copyfile, blob, tmp)
         fd = await anyio.to_thread.run_sync(os.open, str(tmp), os.O_RDWR)
         size = os.fstat(fd).st_size
-        p = self.pending.setdefault(key, Pending(tmp, fd, size))
+        p = self.pending.setdefault(key, Pending(tmp, fd, size, room))
         if p.fd != fd:  # tegelijk aangemaakt: de andere wint
             os.close(fd)
             await anyio.Path(tmp).unlink(missing_ok=True)
@@ -785,6 +791,7 @@ class Server:
             raise NfsError(ISDIR)
         p = await self._pending(vfs, e, user_id, keep=True)
         async with p.lock:
+            await self._do(p.room.need(offset + len(data)))
             await anyio.to_thread.run_sync(os.pwrite, p.fd, data, offset)
             if stable:  # DATA_SYNC of FILE_SYNC: op schijf voor we ja zeggen
                 await anyio.to_thread.run_sync(os.fsync, p.fd)

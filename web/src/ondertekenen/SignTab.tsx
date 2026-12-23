@@ -17,7 +17,7 @@ import { API, isPdf, type Made, type SignatureItem } from "./shared";
 import { SignaturePad } from "./SignaturePad";
 import { type Missing, missingFrom, type Versions, webEid, WebEidError } from "./webeid";
 
-type Mode = "eid" | "image";
+type Mode = "eid" | "p12" | "image";
 const MODE_KEY = "ondertekenen.mode";
 
 interface Prepared {
@@ -29,7 +29,7 @@ interface Prepared {
 
 interface Done {
   made: Made;
-  /** Met de eID: wie tekende */
+  /** Met de eID of een certificaat: wie tekende */
   signer: string | null;
 }
 
@@ -38,7 +38,8 @@ const newId = () => `p${++nextId}`;
 
 function loadMode(): Mode {
   try {
-    return localStorage.getItem(MODE_KEY) === "image" ? "image" : "eid";
+    const saved = localStorage.getItem(MODE_KEY);
+    return saved === "image" || saved === "p12" ? saved : "eid";
   } catch {
     return "eid";
   }
@@ -146,7 +147,7 @@ export function SignTab({
 
   function addAt(page: number, fx: number, fy: number): void {
     if (done) return;
-    if (mode === "eid") {
+    if (mode !== "image") {
       if (!visible) return;
       const box = newBox(pageSize(page), fx, fy, FIELD_CM, FIELD_ASPECT);
       setPlaces([{ id: newId(), page, ...box }]);
@@ -207,7 +208,7 @@ export function SignTab({
             {mode === "image" ? (
               imageId ? <SignatureImage id={imageId} name={imageName} /> : null
             ) : (
-              <FieldPreview imageId={imageId} imageName={imageName} height={p.h * h} />
+              <FieldPreview imageId={imageId} imageName={imageName} height={p.h * h} name={mode === "eid" ? t("ondertekenen.eid.previewName") : t("ondertekenen.p12.previewName")} />
             )}
           </PlaceBox>
         ))}
@@ -258,6 +259,13 @@ export function SignTab({
                   <small>{t("ondertekenen.mode.eidHint")}</small>
                 </span>
               </label>
+              <label className={mode === "p12" ? "sign-mode on" : "sign-mode"}>
+                <input type="radio" name="sign-mode" checked={mode === "p12"} onChange={() => setMode("p12")} />
+                <span>
+                  <strong>{t("ondertekenen.mode.p12")}</strong>
+                  <small>{t("ondertekenen.mode.p12Hint")}</small>
+                </span>
+              </label>
               <label className={mode === "image" ? "sign-mode on" : "sign-mode"}>
                 <input type="radio" name="sign-mode" checked={mode === "image"} onChange={() => setMode("image")} />
                 <span>
@@ -266,8 +274,9 @@ export function SignTab({
                 </span>
               </label>
             </fieldset>
-            {mode === "eid" ? (
-              <EidSide
+            {mode !== "image" ? (
+              <DigitalSide
+                kind={mode}
                 file={node}
                 place={visible ? (places[0] ?? null) : null}
                 visible={visible}
@@ -404,7 +413,7 @@ function PlaceBox({
 }
 
 /** Hoe het zichtbare eID-veld eruitziet (zoals work.py het tekent: afbeelding boven, tekst onder). */
-function FieldPreview({ imageId, imageName, height }: { imageId: string | null; imageName: string; height: number }): JSX.Element {
+function FieldPreview({ imageId, imageName, height, name }: { imageId: string | null; imageName: string; height: number; name: string }): JSX.Element {
   const font = Math.max(6, Math.min(14, height / 7));
   return (
     <div className="sign-field-preview" style={{ fontSize: `${font}px` }}>
@@ -415,7 +424,7 @@ function FieldPreview({ imageId, imageName, height }: { imageId: string | null; 
       )}
       <div className="sign-field-text">
         <span>
-          {t("ondertekenen.eid.previewLine")} {t("ondertekenen.eid.previewName")}
+          {t("ondertekenen.eid.previewLine")} {name}
         </span>
         <span>{fmt.dateTime(new Date().toISOString())}</span>
       </div>
@@ -452,7 +461,9 @@ function eidErrorText(e: WebEidError): string {
   }
 }
 
-function EidSide({
+/** What both kinds of digital signature ask: visible or not, the image, the reason and the place. */
+function DigitalSide({
+  kind,
   file,
   place,
   visible,
@@ -462,6 +473,7 @@ function EidSide({
   signatures,
   onDone,
 }: {
+  kind: "eid" | "p12";
   file: FileNode;
   place: Placement | null;
   visible: boolean;
@@ -471,9 +483,124 @@ function EidSide({
   signatures: SignatureItem[] | null;
   onDone(d: Done): void;
 }): JSX.Element {
-  const [status, setStatus] = useState<Status>({ kind: "checking" });
   const [reason, setReason] = useState("");
   const [where, setWhere] = useState("");
+  const options = (
+    <>
+      <fieldset className="sign-options">
+        <label>
+          <input type="radio" name="sign-visible" checked={visible} onChange={() => setVisible(true)} />
+          {t("ondertekenen.eid.visible")}
+        </label>
+        <label>
+          <input type="radio" name="sign-visible" checked={!visible} onChange={() => setVisible(false)} />
+          {t("ondertekenen.eid.invisible")}
+        </label>
+      </fieldset>
+      {visible && (
+        <>
+          <p className="muted">{t("ondertekenen.eid.visibleHint")}</p>
+          <label className="sign-field">
+            <span>{t("ondertekenen.eid.image")}</span>
+            <select value={imageId ?? ""} onChange={(e) => setImageId(e.target.value || null)}>
+              <option value="">{t("ondertekenen.eid.noImage")}</option>
+              {(signatures ?? []).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name.replace(/\.png$/i, "")}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+      <label className="sign-field">
+        <span>{t("ondertekenen.eid.reason")}</span>
+        <input value={reason} maxLength={200} placeholder={t("ondertekenen.eid.reasonPlaceholder")} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <label className="sign-field">
+        <span>{t("ondertekenen.eid.location")}</span>
+        <input value={where} maxLength={200} onChange={(e) => setWhere(e.target.value)} />
+      </label>
+    </>
+  );
+  const ready = !visible || place !== null;
+  const request = {
+    file_id: file.id,
+    image_id: visible ? imageId : null,
+    place: visible && place ? forServer(place) : null,
+    reason: reason.trim(),
+    location: where.trim(),
+    lang: locale(),
+  };
+  return kind === "eid" ? (
+    <EidSide options={options} request={request} ready={ready} onDone={onDone} />
+  ) : (
+    <P12Side options={options} request={request} ready={ready} onDone={onDone} />
+  );
+}
+
+interface SideProps {
+  options: JSX.Element;
+  /** The part of the question to the server that is the same for both */
+  request: Record<string, unknown>;
+  /** Invisible, or a place was chosen */
+  ready: boolean;
+  onDone(d: Done): void;
+}
+
+// --- with a certificate file ---------------------------------------------------------------------
+
+/** A certificate file with its key is a few KB; with a long chain some tens of KB. */
+const MAX_P12 = 256 * 1024;
+
+function P12Side({ options, request, ready, onDone }: SideProps): JSX.Element {
+  const [cert, setCert] = useState<File | null>(null);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function sign(): Promise<void> {
+    setError(null);
+    if (!cert) return setError(t("ondertekenen.p12.fileFirst"));
+    if (cert.size > MAX_P12) return setError(t("ondertekenen.p12.tooLarge"));
+    if (!ready) return setError(t("ondertekenen.eid.placeFirst"));
+    setBusy(true);
+    try {
+      let text = "";
+      for (const b of new Uint8Array(await cert.arrayBuffer())) text += String.fromCharCode(b);
+      const made = await api.request<Made & { signer: string }>("POST", `${API}/certificaat`, { ...request, p12: btoa(text), password });
+      onDone({ made, signer: made.signer });
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="sign-panel">
+      <p className="muted">{t("ondertekenen.p12.note")}</p>
+      <label className="sign-field">
+        <span>{t("ondertekenen.p12.file")}</span>
+        <input type="file" accept=".p12,.pfx,application/x-pkcs12" onChange={(e) => setCert(e.target.files?.[0] ?? null)} />
+      </label>
+      <label className="sign-field">
+        <span>{t("ondertekenen.p12.password")}</span>
+        <input type="password" autoComplete="off" value={password} maxLength={1024} onChange={(e) => setPassword(e.target.value)} />
+      </label>
+      {options}
+      <Button variant="primary" icon="shield" busy={busy} onClick={() => void sign()}>
+        {t("ondertekenen.p12.sign")}
+      </Button>
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}
+
+// --- with the eID --------------------------------------------------------------------------------
+
+function EidSide({ options, request, ready, onDone }: SideProps): JSX.Element {
+  const [status, setStatus] = useState<Status>({ kind: "checking" });
   const [step, setStep] = useState<Step | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [check, setCheck] = useState(0);
@@ -500,7 +627,7 @@ function EidSide({
 
   async function sign(): Promise<void> {
     setError(null);
-    if (visible && !place) {
+    if (!ready) {
       setError(t("ondertekenen.eid.placeFirst"));
       return;
     }
@@ -511,14 +638,9 @@ function EidSide({
       const cert = await client.getSigningCertificate({ lang });
       setStep("prepare");
       const prep = await api.request<Prepared>("POST", `${API}/eid/voorbereiden`, {
-        file_id: file.id,
+        ...request,
         certificate: cert.certificate,
         algorithms: cert.supportedSignatureAlgorithms,
-        image_id: visible ? imageId : null,
-        place: visible && place ? forServer(place) : null,
-        reason: reason.trim(),
-        location: where.trim(),
-        lang,
       });
       setStep("pin");
       const signed = await client.sign(cert.certificate, prep.hash, prep.hash_function, { lang });
@@ -554,40 +676,7 @@ function EidSide({
           <p className="muted">{t("ondertekenen.eid.mwNote")}</p>
         </>
       )}
-      <fieldset className="sign-options">
-        <label>
-          <input type="radio" name="sign-visible" checked={visible} onChange={() => setVisible(true)} />
-          {t("ondertekenen.eid.visible")}
-        </label>
-        <label>
-          <input type="radio" name="sign-visible" checked={!visible} onChange={() => setVisible(false)} />
-          {t("ondertekenen.eid.invisible")}
-        </label>
-      </fieldset>
-      {visible && (
-        <>
-          <p className="muted">{t("ondertekenen.eid.visibleHint")}</p>
-          <label className="sign-field">
-            <span>{t("ondertekenen.eid.image")}</span>
-            <select value={imageId ?? ""} onChange={(e) => setImageId(e.target.value || null)}>
-              <option value="">{t("ondertekenen.eid.noImage")}</option>
-              {(signatures ?? []).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name.replace(/\.png$/i, "")}
-                </option>
-              ))}
-            </select>
-          </label>
-        </>
-      )}
-      <label className="sign-field">
-        <span>{t("ondertekenen.eid.reason")}</span>
-        <input value={reason} maxLength={200} placeholder={t("ondertekenen.eid.reasonPlaceholder")} onChange={(e) => setReason(e.target.value)} />
-      </label>
-      <label className="sign-field">
-        <span>{t("ondertekenen.eid.location")}</span>
-        <input value={where} maxLength={200} onChange={(e) => setWhere(e.target.value)} />
-      </label>
+      {options}
       <Button variant="primary" icon="shield" busy={step !== null} onClick={() => void sign()}>
         {t("ondertekenen.eid.sign")}
       </Button>

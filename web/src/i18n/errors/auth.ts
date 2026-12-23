@@ -1,7 +1,7 @@
 // Foutcodes van inloggen, 2FA, sessies en wachtwoorden.
 export default {
   admin_only: { en: "Only for administrators" },
-  bad_credentials: { en: "Email address or password is incorrect" },
+  bad_credentials: { en: "Email address or password is incorrect. After many wrong attempts you have to wait a while." },
   bad_password_or_code: { en: "Password or code is incorrect" },
   reauth_required: { en: "Confirm this with your password" },
   email_taken: { en: "An account with this email address already exists" },
@@ -48,5 +48,4 @@ export default {
   passkey_unknown: { en: "This passkey does not belong to this platform" },
   passkey_exists: { en: "This passkey has already been added" },
   passkey_limit: { en: "Too many passkeys for this account" },
-  login_locked: { en: "Too many wrong passwords for this account. Please try again later." },
 } satisfies Record<string, { en: string }>;

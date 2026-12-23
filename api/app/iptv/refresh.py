@@ -31,7 +31,7 @@ import httpx
 from sqlalchemy import delete, func, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import jobs
+from app import jobs, netguard
 from app.config import Settings
 from app.db import get_engine
 from app.iptv import conf as iptv_conf
@@ -57,10 +57,12 @@ class FetchError(Exception):
     """Ophalen mislukte (vaste reden, nooit het adres)."""
 
 
-def http_client() -> httpx.AsyncClient:
-    """De client naar de aanbieder en de gids (tests vervangen deze functie)."""
+def http_client(allow_lan: bool, home: str | None = None) -> httpx.AsyncClient:
+    """De client naar de aanbieder en de gids. home: deze naam alleen op zijn adres in het eigen
+    netwerk (netguard.home_transport)."""
     return httpx.AsyncClient(
         trust_env=False,
+        transport=netguard.home_transport(home) if home else netguard.transport(allow_lan),
         follow_redirects=True,
         timeout=TIMEOUT,
         headers={"User-Agent": USER_AGENT},
@@ -74,9 +76,17 @@ def check_url(url: str) -> str:
     return url
 
 
-async def _download(url: str, limit: int, sink) -> None:
+async def in_lan(url: str) -> bool:
+    """Ligt dit adres in het eigen netwerk (een eigen server, zoals Tvheadend)?"""
     try:
-        async with http_client() as client, client.stream("GET", url) as res:
+        return await netguard.in_lan(httpx.URL(url).host)
+    except httpx.InvalidURL:
+        return False
+
+
+async def _download(url: str, limit: int, sink, allow_lan: bool, home: str | None = None) -> None:
+    try:
+        async with http_client(allow_lan, home) as client, client.stream("GET", url) as res:
             if res.status_code in (401, 403):
                 raise FetchError(f"de server weigert de toegang ({res.status_code})")
             if res.status_code != 200:
@@ -91,38 +101,55 @@ async def _download(url: str, limit: int, sink) -> None:
         raise
     except httpx.TimeoutException:
         raise FetchError("de server antwoordt niet op tijd") from None
+    except netguard.Refused:
+        raise FetchError("het adres ligt in het eigen netwerk of bestaat niet") from None
     except httpx.HTTPError as exc:
         raise FetchError(f"geen verbinding ({exc.__class__.__name__})") from None
 
 
-async def fetch_text(url: str, limit: int = PLAYLIST_MAX) -> str:
+async def fetch_list(url: str) -> tuple[str, bool]:
+    """De lijst op het adres dat de beheerder invulde, en of die uit het eigen netwerk komt. Alleen
+    dan mogen de adressen in de lijst daar ook liggen."""
+    lan = await in_lan(url)
+    home = httpx.URL(url).host if lan else None
+    return await fetch_text(url, allow_lan=lan, home=home), lan
+
+
+async def fetch_text(
+    url: str, limit: int = PLAYLIST_MAX, *, allow_lan: bool, home: str | None = None
+) -> str:
     parts: list[bytes] = []
 
     async def sink(chunk: bytes) -> None:
         parts.append(chunk)
 
-    await _download(check_url(url), limit, sink)
+    await _download(check_url(url), limit, sink, allow_lan, home)
     return b"".join(parts).decode("utf-8", "replace")
 
 
-async def fetch_file(url: str, path: Path, limit: int = GUIDE_MAX) -> None:
+async def fetch_file(
+    url: str, path: Path, limit: int = GUIDE_MAX, *, allow_lan: bool, home: str | None = None
+) -> None:
     f = await asyncio.to_thread(open, path, "wb")
     try:
 
         async def sink(chunk: bytes) -> None:
             await asyncio.to_thread(f.write, chunk)
 
-        await _download(check_url(url), limit, sink)
+        await _download(check_url(url), limit, sink, allow_lan, home)
     finally:
         await asyncio.to_thread(f.close)
 
 
-def seal_stream(settings: Settings, entry: m3u.Entry) -> dict[str, Any]:
-    payload = json.dumps({"url": entry.url, "ua": entry.user_agent})
+def seal_stream(settings: Settings, entry: m3u.Entry, lan: bool) -> dict[str, Any]:
+    """lan: mag het adres in het eigen netwerk liggen? Alleen als de lijst zelf daar vandaan komt
+    of een bestand van de beheerder is, niet omdat een aanbieder het in zijn lijst zet."""
+    payload = json.dumps({"url": entry.url, "ua": entry.user_agent, "lan": lan})
     return seal(settings, STREAM_SECRET, payload)
 
 
-def unseal_stream(settings: Settings, value: Any) -> tuple[str, str | None] | None:
+def unseal_stream(settings: Settings, value: Any) -> tuple[str, str | None, bool] | None:
+    """(adres, user agent, mag in het eigen netwerk)."""
     text = unseal(settings, STREAM_SECRET, value)
     if text is None:
         return None
@@ -134,7 +161,8 @@ def unseal_stream(settings: Settings, value: Any) -> tuple[str, str | None] | No
     if not isinstance(url, str):
         return None
     ua = data.get("ua")
-    return url, ua if isinstance(ua, str) and ua else None
+    # Zonder "lan": van vóór deze controle, tot de lijst weer ververst (hooguit enkele uren)
+    return url, ua if isinstance(ua, str) and ua else None, data.get("lan") is not False
 
 
 def logo_key(url: str | None) -> str | None:
@@ -142,7 +170,7 @@ def logo_key(url: str | None) -> str | None:
 
 
 async def store_channels(
-    session: AsyncSession, settings: Settings, playlist: m3u.Playlist
+    session: AsyncSession, settings: Settings, playlist: m3u.Playlist, lan: bool
 ) -> set[str]:
     """De kanalen van de lijst opslaan; geeft de tvg-id's (voor de gids)."""
     now = dt.datetime.now(dt.UTC)
@@ -161,7 +189,7 @@ async def store_channels(
         row.xmltv_id = entry.tvg_id
         row.logo = entry.logo
         row.logo_key = logo_key(entry.logo)
-        row.stream = seal_stream(settings, entry)
+        row.stream = seal_stream(settings, entry, lan)
         row.updated_at = now
     gone = [key for key in existing if key not in keep]
     for i in range(0, len(gone), BATCH):
@@ -224,9 +252,10 @@ async def refresh(settings: Settings) -> dict[str, Any]:
     if conf.playlist is None:
         last["error"] = "er is nog geen kanaallijst (m3u) ingesteld"
         return last
+    lan = True
     try:
         if conf.playlist_kind == "url":
-            text = await fetch_text(conf.playlist)
+            text, lan = await fetch_list(conf.playlist)
         else:
             text = conf.playlist
         playlist = m3u.parse(text)
@@ -234,7 +263,7 @@ async def refresh(settings: Settings) -> dict[str, Any]:
         last["error"] = f"kanaallijst: {exc}"
         return last
     async with maker() as session:
-        ids = await store_channels(session, settings, playlist)
+        ids = await store_channels(session, settings, playlist, lan)
     last["channels"] = len(playlist.entries)
     last["skipped"] = playlist.skipped
     last["ok"] = True
@@ -248,7 +277,10 @@ async def refresh(settings: Settings) -> dict[str, Any]:
     os.close(fd)
     path = Path(name)
     try:
-        await fetch_file(guide_url, path)
+        # Zelf ingevuld: het adres bepaalt het; uit de lijst van de aanbieder: zoals die lijst
+        near = await in_lan(guide_url) if conf.guide_url else lan
+        home = httpx.URL(guide_url).host if conf.guide_url and near else None
+        await fetch_file(guide_url, path, allow_lan=near, home=home)
         programmes = await asyncio.to_thread(_read_guide, path, ids)
         async with maker() as session:
             last["programmes"] = await store_programmes(session, ids, programmes)

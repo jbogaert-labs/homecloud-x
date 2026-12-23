@@ -167,6 +167,34 @@ check "geen install" test ! -e "$work/installs.log"
 check "geen back-up" test "$(backups)" = 0
 check "database onveranderd" grep -qx origineel "$work/data/platform.db"
 
+echo "== een oudere versie: niets veranderd"
+git -C "$seed" tag v1.0.0 "$OUD" && git -C "$seed" push -q "$origin" v1.0.0
+setup ok v1.0.0
+git -C "$PLATFORM_ROOT/src" checkout -q --detach "$NIEUW"
+run
+check "status afgebroken" test "$(state)" = afgebroken
+check "geen install" test ! -e "$work/installs.log"
+check "code onveranderd" head_is "$NIEUW"
+
+echo "== met update-signers: alleen een ondertekende tag"
+ssh-keygen -q -t ed25519 -N '' -f "$work/key"
+signers() { printf 'release@invalid %s\n' "$(cat "$1")" >"$PLATFORM_ROOT/update-signers"; }
+setup ok v2.0.0
+signers "$work/key.pub"
+run
+check "zonder handtekening afgebroken" test "$(state)" = afgebroken -a ! -e "$work/installs.log"
+git -C "$seed" -c gpg.format=ssh -c user.signingkey="$work/key.pub" tag -s -m getekend v2.0.1 "$NIEUW"
+git -C "$seed" push -q "$origin" v2.0.1
+setup ok v2.0.1
+signers "$work/key.pub"
+run
+check "met handtekening gelukt" test "$(state)" = gelukt
+ssh-keygen -q -t ed25519 -N '' -f "$work/ander"
+setup ok v2.0.1
+signers "$work/ander.pub"
+run
+check "een andere sleutel: afgebroken" test "$(state)" = afgebroken
+
 echo "== ongeldige tag (optie of pad): geweigerd vóór git"
 setup ok "--upload-pack=touch $work/pwned"
 run

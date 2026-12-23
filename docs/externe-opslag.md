@@ -1,7 +1,8 @@
 # External storage (plugin `extern`)
 
 As of 8-12-2026 (bugfix round 1: SMB 3.1.1, fetching shares, SMB error codes). Wish:
-in Files a tab next to *Shared with me* to connect to SMB, (S)FTP and NFS, store the connection
+in Files a tab next to *Shared with me* to connect to SMB, (S)FTP and NFS (WebDAV since
+22-12-2026), store the connection
 and see and edit the files as in Files, within the permissions you have on the server.
 
 This is the **client side**. The servers (the platform itself as NAS) are the plugins `nas-*`
@@ -10,16 +11,19 @@ This is the **client side**. The servers (the platform itself as NAS) are the pl
 ## What it can do
 
 - **Connections** per user: SMB (Windows shares, Samba, TrueNAS, Synology), SFTP, FTPS (explicit
-  TLS), FTP and NFSv3. Name, server, port, share or export, start folder, user, (domain),
+  TLS), FTP, NFSv3 and WebDAV (Nextcloud, ownCloud, Apache, a NAS). Name, server, port, share or export, start folder, user, (domain),
   password, for SFTP also a private key, for NFS uid and gid. **Test** before saving; a connection
   can be **read only**.
 - **Browse** in Files → *External storage*: open folders, breadcrumb, size and date.
 - **Open** (images, pdf, video with seeking via Range, …) in a new tab, **download**, **edit text
   files** (up to 2 MB) and a **new text file**.
-- **Upload** from the PC, **new folder**, **rename**, **delete** (also folders with content; on
+- **Upload** files and whole folders from the PC (also by dropping them), **new folder**, **rename**, **delete** (also folders with content; on
   the server itself, so without trash: the web app says so).
 - **Copy to Files** (files and folders, with content; if it already exists, the old content
   becomes a version) and **from Files to here** (a folder or file).
+- A **queue** for everything that is copied or uploaded, which continues after an interruption
+  (see below), **compare** a folder with one in Files, **change permissions** (SFTP, FTP, NFS) and
+  **import the sites of FileZilla**.
 - Permissions: what the server allows (the login on the server), plus *read only* per connection.
   Guests do not have the tab.
 
@@ -31,9 +35,11 @@ This is the **client side**. The servers (the platform itself as NAS) are the pl
 | SFTP | asyncssh (the same library as the server `nas-sftp`) | the server key is remembered the first time; afterwards the connection refuses another one (like `ssh`) |
 | FTP/FTPS | ftplib (standard library) in a thread; MLSD, otherwise LIST (unix and DOS) | FTPS: certificate fingerprint remembered before the password goes; plain FTP sends the password unencrypted |
 | NFS | **own** NFSv3 client over TCP (`app/extern/nfs.py`), AUTH_SYS | MOUNT port via the portmapper (111), otherwise the same port as NFS. An unprivileged LXC cannot mount: the app speaks NFS itself |
+| WebDAV | httpx (`app/extern/webdav.py`); `webdavs` is https, `webdav` is http | a certificate the system trusts is checked by name, any other is remembered the first time and pinned; Digest when the server offers it, otherwise Basic; redirects are not followed; an upload cannot continue halfway |
 
 - Connections are in the setting `extern` (per user), the password and key encrypted with AES-GCM
-  from the app secret (like mail and ntfy). **No table, no migration.** The password never goes
+  from the app secret (like mail and ntfy). No table for the
+  connections; the queue has one (`extern_transfer`, migration 0078). The password never goes
   back to the browser.
 - Errors become fixed codes (`extern_auth`, `extern_unreachable`, `extern_host_key`, …): never
   the server's text in an answer or log. For SMB two fixed names are added, in `params`:
@@ -44,6 +50,44 @@ This is the **client side**. The servers (the platform itself as NAS) are the pl
 - A link to open or download is valid for 10 minutes and belongs to one path
   (`POST /api/v1/extern/{id}/link`); the response has `Content-Security-Policy: sandbox`.
 - A small pool keeps a connection open for 60 s after use, so browsing is fast.
+
+## Transfer queue
+
+Uploading, copying to Files and copying from Files all go through one queue
+(`api/app/extern/transfers.py`, table `extern_transfer`). It runs on the server, so it goes on when
+the page is closed and after a restart. In a cluster one node at a time works through it.
+
+- **At once**: three files by default (Admin → Plugins → External storage, *Files at once*), at
+  most two on the same connection. A folder becomes a list of its files when its turn comes, at
+  most 10,000 per action.
+- **Pause, resume, try again and remove**, per file or all together. What is done stays in the list
+  for a week, or until *Clear finished*.
+- **If it already exists**: overwrite, only if it differs or is newer, skip, or give a new name.
+- **Continue halfway.** An upload goes on from what is already on the server, if that is really the
+  half file: when the server still has what stood there before, it starts again. A download is
+  collected in the data folder and only goes to Files when it is complete. In both directions the
+  source must not have changed in the meantime. After an upload the size on the server is checked.
+- **From the browser** a file first comes to the platform in pieces of 8 MB, and then goes to the
+  server. If the network drops, sending goes on by itself. If the page was closed halfway, choose
+  the same file again and it continues; what is not completed within three days goes away.
+- **Errors**: when the server cannot be reached it is tried again after 10 s, 30 s, 2 min, 10 min
+  and 30 min. If the server refuses the login, everything on that connection stops, so the account
+  does not get locked.
+
+## Comparing folders
+
+*Compare* puts the open folder next to a folder in Files, with or without subfolders. Differences
+are found by size, or by size and date (more than a minute apart; a copy gets the date of copying,
+so by date a copied file is newer). Choose lines, or *Select what is missing or older*, and send them
+in one direction through the queue. Nothing is deleted.
+
+## FileZilla
+
+*Import sites from FileZilla* reads the file of File → Export, or `sitemanager.xml`. Folders become
+part of the name and existing connections stay as they are. "Use explicit FTP over TLS if available"
+becomes FTPS; for a server without TLS change the kind to FTP. With a master password in FileZilla
+the passwords cannot be read: fill them in once. Implicit FTPS, S3 and the other cloud services of
+FileZilla Pro are listed as not imported.
 
 ## SMB: fetching shares and errors (TrueNAS)
 
@@ -74,7 +118,8 @@ the server trusts the platform's IP address (and the uid/gid from the connection
 
 ## API
 
-See the header of `api/app/routers/extern.py`. Tests: `api/tests/test_extern.py` (all four kinds
+See the headers of `api/app/routers/extern.py` and `api/app/routers/extern_transfers.py`. Tests: `api/tests/test_extern_transfers.py` (the queue, comparing, permissions, FileZilla and WebDAV),
+`api/tests/test_extern.py` (all four kinds
 against the own NAS servers) and `api/tests/test_extern_samba.py` (against a real Samba, SMB 2.1,
 3.0.2 and 3.1.1 with encryption, hosts deny, IPC$ refused, fetching shares via the API; only when
 `smbd` is present). `e2e/test_extern_shares.py`: the form with Fetch shares and the error code with
@@ -82,7 +127,8 @@ the tip.
 
 ## Not (yet)
 
-- WebDAV as a kind (possible later: the same shape); S3.
+- S3 as a kind, implicit FTPS (port 990), and a speed limit.
+- Copying directly from one server to another: go through Files.
 - Opening Office documents directly on the server in OnlyOffice: first *Copy to Files*, edit
   there.
 - Sharing a connection with other users (each user makes their own).

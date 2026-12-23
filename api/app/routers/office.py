@@ -35,7 +35,7 @@ from app.routers.office_contracts import (
     SessionIn,
     SessionOut,
 )
-from app.security import CurrentUser, RateLimiter, TokenFamily
+from app.security import CurrentUser, RateLimiter, TokenFamily, secure_cookie
 from app.storage import BlobStore
 
 log = logging.getLogger("platform.office")
@@ -256,7 +256,7 @@ async def open_session(
         close_text=None,  # A15: DS kent zelf een tekst per lang
     )
     config = eng.editor_config(ctx)
-    https = settings.secure_cookies or request.url.scheme == "https"
+    https = secure_cookie(request, settings)
     gate.issue(response, settings, user, family, https)
     return SessionOut(config=config, key=row.key, stale=stale)
 
@@ -327,6 +327,6 @@ async def renew_gate(
     if not allowed:
         raise errors.fail(404, "not_found", NOT_FOUND)
     response = Response(status_code=204)
-    https = settings.secure_cookies or request.url.scheme == "https"
+    https = secure_cookie(request, settings)
     gate.issue(response, settings, user, family, https)
     return response

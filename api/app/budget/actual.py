@@ -23,19 +23,22 @@ map), met sqlite3 uit de standaardbibliotheek.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
 import sqlite3
-import tempfile
 import uuid
 import zipfile
+import zlib
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
 from typing import Any
 
-import anyio
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import apart
 from app.budget import store
 from app.models import (
     BudgetAccount,
@@ -64,8 +67,36 @@ KIND = {
 }
 
 
+MAX_META = 1024 * 1024
+MAX_CELL = 10 * 1024 * 1024  # één waarde in de database
+MAX_VALUE = 20_000  # tekens die we van een tekst bewaren
+MAX_ROWS = 200_000  # rijen per tabel
+# Wat we lezen: de tabellen van Actual en hun kolommen
+TABLES: dict[str, tuple[str, ...]] = {
+    "accounts": ("id", "name", "type", "offbudget", "closed", "sort_order"),
+    "category_groups": ("id", "name", "is_income", "hidden", "sort_order"),
+    "categories": ("id", "name", "cat_group", "hidden", "sort_order"),
+    "category_mapping": ("id", "transferId"),
+    "payees": ("id", "name", "transfer_acct", "category"),
+    "payee_mapping": ("id", "targetId"),
+    "transactions": (
+        "id", "isParent", "isChild", "parent_id", "date", "acct", "amount", "description",
+        "category", "notes", "transferred_id", "cleared", "reconciled", "starting_balance_flag",
+    ),
+    "zero_budgets": ("id", "month", "category", "amount", "carryover"),
+    "reflect_budgets": ("id", "month", "category", "amount", "carryover"),
+    "zero_budget_months": ("id", "buffered"),
+    "notes": ("id", "note"),
+    "rules": ("id", "conditions", "actions", "conditions_op"),
+    "schedules": ("id", "name", "rule", "active", "completed", "posts_transaction"),
+    "schedules_next_date": ("id", "schedule_id", "local_next_date", "base_next_date"),
+}  # fmt: skip
+
+
 class ActualError(ValueError):
-    pass
+    @property
+    def code(self) -> str:
+        return str(self)
 
 
 def _date(n: Any) -> date | None:
@@ -76,94 +107,122 @@ def _date(n: Any) -> date | None:
         return None
 
 
-def _rows(con: sqlite3.Connection, table: str) -> list[dict[str, Any]]:
-    try:
-        cur = con.execute(f'SELECT * FROM "{table}"')  # noqa: S608 - vaste tabelnamen
-    except sqlite3.Error:
+def _columns(con: sqlite3.Connection, table: str) -> list[str]:
+    """De kolommen van table die we kennen en die hij echt heeft; leeg als het geen gewone tabel
+    is (een view of virtuele tabel telt niet, een berekende kolom ook niet)."""
+    row = con.execute(
+        "SELECT rootpage FROM sqlite_schema WHERE type = 'table' AND name = ?", (table,)
+    ).fetchone()
+    if row is None or not row[0]:
         return []
-    cols = [c[0] for c in cur.description]
-    out = []
-    for r in cur.fetchall():
-        d = dict(zip(cols, r, strict=True))
-        if d.get("tombstone"):
-            continue
-        out.append(d)
+    found = {r[1] for r in con.execute(f'PRAGMA table_xinfo("{table}")') if not r[6]}
+    return [c for c in (*TABLES[table], "tombstone") if c in found]
+
+
+def _plain(value: Any) -> Any:
+    if isinstance(value, str):
+        return value[:MAX_VALUE]
+    return None if isinstance(value, bytes) else value
+
+
+def _rows(con: sqlite3.Connection, table: str) -> list[dict[str, Any]]:
+    cols = _columns(con, table)
+    if not cols:
+        return []
+    names = ", ".join(f'"{c}"' for c in cols)
+    out: list[dict[str, Any]] = []
+    for n, r in enumerate(con.execute(f'SELECT {names} FROM "{table}"')):  # noqa: S608
+        if n >= MAX_ROWS:
+            raise ActualError("Deze export is te groot om over te nemen")
+        d = dict(zip(cols, map(_plain, r), strict=True))
+        if not d.pop("tombstone", None):
+            out.append({**dict.fromkeys(TABLES[table]), **d})
     return out
 
 
 def read(path: Path) -> dict[str, Any]:
-    """Alles wat we nodig hebben uit db.sqlite (synchroon, in een thread)."""
+    """Alles wat we nodig hebben uit db.sqlite. Het bestand komt van buiten: geen functies of
+    views uit het schema, alleen de vaste kolommen van echte tabellen, met een grens op de rijen."""
     con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     try:
-        con.execute("SELECT count(*) FROM transactions")
+        for pragma in ("trusted_schema = OFF", "query_only = ON", "cell_size_check = ON"):
+            con.execute(f"PRAGMA {pragma}")
+        con.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_CELL)
+        con.setlimit(sqlite3.SQLITE_LIMIT_ATTACHED, 0)
+        if not _columns(con, "transactions"):
+            raise ActualError("Dit is geen database van Actual Budget")
+        return {t: _rows(con, t) for t in TABLES}
     except sqlite3.Error:
-        con.close()
         raise ActualError("Dit is geen database van Actual Budget") from None
-    try:
-        data = {
-            t: _rows(con, t)
-            for t in (
-                "accounts",
-                "category_groups",
-                "categories",
-                "category_mapping",
-                "payees",
-                "payee_mapping",
-                "transactions",
-                "zero_budgets",
-                "reflect_budgets",
-                "zero_budget_months",
-                "notes",
-                "rules",
-                "schedules",
-                "schedules_next_date",
-            )
-        }
     finally:
         con.close()
-    return data
 
 
-def _unzip(blob: bytes, folder: Path) -> tuple[Path, dict[str, Any]]:
-    import io
-
-    if blob[:16].startswith(b"SQLite format 3"):
-        p = folder / "db.sqlite"
-        p.write_bytes(blob)
-        return p, {}
-    try:
-        z = zipfile.ZipFile(io.BytesIO(blob))
-    except zipfile.BadZipFile:
-        raise ActualError("Geef de zip uit Actual (Instellingen → Exporteren)") from None
-    names = {Path(n).name: n for n in z.namelist()}
-    if "db.sqlite" not in names:
-        raise ActualError("Er zit geen db.sqlite in deze zip")
-    info = z.getinfo(names["db.sqlite"])
-    if info.file_size > MAX_DB:
-        raise ActualError("De database is te groot")
+def _unzip(upload: Path, folder: Path) -> tuple[Path, dict[str, Any]]:
+    with upload.open("rb") as f:
+        if f.read(16).startswith(b"SQLite format 3"):
+            return upload, {}
     p = folder / "db.sqlite"
-    with z.open(info) as src, p.open("wb") as dst:
-        while chunk := src.read(1 << 20):
-            dst.write(chunk)
     meta: dict[str, Any] = {}
-    if "metadata.json" in names:
-        try:
-            meta = json.loads(z.read(names["metadata.json"]).decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
-            meta = {}
+    try:
+        with zipfile.ZipFile(upload) as z:
+            names = {Path(n).name: n for n in z.namelist()}
+            if "db.sqlite" not in names:
+                raise ActualError("Er zit geen db.sqlite in deze zip")
+            info = z.getinfo(names["db.sqlite"])
+            if info.file_size > MAX_DB:
+                raise ActualError("De database is te groot")
+            with z.open(info) as src, p.open("wb") as dst:
+                size = 0
+                while chunk := src.read(1 << 20):
+                    size += len(chunk)
+                    if size > MAX_DB:
+                        raise ActualError("De database is te groot")
+                    dst.write(chunk)
+            if "metadata.json" in names:
+                with z.open(names["metadata.json"]) as src:
+                    raw = src.read(MAX_META + 1)
+                with contextlib.suppress(ValueError, RecursionError):
+                    found = json.loads(raw) if len(raw) <= MAX_META else {}
+                    meta = found if isinstance(found, dict) else {}
+    except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, zlib.error):
+        raise ActualError("Geef de zip uit Actual (Instellingen → Exporteren)") from None
     return p, meta
 
 
-async def import_zip(
-    session: AsyncSession, user: User, blob: bytes, name: str = ""
+def load(upload: str, folder: str) -> dict[str, Any]:
+    """In het proces van app/apart.py: de upload uitpakken en lezen."""
+    path, meta = _unzip(Path(upload), Path(folder))
+    keep = {k: str(meta.get(k) or "")[:200] for k in ("budgetName", "id")}
+    return {"meta": keep, "tables": read(path)}
+
+
+async def import_file(
+    session: AsyncSession, user: User, upload: Path, name: str = ""
 ) -> tuple[BudgetBook, dict[str, int]]:
-    with tempfile.TemporaryDirectory(prefix="actual-") as tmp:
-        path, meta = await anyio.to_thread.run_sync(_unzip, blob, Path(tmp))
-        data = await anyio.to_thread.run_sync(read, path)
-    title = name.strip() or str(meta.get("budgetName") or "") or "Budget uit Actual"
+    """De export in upload (de zip, of db.sqlite zelf); de map van upload is tijdelijk."""
+    try:
+        found = await apart.call(
+            "app.budget.actual:load", str(upload), str(upload.parent), cpu_s=60, wall_s=120
+        )
+    except apart.Refused as e:
+        raise ActualError(e.code) from None
+    except apart.TooSlow:
+        raise ActualError("Deze export is te groot om over te nemen") from None
+    except apart.Failed:
+        raise ActualError("Dit is geen database van Actual Budget") from None
+    meta = found["meta"]
+    title = name.strip() or meta["budgetName"] or "Budget uit Actual"
     b = await store.create_book(session, user, title, defaults=False)
-    b.settings = {"source": "actual", "actual_id": str(meta.get("id") or "")}
-    stats = await _fill(session, b, data)
+    book_id = b.id
+    b.settings = {"source": "actual", "actual_id": meta["id"]}
+    try:
+        stats = await _fill(session, b, found["tables"])
+    except (ValueError, TypeError, ArithmeticError, LookupError, AttributeError, RecursionError):
+        await session.rollback()
+        await session.execute(delete(BudgetBook).where(BudgetBook.id == book_id))
+        await session.commit()
+        raise ActualError("In deze export staan gegevens die niet kloppen") from None
     await session.commit()
     return b, stats
 
@@ -272,7 +331,14 @@ async def _fill(session: AsyncSession, b: BudgetBook, data: dict[str, Any]) -> d
     txs = data["transactions"]
     new_id: dict[str, uuid.UUID] = {str(t["id"]): uuid.uuid4() for t in txs}
     parents_ok = {str(t["id"]) for t in txs if not t.get("isChild")}
-    rows_ = []
+    rows_: list[BudgetTx] = []
+
+    async def flush() -> None:
+        session.add_all(rows_)
+        rows_.clear()
+        await session.flush()
+        await asyncio.sleep(0)  # een grote import laat de rest van de API ook aan de beurt
+
     for t in sorted(txs, key=lambda t: (bool(t.get("isChild")), t.get("date") or 0)):
         acct = accounts.get(str(t.get("acct")))
         day = _date(t.get("date"))
@@ -316,9 +382,9 @@ async def _fill(session: AsyncSession, b: BudgetBook, data: dict[str, Any]) -> d
             )
         )
         stats["transactions"] += 1
-    for i in range(0, len(rows_), 1000):
-        session.add_all(rows_[i : i + 1000])
-        await session.flush()
+        if len(rows_) >= 1000:
+            await flush()
+    await flush()
 
     # Enveloppen per maand
     budgets = data["zero_budgets"] or data["reflect_budgets"]
@@ -370,7 +436,7 @@ async def _fill(session: AsyncSession, b: BudgetBook, data: dict[str, Any]) -> d
         for n in data["schedules_next_date"]
     }
     for s in data["schedules"]:
-        if s.get("completed") or not s.get("active", 1):
+        if s.get("completed") or s.get("active") == 0:
             continue
         conv = _schedule(rules_by_id.get(str(s.get("rule"))), accounts, payees, cats)
         if conv is None:
@@ -402,7 +468,7 @@ def _json(v: Any) -> Any:
     if isinstance(v, str):
         try:
             return json.loads(v)
-        except ValueError:
+        except (ValueError, RecursionError):
             return None
     return v
 
@@ -476,7 +542,7 @@ def _schedule(
                 if freq not in unit:
                     return None
                 out["unit"] = unit[freq]
-                out["every"] = max(1, int(v.get("interval") or 1))
+                out["every"] = min(max(1, int(v.get("interval") or 1)), 1000)
                 start = str(v.get("start") or "")
                 out["start"] = _date(start.replace("-", "")) if start else None
             else:

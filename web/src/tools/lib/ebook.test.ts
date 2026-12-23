@@ -74,4 +74,14 @@ describe("e-books en documenten", () => {
     expect(formatOf("x.htm")).toBe("html");
     expect(formatOf("x.pdf")).toBeNull();
   });
+
+  it("laat weg wat geen tekst is, ook als het niet afgesloten is", () => {
+    const text = (html: string) => htmlToBlocks(html).map((b) => b.runs.map((r) => r.text).join(""));
+    expect(text("<head><title>x</title></head><p>a<!-- <p>b --></p><SCRIPT>if (1 < 2) c</SCRIPT ><p>d</p><style/><p>e</p>")).toEqual(["a", "d", "e"]);
+    expect(text("<p>a</p><scr<script>x</script>ipt>b")).not.toContain("x");
+    expect(text("<p>a &lt; b</p><header>kop</header><![CDATA[1 < 2]]><!DOCTYPE x><?php y ?>")).toEqual(["a < b", "kop1 < 2"]);
+    expect(text("<p>a</p><!-- open")).toEqual(["a"]);
+    expect(text("<p>a</p><script>open")).toEqual(["a"]);
+    expect(text("<!".repeat(200_000))).toEqual([]);
+  });
 });

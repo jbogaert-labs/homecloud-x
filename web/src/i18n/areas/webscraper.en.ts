@@ -72,6 +72,8 @@ const en: Translation<typeof nl> = {
     webhook: "The webhook failed",
     internal: "Something went wrong while processing",
     stopped: "Interrupted (the server restarted)",
+    too_slow: "This page with these selectors takes too much work: make them simpler",
+    parse: "The page cannot be read",
     unknown: "Error while fetching",
     no_table: "No list or table found on this page",
   },

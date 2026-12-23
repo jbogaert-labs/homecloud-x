@@ -65,6 +65,7 @@ class Spec:
     name: str
     url: str
     user_agent: str | None
+    allow_lan: bool  # refresh.seal_stream
     video: str  # auto | transcode
     max_streams: int
 
@@ -202,7 +203,9 @@ class Tuner:
     async def _feed(self, fd: int) -> None:
         """De bytes van de aanbieder in de pipe naar de worker."""
         try:
-            async for chunk in upstream.read(self.spec.url, self.spec.user_agent):
+            async for chunk in upstream.read(
+                self.spec.url, self.spec.user_agent, allow_lan=self.spec.allow_lan
+            ):
                 await asyncio.to_thread(_write_all, fd, chunk)
         except BrokenPipeError:
             return  # de worker stopte; dat ziet _play zelf

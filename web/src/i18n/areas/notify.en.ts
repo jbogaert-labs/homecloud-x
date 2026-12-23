@@ -70,6 +70,10 @@ const en: Translation<typeof nl> = {
     new: "Web scraper “{name}”: {new} new",
     changed: "Web scraper “{name}”: {new} new, {changed} changed",
   },
+  playback: {
+    start: "{who} is watching “{title}” ({client})",
+    stop: "{who} stopped watching “{title}”",
+  },
   transfer: {
     download: "Transfer “{title}”: {name} downloaded",
     upload: "Transfer “{title}”: {name} received",

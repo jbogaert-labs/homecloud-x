@@ -407,6 +407,11 @@ textarea {
   color: var(--fg);
 }
 
+textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
 .card {
   display: grid;
   gap: 0.8rem;

@@ -20,6 +20,7 @@ const NOTICES = new Set([
   "https_error",
   "https_listener",
   "https_expiring",
+  "proxy_untrusted",
   // Fase 4, office (app/office/monitor.py)
   "office_down",
   "office_misconfigured",

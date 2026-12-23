@@ -87,7 +87,7 @@ are `home_item` rows of the kinds `vehicle_task` and `vehicle_part`.
 
 ## Sharing
 
-The owner shares a vehicle or plant with a person or a group (table `home_share`, migration 0076,
+The owner shares a vehicle or plant with a person or a group (table `home_share`, migration 0077,
 `app/thuis/delen.py`), to look at or to keep up together (fields, log, planning, parts, files).
 Archiving, deleting and sharing stay with the owner. The folder in Files is shared along with the
 same permission and that ends with the sharing. Whoever has *Reminders* on also gets the

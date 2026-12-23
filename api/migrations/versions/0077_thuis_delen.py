@@ -1,21 +1,21 @@
 """home sharing: home_share (plugins thuis-voertuigen and thuis-planten)
 
-Revision ID: 0076
-Revises: 0075
+Revision ID: 0077
+Revises: 0076
 Create Date: 2026-12-22 20:00:00.000000
 
 docs/thuis.md, "Sharing": a vehicle or plant shared with a user or a group, to look at or to keep
 up together. file_share_id is the share of its folder in Files that came with it, so that one goes
 away again with the sharing. Only a new table: existing data does not change.
 
-Chain: ... -> 0074 (play_log) -> 0075 (website changes) -> 0076 (this one).
+Chain: ... -> 0075 (play_log) -> 0076 (website changes) -> 0077 (this one).
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0076"
-down_revision = "0075"
+revision = "0077"
+down_revision = "0076"
 branch_labels = None
 depends_on = None
 

@@ -19,7 +19,6 @@ radarframe dat nog niet in het geheugen zit.
 
 from __future__ import annotations
 
-import asyncio
 import time
 from typing import Annotated, Any
 
@@ -43,7 +42,6 @@ Lat = Annotated[float | None, Query(ge=-90, le=90)]
 Lon = Annotated[float | None, Query(ge=-180, le=180)]
 SEARCH_S = 24 * 3600
 _search: dict[str, tuple[float, list[dict[str, Any]]]] = {}
-_fetch_lock = asyncio.Lock()
 
 
 async def _loc(
@@ -89,7 +87,7 @@ async def voorspelling(
     loc = await _loc(session, user, lat, lon, name)
     entry = await dienst.read_entry(session, loc)
     if ophalen and not cache.fresh((entry or {}).get("kort") if isinstance(entry, dict) else None):
-        async with _fetch_lock:
+        async with dienst.fetch_lock():
             entry = await dienst.refresh_location(session, loc, dienst.options(), force=True)
     out = regels.forecast(loc, entry, await dienst.read_alarm(session), _attribution())
     out["air_text"] = regels.aqi_text((out.get("air") or {}).get("european_aqi"))
@@ -215,7 +213,7 @@ async def gezondheid(session: Session) -> dict[str, Any]:
 @router.post("/vernieuwen")
 async def vernieuwen(session: Session, admin: AdminUser) -> dict[str, Any]:
     opts = dienst.options()
-    async with _fetch_lock:
+    async with dienst.fetch_lock():
         users = await dienst.all_prefs(session)
         for loc in dienst.locations(opts, users).values():
             await dienst.refresh_location(session, loc, opts, force=True)

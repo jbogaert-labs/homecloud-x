@@ -47,7 +47,7 @@ of changedetection.io (or an own extension that can do more later).
   (`12.99 EUR`, `InStock`) and as `facts`. Pages are read in a process of their own (`app/apart.py`).
 - `wants` in `app/websites.py` decides on the notification, `app/websites_import.py` reads the
   backup.
-- **Migration 0075**: `web_watch` gets `kind`, `browser`, `private` (headers and steps, encrypted),
+- **Migration 0076**: `web_watch` gets `kind`, `browser`, `private` (headers and steps, encrypted),
   `rules` and `facts`; `web_snapshot` gets `facts` and `shot` (JPEG, only the last 10 per website).
 - Whether a website is up is not checked here on purpose: this plugin follows content.
 

@@ -2600,7 +2600,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "with export. Administrators see everyone, others only themselves.",
         routers=("app.routers.kijkstatistieken:router",),
         tasks=("app.kijkstatistieken:loop",),
-        migrations=("0074",),
+        migrations=("0075",),
         options=(
             Option(
                 key="bewaar_dagen",
@@ -2656,7 +2656,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "changedetection.io Chrome extension.",
         routers=("app.routers.websites:router", "app.routers.websites:compat_router"),
         tasks=("app.websites:loop",),
-        migrations=("0046", "0075"),
+        migrations=("0046", "0076"),
         options=(
             Option(
                 key="alleen_internet",
@@ -2843,7 +2843,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "also with a password. Can wait until the night.",
         routers=("app.routers.downloader:router",),
         tasks=("app.downloader.service:loop",),
-        migrations=("0062", "0078"),
+        migrations=("0062", "0079"),
         data_dirs=("downloader",),
         options=(
             Option(
@@ -3161,7 +3161,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "service (by date or odometer), a planning board, parts in stock, a report and sharing "
         "with housemates. Replaces LubeLogger (import via its API or CSV).",
         requires=("thuis",),
-        migrations=("0076",),
+        migrations=("0077",),
         routers=(
             "app.routers.thuis_voertuigen:router",
             "app.routers.thuis_voertuigplan:router",
@@ -3691,7 +3691,7 @@ PLUGINS: tuple[Plugin, ...] = (
         # First the queue: /queue and /import are not the id of a connection
         routers=("app.routers.extern_transfers:router", "app.routers.extern:router"),
         tasks=("app.extern.transfers:loop",),
-        migrations=("0077",),
+        migrations=("0078",),
         data_dirs=("extern",),
         options=(
             Option(
@@ -3770,7 +3770,7 @@ PLUGINS: tuple[Plugin, ...] = (
         "local discovery.",
         routers=("app.routers.sync:router",),
         tasks=("app.sync.engine:serve",),
-        migrations=("0053", "0079"),
+        migrations=("0053", "0080"),
         options=(
             Option(
                 key="port",

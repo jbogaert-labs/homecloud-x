@@ -1,4 +1,4 @@
-"""Een voertuig of plant delen met huisgenoten (migratie 0076, docs/thuis.md, "Sharing").
+"""Een voertuig of plant delen met huisgenoten (migratie 0077, docs/thuis.md, "Sharing").
 
 Delen gaat met een gebruiker of een groep, om te bekijken (read) of om samen bij te houden (write:
 velden, log, planning, bestanden). Verwijderen, archiveren en delen blijft van de eigenaar. De

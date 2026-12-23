@@ -111,7 +111,7 @@ fixed address on the device. The platform does not need to know the device's add
   the password; when the device has it as a normal folder, or with another password, nothing of it
   is sent or taken over and the tab says why. A changed password breaks the connection first. When
   the stored password can no longer be opened (another app secret), the folder stops for that device.
-- Tables (migrations 0053 and 0079): `sync_device`, `sync_folder`, `sync_file`, `sync_remote`. The engine's
+- Tables (migrations 0053 and 0080): `sync_device`, `sync_folder`, `sync_file`, `sync_remote`. The engine's
   state is in the setting `sync:status` every 3 s; ignored devices and folders in `sync:ignored`.
 - Plugin off = the engine stops, no routes, no JS. The tables and the certificate
   (`DATA_DIR/sync/`) stay.

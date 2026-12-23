@@ -98,7 +98,7 @@ browser blocks the new tab, allow pop-ups for that site.
 
 ## Rollout
 
-- Migration 0062 (two new tables) and 0078 (two new columns).
+- Migration 0062 (two new tables) and 0079 (two new columns).
 - The image contains `unar`, for 7z and rar files with a password.
 - Videos: rebuild the YouTube helper (new endpoint `/video`).
 - Nothing new to open in the firewall: the server fetches itself (outgoing).

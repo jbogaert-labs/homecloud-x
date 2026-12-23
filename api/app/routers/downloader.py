@@ -46,10 +46,10 @@ from app.security import CurrentUser
 
 
 async def _wake_queue(request: Request) -> AsyncIterator[None]:
-    """After a change (add, pause, resume, remove), wake the idle queue (service.wake)."""
+    """After a change (add, pause, resume, remove), wake the idle queue (service.wake_event)."""
     yield
     if request.method != "GET":
-        svc.wake.set()
+        svc.wake_event().set()
 
 
 router = APIRouter(

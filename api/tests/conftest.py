@@ -67,11 +67,10 @@ def _heap_of_earlier_modules():
 def _wake_events(monkeypatch):
     """New wake-up events for the background queues: an asyncio.Event belongs to the event loop
     that first waits on it, and every test has its own loop."""
-    from app.downloader import service as downloads
     from app.extern import transfers
     from app.podcasts import service as podcasts
 
-    for module in (downloads, transfers, podcasts):
+    for module in (transfers, podcasts):
         monkeypatch.setattr(module, "wake", asyncio.Event())
 
 

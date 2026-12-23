@@ -1,21 +1,21 @@
 """sync: encrypted sharing per device and bandwidth limits per device (plugin sync)
 
-Revision ID: 0079
-Revises: 0078
+Revision ID: 0080
+Revises: 0079
 Create Date: 2026-12-23 00:30:00.000000
 
 docs/synchroniseren.md: the password per device of a folder that is shared encrypted (sealed with
 the app secret), and how fast a device may receive and send. Only new columns: existing data does
 not change.
 
-Chain: ... -> 0077 (extern_transfer) -> 0078 (dl_package) -> 0079 (this one).
+Chain: ... -> 0078 (extern_transfer) -> 0079 (dl_package) -> 0080 (this one).
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0079"
-down_revision = "0078"
+revision = "0080"
+down_revision = "0079"
 branch_labels = None
 depends_on = None
 

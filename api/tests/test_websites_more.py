@@ -1,4 +1,4 @@
-"""Website changes, the extensions of 0075 (plugin websites): price and stock, conditions, own
+"""Website changes, the extensions of 0076 (plugin websites): price and stock, conditions, own
 headers, the page browser and taking over from changedetection.io."""
 
 from __future__ import annotations

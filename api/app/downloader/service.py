@@ -21,6 +21,7 @@ import re
 import shutil
 import threading
 import uuid
+import weakref
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -41,8 +42,21 @@ from app.models import DlItem, DlPackage, User
 
 log = logging.getLogger("platform.downloader")
 
-# Set by the API after a change, so an idle queue looks at once (see IDLE_TICK_S)
-wake = asyncio.Event()
+# Set by the API after a change, so an idle queue looks at once (see IDLE_TICK_S). One event
+# per event loop: an Event binds to the loop that first waits on it, and a test that starts a
+# new loop would otherwise get "is bound to a different event loop".
+_wakes: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Event] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def wake_event() -> asyncio.Event:
+    loop = asyncio.get_running_loop()
+    event = _wakes.get(loop)
+    if event is None:
+        event = _wakes[loop] = asyncio.Event()
+    return event
+
 
 PLUGIN = "downloader"
 DATA = "downloader"
@@ -178,6 +192,7 @@ class Runner:
             await s.commit()
         try:
             while True:
+                wake = wake_event()
                 wake.clear()
                 await self.tick()
                 if self.tasks:

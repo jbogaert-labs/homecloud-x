@@ -39,7 +39,7 @@ This is the **client side**. The servers (the platform itself as NAS) are the pl
 
 - Connections are in the setting `extern` (per user), the password and key encrypted with AES-GCM
   from the app secret (like mail and ntfy). No table for the
-  connections; the queue has one (`extern_transfer`, migration 0077). The password never goes
+  connections; the queue has one (`extern_transfer`, migration 0078). The password never goes
   back to the browser.
 - Errors become fixed codes (`extern_auth`, `extern_unreachable`, `extern_host_key`, …): never
   the server's text in an answer or log. For SMB two fixed names are added, in `params`:

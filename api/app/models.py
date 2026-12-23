@@ -38,6 +38,7 @@ from sqlalchemy import (
     Uuid,
     event,
     false,
+    func,
     text,
     true,
 )
@@ -564,6 +565,17 @@ Index(
     sqlite_where=_LIVE,
 )
 Index("ix_node_owner_blob", Node.owner_id, Node.blob_id, sqlite_where=_LIVE)
+# One live name per folder, without regard to case (migration 0074): the API checks this too
+# (files.sibling, with Python's lower()), but only this index holds when requests run at once.
+_NOT_TRASHED = text("deleted_at IS NULL")
+Index(
+    "ux_node_parent_live_name",
+    Node.parent_id,
+    func.lower(Node.name),
+    unique=True,
+    sqlite_where=_NOT_TRASHED,
+    postgresql_where=_NOT_TRASHED,
+)
 
 
 class Version(Base):
@@ -2360,7 +2372,7 @@ class WebWatch(Base):
     last_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
     seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # Migration 0075. kind: "text" or "product" (price and stock); browser: open it in the page
+    # Migration 0076. kind: "text" or "product" (price and stock); browser: open it in the page
     # browser; private: the headers and steps, encrypted; rules: when to notify; facts: the last
     # price and stock
     kind: Mapped[str] = mapped_column(String(10), default="text", server_default="text")
@@ -2513,7 +2525,7 @@ class HomeItem(Base):
 
 class HomeShare(Base):
     """Iets van Thuis (een voertuig of plant) gedeeld met een gebruiker of een groep (migratie
-    0076): bekijken (read) of samen bijhouden (write). notify: de herinneringen ook aan hen
+    0077): bekijken (read) of samen bijhouden (write). notify: de herinneringen ook aan hen
     melden. file_share_id: de deling van de map in Bestanden die er samen mee kwam."""
 
     __tablename__ = "home_share"
@@ -3641,7 +3653,7 @@ class DlPackage(Base):
     meer links die samen naar één plek gaan. target "cloud": in de map folder_id in Bestanden;
     "pc": de server houdt het bestand even bij, en de gebruiker haalt het met de browser op.
     scan: elk bestand eerst door ClamAV (plugin virusscan); extract: archieven uitpakken.
-    passwords: om te proberen op de archieven, versleuteld (service.seal_passwords; migratie 0078);
+    passwords: om te proberen op de archieven, versleuteld (service.seal_passwords; migratie 0079);
     start_now: niet wachten op de downloaduren (opties from en to)."""
 
     __tablename__ = "dl_package"
@@ -3939,7 +3951,7 @@ class PhoneLink(Base):
 
 
 class PlayLog(Base):
-    """One time someone played something (0074, plugin kijkstatistieken, app/kijkstatistieken.py).
+    """One time someone played something (0075, plugin kijkstatistieken, app/kijkstatistieken.py).
     title and show are copies: the history stays when the file is gone."""
 
     __tablename__ = "play_log"
@@ -3977,7 +3989,7 @@ class PlayLog(Base):
 
 class ExternTransfer(Base):
     """One file or folder in the transfer queue of External storage (plugin extern, migration
-    0077, app/extern/queue.py). path: on the server, from the start folder of the connection.
+    0078, app/extern/queue.py). path: on the server, from the start folder of the connection.
     up: node_id (or a staged upload from the browser) goes to path. down: path goes to folder_id."""
 
     __tablename__ = "extern_transfer"

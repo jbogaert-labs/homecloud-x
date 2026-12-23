@@ -1,5 +1,5 @@
-"""Fixtures voor de tests van OCR aan de kant van de app (X1). Geen ervan is autouse: de tests
-van de worker in deze map (stap 1) gebruiken ze niet."""
+"""Fixtures voor de tests van OCR aan de kant van de app (X1). Alleen ruime_zoekbudgetten is
+autouse; de rest gebruiken de tests van de worker in deze map (stap 1) niet."""
 
 from __future__ import annotations
 
@@ -13,6 +13,18 @@ from app.ocr import step as ocr_step
 from app.routers import ocr as ocr_router
 from app.search import hooks
 from tests.test_shares import person
+
+
+@pytest.fixture(autouse=True)
+def ruime_zoekbudgetten(monkeypatch):
+    """The tests here check which text a search hit matched ("ocr" or "pocr"), not how fast the
+    search is. On a slow CI runner the snippet budget ran out and the label fell back to "text".
+    The budgets themselves have their own tests in tests/search."""
+    from app.search import engine, snippets
+
+    monkeypatch.setattr(snippets, "REQUEST_MS", 10_000.0)
+    monkeypatch.setattr(snippets, "APP_MS", 10_000.0)
+    monkeypatch.setattr(engine, "total_ms", lambda a_ms: 10_000.0)
 
 
 def _clean() -> None:

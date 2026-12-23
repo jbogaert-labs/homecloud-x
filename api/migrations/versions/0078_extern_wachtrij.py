@@ -1,21 +1,21 @@
 """transfer queue of External storage: extern_transfer (plugin extern)
 
-Revision ID: 0077
-Revises: 0076
+Revision ID: 0078
+Revises: 0077
 Create Date: 2026-12-22 22:00:00.000000
 
 docs/externe-opslag.md, "Transfer queue": every file or folder that goes to or comes from a server,
 with how far it got, so it continues after an interruption or a restart. Only a new table: existing
 data does not change.
 
-Chain: ... -> 0075 (website changes) -> 0076 (home_share) -> 0077 (this one).
+Chain: ... -> 0076 (website changes) -> 0077 (home_share) -> 0078 (this one).
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0077"
-down_revision = "0076"
+revision = "0078"
+down_revision = "0077"
 branch_labels = None
 depends_on = None
 

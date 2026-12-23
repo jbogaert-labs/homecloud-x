@@ -65,7 +65,7 @@ async def user_id(client, headers) -> str:
 
 
 def test_manifest():
-    assert catalog.by_id()["thuis-voertuigen"].migrations == ("0076",)
+    assert catalog.by_id()["thuis-voertuigen"].migrations == ("0077",)
 
 
 def test_estimate():

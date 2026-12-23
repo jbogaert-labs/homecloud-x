@@ -200,7 +200,7 @@ Each piece was a PR of its own:
     runs separately (`infra/camera`, arm64), with the recordings on its own disk; the plugin relays and
     reports motion. See `docs/camera.md`.
 11. **Website monitoring** (`websites`, built in, on, 7-12): replaces changedetection.io, works with
-    the changedetection.io Chrome extension. Migrations 0046 and 0075, task `app.websites:loop`. See
+    the changedetection.io Chrome extension. Migrations 0046 and 0076, task `app.websites:loop`. See
     `docs/websites.md`.
 12. **Transfer** (`overdracht`, built in, on, 7-12): the Gokapi replacement. Sending files with a
     download link (maximum number of downloads, expiry, password, log) and receive links; no size
@@ -209,7 +209,7 @@ Each piece was a PR of its own:
     `thuis-kosten`, `thuis-recepten`, `thuis-documenten`, `thuis-verbruik`; built in, on, 7-12):
     replaces LubeLogger, Plant-it, Homebox and Mealie, with reminders through notifications/ntfy and
     the "Thuis" calendar. Vehicles and plants can be shared with housemates.
-    Migrations 0049 and 0076. See `docs/thuis.md`.
+    Migrations 0049 and 0077. See `docs/thuis.md`.
 14. **Network testing** (`netwerk-snelheid`, `netwerk-sitecheck`; built in, on, 7-12): a speed test
     to the server (like OpenSpeedTest) and a site check from the server (like Web-Check). Table
     `net_result` from migration 0049. See `docs/netwerk.md`.
@@ -317,7 +317,7 @@ Each piece was a PR of its own:
 34. **Downloader** (`downloader`, built in, on, 13-12): replaces pyLoad. Paste links or a link list; to
     a folder in Files or to your own pc. http(s) and ftp(s) resumable and in chunks, videos through the
     YouTube helper (yt-dlp), torrents through Media → Torrents. Ticks for ClamAV (plugin virusscan) and
-    extracting (plugin tools). Archive passwords, download hours and Click'n'Load. Migrations 0062 and 0078, task `app.downloader.service:loop`, own folder
+    extracting (plugin tools). Archive passwords, download hours and Click'n'Load. Migrations 0062 and 0079, task `app.downloader.service:loop`, own folder
     `downloader`. See `docs/downloader.md`.
 35. **Print server** (`printserver`, built in, **off** by default, 13-12): sharing printers on the
     network with IPP/IPPS, AirPrint and Mopria (mDNS), LPD, raw 9100-9109 and SMB print shares (hook
@@ -333,7 +333,7 @@ Each piece was a PR of its own:
     take, the largest files and folders, usage per type and age, removing older versions, and for
     administrators the disk of the server. No migration, no task. See `docs/schijfgebruik.md`.
 38. **Watch statistics** (`kijkstatistieken`, built in, on): replaces Tautulli. Every play of a film,
-    episode or video, with charts, history and export. Migration 0074, task
+    episode or video, with charts, history and export. Migration 0075, task
     `app.kijkstatistieken:loop`. See `docs/kijkstatistieken.md`.
 39. **Translate for other apps** (`vertaal-api`, built in, **off** by default): the API of LibreTranslate
     under `/api/v1/tools/libretranslate`, with an app password as the key. No migration, no task. See

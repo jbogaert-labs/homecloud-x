@@ -197,7 +197,7 @@ async def test_adres_voor_je_apparaten_automatisch(settings):
 
 def test_in_de_catalogus():
     p = catalog.by_id()["sync"]
-    assert p.builtin and not p.default_on and p.migrations == ("0053", "0079")
+    assert p.builtin and not p.default_on and p.migrations == ("0053", "0080")
     assert p.tasks == ("app.sync.engine:serve",) and p.routers == ("app.routers.sync:router",)
     assert {o.key for o in p.options} == {
         "port", "device_name", "addresses", "local_discovery", "send_kib", "recv_kib",

@@ -86,6 +86,14 @@ def _decode(settings: Settings, token: str, typ: str) -> dict:
     return claims
 
 
+def valid_access_token(settings: Settings, token: str) -> bool:
+    try:
+        _decode(settings, token, "access")
+    except errors.HTTPException:
+        return False
+    return True
+
+
 def access_token(settings: Settings, user: User, family: uuid.UUID) -> str:
     # fam: de login (refresh-family) waar dit token bij hoort, zodat bijvoorbeeld het
     # aanzetten van 2FA alle andere logins kan intrekken en deze laat staan.

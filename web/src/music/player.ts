@@ -164,6 +164,8 @@ export class MusicPlayer {
   private gen = 0;
   /** Where <audio src> last recovered from an error: again only after playing on from there */
   private recovered: { uid: string; at: number } | null = null;
+  /** <audio src>: where the new source has to start, until its metadata is there */
+  private startAt: number | null = null;
   private state: PlayerState = {
     status: "idle",
     gapless: true,
@@ -397,7 +399,13 @@ export class MusicPlayer {
       void this.playAt(q.index, target, !this.audio.paused);
       return;
     }
-    this.audio.currentTime = target;
+    // <audio src>. Another place: a lost connection there is a new one. The position counts right
+    // away: without a connection there is no timeupdate for the new place, only an error.
+    this.recovered = null;
+    if (this.startAt !== null) this.startAt = target;
+    else this.audio.currentTime = target;
+    queue.setPosition(target);
+    this.update({ position: target });
   }
 
   setVolume(v: number): void {
@@ -584,11 +592,13 @@ export class MusicPlayer {
       a.src = url;
       this.applyRate(item);
       if (startS > 0) {
-        const at = startS;
+        this.startAt = startS;
         a.addEventListener(
           "loadedmetadata",
           () => {
-            a.currentTime = at;
+            if (this.startAt === null) return;
+            a.currentTime = this.startAt;
+            this.startAt = null;
           },
           { once: true },
         );
@@ -688,6 +698,7 @@ export class MusicPlayer {
     this.run = null;
     closeQuietly(this.fileSid);
     this.fileSid = null;
+    this.startAt = null;
     this.setPrefetched(null);
     this.prefetching = null;
   }
@@ -705,7 +716,8 @@ export class MusicPlayer {
     const a = this.el;
     // Zonder bron (een nieuw nummer laadt, of de rij is klaar): de tijd van het element is nog
     // die van het vorige nummer (C5)
-    if (!a || !this.isLoaded()) return;
+    // A new source is at 0 until its metadata is there: not the position of the track
+    if (!a || !this.isLoaded() || this.startAt !== null) return;
     const q = queue.snapshot();
     const item = q.items[q.index];
     if (!item) return;
@@ -855,7 +867,8 @@ export class MusicPlayer {
     for (let n = 0; ; n++) {
       try {
         const out = await this.session(item);
-        if (g === this.gen) this.begin(item, out, at, autoplay);
+        // The position of now: the user may have seeked in the meantime
+        if (g === this.gen) this.begin(item, out, this.state.position, autoplay);
         else closeQuietly(out.sid);
         return;
       } catch (e) {

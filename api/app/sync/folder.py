@@ -83,6 +83,8 @@ class Config:
     order: str
     index_id: int
     requested: str | None = None
+    # Apparaten die de map alleen versleuteld krijgen, met hun wachtwoord (app/sync/crypt.py)
+    passwords: dict[str, str] = field(default_factory=dict)
 
     def same_setup(self, other: Config) -> bool:
         """Verandert er iets waarvoor de motor de map opnieuw moet opzetten?"""
@@ -223,6 +225,8 @@ class Folder:
         # maakt een nieuwe
         self.changed = asyncio.Event()
         self._dirs: dict[str, uuid.UUID] = {}
+        # Apparaten waarmee deze map niet synchroniseert, met de reden (engine.Engine._refusal)
+        self.refused: dict[str, str] = {}
 
     @property
     def me(self) -> int:
@@ -820,7 +824,7 @@ class Folder:
                         tried.append(dev)
                         continue
                     try:
-                        data = await conn.request(self.cfg.id, full.name, offset, n, h, i)
+                        data = await self.engine.request(conn, self, full.name, offset, n, h, i)
                     except ConnError:
                         tried.append(dev)
                         continue
@@ -938,6 +942,7 @@ class Folder:
             "last_scan": self.last_scan,
             "last_pull": self.last_pull,
             "current": self.current,
+            "refused": {d: why for d, why in self.refused.items() if d in self.cfg.devices},
             "scanned": self.scanned,
         }
 

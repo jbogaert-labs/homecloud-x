@@ -29,6 +29,14 @@ Like Syncthing:
 - **Conflicts** like Syncthing: the newest change wins, the other stays as
   `name.sync-conflict-YYYYMMDD-HHMMSS-<device>.ext`. The tab shows all conflict copies (open or
   throw away).
+- **Untrusted devices**: share a folder **encrypted** with a device you do not trust, such as a
+  server elsewhere. In the folder form, tick *Encrypted* under that device and choose a password.
+  The device only gets encrypted names, contents and dates; it accepts the folder as *Receive
+  Encrypted*. Another trusted device that shares the folder with it using the **same password**
+  reads everything again. Keep the password safe: the platform stores it (sealed with the app
+  secret) but does not show it again, and without it nobody can read the files on that device.
+- **Speed limits** for sending and receiving, in KiB/s: for all devices together (plugin settings)
+  and per device (device form). The strictest one counts, also on your own network.
 - **State**: per folder up to date, scanning, syncing (with percentage), out of sync or error;
   global and on the platform (files, folders, size), what is still to pull, errors per file, last
   scan and pull moment, **recent changes** (who, what, when). Per device: connected or not,
@@ -89,6 +97,8 @@ fixed address on the device. The platform does not need to know the device's add
 | Certificate, device ID (SHA-256 of the certificate, base32 with Luhn characters) | `api/app/sync/ident.py` |
 | TLS 1.2/1.3 with mutual, self-signed certificates (pyOpenSSL, ALPN `bep/1.0`) | `api/app/sync/tls.py` |
 | BEP v1: Hello, ClusterConfig, Index/IndexUpdate, Request/Response, Ping, Close (own protobuf) | `api/app/sync/proto.py`, `conn.py` |
+| Encrypted sharing (scrypt, HKDF, AES-SIV, XChaCha20-Poly1305) | `api/app/sync/crypt.py` |
+| Speed limits | `api/app/sync/limit.py` |
 | LZ4 blocks from the other side | `api/app/sync/lz4.py` |
 | Index per folder and device (version vectors, sequence, blocks) | table `sync_file`, `api/app/sync/store.py` |
 | Scanning, global version, pulling, conflicts | `api/app/sync/folder.py` |
@@ -97,19 +107,26 @@ fixed address on the device. The platform does not need to know the device's add
 | API | `api/app/routers/sync.py` (see the header) |
 | Tab | `web/src/sync/SyncPage.tsx` |
 
-- Tables (migration 0053): `sync_device`, `sync_folder`, `sync_file`, `sync_remote`. The engine's
+- An encrypted folder never goes out in the clear. The platform announces it with a token made from
+  the password; when the device has it as a normal folder, or with another password, nothing of it
+  is sent or taken over and the tab says why. A changed password breaks the connection first. When
+  the stored password can no longer be opened (another app secret), the folder stops for that device.
+- Tables (migrations 0053 and 0079): `sync_device`, `sync_folder`, `sync_file`, `sync_remote`. The engine's
   state is in the setting `sync:status` every 3 s; ignored devices and folders in `sync:ignored`.
 - Plugin off = the engine stops, no routes, no JS. The tables and the certificate
   (`DATA_DIR/sync/`) stay.
 - Tests: `api/tests/test_sync.py` (components and API) and `api/tests/test_sync_syncthing.py`
   (against a **real Syncthing**: linking, offering a folder, files both ways, large file,
-  changing, renaming without resending, deleting, conflict; only when `syncthing` is present,
+  changing, renaming without resending, deleting, conflict, encrypted via an untrusted device to a
+  third one and back, speed limits; only when `syncthing` is present,
   `SYNCTHING_BIN` picks another). Tested with Syncthing 1.27; 2.x speaks the same protocol.
 
 ## Not (yet)
 
 - Global discovery (discovery.syncthing.net), relays, NAT traversal and QUIC: connecting goes over
   TCP to a fixed address or via local discovery.
-- Introducers, untrusted (encrypted) devices, bandwidth limits.
+- Introducers.
+- The platform as the untrusted device: keeping a folder for someone else that it cannot read
+  itself. Such an offer is shown, but cannot be accepted.
 - Symlinks, owner and permissions of files: Files does not know them. A symlink from a device is
   not taken over and is listed under the folder's errors.

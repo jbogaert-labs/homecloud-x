@@ -4,24 +4,34 @@ Syncthing: tests/test_sync_syncthing.py."""
 
 from __future__ import annotations
 
+import hashlib
+import uuid
+from dataclasses import replace
+from types import SimpleNamespace
+
 import pytest
+from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app import netguard, plugins
+from app.db import get_engine
 from app.main import app
 from app.models import Setting, SyncFolder, User
 from app.plugins import catalog, runtime
 from app.routers import sync as router
-from app.sync import engine, ident, lz4, proto, qr, store
+from app.sync import crypt, engine, ident, lz4, manage, proto, qr, store
 from app.sync.engine import (
     IGNORED_KEY,
     STATUS_KEY,
+    Engine,
     auto_addresses,
     parse_address,
     write_setting,
 )
 from app.sync.folder import conflict_name, global_of, have
 from app.sync.ignore import Matcher
+from app.sync.limit import Limit, limited
 from tests.factories import code_of, maker
 from tests.test_shares import person
 
@@ -187,9 +197,11 @@ async def test_adres_voor_je_apparaten_automatisch(settings):
 
 def test_in_de_catalogus():
     p = catalog.by_id()["sync"]
-    assert p.builtin and not p.default_on and p.migrations == ("0053",)
+    assert p.builtin and not p.default_on and p.migrations == ("0053", "0079")
     assert p.tasks == ("app.sync.engine:serve",) and p.routers == ("app.routers.sync:router",)
-    assert {o.key for o in p.options} == {"port", "device_name", "addresses", "local_discovery"}
+    assert {o.key for o in p.options} == {
+        "port", "device_name", "addresses", "local_discovery", "send_kib", "recv_kib",
+    }  # fmt: skip
 
 
 # -- de API ----------------------------------------------------------------------------------------
@@ -409,3 +421,145 @@ def test_precieze_fout_enkel_voor_een_beheerder():
     for role, want in (("admin", status["dial_errors"]["A"]), ("user", "")):
         assert router._dial_error(User(role=role), status, "A") == want
         assert router._dial_error(User(role=role), status, "B") is None
+
+
+# -- versleuteld delen en limieten ---------------------------------------------------------------
+
+
+def test_encrypted_names_blocks_and_index():
+    key = crypt.folder_key("abc", "pw")
+    # Nagerekend met een eigen AES-SIV (RFC 5297) op AES-CMAC
+    assert crypt.token("abc", key).hex().startswith("0130f59ea4c3310a873e072979c609b2")
+    # HChaCha20: het voorbeeld van draft-irtf-cfrg-xchacha, 2.2.1
+    nonce = bytes.fromhex("000000090000004a0000000031415927") + bytes(8)
+    box, short = crypt._xchacha(bytes(range(32)), nonce)
+    subkey = "82413b4227b27bfed30e42508a877d73a0f9e4d58a74a853c12ec41326d3ecdc"
+    assert short == bytes(12)
+    assert box.encrypt(short, b"x", None) == ChaCha20Poly1305(bytes.fromhex(subkey)).encrypt(
+        short, b"x", None
+    )
+
+    for name in ("a", "map/ä b.txt", "x" * 900):
+        sealed = crypt.seal_name(name, key)
+        parts = sealed.split("/")
+        assert parts[0][1:] == ".syncthing-enc" and len(parts[1]) == 2
+        assert max(map(len, parts)) <= 200 and crypt.open_name(sealed, key) == name
+    with pytest.raises(crypt.CryptError):
+        crypt.open_name(crypt.seal_name("a", key), crypt.folder_key("abc", "ander"))
+    for wrong in ("", "a", "a.txt", "A.syncthing-enc/", "A.syncthing-enc/!!/x"):
+        with pytest.raises(crypt.CryptError):
+            crypt.open_name(wrong, key)
+
+    blocks = [
+        proto.Block(0, proto.MIN_BLOCK, b"1" * 32),
+        proto.Block(proto.MIN_BLOCK, 7, b"2" * 32),
+    ]
+    fi = proto.FileInfo(name="map/a.txt", size=proto.MIN_BLOCK + 7, version={5: 3, 9: 4},
+                        sequence=12, block_size=proto.MIN_BLOCK, blocks=blocks)  # fmt: skip
+    out = crypt.seal_info(fi, key)
+    assert out.version == {1: 7} and out.sequence == 12 and b"a.txt" not in out.encode()
+    assert [(b.offset, b.size) for b in out.blocks] == [(0, 131112), (131112, 1064)]
+    assert out.size == 132176 and out.block_size == 131112
+    out.sequence = 99
+    back = crypt.open_info(proto.FileInfo.decode(out.encode()), key)
+    assert back.sequence == 99 and back.name == fi.name and back.blocks == blocks
+    # Gegevens van een ander bestand onder deze naam: geweigerd
+    other = crypt.seal_info(replace(fi, name="map/b.txt"), key)
+    with pytest.raises(crypt.CryptError):
+        crypt.open_info(replace(other, name=out.name), key)
+
+    # Een verzoek van het versleutelde apparaat voor het laatste, kleine blok
+    b = out.blocks[1]
+    req = crypt.open_request(
+        proto.Request(1, "abc", out.name, b.offset, b.size, b.hash, block_no=1), key
+    )
+    assert (req.name, req.offset, req.size, req.hash) == (
+        "map/a.txt", proto.MIN_BLOCK, crypt.MIN_SIZE, b"2" * 32,
+    )  # fmt: skip
+    asked = crypt.seal_request(proto.Request(1, "abc", "map/a.txt", proto.MIN_BLOCK, 7,
+                                             block_no=1), key)  # fmt: skip
+    assert (asked.name, asked.offset, asked.size) == (out.name, b.offset, b.size)
+    data = crypt.seal_block(b"1234567", "map/a.txt", key)
+    assert len(data) == b.size and crypt.open_block(data, "map/a.txt", key, 7) == b"1234567"
+    for size in (0, 100, crypt.MAX_REQUEST + 1):
+        with pytest.raises(crypt.CryptError):
+            crypt.open_request(proto.Request(1, "abc", out.name, 0, size), key)
+
+
+def test_when_a_folder_is_refused():
+    key = crypt.folder_key("abc", "pw")
+    token = crypt.token("abc", key)
+    plain, sealed = proto.Device(b"x"), proto.Device(b"x", encryption_password_token=token)
+    wrong = proto.Device(b"x", encryption_password_token=b"y" * 28)
+    check = Engine._refusal
+    assert check(False, None, "abc", plain, plain) is None
+    assert check(False, None, "abc", None, None) is None
+    assert check(False, None, "abc", plain, sealed) == "needs_password"
+    assert check(False, None, "abc", sealed, plain) == "receive_encrypted"
+    assert check(True, key, "abc", plain, sealed) is None
+    assert check(True, key, "abc", sealed, plain) is None  # een ander vertrouwd apparaat
+    assert check(True, key, "abc", plain, plain) == "plain"
+    assert check(True, key, "abc", sealed, sealed) == "plain"
+    assert check(True, key, "abc", plain, wrong) == "password"
+    assert check(True, None, "abc", plain, sealed) == "password"
+
+
+async def test_the_limit_spreads_the_bytes(monkeypatch):
+    clock = SimpleNamespace(now=100.0)
+    monkeypatch.setattr("app.sync.limit.time.monotonic", lambda: clock.now)
+    one, both = Limit(10), Limit(0)
+    assert not limited((both,)) and limited((both, one))
+    assert one.reserve(10 * 1024) == pytest.approx(1) and both.reserve(10**9) == 0
+    assert one.reserve(5 * 1024) == pytest.approx(1.5)
+    clock.now += 60  # stilte spaart niets op
+    assert one.reserve(10 * 1024) == pytest.approx(1)
+    one.rate = 0
+    assert one.reserve(10**9) == 0
+
+
+async def test_password_and_limits_in_the_api(client, admin, settings, mounted):
+    h, _ = admin
+    a, b = (ident.format_id(hashlib.sha256(x).digest()) for x in (b"a", b"b"))
+    for dev in (a, b):
+        r = await client.post(f"{API}/devices", headers=h, json={"device_id": dev, "name": dev[:3],
+                                                                "send_kib": 50})  # fmt: skip
+        assert r.status_code == 201, r.text
+    pk = (await client.get(API, headers=h)).json()["devices"][0]["id"]
+    assert (
+        await client.put(f"{API}/devices/{pk}", headers=h, json={"recv_kib": -1})
+    ).status_code == 422
+    assert (
+        await client.put(f"{API}/devices/{pk}", headers=h, json={"recv_kib": 9})
+    ).status_code == 200
+    d = (await client.get(API, headers=h)).json()["devices"][0]
+    assert (d["send_kib"], d["recv_kib"]) == (50, 9)
+
+    r = await client.post(f"{API}/folders", headers=h, json={
+        "label": "Map", "devices": [a], "passwords": {a: "geheim-1", b: "geheim-2"},
+    })  # fmt: skip
+    folder = r.json()["id"]
+
+    async def state() -> tuple[list[str], dict[str, str]]:
+        got = await client.get(API, headers=h)
+        assert "geheim" not in got.text
+        async with async_sessionmaker(get_engine(settings))() as session:
+            row = await session.get(SyncFolder, uuid.UUID(folder))
+            assert "geheim" not in str(row.passwords)
+            return got.json()["folders"][0]["encrypted"], manage.passwords_of(settings, row)
+
+    # Een wachtwoord voor een apparaat waarmee je niet deelt, bewaren we niet
+    assert await state() == ([a], {a: "geheim-1"})
+    put = lambda body: client.put(f"{API}/folders/{folder}", headers=h, json=body)  # noqa: E731
+    await put({"label": "Anders", "devices": [a, b], "passwords": {b: "geheim-2"}})
+    assert await state() == (sorted([a, b]), {a: "geheim-1", b: "geheim-2"})
+    await put({"passwords": {a: ""}})
+    assert await state() == ([b], {b: "geheim-2"})
+    await put({"devices": [a]})
+    assert await state() == ([], {})
+
+    # Een ander app-geheim: het wachtwoord is weg, maar de map wordt niet ineens gewoon gedeeld
+    await put({"passwords": {a: "geheim-3"}})
+    async with async_sessionmaker(get_engine(settings))() as session:
+        row = await session.get(SyncFolder, uuid.UUID(folder))
+        row.passwords = {a: "onzin"}
+        assert manage.passwords_of(settings, row) == {a: ""}

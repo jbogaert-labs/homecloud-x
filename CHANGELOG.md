@@ -22,6 +22,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Translate for other apps** (plugin `vertaal-api`, off by default): programs that can use a LibreTranslate server translate through the platform, with an app password as the key.
 - **Translate (own engine) on arm64**, such as a Raspberry Pi 4 or 5 with a 64-bit system. amd64 servers fetch nothing again.
 - **PDF sequences.** Save several PDF operations with their settings under a name, and run them after each other on one PDF, a selection or a whole folder.
+- **Sync: encrypted sharing and speed limits** (plugin `sync`): share a folder with a device you do not trust, compatible with the untrusted devices of Syncthing, and limit the speed for everything together or per device. Migration 0079.
 - **Convert Kindle books**: the e-book tool reads MOBI and AZW3 (without copy protection) and writes MOBI. Images and the cover now come along in every format that can hold them.
 - **Sign with your own certificate** (plugin `ondertekenen`): a digital signature with a `.p12` or `.pfx` file, next to signing with the eID. The file and its password are not stored.
 - **Notification centre: silence threshold per channel.** Each channel can have its own number of hours before it is reported as quiet.
@@ -82,6 +83,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
+- Sync: the port in the address for your devices no longer has a thousands separator.
 - **Text fields** no longer stick out of the page on a phone.
 - **Home:** fixed reminders are shown in the language of the app, and pages with a wide log no longer run off the screen on a phone.
 - **Long tracks keep playing after a short network interruption.** When the connection of a track

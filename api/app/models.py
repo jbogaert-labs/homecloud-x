@@ -2969,6 +2969,9 @@ class SyncDevice(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     last_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_address: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # KiB per seconde naar en van dit apparaat; 0 = geen limiet
+    send_kib: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    recv_kib: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class SyncFolder(Base):
@@ -3000,6 +3003,8 @@ class SyncFolder(Base):
     order: Mapped[str] = mapped_column(String(16), default="random", server_default="random")
     index_id: Mapped[int] = mapped_column(BigInteger, default=0)
     requested: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # Apparaten die deze map alleen versleuteld krijgen: apparaat-ID → wachtwoord (verzegeld)
+    passwords: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 

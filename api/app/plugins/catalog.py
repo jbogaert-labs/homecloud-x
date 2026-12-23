@@ -3760,15 +3760,17 @@ PLUGINS: tuple[Plugin, ...] = (
         name_en="Sync",
         description="Mappen synchroniseren met je telefoon, pc en NAS, compatibel met Syncthing: "
         "koppel een apparaat met zijn apparaat-ID, deel mappen (verzenden en ontvangen, alleen "
-        "verzenden of alleen ontvangen), met negeerpatronen, conflicten, versies en prullenbak. "
+        "verzenden of alleen ontvangen), versleuteld voor een apparaat dat je niet vertrouwt, met "
+        "snelheidslimieten, negeerpatronen, conflicten, versies en prullenbak. "
         "Tabblad in Bestanden. Opent poort 22000 (TCP) en voor lokale ontdekking 21027 (UDP).",
         description_en="Sync folders with your phone, PC and NAS, compatible with Syncthing: "
         "pair a device by its device ID, share folders (send and receive, send only or receive "
-        "only), with ignore patterns, conflicts, versions and trash. Tab in Files. Opens port "
-        "22000 (TCP) and 21027 (UDP) for local discovery.",
+        "only), encrypted for a device you do not trust, with speed limits, ignore patterns, "
+        "conflicts, versions and trash. Tab in Files. Opens port 22000 (TCP) and 21027 (UDP) for "
+        "local discovery.",
         routers=("app.routers.sync:router",),
         tasks=("app.sync.engine:serve",),
-        migrations=("0053",),
+        migrations=("0053", "0079"),
         options=(
             Option(
                 key="port",
@@ -3802,6 +3804,26 @@ PLUGINS: tuple[Plugin, ...] = (
                 label_en="Local discovery (UDP 21027)",
                 kind="bool",
                 default=True,
+            ),
+            Option(
+                key="send_kib",
+                label="Hoogste snelheid versturen (KiB/s)",
+                label_en="Maximum upload speed (KiB/s)",
+                kind="number",
+                default=0,
+                help="Voor alle apparaten samen; 0 = geen limiet. Per apparaat stel je een limiet "
+                "in op het tabblad Synchroniseren",
+                help_en="For all devices together; 0 = no limit. Set a limit per device in the "
+                "Sync tab",
+            ),
+            Option(
+                key="recv_kib",
+                label="Hoogste snelheid ontvangen (KiB/s)",
+                label_en="Maximum download speed (KiB/s)",
+                kind="number",
+                default=0,
+                help="Voor alle apparaten samen; 0 = geen limiet",
+                help_en="For all devices together; 0 = no limit",
             ),
         ),
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk", "achtergrond"),

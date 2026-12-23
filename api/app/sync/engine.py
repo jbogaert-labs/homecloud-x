@@ -22,6 +22,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hashlib
+import hmac
 import logging
 import secrets
 import socket
@@ -41,9 +42,10 @@ from app import events, netguard, plugins
 from app.config import Settings
 from app.db import get_engine
 from app.models import Node, Setting, SyncDevice, SyncFolder, User
-from app.sync import ident, proto, store
+from app.sync import crypt, ident, manage, proto, store
 from app.sync.conn import Connection, ConnError, establish
 from app.sync.folder import Config, Folder, read_at
+from app.sync.limit import Limit
 
 log = logging.getLogger("platform.sync")
 
@@ -64,6 +66,18 @@ STATUS_KEY = "sync:status"
 IGNORED_KEY = "sync:ignored"
 
 
+def _kib(value: Any) -> int:
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _lowest(a: int, b: int) -> int:
+    """De strengste van twee limieten (0 = geen)."""
+    return min(a, b) if a and b else a or b
+
+
 def options(state: dict) -> dict[str, Any]:
     raw = plugins.options_of(state, PLUGIN)
     try:
@@ -78,6 +92,8 @@ def options(state: dict) -> dict[str, Any]:
         "name": str(raw.get("device_name") or "").strip() or "Platform",
         "addresses": addresses,
         "local_discovery": raw.get("local_discovery", True) not in (False, "false", "0", 0),
+        "send_kib": _kib(raw.get("send_kib")),
+        "recv_kib": _kib(raw.get("recv_kib")),
     }
 
 
@@ -130,6 +146,8 @@ class DeviceCfg:
     auto_accept: set[uuid.UUID] = field(default_factory=set)
     # Adressen die een beheerder invulde: die mogen in het eigen netwerk liggen (app.netguard)
     lan: set[str] = field(default_factory=set)
+    send_kib: int = 0
+    recv_kib: int = 0
 
 
 async def _open(address: tuple[str, int], allow_lan: bool):
@@ -147,18 +165,34 @@ async def _open(address: tuple[str, int], allow_lan: bool):
     raise last or OSError("geen adres")
 
 
-def _config(row: SyncFolder) -> Config:
+def _config(row: SyncFolder, settings: Settings) -> Config:
     return Config(
         pk=row.id, user_id=row.user_id, id=row.folder_id, label=row.label, node_id=row.node_id,
         type=row.type, devices=list(row.devices or []), paused=row.paused,
         rescan_s=row.rescan_s, ignore_delete=row.ignore_delete, ignore=row.ignore or "",
         max_conflicts=row.max_conflicts, order=row.order or "random",
         index_id=store.u64(row.index_id), requested=row.requested,
+        passwords=manage.passwords_of(settings, row),
     )  # fmt: skip
 
 
 def new_index_id() -> int:
     return store.i64(secrets.randbits(63) | 1)
+
+
+def _seal_infos(infos: list[proto.FileInfo], key: bytes) -> list[proto.FileInfo]:
+    return [crypt.seal_info(fi, key) for fi in infos]
+
+
+def _open_infos(infos: list[proto.FileInfo], key: bytes) -> list[proto.FileInfo]:
+    """Wat niet te ontsleutelen is (iets dat daar los bij gezet werd), slaan we over."""
+    out = []
+    for fi in infos:
+        try:
+            out.append(crypt.open_info(fi, key))
+        except crypt.CryptError:
+            log.warning("sync: een versleutelde regel is niet te lezen")
+    return out
 
 
 class Engine:
@@ -188,6 +222,10 @@ class Engine:
         self._identity_mtime = 0.0
         # Losse taken (dial, gevraagde mappen): asyncio houdt alleen een zwakke verwijzing bij,
         # zonder deze set kan de GC een lopende taak opruimen
+        self.send_limit = Limit()
+        self.recv_limit = Limit()
+        # Per apparaat: (versturen, ontvangen); blijft als het opnieuw verbindt
+        self.limits: dict[str, tuple[Limit, Limit]] = {}
         self._background: set[asyncio.Task] = set()
         self._dialing: set[str] = set()
 
@@ -281,6 +319,8 @@ class Engine:
                 await session.commit()
         self.ignored = dict(ignored.value) if ignored is not None else {}
         self.opts = options(state)
+        self.send_limit.rate = self.opts["send_kib"]
+        self.recv_limit.rate = self.opts["recv_kib"]
         await self._identity_check()
         await self._listen()
 
@@ -301,19 +341,26 @@ class Engine:
             else:
                 dev.addresses = sorted(set(dev.addresses) | set(row.addresses or []))
                 dev.paused = dev.paused and row.paused
+            dev.send_kib = _lowest(dev.send_kib, row.send_kib)
+            dev.recv_kib = _lowest(dev.recv_kib, row.recv_kib)
             dev.users.add(row.user_id)
             if row.user_id in admins:
                 dev.lan |= set(row.addresses or [])
             if row.auto_accept:
                 dev.auto_accept.add(row.user_id)
         self.devices = devices
+        for dev_id in set(self.limits) - set(devices):
+            del self.limits[dev_id]
+        for dev_id, dev in devices.items():
+            send, recv = self.limits.setdefault(dev_id, (Limit(), Limit()))
+            send.rate, recv.rate = dev.send_kib, dev.recv_kib
         for dev_id in list(self.pending_devices):
             if dev_id in devices:
                 del self.pending_devices[dev_id]
 
         wanted: dict[str, Config] = {}
         for row in folder_rows:
-            cfg = _config(row)
+            cfg = _config(row, self.settings)
             # Alleen apparaten die de eigenaar zelf kent
             cfg.devices = [
                 d for d in cfg.devices if d in devices and row.user_id in devices[d].users
@@ -334,6 +381,9 @@ class Engine:
                 await self._prune(cfg)
             else:
                 before = set(folder.cfg.devices)
+                for dev_id in list(folder.refused):
+                    if folder.cfg.passwords.get(dev_id) != cfg.passwords.get(dev_id):
+                        del folder.refused[dev_id]  # opnieuw bekijken bij het verbinden
                 folder.configure(cfg)
                 if set(cfg.devices) != before:
                     await self._prune(cfg)
@@ -345,6 +395,10 @@ class Engine:
             dev = devices.get(dev_id)
             if dev is None or dev.paused:
                 await conn.close("niet meer gekoppeld" if dev is None else "gepauzeerd")
+                continue
+            if self._password_changed(conn):
+                # Wat er al afgesproken was, geldt niet meer: opnieuw beginnen
+                await conn.close("wachtwoord van een map gewijzigd")
                 continue
             shares = self._shares(dev_id)
             if shares != self.sent_shares.get(dev_id):
@@ -397,6 +451,29 @@ class Engine:
                 for f in self.folders.values()
                 if dev_id in f.cfg.devices
             )
+        )
+
+    def _password_changed(self, conn: Connection) -> bool:
+        """Kondigden we een map aan met een ander wachtwoord (of zonder) dan nu?"""
+        return any(
+            f.cfg.id in conn.announced
+            and conn.announced[f.cfg.id] != f.cfg.passwords.get(conn.peer_id)
+            for f in self.folders.values()
+        )
+
+    async def _key(self, folder_id: str, password: str) -> bytes:
+        return await anyio.to_thread.run_sync(crypt.folder_key, folder_id, password)
+
+    @staticmethod
+    def _agreed(conn: Connection, folder: Folder) -> bool:
+        """Mag er iets van deze map over deze verbinding? Alleen als wat we aankondigden (wel of
+        niet versleuteld) nog klopt, en de andere kant het zo aannam."""
+        return (
+            conn.peer_id in folder.cfg.devices
+            and not folder.cfg.paused
+            and conn.peer_id not in folder.refused
+            and folder.cfg.id in conn.announced
+            and conn.announced[folder.cfg.id] == folder.cfg.passwords.get(conn.peer_id)
         )
 
     async def _prune(self, cfg: Config) -> None:
@@ -612,6 +689,8 @@ class Engine:
             return
         self.conns[dev.id] = conn
         self.conn_tasks[conn] = {}
+        send, recv = self.limits.setdefault(dev.id, (Limit(), Limit()))
+        conn.send_limits, conn.recv_limits = (self.send_limit, send), (self.recv_limit, recv)
         log.info("sync: verbonden met %s (%s, %s)", dev.name, conn.peer_id[:7], conn.address)
         await self._seen(dev.id, conn.address)
         try:
@@ -651,6 +730,15 @@ class Engine:
                 cfg = folder.cfg
                 if conn.peer_id not in cfg.devices:
                     continue
+                password = cfg.passwords.get(conn.peer_id)
+                if password == "":
+                    folder.refused[conn.peer_id] = "password_lost"
+                    continue
+                token = b""
+                if password is not None:
+                    key = conn.keys[cfg.id] = await self._key(cfg.id, password)
+                    token = crypt.token(cfg.id, key)
+                conn.announced[cfg.id] = password
                 remote_index = await store.remote_index(session, cfg.pk, conn.peer_id)
                 remote_max = await store.max_sequence(session, cfg.pk, conn.peer_id)
                 devices = [
@@ -662,6 +750,7 @@ class Engine:
                     proto.Device(
                         id=conn.peer, name=dev.name, addresses=dev.addresses or ["dynamic"],
                         max_sequence=remote_max, index_id=remote_index,
+                        encryption_password_token=token,
                     ),
                 ]  # fmt: skip
                 cc.folders.append(
@@ -691,6 +780,24 @@ class Engine:
             task = asyncio.create_task(self._on_request(conn, request))
             task.add_done_callback(lambda _t: sem.release())
 
+    @staticmethod
+    def _refusal(
+        password: bool, key: bytes | None, folder_id: str,
+        mine: proto.Device | None, theirs: proto.Device | None,
+    ) -> str | None:  # fmt: skip
+        """Waarom deze map niet over deze verbinding kan, of None. Een versleutelde map mag nooit
+        als gewone map beginnen, en andersom (zoals ccCheckEncryption van Syncthing)."""
+        ours = mine.encryption_password_token if mine is not None else b""
+        other = theirs.encryption_password_token if theirs is not None else b""
+        if not password:
+            if ours:
+                return "receive_encrypted"  # de andere kant wil dat wij versleuteld bewaren
+            return "needs_password" if other else None
+        if bool(ours) == bool(other):
+            return "plain"
+        same = key is not None and hmac.compare_digest(ours or other, crypt.token(folder_id, key))
+        return None if same else "password"
+
     async def _on_config(self, conn: Connection, cc: proto.ClusterConfig) -> None:
         conn.remote_config = cc
         dev = self.devices.get(conn.peer_id)
@@ -704,6 +811,9 @@ class Engine:
             if folder is None or conn.peer_id not in folder.cfg.devices:
                 if rf.id not in ignored_folders:
                     offered[rf.id] = {"label": rf.label, "time": time.time()}
+                    me = next((d for d in rf.devices if d.id == self.identity.raw), None)
+                    if me is not None and me.encryption_password_token:
+                        offered[rf.id]["encrypted"] = True
                 continue
             old = tasks.pop(rf.id, None)
             if old is not None:
@@ -712,6 +822,15 @@ class Engine:
                 continue
             mine = next((d for d in rf.devices if d.id == self.identity.raw), None)
             theirs = next((d for d in rf.devices if d.id == conn.peer), None)
+            refusal = self._refusal(
+                conn.peer_id in folder.cfg.passwords, conn.keys.get(rf.id), rf.id, mine, theirs
+            )
+            if refusal is not None:
+                if folder.refused.get(conn.peer_id) != refusal:
+                    log.warning("sync: map %s niet met %s: %s", rf.id, dev.name, refusal)
+                folder.refused[conn.peer_id] = refusal
+                continue
+            folder.refused.pop(conn.peer_id, None)
             start = 0
             if mine is not None and store.u64(mine.index_id) == folder.cfg.index_id:
                 start = mine.max_sequence if 0 <= mine.max_sequence <= folder.seq else 0
@@ -733,10 +852,8 @@ class Engine:
             await self._auto_accept(dev, offered)
 
     async def _auto_accept(self, dev: DeviceCfg, offered: dict[str, dict]) -> None:
-        from app.sync import manage
-
         for folder_id, info in offered.items():
-            if folder_id in self.folders:
+            if folder_id in self.folders or info.get("encrypted"):
                 continue
             user_id = sorted(dev.auto_accept)[0]
             try:
@@ -749,10 +866,14 @@ class Engine:
 
     async def _on_index(self, conn: Connection, index: proto.Index, full: bool) -> None:
         folder = self.folders.get(index.folder)
-        if folder is None or conn.peer_id not in folder.cfg.devices or folder.cfg.paused:
+        if folder is None or not self._agreed(conn, folder):
             return
+        found = index.files
+        key = conn.keys.get(index.folder)
+        if key is not None:
+            found = await anyio.to_thread.run_sync(_open_infos, found, key)
         items = []
-        for fi in index.files:
+        for fi in found:
             if not fi.name or len(fi.name.encode("utf-8", "surrogateescape")) > 8192:
                 continue
             if not store.blocks_regular(fi):
@@ -769,10 +890,18 @@ class Engine:
     async def _on_request(self, conn: Connection, req: proto.Request) -> None:
         code, data = proto.NO_ERROR, b""
         folder = self.folders.get(req.folder)
+        key = conn.keys.get(req.folder)
+        padded = False
+        if key is not None:
+            try:
+                req = crypt.open_request(req, key)
+            except crypt.CryptError:
+                folder = None
+            # Een klein laatste blok vraagt de andere kant aangevuld tot MIN_SIZE
+            padded = req.size == crypt.MIN_SIZE
         if (
             folder is None
-            or conn.peer_id not in folder.cfg.devices
-            or folder.cfg.paused
+            or not self._agreed(conn, folder)
             or req.from_temporary
             or req.offset < 0
             or not 0 <= req.size <= proto.MAX_BLOCK
@@ -790,7 +919,7 @@ class Engine:
                 or not row.blob
             ):
                 code = proto.NO_SUCH_FILE
-            elif req.offset + req.size > row.size:
+            elif req.offset + (0 if padded else req.size) > row.size:
                 code = proto.INVALID_FILE
             else:
                 try:
@@ -801,19 +930,44 @@ class Engine:
                     code, data = proto.NO_SUCH_FILE, b""
                     folder.wake_scan.set()
                 else:
-                    if len(data) != req.size or (
+                    wanted = min(req.size, row.size - req.offset)
+                    if len(data) != wanted or (
                         req.hash and hashlib.sha256(data).digest() != req.hash
                     ):
                         code, data = proto.NO_SUCH_FILE, b""
                         folder.wake_scan.set()
+                    elif key is not None:
+                        data = await anyio.to_thread.run_sync(crypt.seal_block, data, req.name, key)
         with contextlib.suppress(ConnError):
             await conn.send(proto.RESPONSE, proto.Response(req.id, data, code).encode())
+
+    async def request(
+        self, conn: Connection, folder: Folder, name: str, offset: int, size: int, hash: bytes,
+        block_no: int,
+    ) -> bytes:  # fmt: skip
+        """Een blok van het andere apparaat, ontsleuteld als het daar versleuteld staat."""
+        if not self._agreed(conn, folder):
+            raise ConnError("de map is niet afgesproken")
+        key = conn.keys.get(folder.cfg.id)
+        if key is None:
+            return await conn.request(folder.cfg.id, name, offset, size, hash, block_no)
+        r = crypt.seal_request(
+            proto.Request(0, folder.cfg.id, name, offset, size, block_no=block_no), key
+        )
+        data = await conn.request(r.folder, r.name, r.offset, r.size, b"", r.block_no)
+        try:
+            return await anyio.to_thread.run_sync(crypt.open_block, data, name, key, size)
+        except crypt.CryptError as e:
+            raise ConnError(str(e)) from None
 
     async def _sender(self, conn: Connection, folder: Folder, start: int) -> None:
         """Onze index naar de andere kant: eerst wat hij nog niet heeft, daarna elke wijziging."""
         seq, first = start, start == 0
+        key = conn.keys.get(folder.cfg.id)
         try:
             while not conn.closed.is_set():
+                if not self._agreed(conn, folder):
+                    return
                 changed = folder.changed
                 async with self._maker() as session:
                     batch = await store.since(session, folder.cfg.pk, store.LOCAL, seq, INDEX_BATCH)
@@ -826,6 +980,8 @@ class Engine:
                         seq = row.sequence
                         if size >= INDEX_BYTES:
                             break
+                    if key is not None:
+                        infos = await anyio.to_thread.run_sync(_seal_infos, infos, key)
                     msg = proto.Index(folder.cfg.id, infos).encode()
                     await conn.send(proto.INDEX if first else proto.INDEX_UPDATE, msg)
                     first = False

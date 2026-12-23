@@ -50,6 +50,9 @@ interface Device {
   addresses: string[];
   paused: boolean;
   auto_accept: boolean;
+  /** KiB per seconde; 0 = geen limiet */
+  send_kib: number;
+  recv_kib: number;
   connection: Connection | null;
   last_seen: string | null;
   last_address: string | null;
@@ -84,7 +87,11 @@ interface FolderStatus {
   last_pull: number | null;
   current: { name: string; done: number; total: number } | null;
   scanned: boolean;
+  /** Apparaten waarmee deze map niet synchroniseert, met de reden */
+  refused?: Record<string, Refusal>;
 }
+
+type Refusal = "plain" | "password" | "password_lost" | "needs_password" | "receive_encrypted";
 
 interface Folder {
   id: string;
@@ -94,6 +101,8 @@ interface Folder {
   path: string | null;
   type: FolderType;
   devices: string[];
+  /** Apparaten die de map alleen versleuteld krijgen */
+  encrypted: string[];
   paused: boolean;
   rescan_s: number;
   ignore_delete: boolean;
@@ -118,6 +127,8 @@ interface PendingFolder {
   label: string;
   time: number | null;
   existing: string | null;
+  /** Het apparaat wil dat het platform de map versleuteld bewaart (dat kan niet) */
+  encrypted: boolean;
 }
 
 interface Overview {
@@ -196,6 +207,7 @@ function folderState(f: Folder, running: boolean): { text: string; tone: Tone } 
   if (f.paused) return { text: t("sync.state.paused"), tone: "muted" };
   if (!running || !s) return { text: t("sync.state.unknown"), tone: "muted" };
   if (s.state === "error" || s.error) return { text: t("sync.state.error"), tone: "error" };
+  if (Object.keys(s.refused ?? {}).length > 0) return { text: t("sync.state.refused"), tone: "error" };
   if (s.state === "scanning") return { text: t("sync.state.scanning"), tone: "busy" };
   if (!s.scanned) return { text: t("sync.state.waiting"), tone: "busy" };
   const need = s.summary.need;
@@ -286,7 +298,7 @@ function Overview(): JSX.Element {
       )}
       {ov.running && ov.listen_error && (
         <p role="alert" className="sync-error">
-          {t("sync.listenError", { port: ov.port || DEFAULT_PORT, error: ov.listen_error })}
+          {t("sync.listenError", { port: String(ov.port || DEFAULT_PORT), error: ov.listen_error })}
         </p>
       )}
 
@@ -326,13 +338,19 @@ function Overview(): JSX.Element {
             <strong>{t("sync.pendingFolder", { device: p.device_name, label: p.label })}</strong>
             <span className="muted">
               {t("sync.folderId")}: <code>{p.folder_id}</code>
-              {p.existing ? ` · ${t("sync.pendingFolderExisting", { device: p.device_name })}` : ""}
+              {p.encrypted
+                ? ` · ${t("sync.pendingFolderEncrypted")}`
+                : p.existing
+                  ? ` · ${t("sync.pendingFolderExisting", { device: p.device_name })}`
+                  : ""}
             </span>
           </span>
           <span className="sync-actions">
-            <Button variant="primary" icon="folder" onClick={() => void acceptFolder(p)}>
-              {p.existing ? t("sync.share") : t("sync.accept")}
-            </Button>
+            {!p.encrypted && (
+              <Button variant="primary" icon="folder" onClick={() => void acceptFolder(p)}>
+                {p.existing ? t("sync.share") : t("sync.accept")}
+              </Button>
+            )}
             <Button
               variant="ghost"
               onClick={() =>
@@ -510,7 +528,7 @@ function ThisDevice({ ov }: { ov: Overview }): JSX.Element {
           <p>
             {ov.addresses.length
               ? t("sync.addressText", { address: ov.addresses.join(", ") })
-              : t("sync.addressUnknown", { port })}
+              : t("sync.addressUnknown", { port: String(port) })}
           </p>
           <dl className="sync-facts">
             <dt>{t("sync.port")}</dt>
@@ -594,6 +612,11 @@ function FolderCard({
             {s.error}
           </p>
         )}
+        {Object.entries(s?.refused ?? {}).map(([id, why]) => (
+          <p key={id} role="alert" className="sync-error">
+            {t(`sync.refused.${why}`, { device: names.get(id) ?? shortId(id) })}
+          </p>
+        ))}
         {s?.current && (
           <p className="muted">
             {t("sync.current", {
@@ -640,7 +663,12 @@ function FolderCard({
           )}
           <dt>{t("sync.sharedWith")}</dt>
           <dd>
-            {f.devices.length ? fmt.list(f.devices.map((d) => names.get(d) ?? shortId(d))) : t("sync.nobody")}
+            {f.devices.length ? fmt.list(
+                  f.devices.map((d) => {
+                    const name = names.get(d) ?? shortId(d);
+                    return f.encrypted.includes(d) ? t("sync.encryptedFor", { name }) : name;
+                  }),
+                ) : t("sync.nobody")}
           </dd>
           <dt>{t("sync.lastScan")}</dt>
           <dd>{s?.last_scan ? fmt.relative(s.last_scan * 1000) : t("sync.never")}</dd>
@@ -738,6 +766,11 @@ function FolderForm({
   const [shareWith, setShareWith] = useState<ReadonlySet<string>>(
     new Set(initial?.devices ?? (accept ? [accept.device_id] : [])),
   );
+  // Versleuteld delen: een nieuw wachtwoord per apparaat; "" bij een apparaat dat er al een heeft
+  // = laten zoals het is
+  const [passwords, setPasswords] = useState<Readonly<Record<string, string>>>(
+    Object.fromEntries((initial?.encrypted ?? []).map((d) => [d, ""])),
+  );
   const [ignore, setIgnore] = useState(initial?.ignore ?? "");
   const [rescan, setRescan] = useState(String(initial?.rescan_s ?? 60));
   const [ignoreDelete, setIgnoreDelete] = useState(initial?.ignore_delete ?? false);
@@ -754,8 +787,35 @@ function FolderForm({
     setShareWith(next);
   }
 
+  function encrypt(deviceId: string, on: boolean): void {
+    const { [deviceId]: _old, ...rest } = passwords;
+    setPasswords(on ? { ...rest, [deviceId]: "" } : rest);
+  }
+
+  /** Alleen wat verandert: een nieuw wachtwoord, of "" om niet meer te versleutelen. */
+  function passwordChanges(): Record<string, string> {
+    const had = initial?.encrypted ?? [];
+    const out: Record<string, string> = {};
+    for (const d of shareWith) {
+      if (passwords[d]) out[d] = passwords[d];
+      else if (had.includes(d) && !(d in passwords)) out[d] = "";
+    }
+    return out;
+  }
+
   async function save(e: FormEvent): Promise<void> {
     e.preventDefault();
+    const stop = (initial?.encrypted ?? []).filter((d) => shareWith.has(d) && !(d in passwords));
+    if (stop.length > 0) {
+      const names = fmt.list(devices.filter((d) => stop.includes(d.device_id)).map((d) => d.name));
+      const ok = await confirm({
+        title: t("sync.decryptTitle"),
+        message: t("sync.decryptText", { device: names }),
+        confirm: t("sync.decrypt"),
+        danger: true,
+      });
+      if (!ok) return;
+    }
     setBusy(true);
     setError(null);
     const conflicts = maxConflicts.trim() === "" ? 10 : Number(maxConflicts);
@@ -763,6 +823,7 @@ function FolderForm({
       label: label.trim(),
       type,
       devices: [...shareWith],
+      passwords: passwordChanges(),
       paused,
       rescan_s: Math.max(0, Number(rescan) || 0),
       ignore_delete: ignoreDelete,
@@ -865,14 +926,46 @@ function FolderForm({
           <legend>{t("sync.fDevices")}</legend>
           {devices.length === 0 && <p className="muted">{t("sync.fNoDevices")}</p>}
           {devices.map((d) => (
-            <label key={d.device_id} className="sync-check">
-              <input
-                type="checkbox"
-                checked={shareWith.has(d.device_id)}
-                onChange={(e) => toggle(d.device_id, e.target.checked)}
-              />{" "}
-              {d.name} <span className="muted sync-id">{shortId(d.device_id)}</span>
-            </label>
+            <div key={d.device_id}>
+              <label className="sync-check">
+                <input
+                  type="checkbox"
+                  checked={shareWith.has(d.device_id)}
+                  onChange={(e) => toggle(d.device_id, e.target.checked)}
+                />{" "}
+                {d.name} <span className="muted sync-id">{shortId(d.device_id)}</span>
+              </label>
+              {shareWith.has(d.device_id) && d.device_id !== accept?.device_id && (
+                <div className="sync-encrypt">
+                  <label className="sync-check">
+                    <input
+                      type="checkbox"
+                      checked={d.device_id in passwords}
+                      onChange={(e) => encrypt(d.device_id, e.target.checked)}
+                    />{" "}
+                    {t("sync.fEncrypt")}
+                  </label>
+                  {d.device_id in passwords && (
+                    <Field
+                      label={t("sync.fPassword", { device: d.name })}
+                      hint={t(initial?.encrypted.includes(d.device_id) ? "sync.fPasswordKeep" : "sync.fPasswordHint")}
+                    >
+                      {(p) => (
+                        <input
+                          {...p}
+                          type="password"
+                          autoComplete="new-password"
+                          maxLength={500}
+                          required={!initial?.encrypted.includes(d.device_id)}
+                          value={passwords[d.device_id]}
+                          onChange={(e) => setPasswords({ ...passwords, [d.device_id]: e.target.value })}
+                        />
+                      )}
+                    </Field>
+                  )}
+                </div>
+              )}
+            </div>
           ))}
         </fieldset>
         <Field label={t("sync.fIgnore")} hint={t("sync.fIgnoreHint")}>
@@ -1059,6 +1152,17 @@ function DeviceCard({
               </dd>
             </>
           )}
+          {(d.send_kib > 0 || d.recv_kib > 0) && (
+            <>
+              <dt>{t("sync.limits")}</dt>
+              <dd>
+                {t("sync.limitsValue", {
+                  down: d.recv_kib ? `${fmt.bytes(d.recv_kib * 1024)}/s` : t("sync.noLimit"),
+                  up: d.send_kib ? `${fmt.bytes(d.send_kib * 1024)}/s` : t("sync.noLimit"),
+                })}
+              </dd>
+            </>
+          )}
           <dt>{t("sync.addresses")}</dt>
           <dd>{d.addresses.join(", ")}</dd>
           <dt>{t("sync.autoAccept")}</dt>
@@ -1119,6 +1223,8 @@ function DeviceForm({
   const [name, setName] = useState(initial?.name ?? preset?.name ?? "");
   const [addresses, setAddresses] = useState((initial?.addresses ?? ["dynamic"]).join("\n"));
   const [autoAccept, setAutoAccept] = useState(initial?.auto_accept ?? false);
+  const [sendLimit, setSendLimit] = useState(String(initial?.send_kib ?? 0));
+  const [recvLimit, setRecvLimit] = useState(String(initial?.recv_kib ?? 0));
   const [paused, setPaused] = useState(initial?.paused ?? false);
   const [shared, setShared] = useState<ReadonlySet<string>>(
     new Set(initial ? folders.filter((f) => f.devices.includes(initial.device_id)).map((f) => f.id) : []),
@@ -1144,6 +1250,8 @@ function DeviceForm({
         .map((a) => a.trim())
         .filter(Boolean),
       auto_accept: autoAccept,
+      send_kib: Math.max(0, Math.trunc(Number(sendLimit)) || 0),
+      recv_kib: Math.max(0, Math.trunc(Number(recvLimit)) || 0),
       paused,
     };
     try {
@@ -1221,9 +1329,25 @@ function DeviceForm({
         <label className="sync-check">
           <input type="checkbox" checked={paused} onChange={(e) => setPaused(e.target.checked)} /> {t("sync.fPaused")}
         </label>
+        <details className="sync-sub" open={sendLimit !== "0" || recvLimit !== "0" || undefined}>
+          <summary>{t("sync.fLimits")}</summary>
+          <div className="sync-form">
+            <Field label={t("sync.fSendLimit")} hint={t("sync.fLimitHint")}>
+              {(p) => (
+                <input {...p} inputMode="numeric" value={sendLimit} onChange={(e) => setSendLimit(e.target.value)} />
+              )}
+            </Field>
+            <Field label={t("sync.fRecvLimit")} hint={t("sync.fLimitHint")}>
+              {(p) => (
+                <input {...p} inputMode="numeric" value={recvLimit} onChange={(e) => setRecvLimit(e.target.value)} />
+              )}
+            </Field>
+          </div>
+        </details>
         {folders.length > 0 && (
           <fieldset className="sync-pick">
             <legend>{t("sync.fShareFolders")}</legend>
+            <p className="muted">{t("sync.fShareFoldersHint")}</p>
             {folders.map((f) => (
               <label key={f.id} className="sync-check">
                 <input type="checkbox" checked={shared.has(f.id)} onChange={(e) => toggle(f.id, e.target.checked)} />{" "}

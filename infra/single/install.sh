@@ -1604,10 +1604,11 @@ checkpoint() {
 
 # Is de app zijn database aan het bijwerken (app/migrate.py zegt wanneer hij begint en klaar is)?
 migrating() {
-  local id
+  local id last
   id=$(platform_container)
   [ -n "$id" ] || return 1
-  docker logs "$id" 2>&1 | grep -E 'Database bijwerken: (begin|klaar)' | tail -n 1 | grep -q ': begin'
+  last=$(docker logs "$id" 2>&1 | grep -E 'Database bijwerken: (begin|klaar)' | tail -n 1) || return 1
+  [[ $last == *': begin'* ]]
 }
 
 # Wachten tot de app antwoordt: een minuut, en zolang hij de database bijwerkt hooguit een kwartier.

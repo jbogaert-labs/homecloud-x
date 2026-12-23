@@ -28,7 +28,6 @@ Wat de spike vond (docs/fase-6/spike.md, S2):
 from __future__ import annotations
 
 import asyncio
-import gc
 import hashlib
 import sqlite3
 import statistics
@@ -575,19 +574,12 @@ async def _herbouw_met_uploads(client, admin, settings, n: int, woorden: int) ->
             i += 1
             await asyncio.sleep(0.005)
 
-    # Wat duizenden eerdere tests in dit proces achterlieten hoort niet bij de meting: een
-    # volledige ronde van de garbage collector daarover duurt al seconden
-    gc.collect()
-    gc.freeze()
     taak = asyncio.create_task(uploads())
     try:
         stukken = await herbouw_in_stukken(engine, na_elk_stuk=na_elk_stuk)
     finally:
         klaar.set()
-        try:
-            await taak
-        finally:
-            gc.unfreeze()
+        await taak
     await klopt(settings, termen)
     assert await sql(settings, "SELECT cursor FROM search_state") == [(None,)]
     assert "onder" in gedaan and "boven" in gedaan

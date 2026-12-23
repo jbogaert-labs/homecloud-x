@@ -1,4 +1,6 @@
+import asyncio
 import dataclasses
+import gc
 import logging
 import os
 import uuid
@@ -48,6 +50,29 @@ def pytest_make_collect_report(collector):
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _heap_of_earlier_modules():
+    """Keep what earlier modules left behind out of the garbage collector.
+
+    The heap of this process grows with every test. Late in a full run one full collection
+    took more than 5 seconds and froze the event loop: longer than the write gate waits
+    ("database is locked") and than the limits in the timing tests."""
+    gc.collect()
+    gc.freeze()
+
+
+@pytest.fixture(autouse=True)
+def _wake_events(monkeypatch):
+    """New wake-up events for the background queues: an asyncio.Event belongs to the event loop
+    that first waits on it, and every test has its own loop."""
+    from app.downloader import service as downloads
+    from app.extern import transfers
+    from app.podcasts import service as podcasts
+
+    for module in (downloads, transfers, podcasts):
+        monkeypatch.setattr(module, "wake", asyncio.Event())
 
 
 @pytest.fixture(autouse=True)
@@ -141,8 +166,6 @@ async def _pg_drop(name: str) -> None:
     bezig, dan mag een gewone rol die niet stoppen (InsufficientPrivilegeError: must be a member
     of the role whose process is being terminated). Die worker is na een tel klaar: dan opnieuw,
     begrensd."""
-    import asyncio
-
     import asyncpg
 
     for attempt in range(50):
@@ -183,8 +206,6 @@ async def _pg_template() -> str:
     """De naam van het sjabloon van deze run; de eerste keer gemaakt. In een eigen draad met een
     eigen lus: zo raakt het de engines van de lopende test niet (db._engine blijft gelijk; de
     engine van het sjabloon is dicht)."""
-    import asyncio
-
     if not _PG_TEMPLATE:
         name = "tpl_" + uuid.uuid4().hex
         await asyncio.to_thread(asyncio.run, _pg_make_template(name))
@@ -195,8 +216,6 @@ async def _pg_template() -> str:
 def pytest_sessionfinish(session, exitstatus):
     """Het sjabloon weg aan het eind van de run."""
     if _PG_TEMPLATE:
-        import asyncio
-
         asyncio.run(_pg_drop(_PG_TEMPLATE.pop()))
 
 

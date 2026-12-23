@@ -435,6 +435,10 @@ its connection and another node takes the next round. Who is busy now:
 fetching the client apps (`data/apps`) and cleaning up interrupted uploads; they do no double work that
 can do harm.
 
+Content is stored once, so one node can be cleaning up a file while another receives the same one. Both
+take a PostgreSQL advisory lock on that content (`app/bloblock.py`): the upload waits for the clean-up and
+then stores its own copy, and the clean-up skips content that is being added.
+
 ## Live updates on every node
 
 Every event (a new file, a finished preview, a new share) goes with `pg_notify` on the channel

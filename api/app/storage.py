@@ -15,13 +15,16 @@ verhuist wat er staat naar zijn juiste plek. path() zoekt overal.
 
 import hashlib
 import os
+import shutil
 import tempfile
 import time
 from collections.abc import AsyncIterator
+from functools import partial
 from pathlib import Path
 from typing import ClassVar
 
 import anyio
+import anyio.to_thread
 
 from app.dbgate import BoostLock
 
@@ -164,12 +167,15 @@ class BlobStore:
             raise
         return Path(tmp_name), digest.hexdigest(), size
 
-    async def adopt(self, path: Path, sha256: str) -> bool:
+    async def adopt(self, path: Path, sha256: str, fresh: bool = False) -> bool:
         """Neemt een volledig bestand over dat al op dezelfde schijf staat. True: verplaatst.
         False: die inhoud stond er al; het bestand blijft dan liggen, zodat de aanroeper het
-        pas weggooit als de database is bijgewerkt. Alleen onder `lock`."""
+        pas weggooit als de database is bijgewerkt. Alleen onder `lock`.
+        fresh: the database did not know this content, so whatever is on disk belongs to nobody.
+        Always move then: another node may have deleted that file a moment ago while the shared
+        mount of this node still shows it."""
         target = anyio.Path(self.main_path(sha256))
-        for place in self.everywhere(sha256):
+        for place in () if fresh else self.everywhere(sha256):
             if await anyio.Path(place).exists():
                 if await anyio.Path(place).is_symlink() and not await anyio.Path(path).is_symlink():
                     # Een NAS-map (app/nassync.py) heeft deze inhoud maar één keer, op de NAS.
@@ -183,10 +189,16 @@ class BlobStore:
         await anyio.Path(path).rename(target)
         return True
 
-    async def give_back(self, path: Path, sha256: str) -> None:
+    async def give_back(self, path: Path, sha256: str, keep: bool = False) -> None:
         """Draait een geslaagde adopt() terug, als de database daarna niet bijgewerkt kon worden.
         (Verving adopt() een symlink van een NAS-map, dan zet die map hem bij haar volgende
-        ronde terug.)"""
+        ronde terug.) keep: another node started using this content meanwhile, so it stays and
+        `path` becomes a copy."""
+        if keep:
+            await anyio.to_thread.run_sync(
+                partial(shutil.copyfile, self.path(sha256), path, follow_symlinks=False)
+            )
+            return
         await anyio.Path(self.path(sha256)).rename(path)
 
     async def delete(self, sha256: str) -> None:

@@ -52,6 +52,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
+- **Several active nodes: cleaning up no longer races with an upload.** On PostgreSQL, a node that
+  removed content nobody used any more could also remove the copy another node had just received.
+  Cleaning up and uploading now take a lock on that content in the database
+  (`app/bloblock.py`). Nothing changes on a single server with SQLite.
 - **Long tracks keep playing after a short network interruption.** When the connection of a track
   that is still loading drops, the music player now continues with a Range request from the first
   missing byte, instead of starting the download over and stopping with "network error". What is

@@ -371,6 +371,21 @@ class RecoveryCode(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class UsageCounter(Base):
+    """What a user stores (files, also in the trash, plus earlier versions), kept by database
+    triggers (migration 0075, app/usage_counter.py). No foreign key: the trigger on user removes
+    the row."""
+
+    __tablename__ = "user_usage"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    # As usage.UserUsage: files outside the trash (bytes, count), in the trash, and versions
+    files_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    trash_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    versions_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    file_count: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+
+
 class Setting(Base):
     """Instellingen die je in /beheer aanpast, zoals het domein voor https."""
 

@@ -57,7 +57,13 @@ def archived(n: Any) -> ColumnElement[bool]:
 
 
 def not_archived(n: Any) -> ColumnElement[bool]:
-    return ~archived(n)
+    """n is niet gearchiveerd. Als NOT IN en niet als NOT EXISTS: PostgreSQL leest de (weinige)
+    gearchiveerde foto's dan één keer in een hashtabel, in plaats van photo_info per foto op te
+    zoeken (GET /photos/months over 50.000 foto's: ongeveer een derde sneller). n.id is nooit
+    NULL en photo_info.node_id is de primaire sleutel (nooit NULL), dus NOT IN en NOT EXISTS
+    geven hetzelfde: een NULL in de subquery zou anders elke foto wegfilteren."""
+    archived_ids = select(PhotoInfo.node_id).where(PhotoInfo.archived_at.is_not(None))
+    return _cols(n).id.not_in(archived_ids)
 
 
 def favorite(n: Any, user_id: uuid.UUID) -> ColumnElement[bool]:

@@ -9,6 +9,7 @@ import type auth from "./areas/auth.nl";
 import type beeld from "./areas/beeld.nl";
 import type browser from "./areas/browser.nl";
 import type common from "./areas/common.nl";
+import type crashreporter from "./areas/crashreporter.nl";
 import type dupes from "./areas/dupes.nl";
 import type live from "./areas/live.nl";
 import type media from "./areas/media.nl";
@@ -32,8 +33,13 @@ import type filminfo from "./areas/filminfo.nl";
 import type dashboard from "./areas/dashboard.nl";
 import type gaming from "./areas/gaming.nl";
 import type inbedden from "./areas/inbedden.nl";
+import type streaming from "./areas/streaming.nl";
 import type rustdesk from "./areas/rustdesk.nl";
 import type muziekmappen from "./areas/muziekmappen.nl";
+import type songteksten from "./areas/songteksten.nl";
+import type luisteren from "./areas/luisteren.nl";
+import type musicplus from "./areas/musicplus.nl";
+import type muziekherkenning from "./areas/muziekherkenning.nl";
 import type vaultx from "./areas/vaultx.nl";
 import type overdracht from "./areas/overdracht.nl";
 import type downloader from "./areas/downloader.nl";
@@ -41,10 +47,12 @@ import type qr from "./areas/qr.nl";
 import type ondertekenen from "./areas/ondertekenen.nl";
 import type opnsense from "./areas/opnsense.nl";
 import type toestel from "./areas/toestel.nl";
+import type telefoon from "./areas/telefoon.nl";
 import type chromium from "./areas/chromium.nl";
 import type boodschappen from "./areas/boodschappen.nl";
 import type workouts from "./areas/workouts.nl";
 import type voeding from "./areas/voeding.nl";
+import type podcasts from "./areas/podcasts.nl";
 import type diagram from "./areas/diagram.nl";
 import type gesprekken from "./areas/gesprekken.nl";
 import type extern from "./areas/extern.nl";
@@ -53,6 +61,7 @@ import type thuis from "./areas/thuis.nl";
 import type netwerk from "./areas/netwerk.nl";
 import type weer from "./areas/weer.nl";
 import type updates from "./areas/updates.nl";
+import type schijfbeheer from "./areas/schijfbeheer.nl";
 import type navigatie from "./areas/navigatie.nl";
 import type budget from "./areas/budget.nl";
 import type webscraper from "./areas/webscraper.nl";
@@ -67,6 +76,7 @@ import type photos from "./areas/photos.nl";
 import type photosFaces from "./areas/photos_faces.nl";
 import type photosMap from "./areas/photos_map.nl";
 import type photosPeople from "./areas/photos_people.nl";
+import type photosExtra from "./areas/photos_extra.nl";
 import type player from "./areas/player.nl";
 import type publicArea from "./areas/public.nl";
 import type reset from "./areas/reset.nl";
@@ -113,6 +123,8 @@ export type Area =
   | "photos_people"
   // Fase 6 (Z0b): de gebieden van X2 en X3 (Keuze 55)
   | "photos_faces"
+  // Foto's zoals PhotoPrism: favorieten, archief, bewerken, kalender, mappen, jaaroverzicht
+  | "photos_extra"
   | "beeld"
   // Fase 6 (X1): tekst in beeld (OCR)
   | "ocr"
@@ -160,8 +172,18 @@ export type Area =
   | "gaming"
   // Ingebed: Home Assistant en je eigen homepage (plugins home-assistant en homepage)
   | "inbedden"
+  // Streaming (plugin streaming): de pagina /streaming
+  | "streaming"
   | "rustdesk"
   | "muziekmappen"
+  // Songteksten in de muziekspeler (plugin songteksten)
+  | "songteksten"
+  // Muziek → Luisteren: statistieken, slimme afspeellijsten en ListenBrainz
+  | "luisteren"
+  // Muziek zoals Plexamp: sterren, radio en geluid (src/musicplus/)
+  | "musicplus"
+  // Muziek → Herkennen (plugin muziekherkenning)
+  | "muziekherkenning"
   | "vaultx"
   | "overdracht"
   // Downloader (plugin downloader): de pagina /downloader
@@ -173,6 +195,8 @@ export type Area =
   | "opnsense"
   // Toestel zoeken (plugin toestel-zoeken)
   | "toestel"
+  // Telefoon koppelen (plugin telefoon)
+  | "telefoon"
   // Browser (plugin chromium)
   | "chromium"
   | "boodschappen"
@@ -180,6 +204,8 @@ export type Area =
   | "workouts"
   // Voeding (plugin voeding, het voedingsdeel van wger)
   | "voeding"
+  // Podcasts (plugin podcasts): de tab Podcasts in Muziek
+  | "podcasts"
   | "diagram"
   | "gesprekken"
   // Externe opslag (plugin extern)
@@ -193,6 +219,10 @@ export type Area =
   | "weer"
   // Over & updates (plugin updates): Beheer → Over & updates
   | "updates"
+  // Crashreporter: Beheer → Crashreporter
+  | "crashreporter"
+  // Disk management (plugin schijfbeheer): Admin → Disk management
+  | "schijfbeheer"
   // Navigatie (plugin navigatie): de pagina /navigatie
   | "navigatie"
   // Budget (plugin budget): de pagina /budget
@@ -278,6 +308,7 @@ export interface Dictionaries {
   dupes: typeof dupes;
   photos_people: typeof photosPeople;
   photos_faces: typeof photosFaces;
+  photos_extra: typeof photosExtra;
   beeld: typeof beeld;
   ocr: typeof ocr;
   about: typeof about;
@@ -303,8 +334,13 @@ export interface Dictionaries {
   dashboard: typeof dashboard;
   gaming: typeof gaming;
   inbedden: typeof inbedden;
+  streaming: typeof streaming;
   rustdesk: typeof rustdesk;
   muziekmappen: typeof muziekmappen;
+  songteksten: typeof songteksten;
+  luisteren: typeof luisteren;
+  musicplus: typeof musicplus;
+  muziekherkenning: typeof muziekherkenning;
   vaultx: typeof vaultx;
   overdracht: typeof overdracht;
   downloader: typeof downloader;
@@ -312,10 +348,12 @@ export interface Dictionaries {
   ondertekenen: typeof ondertekenen;
   opnsense: typeof opnsense;
   toestel: typeof toestel;
+  telefoon: typeof telefoon;
   chromium: typeof chromium;
   boodschappen: typeof boodschappen;
   workouts: typeof workouts;
   voeding: typeof voeding;
+  podcasts: typeof podcasts;
   diagram: typeof diagram;
   gesprekken: typeof gesprekken;
   extern: typeof extern;
@@ -324,6 +362,8 @@ export interface Dictionaries {
   netwerk: typeof netwerk;
   weer: typeof weer;
   updates: typeof updates;
+  crashreporter: typeof crashreporter;
+  schijfbeheer: typeof schijfbeheer;
   navigatie: typeof navigatie;
   budget: typeof budget;
   webscraper: typeof webscraper;

@@ -1,4 +1,4 @@
-// Online opzoeken van een bibliotheek (Keuze 39; Jonas 8-12): posters, omschrijving en acteurs van
+// Online opzoeken van een bibliotheek (Keuze 39; 8-12): posters, omschrijving en acteurs van
 // TMDB (films en series) of gegevens van MusicBrainz (muziek). Het stond standaard uit en de
 // web-app zette het nooit aan, dus kwam er niets van TMDB binnen. De eigenaar zet het hier aan of
 // uit (PATCH /api/v1/media/libraries/{id}); aanzetten zet op de server meteen een ronde

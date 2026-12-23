@@ -62,6 +62,7 @@ const en: Translation<typeof nl> = {
   groups: {
     people: "People",
     places: "Places",
+    photos: "Photos with this title or description",
     count: "{name} ({n})",
   },
   // Ga naar (Ctrl+F, search/goto.ts)

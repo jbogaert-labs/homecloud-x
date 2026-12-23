@@ -20,6 +20,9 @@ const en: Translation<typeof nl> = {
     artists: "Artists",
     playlists: "Playlists",
     youtube: "YouTube",
+    listening: "Listening",
+    podcasts: "Podcasts",
+    recognize: "Recognize",
   },
   sort: {
     label: "Sort",
@@ -92,6 +95,7 @@ const en: Translation<typeof nl> = {
     speed: "Speed",
     mute: "Mute",
     unmute: "Unmute",
+    lyrics: "Lyrics",
     queue: "Queue",
     close: "Close player",
     loading: "Loading…",

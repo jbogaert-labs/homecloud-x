@@ -29,13 +29,16 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import (
     __version__,
+    crashreporter,
     errors,
     events,
     jobs,
+    livebridge,
     loopwatch,
     photometa,
     plugins,
     previews,
+    seal_at_rest,
     tmpclean,
     toolslots,
 )
@@ -89,9 +92,12 @@ from app.routers import (
     groups,
     health,
     jobs_admin,
+    media_discover,
     media_library,
+    media_listens,
     media_match,
     media_music,
+    media_musicplus,
     media_play,
     media_profiles,
     media_progress,
@@ -111,6 +117,7 @@ from app.routers import (
     pages_words,
     passkeys,
     people,
+    photo_info,
     photo_prefs,
     photos,
     photos_map,
@@ -128,6 +135,7 @@ from app.routers import (
     uploads,
     viewer,
 )
+from app.routers import crashreporter as crash_routes
 from app.routers import events as live_events
 from app.routers import plugins as plugin_routes
 from app.routers import previews as preview_routes
@@ -197,6 +205,10 @@ SECURITY_HEADERS = [
 # Webcheck 14/12: een venster dat deze pagina opent, krijgt er geen greep op (window.opener).
 # allow-popups: een venster dat de app zelf opent (inloggen bij Home Assistant) houdt zijn opener.
 COOP = (b"cross-origin-opener-policy", b"same-origin-allow-popups")
+# Except on the page that the Quick scrape bookmarklet opens (plugin webscraper): it talks with
+# postMessage to the page that opened it (another site). With COOP the browser cut that link and
+# no page ever arrived (regression of 13/12). The page only reads what it is sent.
+NO_COOP = frozenset({"/webscraper/snel"})
 
 
 # Alleen voor de eigen pagina's ('self'); geüploade HTML draait gesandboxt en is dus geen 'self'.
@@ -206,6 +218,7 @@ COOP = (b"cross-origin-opener-policy", b"same-origin-allow-popups")
 # - Navigatie (plugin navigatie): "Mijn locatie" en rijden in de browser vragen de plek. Met
 #   geolocation=() faalde dat altijd, ook met toestemming (review 13-12).
 # - Jarvis (plugin jarvis): alleen de microfoon (het wekwoord en de vragen).
+# - Muziekherkenning (plugin muziekherkenning): alleen de microfoon (Muziek → Herkennen, Luisteren).
 def _permissions_policy(calls: bool, location: bool, voice: bool = False) -> tuple[bytes, bytes]:
     media = (
         "camera=(self), microphone=(self), display-capture=(self)"
@@ -228,7 +241,9 @@ def _security_headers() -> list[tuple[bytes, bytes]]:
 
     if _policy_for[0] is not plugins._cache:
         policy = _permissions_policy(
-            plugins.on("gesprekken"), plugins.on("navigatie"), plugins.on("jarvis")
+            plugins.on("gesprekken"),
+            plugins.on("navigatie"),
+            plugins.on("jarvis") or plugins.on("muziekherkenning"),
         )
         _policy_for[:] = [plugins._cache, [*SECURITY_HEADERS[:3], policy, COOP]]
     return list(_policy_for[1])
@@ -363,6 +378,13 @@ class Edge:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        if "\x00" in scope["path"]:
+            # /%00: no route, file or proxied address can hold a NUL, and the file system
+            # refuses it with a ValueError (a 500) where the web app looks for a file
+            error = errors.fail(404, "not_found", "Niet gevonden")
+            return await JSONResponse({"detail": error.detail}, status_code=404)(
+                scope, receive, send
+            )
         certs: CertManager | None = getattr(scope["app"].state, "certs", None)
         secure = scope.get("scheme") == "https"
         if (
@@ -381,6 +403,8 @@ class Edge:
             return await RedirectResponse(url, status_code=308)(scope, receive, send)
 
         extra = _security_headers()
+        if scope.get("path") in NO_COOP:
+            extra = [h for h in extra if h != COOP]
         if secure and certs is not None and certs.active and certs.settings.hsts:
             extra.append(HSTS)
         started = time.monotonic()
@@ -514,10 +538,11 @@ def accepts(codings: dict[str, float], coding: str) -> float:
 # --- JSON comprimeren (alleen lijsten zonder geheimen) ---
 
 # Alleen lijstantwoorden zonder tokens of ondertekende adressen (BREACH): nooit /auth, previews
-# of de live stroom
+# of de live stroom. admin/plugins (142 kB, 36 kB gzipped) holds no secrets: an option that is a
+# secret only comes back as "filled", never with its value.
 JSON_COMPRESSIBLE = re.compile(
     r"^/api/v1/(files/[^/]+/children|files/root|search|trash(/overview)?|shared-with-me"
-    r"|files/lookup)$"
+    r"|files/lookup|admin/plugins)$"
 )
 JSON_MIN_BYTES = 8 * 1024
 # Daarboven comprimeert een thread (zlib laat de GIL los), niet de event loop
@@ -660,15 +685,29 @@ async def lifespan(app: FastAPI):
     if not settings.rate_limits:
         log.warning("Rate limits staan uit (PLATFORM_RATE_LIMITS=false): alleen voor tests")
     settings.data_dir.mkdir(parents=True, exist_ok=True)
+    # Beheer → Crashreporter: fouten vanaf hier bewaren (app/crashreporter.py)
+    crashreporter.install(settings.data_dir, settings.node_name)
     await upgrade(settings)
+    # Oude onversleutelde geheimen (2FA, plugins) versleutelen (app/seal_at_rest.py)
+    try:
+        await seal_at_rest.run(settings)
+    except Exception:  # noqa: BLE001 - dan blijven ze nog even onversleuteld; alles werkt
+        log.exception("Geheimen versleutelen bij het starten mislukt")
     # Op PostgreSQL: de triggers van 0013 er (Settings.analyse_on), vóór alles wat de analyse
     # aanmeldt (de backfills, de rijen, de monitor). Op SQLite niets
     await analyse_pgcheck.check(settings)
     if events.hub.closed:  # een eerdere keer gestopt in hetzelfde proces (tests)
         events.hub = events.Hub()
+    # Op PostgreSQL: gebeurtenissen ook naar de andere nodes (LISTEN/NOTIFY, app/livebridge.py)
+    bridge = livebridge.maybe_start(settings)
     certs = CertManager(settings)
     await certs.start()
     # Plugins (docs/plugins.md): alleen wat aan staat, wordt geïmporteerd en gekoppeld
+    # An update never turns off a plugin that was on by default before (catalog.default_on)
+    try:
+        await plugins.keep_old_defaults(settings)
+    except Exception:  # noqa: BLE001 - tried again at the next start
+        log.exception("Plugins: keeping the old defaults failed")
     plugin_runtime = PluginRuntime(app, settings)
     app.state.plugins = plugin_runtime
     await plugin_runtime.start()
@@ -746,6 +785,8 @@ async def lifespan(app: FastAPI):
         yield
     watch.stop()
     media_runtime.begin_stop(app)  # na een signaal of serve.run al gebeurd
+    if bridge is not None:
+        await bridge.stop()
     events.hub.close()  # wat nog openstond afronden (na een signaal al gebeurd)
     events.hub = events.Hub()  # een volgende start in hetzelfde proces (tests) kan weer
     await _office_stop(app)
@@ -798,6 +839,7 @@ app.add_middleware(OwnHosts)  # een plugin met een eigen hostnaam: daar geen API
 app.add_middleware(Edge)  # de buitenste: beveiligingsheaders op elk antwoord
 app.add_exception_handler(RequestValidationError, errors.invalid_input)
 app.add_exception_handler(StarletteHTTPException, errors.http_error)
+app.add_exception_handler(UnicodeEncodeError, errors.bad_text)
 for _kind in errors.database_down_types():
     app.add_exception_handler(_kind, errors.database_down)
 app.include_router(auth.router)
@@ -815,6 +857,7 @@ app.include_router(shares.router)
 app.include_router(groups.router)
 app.include_router(public.router)
 app.include_router(admin.router)
+app.include_router(crash_routes.router)
 app.include_router(preview_routes.router)
 app.include_router(viewer.router)
 app.include_router(photos.router)
@@ -839,16 +882,21 @@ app.include_router(duplicates.router)
 app.include_router(people.router)
 app.include_router(memories.router)
 app.include_router(photo_prefs.router)
+# Foto's zoals PhotoPrism: titel, archief, datum, kalender, mappen, jaaroverzicht (0071)
+app.include_router(photo_info.router)
 app.include_router(albums_rule.router)
 app.include_router(admin_search.router)
 # Media (fase 5, §2.0): stubs van M0 die 503 media_off geven tot hun pakket ze vult. Alles onder
 # /api/v1/stream/ gaat eerst langs sessions.guard (regel 6, de dependency van elke router)
 app.include_router(media_library.router)
+app.include_router(media_discover.router)
+app.include_router(media_musicplus.router)
 app.include_router(media_play.router)
 app.include_router(public_media.router)
 app.include_router(media_progress.router)
 app.include_router(media_match.router)
 app.include_router(media_music.router)
+app.include_router(media_listens.router)
 app.include_router(admin_media.router)
 app.include_router(admin_arr.router)
 app.include_router(arr_cleanup.router)
@@ -886,6 +934,7 @@ internal_app = FastAPI(title="Platform intern", openapi_url=None, docs_url=None,
 internal_app.add_middleware(Edge)
 internal_app.add_exception_handler(RequestValidationError, errors.invalid_input)
 internal_app.add_exception_handler(StarletteHTTPException, errors.http_error)
+internal_app.add_exception_handler(UnicodeEncodeError, errors.bad_text)
 for _kind in errors.database_down_types():
     internal_app.add_exception_handler(_kind, errors.database_down)
 internal_app.include_router(office_internal.router)
@@ -1106,7 +1155,8 @@ async def office_closed(path: str = ""):
 
 # De editors in de browser (/editors/<soort>/) zijn plugins (docs/plugins.md): hun routes staan in
 # app/routers/editors.py en bestaan alleen als de plugin aan staat. De catch-all hieronder geeft
-# voor /editors/ nooit index.html.
+# voor /editors/ nooit index.html. Zo ook de spelerpagina van de emulators (/emulator/,
+# app/routers/emulators.py).
 
 
 @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
@@ -1116,8 +1166,8 @@ async def web_app(
     """Serveert de gebouwde web-app; onbekende paden krijgen index.html (client-side routing).
     Een ontbrekend bestand onder assets/ of met een extensie geeft 404: een oud chunk na een
     nieuwe versie moet hard falen (de app herlaadt dan), niet als index.html terugkomen."""
-    if path in ("api", "office", "internal", "editors") or path.startswith(
-        ("api/", "office/", "internal/", "editors/")
+    if path in ("api", "office", "internal", "editors", "emulator") or path.startswith(
+        ("api/", "office/", "internal/", "editors/", "emulator/")
     ):
         raise errors.fail(404, "not_found", "Niet gevonden")
     root = settings.web_dist.resolve()

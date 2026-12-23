@@ -4,7 +4,7 @@
 // gebeurt in de site zelf (ook SSO daar). De CSP van de web-app laat alleen het ingevulde adres
 // toe (main.web_csp); de site moet zelf inbedden toestaan.
 //
-// Home Assistant: de knop Inloggen opent de login in een apart venster (Jonas 8-12). Authentik
+// Home Assistant: de knop Inloggen opent de login in een apart venster (8-12). Authentik
 // weigert bewust ingebed te worden (X-Frame-Options DENY), dus de SSO-knop van Home Assistant
 // werkt niet binnen het kader. Venster en kader zitten op dezelfde site en delen dus de login van
 // Home Assistant: is het venster dicht (of zegt de helper van Home Assistant dat de login klaar is,

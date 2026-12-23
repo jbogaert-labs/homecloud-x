@@ -366,7 +366,7 @@ const BUILT_IN: BrowserAction[] = [
     },
   },
   {
-    // Opslag (plugin blobinfo, Jonas 7-12): de blobs van een bestand of map, met grootte en
+    // Opslag (plugin blobinfo, 7-12): de blobs van een bestand of map, met grootte en
     // aantal kopieën. Eigen chunk met eigen woordenboek
     id: "blobInfo",
     labelKey: "browser.actions.blobInfo",
@@ -553,6 +553,22 @@ const BUILT_IN: BrowserAction[] = [
     when: (sel, _folder, env) =>
       !env.guest && pluginOn("ondertekenen") && single(sel) && sel[0].kind === "file" && PDF_FILE.test(sel[0].name) ? OK : HIDDEN,
     run: (sel) => navigate(`/ondertekenen?bestand=${encodeURIComponent(sel[0].id)}`),
+  },
+  {
+    // Naar je telefoon (plugin telefoon): de telefoon downloadt het bestand. Eigen chunk
+    id: "toPhone",
+    labelKey: "browser.actions.toPhone",
+    icon: "phone",
+    group: "share",
+    when: (sel, _folder, env) => (!env.guest && pluginOn("telefoon") && single(sel) && sel[0].kind === "file" ? OK : HIDDEN),
+    run: async (sel) => {
+      try {
+        const m = await import("../telefoon/SendToPhone");
+        await m.sendToPhone(sel[0]);
+      } catch (e) {
+        toast(errorText(e), { kind: "error" });
+      }
+    },
   },
   {
     // Afdrukken (plugin printserver): PDF, afbeeldingen, tekst of PostScript naar een printer.

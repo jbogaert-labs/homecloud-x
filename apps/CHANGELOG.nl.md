@@ -7,6 +7,37 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **0.11.0** — *Media zoals Plex*: een filmpagina (afspelen of verder kijken, score, genres, regie
+  en cast, *Op mijn lijst*, gezien markeren, *Meer zoals dit*); filters in de bibliotheek (gezien,
+  genre, decennium, een persoon na een tik) en sorteren op score of willekeurig; *Willekeurige
+  aflevering* en gezien-knoppen per seizoen en serie; rijen *Op mijn lijst*, *Omdat je … keek* en
+  *Best beoordeeld* op de start, en *Verras me*. In Muziek: *Bibliotheekradio*, *Mijn favorieten*
+  en *Artiestradio* bij een album. Ook *"Speel X op Platform"*: spraakzoeken in Android Auto en
+  met de Google Assistent.
+- **0.11.0** — *Streaming* (met de plugin streaming aan): een knop Streaming op het tabblad Media.
+  Een tik start de app van Netflix, Prime Video, Apple TV, Disney+, Stremio, Spotify en de andere;
+  op Android TV eerst hun tv-app. Niet geïnstalleerd: de site opent, anders de Play Store. Links
+  die je als speler bewaart, openen in de app van de dienst.
+- **0.10.0** — *Telefoon koppelen* (met de plugin telefoon aan), zoals KDE Connect: op het tabblad
+  Synchroniseren koppel je de telefoon met het platform. De meldingen van de telefoon komen dan
+  rechtsonder in de browser (en als melding op de computer met de desktop-app), waar je ze
+  wegklikt, beantwoordt of een knop ervan gebruikt. Vanuit de web-app laat je de telefoon
+  rinkelen, bedien je zijn muziek en volume, zet je tekst op zijn klembord, open je een link en
+  stuur je een bestand (naar Downloads). *Bestanden naar de cloud* zet bestanden in de map
+  Telefoon. *Afstandsbediening*: bedien wat er speelt in een browser, de desktop-app of op de tv
+  en laat er iets uit Verder kijken of een album spelen; de muziek van de app zelf is ook vanop
+  het web te bedienen. Toegang tot meldingen geef je met één knop; een melding van de app zelf,
+  lopende meldingen (muziek, navigatie) en geheime meldingen gaan nooit mee.
+- **0.9.2** — *Podcasts* (met de plugin podcasts aan): een knop Podcasts op het tabblad Muziek met
+  Verder luisteren, je abonnementen en abonneren met een adres. Een aflevering gaat verder waar je
+  stopte (ook als je het laatst in de browser luisterde) en de app stuurt de plek elke 15 seconden,
+  bij pauze en aan het einde terug. In *Android Auto* staat een map Podcasts naast je
+  muziekbibliotheken: Verder luisteren, Nieuw en elk abonnement.
+- **0.9.1** — *Luisteren*: wat je in de app of in de auto beluistert, telt mee voor de
+  luisterstatistieken en slimme afspeellijsten van het platform (de helft van een nummer of 4
+  minuten; vooruitspoelen telt niet). Zonder verbinding (offline muziek) onthoudt de app het en
+  meldt ze later. Bovenaan Muziek speel je met één tik *Meest gespeeld*, *Lang niet gehoord* of
+  *Nieuw toegevoegd*; in Android Auto staan ze in de map *Slimme lijsten*.
 - **0.9.0** — *Meldingen op de telefoon*, zonder de ntfy-app: delingen, berichten en oproepen in
   Gesprekken, herinneringen, downloads die klaar zijn, een nieuwe aanmelding op je account ...
   komen als Android-meldingen, in de taal van de app. Elke soort heeft een eigen Android-kanaal
@@ -213,6 +244,12 @@ desktop: "Over deze app") en op `/apps`.
 - **0.1.x** — Eerste versie: bestanden, media, live tv, foto's en mappen synchroniseren.
 
 ## Desktop (Windows, Linux, macOS)
+
+- **0.7.0** — Vensters die de web-app opent (zoals Netflix of Spotify op de pagina *Streaming*)
+  openen in je gewone browser, waar DRM en je logins werken.
+- **0.6.0** — *Telefoon koppelen* (plugin telefoon): de meldingen van je gekoppelde Android-telefoon
+  ook als melding van de computer, zolang het venster niet vooraan staat. Uit met *Meldingen
+  tonen*.
 
 - **0.5.0** — *Een eigen app-venster*: de app opent niet meer de web-app, maar een eigen venster
   met een zijbalk: *Overzicht* (synchronisatie, recente bestanden, meldingen, verder kijken),

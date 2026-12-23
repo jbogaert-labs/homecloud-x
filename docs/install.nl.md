@@ -42,6 +42,8 @@ Linux (amd64 of arm64, als root of een gebruiker met sudo):
 curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
 ```
 
+Op een minimale Debian: eerst `apt install curl`; als root laat je sudo weg.
+
 Windows (PowerShell, met Docker Desktop):
 
 ```powershell
@@ -53,8 +55,21 @@ het officiële script van get.docker.com, `NONINTERACTIVE=1` zegt ja zonder te v
 Docker Desktop via winget), zet `compose.yaml` en een `.env` met willekeurige geheimen in
 `/opt/media` (Windows: `%USERPROFILE%\media`)
 en start het platform uit het kant-en-klare image. Een bestaande `.env` wordt nooit
-overschreven, dus hetzelfde commando werkt het platform ook bij. Zo krijg je de kern
-(bestanden, plugins); voor office en de mediaworker gebruik je de volledige installatie hieronder.
+overschreven, dus hetzelfde commando werkt het platform ook bij. Zo krijg je bestanden, foto's,
+agenda en media (films, series, muziek, met een mediaworker in de container); voor office,
+gezichten / zoeken op beeld en een aparte, afgeschermde mediaworker gebruik je de volledige
+installatie hieronder. `MEDIA_ENABLED=false` in `.env` zet media uit.
+
+### Wat aan staat na een nieuwe installatie
+
+De kern en de stabiele plugins. Uit tot een beheerder ze aanzet in *Beheer → Plugins*:
+
+- downloaden en IPTV: *The Pirate Bay*, *Films en series downloaden*, *Lidarr (muziek
+  downloaden)*, *Downloader*, *YouTube* en *Live tv*;
+- elke plugin met het label **Experimenteel** (behalve *Over & updates*).
+
+Een update zet nooit een plugin uit: een installatie die al in gebruik was, houdt elke plugin aan
+die aan stond.
 
 Voor de plugin *Virusscan* komt ClamAV erbij (ongeveer 1 GB RAM extra): `curl … | VIRUSSCAN=aan bash`
 (Windows: `$env:VIRUSSCAN = "aan"` vóór het commando), of zet `VIRUSSCAN=aan` in `.env` en voer
@@ -66,11 +81,15 @@ Engels); `INSTALL_LANG=nl` of `INSTALL_LANG=en` kiest zelf. Met Nederlands krijg
 `.env` meteen `DEFAULT_LOCALE=nl`. Het image bestaat voor amd64 en arm64 (Raspberry Pi 4/5 met
 een 64-bit OS).
 
+Lukt het binnenhalen van het image niet (geen internet, een proxy, of het register van GitHub is
+even onbereikbaar), dan zegt de installer dat: controleer de verbinding en voer hetzelfde commando
+opnieuw uit.
+
+## Volledige installatie (aanbevolen)
+
 Voor een volledige server: Debian 12/13 of Ubuntu 22.04+ (een VM, een server, of een
 unprivileged Proxmox-LXC met *nesting* en *keyctl* aan). De data van de volledige installatie
 staat in `/tank/platform` als `/tank` gekoppeld is, anders in `/opt/platform/data/platform`.
-
-## Volledige installatie (aanbevolen)
 
 Als root, in de console van de machine:
 
@@ -100,19 +119,31 @@ Opties, vóór `bash` (bv. `curl … | PORT=8080 bash`); `aan`/`uit` mag ook `on
 
 Met [`deploy/compose.yaml`](https://github.com/jbogaert-labs/media/blob/main/deploy/compose.yaml):
 
-Of met de hand, met [`deploy/compose.yaml`](https://github.com/jbogaert-labs/media/blob/main/deploy/compose.yaml):
-
 ```bash
 mkdir platform && cd platform
 curl -fsSLO https://raw.githubusercontent.com/jbogaert-labs/media/main/deploy/compose.yaml
 docker compose up -d
 ```
 
-Een vaste versie: `PLATFORM_IMAGE=ghcr.io/<owner>/<repo>:v1.2.3` in `.env`. Bijwerken:
-`docker compose pull && docker compose up -d`.
+Een vaste versie: `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media:0.10.1` in `.env` (tags: `0.10.1`,
+`0.10` of `latest`; vanaf 0.10.2 ook met een `v`, zoals `v0.10.2`). Bijwerken: `docker compose pull && docker compose up -d`.
 
 ## Cluster
 
 Drie nodes met PostgreSQL (Patroni), SeaweedFS en een zwevend IP beheert
 [ClusterForge](https://github.com/jbogaert-labs/clusterforge) (template *media-platform*). Daar werk
 je bij via ClusterForge, niet vanuit het platform: zie [Bijwerken](updating.md#met-clusterforge).
+
+## Verwijderen
+
+Installatie met één regel (op Windows is de map `%USERPROFILE%\media`):
+
+```bash
+cd /opt/media && docker compose down -v --rmi all
+cd / && rm -rf /opt/media
+```
+
+**Let op: zo zijn alle gegevens weg** (bestanden, foto's, database, instellingen): `down -v`
+wist het Docker-volume met je data, `--rmi all` de images. Maak eerst een
+[back-up](backup.md) als je iets wilt houden. Doe `docker compose down` vóór je de map wist:
+zonder `compose.yaml` weet Docker niet meer welke containers en volumes bij het platform horen.

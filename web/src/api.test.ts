@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Api, ApiError, errorFromBody, formatBytes, tusMetadata } from "./api";
 import { type SendChunk, uploadFile } from "./upload";
 
@@ -35,6 +35,38 @@ describe("Api", () => {
     await api.login("j@x.nl", "geheim");
     await expect(api.me()).resolves.toMatchObject({ email: "j@x.nl" });
     expect(meCalls).toBe(2);
+  });
+
+  it("refreshes before the access token expires, so no request gets a 401", async () => {
+    const seen: string[] = [];
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const api = new Api(async (input, init) => {
+        const url = String(input);
+        seen.push(`${url} ${new Headers(init?.headers).get("Authorization") ?? "-"}`);
+        if (url.endsWith("/login")) return json(tokens);
+        if (url.endsWith("/refresh")) return json({ ...tokens, access_token: "A2" });
+        const auth = new Headers(init?.headers).get("Authorization");
+        return auth === "Bearer A2" ? json(user) : json({ detail: "verlopen" }, 401);
+      });
+      await api.login("j@x.nl", "geheim");
+      vi.advanceTimersByTime(14.5 * 60_000);
+      await expect(api.me()).resolves.toMatchObject({ email: "j@x.nl" });
+      expect(seen).toEqual(["/api/v1/auth/login -", "/api/v1/auth/refresh -", "/api/v1/auth/me Bearer A2"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not refresh while the access token is still fresh", async () => {
+    const seen: string[] = [];
+    const api = new Api(async (input) => {
+      seen.push(String(input));
+      return String(input).endsWith("/login") ? json(tokens) : json(user);
+    });
+    await api.login("j@x.nl", "geheim");
+    await api.me();
+    expect(seen).toEqual(["/api/v1/auth/login", "/api/v1/auth/me"]);
   });
 
   it("HEAD zonder body: 409 is een bezette naam, 413 het quotum", async () => {

@@ -496,7 +496,7 @@ class Library(BaseModel):
     # Kopieën in het cluster (0019, app/blobsplit.py): 1, 2 of 3; None is de standaard van het
     # cluster (PLATFORM_BLOB_DEFAULT_COPIES)
     copies: Copies | None = None
-    # Is er een bron om online op te zoeken voor dit soort bibliotheek (Jonas 8-12): een werkende
+    # Is er een bron om online op te zoeken voor dit soort bibliotheek (8-12): een werkende
     # sleutel van TMDB voor films en series, MusicBrainz aan voor muziek. Zonder bron doet
     # `online` niets; de web-app zegt dat dan.
     provider_ready: bool = False
@@ -929,6 +929,9 @@ class Track(BaseModel):
     disc: int | None = None
     track: int | None = None
     duration_ms: int | None = None
+    # ReplayGain in dB (19-12, "volume gelijktrekken" in de speler); None zonder tag
+    gain_db: float | None = None
+    album_gain_db: float | None = None
 
 
 class AlbumInfo(AlbumCard):

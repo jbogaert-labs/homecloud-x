@@ -1,6 +1,6 @@
 #!/usr/bin/with-contenv bash
 # shellcheck shell=bash
-# Browser (plugin chromium, docs/browser.md, Jonas 8-12): bestandsbeheer in de browser-container.
+# Browser (plugin chromium, docs/browser.md, 8-12): bestandsbeheer in de browser-container.
 #
 # - Thunar met GVFS: je NAS als map (smb://, ook sftp:// en davs://), zonder mount en zonder
 #   extra rechten voor de container. Plus uitpakken (xarchiver, 7zip): rechtsklik op een zip,

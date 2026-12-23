@@ -14,6 +14,10 @@ export default {
     insights: "Inzichten",
     // Over & updates (plugin updates, 13/12)
     updates: "Over & updates",
+    // Crashreporter (19/12)
+    crash: "Crashreporter",
+    // Schijfbeheer (plugin schijfbeheer, 20/12)
+    disks: "Schijfbeheer",
     plugins: "Plugins",
   },
   keys: {
@@ -73,6 +77,7 @@ export default {
     state: "Hoe",
     ok: "gelukt ({seconds} s)",
     failed: "mislukt: {error}",
+    stopped: "gestopt door een update of herstart (geen fout)",
     names: {
       "agenda-abonnementen": "Agenda-abonnementen verversen",
       "agenda-herinneringen": "Herinneringen bij afspraken",
@@ -262,6 +267,7 @@ export default {
       sso_login: "Aangemeld via SSO",
       sso_linked: "SSO gekoppeld",
       sso_unlinked: "SSO ontkoppeld",
+      disk_change: "Schijfwijziging (Proxmox)",
     },
   },
   sso: {
@@ -403,6 +409,7 @@ export default {
     mapOn: "Op de NAS",
     mapFolder: "Map op de NAS",
     mapFolderHint: "standaard: media/ en de naam van de bibliotheek",
+    mapReadOnly: "Alleen lezen: de map ter plaatse lezen en er nooit iets in schrijven (bv. een dataset van TrueNAS, alleen-lezen gekoppeld). Wat je in het platform toevoegt, blijft in de gewone opslag.",
     mapBlob: "Gewone opslag",
     mapFiles: "{n} bestand(en) op de NAS",
   },

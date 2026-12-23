@@ -1,4 +1,4 @@
-// De volgorde en de dichtgeklapte blokken van je opslag bovenaan Mijn bestanden (Jonas 8-12:
+// De volgorde en de dichtgeklapte blokken van je opslag bovenaan Mijn bestanden (8-12:
 // "elke bibliotheek ook mogelijkheid om open en dicht te klappen ... en verschuiven van
 // volgorde"). Pure stukjes, getest in blobinfo.test.ts; de server bewaart ze per gebruiker
 // (PUT /api/v1/blobinfo/layout). Een blok is een bibliotheek-id of OUTSIDE (Bestanden: wat buiten

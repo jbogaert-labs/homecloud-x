@@ -1,4 +1,4 @@
-# Routeserver (plugin navigatie, docs/navigatie.md, Jonas 8-12): Valhalla rekent routes voor auto,
+# Routeserver (plugin navigatie, docs/navigatie.md, 8-12): Valhalla rekent routes voor auto,
 # fiets en te voet op het wegennet van OpenStreetMap. Image van derden: valhalla-scripted
 # (https://github.com/valhalla/valhalla, MIT), vaste versie hieronder (amd64 en arm64).
 #

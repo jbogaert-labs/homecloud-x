@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     # Plugins (docs/plugins.md): leeg = de stand uit /beheer; "uit" of "aan" = alle plugins uit of
     # aan, ongeacht de stand (voor het perf-budget in CI, e2e/perf/plugins_budget.py)
     plugins_force: str = ""
+    # "aan": every built-in plugin is on by default, as up to 0.10.1 (the test suites use this);
+    # empty = the defaults for a new installation (catalog.Plugin.default_on)
+    plugin_defaults: str = ""
     # Gebouwde web-app die de API zelf serveert (leeg of niet aanwezig = alleen API)
     web_dist: Path = Path("web")
     # De client-apps die de downloadpagina aanbiedt (fase 11, stap 9): de bron van de webOS-app
@@ -81,6 +84,10 @@ class Settings(BaseSettings):
     # niet de app; twee HSTS-headers zijn ongeldig. Alleen standalone zonder proxy, met het eigen
     # certificaat uit /beheer → Beveiliging → HTTPS: true zet hem aan (alleen over https)
     hsts: bool = False
+    # Passkeys (WebAuthn): the domain passkeys belong to, e.g. media.example.com. Empty: the host
+    # name of the request (fine behind one proxy). Set, every passkey ceremony uses this domain
+    # and a request for another host name is refused, so a forged Host header cannot pick it
+    passkey_rp_id: str = ""
 
     # Tokens
     jwt_secret: str = ""
@@ -136,12 +143,18 @@ class Settings(BaseSettings):
     cluster_edge_port: int = 8082
     cluster_api_port: int = 8000
     cluster_app_one_node: bool = False
+    # Live gebeurtenissen (SSE) en de map-ETags van WebDAV ook naar de andere nodes en processen,
+    # via LISTEN/NOTIFY van PostgreSQL (app/livebridge.py). Alleen op PostgreSQL; op SQLite niets
+    live_cluster: bool = True
     # Waar toestellen in het LAN het platform rechtstreeks bereiken, zonder Nginx Proxy Manager:
     # in het cluster het VIP (ClusterForge: PLATFORM_LAN_ADDRESS={{ .params.vip }}). Plugins met
     # een eigen poort (Synchroniseren, NAS-shares) vullen er hun adres mee in (plugins.lan_host).
     lan_address: str = ""
     # De commit van deze versie (ClusterForge zet hem), naast het versienummer op /beheer
     commit: str = ""
+    # The commit the image was built from (Dockerfile ARG PLATFORM_REVISION, set by release.yml).
+    # Used when PLATFORM_COMMIT is empty or a tag such as v0.10.0 (webcheck 20/12).
+    build_commit: str = ""
     # Wanneer deze versie gebouwd is (install.sh zet hem: de eerste build van deze commit), voor
     # Beheer → Over & updates. Leeg = onbekend.
     build_date: str = ""
@@ -216,6 +229,8 @@ class Settings(BaseSettings):
     media_tmdb_image_url: str = "https://image.tmdb.org"
     media_musicbrainz_url: str = "https://musicbrainz.org"
     media_caa_url: str = "https://coverartarchive.org"
+    # Scrobbelen (app/media/listenbrainz.py); een eigen ListenBrainz kan ook
+    listenbrainz_url: str = "https://api.listenbrainz.org"
     # Alleen tests: de nep-providers op 127.0.0.1 (Keuze 39)
     media_provider_private_ok: bool = False
 

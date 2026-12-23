@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -78,6 +80,7 @@ import org.platform.app.PlatformApp
 import org.platform.app.R
 import org.platform.app.api.AlbumCard
 import org.platform.app.api.AlbumDetail
+import org.platform.app.api.SmartList
 import org.platform.app.api.AlbumPage
 import org.platform.app.api.Api
 import org.platform.app.api.MediaHome
@@ -158,6 +161,7 @@ fun MusicBar() {
     var hasNext by remember { mutableStateOf(false) }
     var visible by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(false) }
     // Telt bij elke gebeurtenis van de speler: de wachtrij tekent dan opnieuw
     var tick by remember { mutableStateOf(0) }
     DisposableEffect(Unit) {
@@ -199,9 +203,13 @@ fun MusicBar() {
             IconButton(onClick = { c.seekToNextMediaItem() }, enabled = hasNext) {
                 Icon(Icons.Filled.SkipNext, contentDescription = stringResource(R.string.music_next))
             }
+            IconButton(onClick = { showLyrics = true }) {
+                Icon(Icons.Filled.Lyrics, contentDescription = stringResource(R.string.music_lyrics))
+            }
         }
     }
     if (showQueue) QueueDialog(c, tick) { showQueue = false }
+    if (showLyrics) LyricsDialog(context.applicationContext as PlatformApp, c, tick) { showLyrics = false }
 }
 
 /** Waar nummers in de wachtrij komen: net na het huidige (`next`) of achteraan. */
@@ -281,16 +289,23 @@ private fun QueueDialog(c: MediaController, tick: Int, onClose: () -> Unit) {
 /** Muziek: de bibliotheken met muziek en hun albums. */
 @Composable
 fun MusicScreen(app: PlatformApp, open: (String) -> Unit) {
+    // Podcasts (0.9.2): een knop als de plugin podcasts aan staat
+    var podcasts by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { podcasts = Podcasts.feeds(app) != null }
     Loaded(Unit, { app.api.get("/api/v1/media/home", MediaHome.serializer()).libraries.filter { it.kind == "music" } }) { libs, _ ->
         if (libs.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.music_none))
+                if (podcasts) TextButton(onClick = { open("podcasts") }) { Text(stringResource(R.string.podcasts)) }
             }
             return@Loaded
         }
         var chosen by remember { mutableStateOf(libs.first().id) }
         Column(Modifier.fillMaxSize()) {
-            Text(stringResource(R.string.music), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(16.dp))
+            Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.music), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(16.dp).weight(1f))
+                if (podcasts) TextButton(onClick = { open("podcasts") }) { Text(stringResource(R.string.podcasts)) }
+            }
             if (libs.size > 1) {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(libs, key = { it.id }) { l ->
@@ -298,7 +313,57 @@ fun MusicScreen(app: PlatformApp, open: (String) -> Unit) {
                     }
                 }
             }
+            SmartChips(app)
             Albums(app, chosen, open)
+        }
+    }
+}
+
+/** Radio (0.11.0, GET /api/v1/media/radio): een gemixte wachtrij die meteen speelt. */
+suspend fun playRadio(app: PlatformApp, context: android.content.Context, mode: String, seed: String?, empty: String) {
+    val q = "mode=$mode" + (seed?.let { "&seed=${Api.q(it)}" } ?: "")
+    val tracks = runCatching { app.api.get("/api/v1/media/radio?$q", org.platform.app.api.Radio.serializer()) }
+        .getOrNull()?.items?.map { it.track }.orEmpty()
+    if (tracks.isEmpty()) android.widget.Toast.makeText(context, empty, android.widget.Toast.LENGTH_SHORT).show()
+    else Music.play(app, context, tracks, 0, null)
+}
+
+/** De slimme lijsten (18-12): een tik speelt meest gespeeld, lang niet gehoord of nieuw toegevoegd. */
+@Composable
+private fun SmartChips(app: PlatformApp) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val empty = stringResource(R.string.music_smart_empty)
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(MusicTree.SMART_KINDS) { kind ->
+            AssistChip(
+                onClick = {
+                    scope.launch {
+                        val list = runCatching {
+                            app.api.get("/api/v1/media/smart/$kind?limit=${MusicTree.SMART_MAX}", SmartList.serializer())
+                        }.getOrNull()
+                        val tracks = list?.items?.map { it.track }.orEmpty()
+                        if (tracks.isEmpty()) {
+                            android.widget.Toast.makeText(context, empty, android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            Music.play(app, context, tracks, 0, null)
+                        }
+                    }
+                },
+                label = { Text(MusicTree.smartName(kind)) },
+                leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
+            )
+        }
+        // Radio zoals Plexamp (0.11.0): de hele bibliotheek, of je favorieten (sterren)
+        items(listOf("library", "favorites")) { mode ->
+            AssistChip(
+                onClick = { scope.launch { playRadio(app, context, mode, null, empty) } },
+                label = { Text(stringResource(if (mode == "library") R.string.music_radio_library else R.string.music_radio_favorites)) },
+                leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
+            )
         }
     }
 }
@@ -426,6 +491,13 @@ fun AlbumScreen(app: PlatformApp, id: String) {
                             }
                             OutlinedButton(onClick = { Music.play(app, context, d.tracks, (d.tracks.indices).random(), d.album, shuffle = true) }, enabled = d.tracks.isNotEmpty()) {
                                 Icon(Icons.Filled.Shuffle, contentDescription = stringResource(R.string.music_shuffle))
+                            }
+                            // Artiestradio (0.11.0): deze artiest en wie erop lijkt
+                            if (d.album.album_artist.isNotBlank()) {
+                                val empty = stringResource(R.string.music_smart_empty)
+                                OutlinedButton(onClick = { scope.launch { playRadio(app, context, "artist", d.album.album_artist, empty) } }) {
+                                    Text(stringResource(R.string.music_radio_artist))
+                                }
                             }
                         }
                         // Aan de wachtrij (0.2.28): hierna of achteraan

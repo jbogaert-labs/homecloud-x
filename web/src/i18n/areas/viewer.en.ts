@@ -16,7 +16,13 @@ const en: Translation<typeof nl> = {
   pending: "The preview is being made…",
   failed: "The preview could not be made.",
   noPreview: "There is no preview for this kind of file.",
+  slideshow: "Slideshow",
+  slideshowStop: "Stop slideshow",
+  favorite: "Make favorite",
+  unfavorite: "Remove from favorites",
   keys: {
+    slideshow: "Start or stop slideshow",
+    favorite: "Toggle favorite",
     close: "Close the viewer",
     prev: "Previous file",
     next: "Next file",

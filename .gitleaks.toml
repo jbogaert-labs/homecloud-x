@@ -1,0 +1,19 @@
+# Leak scan (tools/lekscan.sh): gitleaks' default rules, except test data and examples with fake
+# keys (fixed values such as "0123456789abcdef…", recorded document keys of the fake OnlyOffice
+# and empty fields in .env.example). Real keys are never in the repo: they come from the repo's
+# secrets or from /opt/platform/.env on the server.
+title = "media"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "test data and examples"
+paths = [
+  '''(^|/)api/tests/''',
+  '''(^|/)api/tests_analyse/''',
+  '''(^|/)e2e/conftest\.py$''',
+  '''(^|/)docs/fase-4/''',
+  '''(^|/)docs/api\.md$''',
+  '''(^|/)infra/[^/]+/\.env\.example$''',
+]

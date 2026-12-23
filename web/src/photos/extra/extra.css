@@ -1,0 +1,167 @@
+/* Foto's zoals PhotoPrism: kalender, mappen, jaaroverzicht, datum aanpassen, "Over deze foto" */
+.photo-year-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: baseline;
+}
+
+.photo-year-head .btn {
+  margin-left: auto;
+}
+
+.photos-intro {
+  margin-top: 0;
+}
+
+.year-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-l);
+}
+
+.year-section h2 {
+  font-size: var(--text-l);
+}
+
+.year-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-4);
+}
+
+.year-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+.year-list li span:last-child {
+  margin-left: var(--space-2);
+}
+
+.year-chart {
+  margin: 0;
+}
+
+.year-bars {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 2px;
+  align-items: end;
+  height: 10rem;
+  max-width: 40rem;
+}
+
+.year-bar {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+  min-width: 0;
+  text-align: center;
+}
+
+.year-bar-fill {
+  align-self: end;
+  justify-self: center;
+  width: min(100%, 1.75rem);
+  min-height: 1px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+
+.year-bar:hover .year-bar-fill {
+  opacity: 0.8;
+}
+
+.year-bar-value,
+.year-bar-label {
+  font-size: var(--text-s, 0.8rem);
+  color: var(--muted);
+}
+
+.year-highlights {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.year-highlight {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.year-highlight img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-date-form,
+.photo-info-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.photo-date-mode {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.photo-date-shift {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: var(--space-2);
+}
+
+.photo-info-row .photo-info-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.photo-info-caption {
+  white-space: pre-wrap;
+}
+
+.photo-info-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-1) 0;
+}
+
+.photo-info-form textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.photo-year-head .btn {
+  font-size: var(--text-m, 1rem);
+  font-weight: normal;
+}
+
+.photo-date-shift input,
+.photo-date-shift select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}

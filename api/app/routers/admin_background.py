@@ -20,7 +20,7 @@ from app.config import Settings, get_settings
 from app.db import Session
 from app.models import Setting
 from app.security import AdminUser
-from app.singleton import PREFIX
+from app.singleton import PREFIX, latest
 
 router = APIRouter(prefix="/api/v1/admin/background", tags=["beheer"])
 
@@ -31,6 +31,8 @@ class BackgroundRound(BaseModel):
     started_at: datetime
     seconds: float
     error: str | None = None
+    # Cancelled (update, restart or plugin off): not a failure
+    stopped: bool = False
 
 
 class Background(BaseModel):
@@ -45,9 +47,18 @@ async def background(
     rows = await session.scalars(select(Setting).where(Setting.key.startswith(PREFIX)))
     rounds = []
     for row in rows:
-        v = row.value if isinstance(row.value, dict) else {}
+        name = row.key[len(PREFIX) :]
+        v = dict(row.value) if isinstance(row.value, dict) else {}
+        # This node's latest round may be newer than the row (an unchanged outcome is written
+        # at most every few minutes, app.singleton.RECORD_EVERY_S)
+        mine = latest(settings, name)
+        if mine is not None and str(mine["started_at"]) > str(v.get("started_at") or ""):
+            v = dict(mine)
+        if str(v.get("error") or "").startswith("CancelledError"):
+            # Recorded before rounds knew "stopped" (webcheck 20/12)
+            v["error"], v["stopped"] = None, True
         try:
-            rounds.append(BackgroundRound(name=row.key[len(PREFIX) :], **v))
+            rounds.append(BackgroundRound(name=name, **v))
         except (TypeError, ValueError):
             continue  # een oude of kapotte waarde: overslaan
     rounds.sort(key=lambda r: r.name)

@@ -157,7 +157,7 @@
   }
 }
 
-/* Ga naar: pagina's, instellingen, apps en plugins die bij de vraag passen (Jonas 7-12) */
+/* Ga naar: pagina's, instellingen, apps en plugins die bij de vraag passen (7-12) */
 .search-goto ul {
   display: flex;
   flex-wrap: wrap;
@@ -165,4 +165,18 @@
   list-style: none;
   margin: 0;
   padding: 0;
+}
+
+/* Foto's met deze titel of omschrijving (Foto's zoals PhotoPrism) */
+.search-group-photos li a {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.search-group-photos img {
+  width: 3rem;
+  height: 3rem;
+  object-fit: cover;
+  border-radius: var(--radius-s);
 }

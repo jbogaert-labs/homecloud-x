@@ -36,6 +36,11 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Streaming (0.11.0): de tv-apps van de diensten (Netflix, Prime Video, ...) starten -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
     </queries>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -72,6 +77,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- "Speel X op Platform" via de Google Assistent (19-12, music/VoiceSearch.kt) -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <!-- Terug uit de browser na inloggen via Authentik (0.2.26, ui/Sso.kt) -->
             <intent-filter>
@@ -219,6 +229,27 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps a connection open to the self-hosted server so the device can be made to ring when it is lost (find my device)" />
+        </service>
+
+        <!-- Telefoon koppelen (0.10.0): de verbinding met het platform (telefoon/TelefoonService.kt) -->
+        <service
+            android:name=".telefoon.TelefoonService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a connection open to the user's self-hosted server so the linked browser can control this phone (ring, media keys, clipboard, files) and show its notifications, like KDE Connect" />
+        </service>
+
+        <!-- Telefoon koppelen: de meldingen van de telefoon lezen, met toestemming (telefoon/PhoneListener.kt) -->
+        <service
+            android:name=".telefoon.PhoneListener"
+            android:exported="true"
+            android:label="@string/phone_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
 
         <!-- Meldingen Meteen (0.9.0): de live stroom van het platform openhouden (notify/NotifyService.kt) -->

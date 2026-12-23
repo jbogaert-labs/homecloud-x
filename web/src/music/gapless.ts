@@ -15,22 +15,25 @@
 // staan in de buffer (wat al gespeeld is, gaat eruit). Een ander nummer kiezen of ver zoeken is
 // een nieuwe run (een nieuwe MediaSource): dat doet de speler (player.ts).
 //
+// A long track fills the buffer, and then its response stays open for as long as it plays. If that
+// connection is lost, the run asks for the rest with a Range request from the first missing byte.
+// What is in the buffer stays, so playback goes on (musicplus/load.ts).
+//
 // De run kent geen API: de speler geeft per nummer een RunTrack (het adres onder
 // /api/v1/stream/{sid}/, de mime en de gapless-gegevens) en sluit de sessie in release().
 
 import type { Gapless } from "../media/types";
+import type * as Load from "../musicplus/load";
+import type { Failure } from "../player/session";
 
 /** Zoveel seconden voor het eind van de buffer begint het volgende nummer. */
 export const PREFETCH_S = 20;
-/** Zoveel bytes per appendBuffer. */
-export const CHUNK_BYTES = 256 * 1024;
 /** Bij een volle buffer: alles tot zoveel seconden voor de positie mag eruit. */
 export const BEHIND_S = 10;
 /** Zo vaak (ms) kijken of de buffer weer ruimte heeft. */
 export const QUOTA_WAIT_MS = 500;
 /** Zo vaak opnieuw proberen als een nummer niet laadt (met een nieuwe sessie). */
 export const TRACK_RETRIES = 3;
-
 // --- de rekensom (puur) ---
 
 export interface Placement {
@@ -122,6 +125,19 @@ export interface RunDeps {
   /** Een fout uit een antwoord dat niet ok is */
   responseError(res: Response): Promise<unknown>;
   sleep(ms: number): Promise<void>;
+  /** What an error means for loading (player/session.ts) */
+  classify(e: unknown): Failure;
+}
+
+let loader: Promise<typeof Load> | null = null;
+
+/** musicplus/load.ts, loaded when the first track starts (its own chunk: the budget of music). */
+export function loadLoader(): Promise<typeof Load> {
+  loader ??= import("../musicplus/load").catch((e: unknown) => {
+    loader = null; // offline: again with the next try
+    throw e;
+  });
+  return loader;
 }
 
 const ABORT = (): DOMException => new DOMException("afgebroken", "AbortError");
@@ -269,11 +285,12 @@ export class GaplessRun {
       try {
         await this.configure(current, place);
         await this.stream(current, firstAppend);
+        current = this.open ?? current; // possibly a new session along the way
         current.release();
         this.open = null;
         break;
       } catch (e) {
-        current.release();
+        (this.open ?? current).release(); // stream() may have renewed the session
         this.open = null;
         if (this.closed || isAbortError(e) || ++attempt >= TRACK_RETRIES) throw e;
         await this.deps.sleep(1000 * 2 ** (attempt - 1));
@@ -334,53 +351,24 @@ export class GaplessRun {
     sb.timestampOffset = place.offset;
   }
 
-  /** Haalt het nummer op en zet het in stukken in de buffer. */
+  /** Haalt het nummer op en zet het in stukken in de buffer (musicplus/load.ts). */
   private async stream(track: RunTrack, firstAppend: boolean): Promise<void> {
-    const res = await this.deps.fetch(track.url, {
-      credentials: "omit",
-      cache: "no-store",
-      signal: this.abort.signal,
-    });
-    if (!res.ok) throw await this.deps.responseError(res);
-    const body = res.body;
-    if (!body) {
-      await this.append(new Uint8Array(await res.arrayBuffer()));
-      if (firstAppend) this.seekStart();
-      return;
-    }
-    const reader = body.getReader();
-    const parts: Uint8Array[] = [];
-    let size = 0;
+    const { loadTrack } = await loadLoader();
+    if (this.closed) throw ABORT();
     let first = firstAppend;
-    const flush = async () => {
-      if (!size) return;
-      const all = new Uint8Array(size);
-      let at = 0;
-      for (const p of parts) {
-        all.set(p, at);
-        at += p.byteLength;
-      }
-      parts.length = 0;
-      size = 0;
-      await this.append(all);
-      if (first) {
+    await loadTrack(track, {
+      deps: this.deps,
+      signal: this.abort.signal,
+      renewed: (fresh) => {
+        this.open = fresh;
+      },
+      append: async (data) => {
+        await this.append(data);
+        if (!first) return;
         first = false;
         this.seekStart();
-      }
-    };
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (this.closed) throw ABORT();
-        if (done) break;
-        parts.push(value);
-        size += value.byteLength;
-        if (size >= CHUNK_BYTES) await flush();
-      }
-      await flush();
-    } finally {
-      reader.releaseLock();
-    }
+      },
+    });
   }
 
   /** Na het eerste stuk: naar de start (een plek in het eerste nummer). */
@@ -388,7 +376,7 @@ export class GaplessRun {
     if (this.startAt <= 0) return;
     // De duur van de MediaSource is na het eerste stuk alleen wat er al in de buffer staat (een
     // paar seconden). Een sprong verder klemt de browser op die duur: voortspoelen sprong terug
-    // naar het begin (Jonas, 1-12). Dus eerst de duur tot voorbij de start; de rest van het
+    // naar het begin (1-12). Dus eerst de duur tot voorbij de start; de rest van het
     // nummer komt erbij terwijl het element op de data wacht, en endOfStream zet de echte duur.
     const source = this.source;
     try {

@@ -110,6 +110,24 @@ def built_info(settings: Settings) -> dict[str, str]:
     return {k: str(raw.get(k) or "")[:64] for k in ("commit", "build_date")}
 
 
+SHA = re.compile(r"^[0-9a-f]{7,40}$")
+
+
+def commit_of(settings: Settings, built: dict[str, str] | None = None) -> str:
+    """The commit of this version: the first that looks like a commit hash, from PLATFORM_COMMIT
+    (ClusterForge), the image itself (PLATFORM_BUILD_COMMIT) or versie.json (install.sh).
+    ClusterForge can set PLATFORM_COMMIT to the tag it deployed (v0.10.0): that is the version,
+    not the commit, so it is only shown when nothing better is known."""
+    if built is None:
+        built = built_info(settings)
+    found = [
+        c.strip().lower()
+        for c in (settings.commit, settings.build_commit, built.get("commit", ""))
+        if c and c.strip()
+    ]
+    return next((c for c in found if SHA.match(c)), found[0] if found else "")
+
+
 def status(settings: Settings) -> dict[str, Any] | None:
     return _read_json(updates_dir(settings) / "status.json")
 
@@ -118,16 +136,33 @@ def pending(settings: Settings) -> bool:
     return (updates_dir(settings) / "aanvraag.json").exists()
 
 
-def log_tail(settings: Settings, lines: int = 200) -> list[str]:
+def log_since(settings: Settings, offset: int = 0) -> dict[str, Any]:
+    """Voor de live uitvoer: wat er sinds byte `offset` in `laatste.log` kwam (hooguit 64 kB per
+    keer, alleen hele regels). Is het bestand korter dan `offset` (een nieuwe update begon een
+    nieuw logboek), dan begint het opnieuw: `reset` is dan waar en `lines` is het hele begin."""
+    path = updates_dir(settings) / "laatste.log"
     try:
-        with (updates_dir(settings) / "laatste.log").open("rb") as f:
+        with path.open("rb") as f:
             f.seek(0, os.SEEK_END)
             size = f.tell()
-            f.seek(max(0, size - 64_000))
-            text = f.read().decode("utf-8", "replace")
+            reset = offset < 0 or offset > size
+            start = 0 if reset else offset
+            if reset and size > 64_000:
+                start = size - 64_000
+            f.seek(start)
+            chunk = f.read(64_000)
     except OSError:
-        return []
-    return text.splitlines()[-lines:]
+        return {"lines": [], "offset": 0, "size": 0, "reset": offset != 0}
+    # Een halve regel aan het eind blijft liggen tot de rest er is
+    cut = chunk.rfind(b"\n") + 1
+    if cut == 0 and len(chunk) == 64_000:
+        cut = len(chunk)  # een regel langer dan 64 kB: toch tonen
+    body = chunk[:cut]
+    text = body.decode("utf-8", "replace")
+    lines = text.splitlines()
+    if reset and start > 0 and lines:
+        lines = lines[1:]  # de eerste regel is waarschijnlijk afgesneden
+    return {"lines": lines, "offset": start + len(body), "size": size, "reset": reset}
 
 
 def running(settings: Settings) -> bool:
@@ -148,7 +183,7 @@ def overview(settings: Settings, state: dict[str, dict[str, Any]] | None = None)
     )
     return {
         "version": __version__,
-        "commit": settings.commit or built.get("commit", ""),
+        "commit": commit_of(settings, built),
         "build_date": settings.build_date or built.get("build_date", ""),
         "mode": settings.mode,
         "managed_by": managed,

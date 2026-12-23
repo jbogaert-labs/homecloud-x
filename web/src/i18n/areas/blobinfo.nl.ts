@@ -22,7 +22,7 @@ export default {
   more: "Alleen de 200 grootste blobs staan hier.",
   explain:
     "Een blob is de inhoud zelf, opgeslagen op haar SHA-256. Bestanden met dezelfde inhoud delen één blob (zelfde kleur). Een pijl (2× → 3×) betekent dat de blob bij de volgende ronde verhuist.",
-  // Je opslag bovenaan Mijn bestanden (blobinfo/LibrariesPanel.tsx; Jonas 8-12: een totaalregel,
+  // Je opslag bovenaan Mijn bestanden (blobinfo/LibrariesPanel.tsx; 8-12: een totaalregel,
   // dan elke bibliotheek en Bestanden als blok met haar mappen, in- en uitklapbaar en te verslepen)
   libraries: {
     total: "Totaal",

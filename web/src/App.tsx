@@ -500,6 +500,7 @@ function LoggedIn({ path }: { path: string }): JSX.Element {
           </ChunkBoundary>
         )}
         <CallSlot setupRequired={setupRequired} guest={user.role === "guest"} />
+        <PhoneSlot setupRequired={setupRequired} guest={user.role === "guest"} />
         <Overlays />
       </ShellActionsContext.Provider>
     </CurrentUser.Provider>
@@ -640,6 +641,23 @@ function CallSlot({ setupRequired, guest }: { setupRequired: boolean; guest: boo
     <ChunkBoundary>
       <Suspense fallback={null}>
         <CallHost />
+      </Suspense>
+    </ChunkBoundary>
+  );
+}
+
+/** Telefoon koppelen (plugin telefoon): de meldingen van je telefoon rechtsonder en dit tabblad
+ * als speler voor de afstandsbediening, op elke pagina. Zijn chunk laadt alleen als de plugin aan
+ * staat. */
+const PhoneHost = lazyWithAreas(() => import("./telefoon/PhoneHost"), ["telefoon"]);
+
+function PhoneSlot({ setupRequired, guest }: { setupRequired: boolean; guest: boolean }): JSX.Element | null {
+  const plugins = usePlugins();
+  if (setupRequired || guest || !plugins?.has("telefoon")) return null;
+  return (
+    <ChunkBoundary>
+      <Suspense fallback={null}>
+        <PhoneHost />
       </Suspense>
     </ChunkBoundary>
   );

@@ -23,7 +23,15 @@ import { toast } from "../ui/toast";
 import { useViewerParam, Viewer, type ViewerItem } from "../viewer";
 import type { IdRange, PhotoItem } from "./api";
 import type { GridControl } from "./Grid";
-import { NO_SELECTION, type PhotoSelection, type Placed, type RangeSource, rangeIds, toggled, withRange } from "./range";
+import {
+  NO_SELECTION,
+  type PhotoSelection,
+  type Placed,
+  type RangeSource,
+  rangeIds,
+  toggled,
+  withRange,
+} from "./range";
 import type { SectionStore } from "./store";
 import { type Layout, sectionOfItem } from "./timeline";
 
@@ -60,6 +68,8 @@ export function usePhotoBrowser(o: PhotoBrowserOptions) {
   const [selection, setSelection] = useState<PhotoSelection>(NO_SELECTION);
   const [focus, setFocus] = useState(0);
   const [viewing, setViewing] = useViewerParam();
+  // De viewer begint als diavoorstelling (startSlideshow); weer uit als hij dicht gaat
+  const [autoplay, setAutoplay] = useState(false);
   const seq = useRef(0);
   const latest = useRef({ selection, focus, layout });
   latest.current = { selection, focus, layout };
@@ -149,7 +159,13 @@ export function usePhotoBrowser(o: PhotoBrowserOptions) {
       if (!held) return null;
       const s = held.section;
       const items: readonly ViewerItem[] = held.items;
-      return { first: layout.firstItem[s] ?? 0, a: s, b: s, items, index: held.items.findIndex((it) => it.id === viewing) };
+      return {
+        first: layout.firstItem[s] ?? 0,
+        a: s,
+        b: s,
+        items,
+        index: held.items.findIndex((it) => it.id === viewing),
+      };
     }
     const s = sectionOfItem(layout, viewIndex);
     let a = s;
@@ -197,9 +213,11 @@ export function usePhotoBrowser(o: PhotoBrowserOptions) {
             setViewing(it.id);
             follow(block.first + i);
           }}
+          slideshow={autoplay}
           onClose={() => {
             const at = block.first + block.index;
             refocus.current = at;
+            setAutoplay(false);
             setViewing(null);
             follow(at);
           }}
@@ -268,9 +286,28 @@ export function usePhotoBrowser(o: PhotoBrowserOptions) {
     { scope },
   );
 
+  /** Een diavoorstelling vanaf dit item (globaal nummer; standaard het eerste, de nieuwste). */
+  const startSlideshow = useCallback(
+    (from = 0) => {
+      if (latest.current.layout.total === 0) return;
+      const s = sectionOfItem(latest.current.layout, from);
+      store
+        .load(s)
+        .then(() => {
+          const it = store.item(from);
+          if (!it) return;
+          setAutoplay(true);
+          setViewing(it.id);
+        })
+        .catch((e: unknown) => toast(errorText(e), { kind: "error" }));
+    },
+    [store, setViewing],
+  );
+
   return {
     selection,
     setSelection,
+    startSlideshow,
     focus,
     setFocus,
     onCellClick,

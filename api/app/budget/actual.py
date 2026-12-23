@@ -49,6 +49,7 @@ from app.models import (
     BudgetTx,
     User,
 )
+from app.thuis.store import today as local_today
 
 MAX_DB = 500 * 1024 * 1024
 KIND = {
@@ -486,5 +487,5 @@ def _schedule(
     if out["account"] is None or out["amount"] is None or "unit" not in out:
         return None
     if out.get("start") is None:
-        out["start"] = date.today()
+        out["start"] = local_today()
     return out

@@ -9,12 +9,423 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Changed
+
+- **A new installation starts with fewer plugins on.** The download and IPTV plugins (The Pirate
+  Bay, Movie and series downloads, Lidarr, Downloader, YouTube, Live TV) and every experimental
+  plugin except About & updates are now off by default; an admin turns them on in *Admin →
+  Plugins*. Existing installations are not affected: on the first start after the update, every
+  plugin that was on by default stays on (`plugins.keep_old_defaults`).
+  `PLATFORM_PLUGIN_DEFAULTS=aan` keeps the old defaults (the test suites use it).
+- **Media is on in the one-line install.** `deploy/compose.yaml` now sets
+  `PLATFORM_MEDIA_ENABLED=true` (`MEDIA_ENABLED=false` in `.env` turns it off), as the README
+  promised. Before, Movies, Series, Music and Live TV showed "Page not found" and text
+  recognition of scanned PDFs waited forever.
+- **Docs for the one-line install**: what is on after a new install, a backup and restore of the
+  Docker volume, how to update and how to pin a version (image tags have no `v`). The privacy
+  page now lists the GitHub connection of the plugin Client apps.
+- **Admin → About & updates** tells a one-line install how to update, instead of pointing at
+  `install.sh`.
+- **Installers**: "Install Docker now?" defaults to yes (`[Y/n]`); before, pressing Enter stopped
+  the installation.
+- **SECURITY.md** states that no human third party has audited the project yet.
+- Internal notes (`CLAUDE.md`, `BACKLOG.md`) left the repository root, and the docs no longer
+  name the maintainer.
+- **English loads as fast as Dutch.** The English error texts (56 small catalogs) are now one chunk that loads in the background instead of 56 requests the first screen waited for. Until it is there, errors show the server's text, which is already English. Before, the English first screen took about twice as long as the Dutch one.
+- **Indexes on every foreign key (migration 0073).** 65 foreign-key columns had no index, so deleting a file, a user or a blob made the database scan whole tables per row. Emptying the trash with 200 files went from 10.2 s to 38 ms on a database with 600,000 plays; collecting unused content no longer scans `version` per blob. A test keeps new foreign keys from coming in without an index.
+- **A quieter idle server.** Background rounds that end the same way as last time are recorded at most every 10 minutes instead of after every round, and the downloader queue waits for a change instead of asking the database every second while nothing is queued. Admin → Background still shows the latest round right away.
+- **Admin → Plugins is sent gzip-compressed** (142 kB → 36 kB); it holds no secrets.
+
+### Added
+
+- **Two-factor setup on a phone**: a link next to the QR code opens the authenticator app with
+  the key filled in.
+- **Installer**: a failed image download now says to check the connection and run the same
+  command again, instead of only the raw Docker error.
+- **Install docs**: how to uninstall the one-line install (`docker compose down -v --rmi all`
+  before the folder is deleted, with a warning that all data is gone), and a note for a minimal
+  Debian (`apt install curl` first; as root, leave out sudo).
+- **Image tags with a `v`**: a release now also tags the image `vX.Y.Z` and `vX.Y`, next to
+  `X.Y.Z`, `X.Y` and `latest`.
+- **Repository checks**: the organisation's shared workflow checks for Dutch text in the English
+  version and for dead links on every pull request.
+
 ### Fixed
+
 - **Translate (own engine) on arm64**: the plugin now also fetches its runtime (ctranslate2,
   sentencepiece, numpy, PyYAML) as pinned aarch64 wheels with their sha256, so it works on a
   Raspberry Pi 4/5 and other arm64 servers. On arm64 the runtime goes to
   `runtime-<cp>-aarch64/`, so amd64 and arm64 nodes can share one data folder; amd64 keeps its
   old folder and fetches nothing again.
+- **Long tracks keep playing after a short network interruption.** When the connection of a track
+  that is still loading drops, the music player now continues with a Range request from the first
+  missing byte, instead of starting the download over and stopping with "network error". What is
+  already buffered keeps playing. While the server is unreachable it tries again for about a
+  minute, and an expired session is renewed on the way.
+- **Moving imports on SeaweedFS keep the source until the copy is proven.** Files moved in from a
+  folder on a SeaweedFS mount got a hard link in the store before the source was removed, and
+  some of them later turned out to have lost their content. The exact cause is not established, so
+  the app no longer relies on hard links there. It copies the file, reads the copy back,
+  compares the SHA-256 and only then removes the source. If the copy cannot be proven identical,
+  the source stays and the file is listed as skipped. The same applies to staging downloads for
+  films, series, music, books and torrents, and to folder sync. Moving on SeaweedFS therefore
+  takes longer and temporarily needs room for a second copy. Other file systems still use links.
+- **One name per folder, also when requests arrive together (migration 0074).** Ten "new folder" requests with the same name at the same moment made ten folders; a unique index now lets one through and gives the others 409 `name_taken`. Folders that already hold such twins keep all of them: the oldest keeps its name, the others get a numbered name such as "Photos (1)". Nothing is deleted.
+- **Weather and the notification board no longer log errors when two rounds meet.** The background round and a page request that wrote the same new setting at once failed on its unique key (a 500 or "weather: round failed" in the crash reporter). Settings are now written with an upsert and the weather fetch takes one lock. The Refresh button and the background round of the notification board now take turns, and a problem that another round stored first is skipped quietly.
+- **The downloader queue works after the server restarts its event loop.** Its wake-up event was created once per process and bound to the first loop, so a later loop stopped the queue with "bound to a different event loop".
+- **Odd input gives an error message instead of a server error.** A login with a NUL character, a lone surrogate or a 20,000-character address, and a path with `%00`, ended in a 500. They now get 4xx, and the login request has an 8 kB limit.
+- **Self-update: a tag moved upstream no longer blocks the update.** `zelfupdate.sh` now fetches with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag"), so the update stopped with "tag not found" and nothing changed.
+
+## [0.10.1] - 2026-12-21
+
+### Added
+- **Live updates across cluster nodes**: on PostgreSQL every live event (SSE) also goes to the
+  other nodes and processes through `LISTEN/NOTIFY` (`app/livebridge.py`), so an upload on one
+  node shows up live for someone connected through another, and WebDAV folder ETags stay right
+  on every node. No Redis needed. Events too large for `NOTIFY` (over ~8 KB, e.g. big bulk
+  actions) make those users' connections on the other nodes reconnect and reload; after a lost
+  database connection every connection reloads once. On by default with PostgreSQL;
+  `PLATFORM_LIVE_CLUSTER=false` turns it off. SQLite is unchanged.
+- **Disk management** (plugin `schijfbeheer`, off by default): a new page Admin → Disk
+  management, the first step towards replacing a separate NAS such as TrueNAS. It reads the
+  Proxmox VE API with an audit-only API token and shows, per node, the disks with SMART health and
+  SSD life left, the ZFS pools, the Proxmox storages and the root disk and mount points of every
+  container. Read only: nothing changes on the host. The token is only ever sent to a server whose
+  certificate matches the configured SHA-256 fingerprint. See `docs/disk-management.md`.
+- **Disk management: health check and details.** SMART attributes per disk and, per ZFS pool,
+  the vdev tree with read/write/checksum errors, the scan line and the last scrub. An hourly
+  check notifies the admins (bell, ntfy, mail) of a failing or worn disk, a degraded or 80 % full
+  pool, a scrub older than 35 days or an offline node, and again when it is solved.
+- **Disk management: changes through the Proxmox API.** With the new plugin option *Allow
+  changes* (off by default) an admin can add a disk (mount point) to a container, grow a mount
+  point, and create a ZFS pool from empty disks. Every change shows a dry run with the exact
+  command and its warnings first, is checked again against the host right before it runs, and
+  needs a typed confirmation (the CT number, or the serial number of every disk for a new pool)
+  and the admin's password. Every change is written to the security log.
+- **Disk management: ZFS through ClusterForge.** With a ClusterForge address and an API token
+  that has the scope `zfs`, every node gets *Show ZFS*. From there you can:
+  - start or stop a scrub;
+  - expand a pool with a new vdev;
+  - attach, replace or expand a disk;
+  - add a log, cache or special device, or remove a log or cache device;
+  - turn autoexpand and autotrim on or off;
+  - create datasets and set their properties;
+  - make and remove snapshots, and set the ARC limit.
+
+  Every change has the same dry run, typed confirmation and password as the Proxmox changes.
+  New **automatic snapshots** per dataset (every hour, day or week, keep N) only ever remove
+  their own snapshots.
+- **Disk management: moving off TrueNAS.** *Show ZFS* lists pools that can be imported, such as
+  a TrueNAS pool after Export/Disconnect, and imports them without force or upgrade. A ZFS file
+  system can be bound into a container, read-only by default, to bring its files in with the
+  normal import. Needs ClusterForge with the actions `pool_import` and `ct_bind_mount`.
+- **Read a folder in place** (disk management, migration 0072). A NAS map of a library can now
+  be read-only: the library reads its files in place from a folder (for example a ZFS dataset
+  bound read-only into the container) and never writes, renames or removes anything there. What
+  you add or remove in the platform stays in the platform.
+
+### Security
+- *SSO for the client apps*: after signing in at the provider, the browser now asks "Sign in to
+  the app as …?" before a one-time code goes to the Android or desktop app. A link crafted by
+  someone else could otherwise hand a code for your account to their app without a click when
+  you were still signed in at the provider. Cancel sends `sso_cancelled` to the app.
+- *Passkeys*: new setting `PASSKEY_RP_ID` (`PLATFORM_PASSKEY_RP_ID`). Set to the public domain,
+  passkeys are only created and accepted for that host name, whatever Host header a request
+  carries. Empty keeps the old behaviour (the host name of the request).
+- *Site check* (Network testing): for users who are not an admin, every connection now goes
+  through the same address guard as the other fetchers. A redirect (of the page or of
+  `robots.txt`/`sitemap.xml`) or a DNS answer that changes between check and connect could
+  still reach an address in the own network. The TLS check connects to the address that was
+  checked.
+- Secrets at rest: the 2FA secret of every account and the secret plugin settings (tokens,
+  passwords, API keys) are now stored encrypted in the database (AES-GCM with a key derived
+  from the app secret). Existing values are encrypted at the first start of this version. A
+  copy of the database alone (a backup, a dump) no longer reveals them. Restoring the database
+  on an installation with a different app secret means 2FA must be reset
+  (`python -m app.cli reset-account`) and plugin secrets entered again.
+  `python -m app.cli db-downgrade` first decrypts these secrets and the SMB hashes again, so
+  a rollback to an older version keeps 2FA login, plugin settings and SMB sign-in working.
+- *Account*: creating an app password or adding a passkey now asks for your password (and the
+  2FA code when 2FA is on). A stolen session can no longer add a lasting way to sign in.
+- *Nextcloud login flow* and *printing* (IPP): a wrong password now counts towards the
+  per-account lock, like signing in on the website. Printing with the normal password is refused
+  for accounts with 2FA (use an app password); before, it bypassed the second factor.
+- *SMB*: the NT hashes (password equivalents for SMB) are now stored encrypted, and the hash of the
+  normal password is only kept for users with SMB access and without 2FA. Hashes stored before
+  this version no longer work: sign in on the website once, or create a new app password.
+- *Tasks*: a task attachment could be any file whose id the user knew. A CalDAV client could
+  write a reference to another user's file into its own task, and the attachment download
+  served it without an access check. The download now requires read access in Files (or that
+  the file is an attachment of the shared list), and references to files are kept only when
+  Tasks itself added them.
+- Uploads in chunks (Nextcloud clients, WebDAV) and `curl` uploads to *Transfer* could fill the
+  disk: chunked uploads were checked against the quota one upload at a time, `curl` uploads not
+  at all, and users without a quota had no limit. All running chunked uploads of a user now count
+  together, `curl` uploads respect the quota, and no upload may leave less than 1 GiB free on the
+  disk.
+- Build tooling: Vite 8.4.4 (GHSA-p4f5-76q4-ffq7, a network-exposed development server could run
+  code). Only the development server was affected; the built app is unchanged.
+- *Self-update* (installations without ClusterForge): the update script runs as root but worked
+  in folders the app can write (`<data>/updates`, `<data>/backup`). A compromised app could
+  have used a symlink there to make root overwrite or take over any file, or have put its own
+  `.env` into the backup used for a rollback. The script now touches those folders only as the
+  app user, and keeps `.env` and the commit in a backup folder owned by root.
+- *VaultX snapshots*: the page and its signed download link are now for admins only. Before,
+  every signed-in user could download the encrypted vault snapshot.
+- *NFS shares*: `..` at the top of a mounted share no longer leads into the owner's whole file
+  tree. The file handle now carries the share, and its rules (allowed addresses, read-only) are
+  checked on every request; with *Shares only* on, handles outside a share are refused.
+- *Single sign-on → link account*: the link ticket only works in the browser that confirmed the
+  link. A ticket sent to someone else as a link can no longer tie their provider login to your
+  account.
+- *Transfer*: the download limit could be bypassed with a Range request (`bytes=1-` returned
+  almost the whole file without counting). A Range request now only resumes for free when the
+  same client downloaded that file (counted) in the last 24 hours; otherwise it counts.
+- *Diagrams*: a shared `.diagram` file could run script in the browser of whoever opened it.
+  The editor checked only the id and type of a shape; a number field such as the line width
+  could hold text that ended the SVG attribute and added markup. Every field of a shape and a
+  connection is now checked for its type and range when a file or draft is loaded, and the
+  SVG builders only ever write numbers into number attributes.
+- Uploaded `.js`, `.mjs`, `.css` and `.wasm` files are served as plain text. They were served
+  with their real type on the app's own address, so an injected `<script src>` or stylesheet
+  link to a download URL would have loaded them under the app's content security policy.
+- *Websites*: a CSS filter with a long run of `[-=` could still make each match attempt scan to
+  the end (polynomial regex, found by CodeQL); an unquoted attribute value no longer holds `[`.
+- *Websites*: a long CSS filter could keep the server busy for minutes (exponential regex
+  backtracking, found by CodeQL). Attribute values in a filter are now matched without
+  ambiguity, so any filter is checked at once.
+- *Sync*: the private key of the sync identity was briefly readable for other users of the
+  host while it was written (created with the default umask, then restricted). It is now
+  created with mode 600.
+- *Crash reporter → Report on GitHub*: the prefilled public bug report no longer contains the
+  address of your server, private IP addresses or the node name (they become
+  `media.example.com`, `192.168.0.x` and `node`).
+- Dependency updates for known vulnerabilities: dnspython 2.9.2 (CVE-2026-128089) and
+  opentelemetry-api 1.46.2 (CVE-2026-126360).
+- *Push notifications* (ntfy client) and *import from wger* (Workouts, Nutrition): a user who
+  is not an admin can no longer point the server at an address in the own network (router,
+  hypervisor, another container, cloud metadata). Every request, also each redirect, is
+  checked; an admin can still use a server on the LAN, as for podcasts and calendar
+  subscriptions.
+- *Websites* and *Web scraper*: watching or scraping a page in the own network is now off by
+  default. With the option *Internet only* switched off, only an admin may reach the LAN;
+  other users never can.
+- Server-side fetches (websites, web scraper and its webhook, podcasts, calendar
+  subscriptions, *Home* web pages, the downloader) now connect to the exact address that was
+  checked. A host name that resolves to a public address at check time and to a private one a
+  moment later (DNS rebinding) can no longer reach the own network. Shared address space
+  (100.64.0.0/10), NAT64 and IPv4 addresses wrapped in IPv6 count as private too.
+- *External storage* and *Mail*: a user who is not an admin can no longer connect to a server in
+  the own network; NFS shares are admin-only. Mail sent through the server's own relay must use
+  the user's own address as sender.
+- *Office*: after signing out on another device, an open document editor of that login could
+  reconnect for up to 15 more seconds. A permission check that was still running while the
+  sign-out happened stored its stale "allowed" answer in the cache that the sign-out had just
+  cleared.
+
+### Fixed
+- *Webscraper*: *Save and fetch* on a new job could stop with "This job is already running",
+  because the scheduler had already started the first fetch of the new job. That now counts as
+  started, and the page opens the job.
+- *Search*: the time budget of a search (180 ms) now counts from the start of the request, and
+  the last round (names only) gets only what is left of it. Before, the permission checks and an
+  overrun of the first round came on top, which pushed slow searches just past 200 ms on
+  PostgreSQL.
+- Error messages of the in-browser emulator and of ListenBrainz showed in Dutch in the English
+  app: they had no English text yet.
+- *Photos*: the timeline month list (`GET /photos/months`) got slower in 0.10.0 on large
+  libraries (about 110 ms instead of under 100 ms on 50,000 photos): the check that hides a RAW
+  file next to its JPEG now compares the extension once and finds the JPEG through the index.
+- The rollback steps in the install README and the search runbook named the backup copy
+  after an old migration (`platform-0066-<tijd>.db`); it is named after the current one.
+- The container log of the app showed no warnings or errors of the app itself since 0.10.0
+  (such as "mediaworker niet bereikbaar"): the crash reporter's log handler switched off
+  Python's default output.
+- *Photos → Memories* got slower in 0.10.0 (p95 60 ms instead of under 50 ms on 100,000 files):
+  finding the RAW file next to each photo read every file of its folder; it now looks up only
+  the possible RAW names through the index.
+- A plugin setting changed under *Admin → Plugins* could briefly fall back to the old value
+  (up to 5 seconds) when a background task read the settings at the same moment.
+- *Webscraper → Quick scrape* with the bookmarklet received nothing since the COOP header came
+  in: the page it opens now goes without `Cross-Origin-Opener-Policy`, so the page you scrape can
+  hand it over.
+- A new version that came out right after the first visit was taken without the *New version
+  available* notice.
+- The first load of the web app was over its budget (118.4 KB): the TV remote-control keys now
+  load only on a TV.
+- The cluster update script now creates the data folders of the *Podcasts* and *Music
+  recognition* plugins (Permission denied on the first update).
+- `install.sh`: checks with `grep -q` at the end of a pipe could fail at random under
+  `pipefail`; they now read from a here-string or process substitution.
+
+## [0.10.0] - 2026-12-19
+
+### Added
+- **Media like Plex**: what Plex has for movies and series and Media still lacked.
+  - **Filters** in a movie or series library: genre, person (director, creator or actor),
+    watched / in progress / unwatched and decade, plus sorting by **rating** and **random**.
+    Genres and names on a movie or series page are links to the filtered library.
+  - **Score, genres, director/creators and cast** on the movie, episode and series page, and a
+    **More like this** row (same genres, director or actors, in your own libraries). Stored per
+    TMDB title in `media_facts` (migration 0070) by the existing TMDB round; titles fetched
+    before this get the new fields in the next rounds.
+  - **Watchlist** (*On my list*) for movies, videos and series, per profile, with a row on the
+    media start page. A movie drops off once you watched it, a series once you watched every
+    episode.
+  - **Mark watched / unwatched** on the movie page, per episode, per season and for a whole
+    series, and **Random episode** on the series page.
+  - Start page rows **Top rated** (what you have not seen yet) and **Because you watched …**.
+  - **History** (`/media/geschiedenis`): everything you finished, newest first, with a **year in
+    review** (movies, episodes, hours, your genres and series, busiest month).
+  - **Surprise me** (own idea): a random unwatched movie, optionally of one genre and short
+    enough to be over by a time you pick (bedtime).
+  - New endpoints under `/api/v1/media`: `home/more`, `items/{id}/about`, `shows/{id}/about`,
+    `libraries/{id}/genres`, `watchlist`, `surprise`, `history`, `history/stats`; the items list
+    takes `genre`, `person`, `watched`, `decade` and `sort=rating|random`.
+- **Music like Plexamp**:
+  - **Star ratings** (1–5) for tracks, albums and artists, per user and profile
+    (`media_rating`, migration 0070), shown in the track list and on album and artist pages.
+  - **Radio**: an endless-feeling mixed queue from an artist (*Artist radio*), from one track,
+    from the whole library or from your favourites (4–5 stars). Similar artists by shared genres,
+    never more than two tracks of the same artist in a row, 1-star tracks left out.
+  - **Normalise volume** with ReplayGain / R128 tags (track gain, album gain within one album)
+    and a **crossfade** of 2–10 seconds between tracks of different albums (*Sound* menu in the
+    music bar).
+  - New endpoints: `PUT /api/v1/media/ratings/{kind}/{target}`, `POST /api/v1/media/ratings/lookup`,
+    `GET /api/v1/media/radio?mode=artist|track|library|favorites&seed=`.
+- **Android / Android TV app 0.11.0**: a movie page (play or resume, score, genres, people,
+  *On my list*, mark watched, *More like this*), library filters (watched, genre, decade, a
+  person from a tap) and sorting by rating or random, *Random episode*, *On my list* and
+  watched buttons per season and series, the new start page rows and *Surprise me*, and
+  *Library radio*, *My favourites* and *Artist radio* in Music.
+- **"Play X on Platform"** in Android Auto and with the Google Assistant: voice search plays a
+  matching track, album or artist from your music libraries ("play music" without a name plays
+  *Most played*). Android Auto also gets a search field. New endpoint
+  `GET /api/v1/media/music/search?q=` (tracks by tag title/artist, albums, artists).
+- **Photos like PhotoPrism**: favorites on the timeline (star in the viewer and the selection
+  bar, filter *Favorites only*), an **archive** (`/fotos/archief`: archived photos leave the
+  timeline and memories but stay in Files, albums and search), **title and description** per
+  photo, **change the date taken** (one photo or many: shift by days/hours/minutes for a wrong
+  camera clock, or set one moment; a date set by hand survives re-reading EXIF), a **lens**
+  filter with suggestions for camera and lens, a **calendar** (`/fotos/kalender`), **folders**
+  (`/fotos/mappen`, a folder as its own timeline) and a **slideshow** in the viewer (S).
+- **Year in review** (`/fotos/jaar`): photos, videos and days per year, a chart per month, the
+  busiest day, top places and people, and highlights (favorites first) with a slideshow.
+- **Stacks**: a RAW file next to a JPEG or HEIC with the same name in the same folder is shown
+  once on the timeline (badge *RAW*, download from the info panel).
+- Photo filters for **shape** (portrait, landscape, square, panorama), **color** (dominant color
+  or black and white, computed in the background from the thumbnails) and **title or
+  description**; titles and descriptions also show up in Search as their own group.
+- Migration 0071 adds the tables `photo_info` and `blob_color` (after 0070 of the Plex work).
+- **Streaming** (plugin `streaming`, off by default): a *Streaming* page in Media with Stremio,
+  Netflix, Prime Video, Apple TV, Disney+, YouTube, Spotify, Apple Music, Deezer, SoundCloud,
+  Tidal and YouTube Music. Netflix and the other paid video services forbid embedding and only
+  play with DRM on their own site or app, so they open in their own window (the Android app
+  starts their own app, also on Android TV). Stremio Web and your own services are embedded when
+  the server sees that the site allows it. *My players*: a link to a track, album, playlist,
+  artist, podcast or video from Spotify, Apple Music, Deezer, SoundCloud, Tidal or YouTube
+  becomes that service's own player in the page (stored per user, no migration). New endpoints
+  under `/api/v1/streaming`; plugins can add frame origins with `frame_extra`. See
+  `docs/streaming.md`.
+- *Admin → About & updates* shows **New since X (up to Y)**: the release notes of every version
+  between yours and the newest, oldest first, with the update button below.
+- The update log is **live** during a self-update: it opens by itself and shows every 2 seconds
+  what was added, also while the platform restarts. `GET /api/v1/updates/log?vanaf=<byte>` returns
+  only the new lines (`offset`, `reset` when a new log started).
+- Under ClusterForge the page also lists what **not** to do (update a single node, mix versions,
+  skip the dump), so the cluster can't get damaged. Same list in *Updating*.
+- **Crash reporter** (*Admin → Crash reporter*): keeps errors of the server (every `ERROR` log
+  line, unhandled errors in requests, tasks and threads) and, optionally, unhandled errors in
+  users' browsers, per node in `data_dir/crashreporter` (at most 500, repeats within a minute
+  counted). Turn it on or off, view each crash with its traceback, copy it, export everything as
+  `.txt` or `.json`, create a test crash, clear the list, and open a GitHub bug report with the
+  issue template already filled in (version, installation and, per crash, the log). Tokens,
+  passwords and secrets in URLs are removed before anything is stored. New endpoints under
+  `/api/v1/crashreporter`.
+
+### Changed
+- Web: *Music → Listening* (statistics, smart playlists, ListenBrainz) loads only when you open
+  it, the listen counter only with the first track, and the service worker no longer carries the
+  list of all assets (`/sw-assets.json`): `sw.js` went from 9.0 to 2.1 KB gzip.
+
+### Fixed
+- Budget, Books (start date, monitoring) and Wanted used the container's date (UTC) instead of
+  `PLATFORM_TIMEZONE`: between midnight and 1–2 AM local time they used yesterday.
+- Sync: background dial tasks could be garbage-collected, and a second dial to the same device
+  could start while the first was still running.
+
+## [0.9.5] - 2026-12-19
+
+### Added
+- **DLNA media server** (plugin `dlna`, off by default): movies, series and music on TVs,
+  receivers and apps that speak DLNA/UPnP, without an app of our own. SSDP discovery, a
+  ContentDirectory with libraries → series → seasons → episodes and albums/artists/tracks,
+  posters and covers, external `.srt` subtitles (also `CaptionInfo.sec` for Samsung) and
+  direct play with byte-range seeking. One account's libraries, private networks only; needs
+  host networking for multicast. See *Configuration → Plugins*.
+- **Lyrics** (plugin `songteksten`, on by default): the music bar in the web app has a lyrics
+  button. Timed lyrics (LRC) scroll along and highlight the line being sung; click a line to jump
+  to it. Plain lyrics are shown as text. The lyrics come from an `.lrc` file with the same name
+  next to the track (`01 - Title.flac` + `01 - Title.lrc`, case-insensitive, only if you may read
+  that file too) or from the file's own tag (`LYRICS`, ID3 `USLT`, MP4 `©lyr`; often LRC too).
+  New endpoint `GET /api/v1/media/lyrics/{node_id}`. The Android app has the same button in its
+  music bar. The probe now keeps lyrics tags up to 16 kB (other tags stay at 500 characters);
+  files probed before this keep their cut-off tag until they are probed again, and a cut-off tag
+  is never shown.
+- **Listening statistics and smart playlists** (Music → *Listening*): the web player and the
+  Android app report a *listen* once you heard half of a track or 4 minutes (tracks of at least
+  30 s; seeking does not count), stored per user and profile (`media_listen`, migration 0067).
+  The tab shows listens, listening time and the top tracks, artists and albums for the last 7,
+  30 or 365 days or all time, and three smart playlists: *Most played*, *Not heard in a while*
+  (played at least twice, but not in the last 60 days) and *Recently added* (last 30 days).
+  Play them, queue tracks or save them as a normal playlist. Also in Android Auto (folder
+  *Smart playlists*). API: `POST/DELETE /api/v1/media/listens`,
+  `GET /api/v1/media/listens/stats?days=`, `GET /api/v1/media/smart/{most_played|forgotten|recent}`.
+- **Scrobbling to ListenBrainz** (optional, per user): link your ListenBrainz user token under
+  Music → *Listening*. The token is tested first and stored encrypted; listens of your own
+  profile made after linking are sent in the background (job `media.listenbrainz`, with
+  MusicBrainz ids from the tags when present). A refused token pauses sending until you link
+  again. `PLATFORM_LISTENBRAINZ_URL` points to a self-hosted ListenBrainz.
+- **Podcasts plugin** (`podcasts`, experimental): subscribe to a podcast with its RSS feed address
+  (or import an OPML file) in Music → Podcasts. New episodes are fetched every hour and, with
+  *Download automatically*, the newest episodes you haven't heard yet are kept on the server
+  (`data/podcasts`); a played one is removed again. *Continue listening* remembers where you
+  stopped, per episode, across the web app, the Android app and Android Auto. Episodes that are
+  not on the server are passed through by the server (the web app's CSP allows no other hosts).
+  Feeds in the own network only for admins, as with calendar subscriptions. Migration `0068`.
+- **Music recognition** (plugin `muziekherkenning`, off by default): a new tab Music → Recognize
+  next to YouTube. *Listen* records up to 12 s with the microphone, or pick a file; the server
+  asks AudD (free token, works with background noise) or AcoustID (free key, Chromaprint
+  fingerprint made by the media worker). A found song plays right away when it is in your
+  library, otherwise one click searches it in Music → YouTube (`?yt=`). History per user.
+  *Discover* (Spotify-like): search an artist (MusicBrainz), see similar artists (ListenBrainz
+  LB Radio, no key) and the most popular tracks (ListenBrainz token), and start a radio from your
+  own library with the artist and similar artists. Covers come from the Cover Art Archive via the
+  server. Keys in Admin → Plugins → Music recognition. Outbound hosts: `api.audd.io`,
+  `api.acoustid.org`, `api.listenbrainz.org`, `musicbrainz.org`, `coverartarchive.org`.
+- Media worker: `fingerprint` takes `fp_format` (`raw` or `base64`, the compressed form
+  AcoustID expects).
+- **Emulators** (plugin `emulators`, needs *Games*): play your own ROMs from a Games library in
+  the browser with EmulatorJS 4.2.3: Game Boy (Advance), NES, SNES, Mega Drive/Master
+  System/Game Gear, Nintendo 64, Nintendo DS, PlayStation and PSP (PPSSPP). A **Play** button
+  on the Games page opens the player (`/emulator/`, cross-origin isolated for PPSSPP's threads).
+  Saves and save states are stored in the library (`Saves/<player>/<game>/`, every save a new
+  version); an optional own BIOS goes in `BIOS/`. Emulation runs on the player's device
+  (WebAssembly + WebGL shaders), the server needs no GPU. No ROMs or BIOS are included. See
+  `docs/emulators.md`.
+- Plugins with a download can now consist of several archives (`Asset.parts`), as zip or
+  `.tgz` (npm), each with its own sha256.
+- **Phone link plugin** (`telefoon`, experimental, Communication → Phone), like KDE Connect.
+  Link the Android app (0.10.0) and the phone's notifications appear at the bottom right of every
+  page of the web app (dismiss, reply, or use one of their buttons), and as computer notifications
+  in the desktop app (0.6.0). Control the phone from the web app: ring, its music and volume,
+  clipboard, open a link, send a file (it downloads to Downloads; also right-click → *Send to
+  your phone* in Files). Files from the phone go into the folder `Telefoon` (option *Folder for
+  files*). *Remote*: every tab of the web app, the desktop app, the TV apps (webOS, Tizen) and the
+  Android app's music are players that the phone or another tab controls (play/pause, previous,
+  next, seek, volume) and can start something from Continue watching or an album. Notifications,
+  players and commands are only kept in memory; the linked phones are in a new table, migration
+  `0069`.
 
 ## [0.9.4] - 2026-12-18
 

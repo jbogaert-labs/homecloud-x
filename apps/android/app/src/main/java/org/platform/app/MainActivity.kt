@@ -131,6 +131,7 @@ class MainActivity : AppCompatActivity() {
         val app = application as PlatformApp
         ssoReturn(intent)
         takeRoute(intent)
+        playFromSearch(intent)
         ContinueWidget.refreshAll(this)
         setContent {
             PlatformTheme {
@@ -166,6 +167,27 @@ class MainActivity : AppCompatActivity() {
         setIntent(intent)
         ssoReturn(intent)
         takeRoute(intent)
+        playFromSearch(intent)
+    }
+
+    /**
+     * "Speel X op Platform" via de Google Assistent (19-12): MEDIA_PLAY_FROM_SEARCH met de tekst
+     * in SearchManager.QUERY. MusicService zoekt en speelt (music/VoiceSearch.kt), net als in de auto.
+     */
+    private fun playFromSearch(intent: android.content.Intent?) {
+        if (intent?.action != android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) return
+        val app = application as PlatformApp
+        if (!app.session.loggedIn) return
+        val query = intent.getStringExtra(android.app.SearchManager.QUERY).orEmpty()
+        val item = org.platform.app.music.VoiceSearch.request(query, intent.extras)
+        intent.action = null // niet nog eens bij een draai van het scherm
+        val f = org.platform.app.music.Music.controller(this)
+        f.addListener({
+            val c = runCatching { f.get() }.getOrNull() ?: return@addListener
+            c.setMediaItems(listOf(item))
+            c.prepare()
+            c.play()
+        }, androidx.core.content.ContextCompat.getMainExecutor(this))
     }
 
     private fun ssoReturn(intent: android.content.Intent?) {
@@ -273,8 +295,25 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
                     onLoggedOut = onLoggedOut,
                 )
             }
-            composable("media/library/{id}") { e ->
-                LibraryScreen(app, e.arguments?.getString("id").orEmpty(), open = { nav.navigate(it) })
+            // Filters uit een tik op een genre of persoon (0.11.0): ?genre= en ?person=
+            composable(
+                "media/library/{id}?genre={genre}&person={person}",
+                arguments = listOf(
+                    androidx.navigation.navArgument("genre") { defaultValue = "" },
+                    androidx.navigation.navArgument("person") { defaultValue = "" },
+                ),
+            ) { e ->
+                LibraryScreen(
+                    app,
+                    e.arguments?.getString("id").orEmpty(),
+                    open = { nav.navigate(it) },
+                    genre = e.arguments?.getString("genre").orEmpty(),
+                    person = e.arguments?.getString("person").orEmpty(),
+                )
+            }
+            // Een film (0.11.0): over, op mijn lijst, meer zoals dit
+            composable("media/item/{id}") { e ->
+                org.platform.app.media.ItemScreen(app, e.arguments?.getString("id").orEmpty(), open = { nav.navigate(it) })
             }
             composable("media/show/{id}") { e ->
                 ShowScreen(app, e.arguments?.getString("id").orEmpty(), open = { nav.navigate(it) })
@@ -299,6 +338,9 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             }
             composable("music") { MusicScreen(app, open = { nav.navigate(it) }) }
             composable("music/album/{id}") { e -> AlbumScreen(app, e.arguments?.getString("id").orEmpty()) }
+            // Podcasts (0.9.2, plugin podcasts)
+            composable("podcasts") { org.platform.app.music.PodcastsScreen(app, open = { nav.navigate(it) }) }
+            composable("podcasts/{id}") { e -> org.platform.app.music.PodcastFeedScreen(app, e.arguments?.getString("id").orEmpty()) }
             composable("files") { FilesScreen(app, null, open = { nav.navigate(it) }) }
             // Gedeeld met mij (0.2.50): een eigen naam, niet files/{id}
             composable("files_shared") { org.platform.app.ui.SharedScreen(app, open = { nav.navigate(it) }) }
@@ -322,7 +364,11 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             composable("photo/{folder}/{node}") { e ->
                 PhotoScreen(app, e.arguments?.getString("folder").orEmpty(), e.arguments?.getString("node").orEmpty())
             }
-            composable("sync") { SyncScreen(app) }
+            composable("sync") { SyncScreen(app, open = { nav.navigate(it) }) }
+            // Telefoon koppelen (0.10.0): de afstandsbediening (telefoon/TelefoonScreens.kt)
+            composable("telefoon") { org.platform.app.telefoon.RemoteScreen(app) }
+            // Streaming (0.11.0, plugin streaming): de apps van Netflix, Spotify, ... starten
+            composable("streaming") { org.platform.app.streaming.StreamingScreen(app) }
             // Gesprekken (0.3.0): chatten en bellen, de web-pagina in een WebView (ui/Chat.kt)
             composable("chat") { org.platform.app.ui.ChatScreen(app) { go(nav, "media") } }
             // Meldingscentrum (0.5.0): statusbord en problemen (meldingen/MeldingenScreen.kt)
@@ -364,7 +410,7 @@ private fun tabLabel(tab: String): Int = when (tab) {
 }
 
 /** De pagina van een snelkoppeling (res/xml/shortcuts.xml) of een melding van het Meldingscentrum (0.5.0). */
-private val SHORTCUTS = setOf("music", "media/offline", "live", "meldingen", "notificaties", "navigatie", "chat", "assistent", "jarvis", "jarvis_praat", "media")
+private val SHORTCUTS = setOf("music", "media/offline", "live", "meldingen", "notificaties", "navigatie", "chat", "assistent", "jarvis", "jarvis_praat", "media", "telefoon")
 
 private val PLAY = Regex("^play/[0-9a-fA-F-]{36}$")
 

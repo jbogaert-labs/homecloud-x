@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,7 +62,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.platform.app.PlatformApp
 import org.platform.app.R
+import org.platform.app.api.About
 import org.platform.app.api.Api
+import org.platform.app.api.ProgressBatchIn
 import org.platform.app.api.Card
 import org.platform.app.api.CardPage
 import org.platform.app.api.MediaHome
@@ -146,7 +149,7 @@ fun CardRow(app: PlatformApp, title: String, cards: List<Card>, open: (String) -
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(cards, key = { "${it.kind}-${it.node_id}-${it.show_id}" }) { c ->
-                Poster(app, c, Modifier.width(120.dp)) { target(c)?.let(open) }
+                Poster(app, c, Modifier.width(120.dp)) { Discover.open(c)?.let(open) }
             }
         }
     }
@@ -157,6 +160,9 @@ fun MediaHomeScreen(app: PlatformApp, open: (String) -> Unit, onLoggedOut: () ->
     val scope = rememberCoroutineScope()
     var round by remember { mutableStateOf(0) }
     val reloadHome = { round++ }
+    // Streaming (0.11.0): een knop als de plugin streaming aan staat
+    var streaming by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { streaming = org.platform.app.streaming.Streaming.overview(app) != null }
     Loaded(round, { app.api.get("/api/v1/media/home", MediaHome.serializer()) }) { home, _ ->
         LazyColumn(Modifier.fillMaxSize()) {
             item {
@@ -182,6 +188,7 @@ fun MediaHomeScreen(app: PlatformApp, open: (String) -> Unit, onLoggedOut: () ->
                     }
                     ProfileButton(app) { reloadHome() }
                     TextButton(onClick = { open("live") }) { Text(stringResource(R.string.live)) }
+                    if (streaming) TextButton(onClick = { open("streaming") }) { Text(stringResource(R.string.streaming)) }
                     TextButton(onClick = { open("media/offline") }) { Text(stringResource(R.string.offline)) }
                     TextButton(onClick = { scope.launch { app.signOut(); onLoggedOut() } }) {
                         Text(stringResource(R.string.logout))
@@ -197,6 +204,9 @@ fun MediaHomeScreen(app: PlatformApp, open: (String) -> Unit, onLoggedOut: () ->
             }
             item { CardRow(app, stringResource(R.string.row_continue), home.continue_, open) }
             item { CardRow(app, stringResource(R.string.row_next), home.next_up, open) }
+            // Media zoals Plex (0.11.0): op mijn lijst, omdat je … keek, best beoordeeld; Verras me
+            item { HomeMoreRows(app, round, open) }
+            item { Row(Modifier.padding(horizontal = 16.dp)) { SurpriseButton(app, null, open = open) } }
             item { CardRow(app, stringResource(R.string.row_recent), home.recent, open) }
             item { CardRow(app, stringResource(R.string.row_released), home.released, open) }
             items(home.library_rows, key = { it.library_id }) { r -> CardRow(app, r.name, r.cards, open) }
@@ -205,10 +215,10 @@ fun MediaHomeScreen(app: PlatformApp, open: (String) -> Unit, onLoggedOut: () ->
 }
 
 /** De volgordes van een bibliotheek die de server kent (sort=). */
-val LIBRARY_SORTS = listOf("title", "added", "year")
+val LIBRARY_SORTS = Discover.SORTS
 
 @Composable
-fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
+fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit, genre: String = "", person: String = "") {
     // Zoeken in de bibliotheek (0.2.6): de server filtert op een stuk van de titel (?q=)
     var text by rememberSaveable(id) { mutableStateOf("") }
     var applied by remember(id) { mutableStateOf("") }
@@ -220,9 +230,11 @@ fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
     val context = LocalContext.current
     val sortPrefs = remember { context.getSharedPreferences("library_sort", android.content.Context.MODE_PRIVATE) }
     var sort by remember(id) { mutableStateOf(sortPrefs.getString(id, null)?.takeIf { it in LIBRARY_SORTS } ?: "title") }
-    val cards = remember(id, applied, sort) { mutableStateListOf<Card>() }
-    var next by remember(id, applied, sort) { mutableStateOf<String?>("") }
-    var loading by remember(id, applied, sort) { mutableStateOf(false) }
+    // Filters (0.11.0): genre en persoon kunnen uit een tik op een film komen
+    var filters by remember(id, genre, person) { mutableStateOf(Discover.Filters(genre = genre, person = person)) }
+    val cards = remember(id, applied, sort, filters) { mutableStateListOf<Card>() }
+    var next by remember(id, applied, sort, filters) { mutableStateOf<String?>("") }
+    var loading by remember(id, applied, sort, filters) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun more() {
         val cursor = next ?: return
@@ -230,11 +242,7 @@ fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
         loading = true
         scope.launch {
             try {
-                val q = buildString {
-                    if (cursor.isNotEmpty()) append("&cursor=${Api.q(cursor)}")
-                    if (applied.isNotEmpty()) append("&q=${Api.q(applied)}")
-                    if (sort != "title") append("&sort=$sort")
-                }
+                val q = Discover.libraryQuery(cursor, applied, sort, filters)
                 val page = app.api.get("/api/v1/media/libraries/$id/items?limit=60$q", CardPage.serializer())
                 cards.addAll(page.items)
                 next = page.next
@@ -245,7 +253,7 @@ fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
             }
         }
     }
-    LaunchedEffect(id, applied, sort) { more() }
+    LaunchedEffect(id, applied, sort, filters) { more() }
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = text,
@@ -262,12 +270,13 @@ fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
             },
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
         )
-        androidx.compose.foundation.layout.Row(
-            Modifier.padding(horizontal = 16.dp),
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            LIBRARY_SORTS.forEach { key ->
+            items(LIBRARY_SORTS) { key ->
                 androidx.compose.material3.FilterChip(
+                    modifier = Modifier.tvFocus(),
                     selected = sort == key,
                     onClick = {
                         sort = key
@@ -279,6 +288,8 @@ fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
                                 when (key) {
                                     "added" -> R.string.sort_added
                                     "year" -> R.string.sort_year
+                                    "rating" -> R.string.sort_rating
+                                    "random" -> R.string.sort_random
                                     else -> R.string.sort_title
                                 },
                             ),
@@ -286,7 +297,9 @@ fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
                     },
                 )
             }
+            item { SurpriseButton(app, id, filters.genre, open) }
         }
+        LibraryFilters(app, id, filters) { filters = it }
         if (applied.isNotEmpty() && cards.isEmpty() && next == null && !loading) {
             Text(stringResource(R.string.media_search_none, applied), modifier = Modifier.padding(16.dp))
         }
@@ -299,7 +312,7 @@ fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
         ) {
             itemsIndexed(cards) { i, c ->
                 if (i >= cards.size - 12) LaunchedEffect(cards.size) { more() }
-                Poster(app, c) { target(c)?.let(open) }
+                Poster(app, c) { Discover.open(c)?.let(open) }
             }
         }
     }
@@ -309,14 +322,33 @@ fun LibraryScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
 fun ShowScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    Loaded(id, { app.api.get("/api/v1/media/shows/$id", ShowDetail.serializer()) }) { detail, _ ->
+    var round by remember(id) { mutableStateOf(0) }
+    Loaded(id to round, {
+        val detail = app.api.get("/api/v1/media/shows/$id", ShowDetail.serializer())
+        val about = runCatching { app.api.get("/api/v1/media/shows/$id/about", About.serializer()) }.getOrDefault(About())
+        detail to about
+    }) { (detail, about), _ ->
+        val all = detail.seasons.flatMap { it.episodes }
+        val allWatched = all.isNotEmpty() && all.all { it.watched }
         LazyColumn(Modifier.fillMaxSize()) {
             item {
-                Column(Modifier.padding(16.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(detail.show.title, style = MaterialTheme.typography.headlineSmall)
-                    detail.show.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp)) }
+                    // Media zoals Plex (0.11.0): willekeurige aflevering, op mijn lijst, alles gezien
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Discover.randomEpisode(detail.seasons)?.let { e ->
+                            androidx.compose.material3.Button(modifier = Modifier.tvFocus(), onClick = { target(e)?.let(open) }) {
+                                Icon(Icons.Filled.Shuffle, contentDescription = null)
+                                Text(stringResource(R.string.random_episode), modifier = Modifier.padding(start = 4.dp))
+                            }
+                        }
+                        WatchlistButton(app, "show", detail.show.id, about.on_watchlist)
+                    }
+                    WatchedButton(app, allWatched, { ProgressBatchIn(show_id = detail.show.id, watched = it) }) { round++ }
+                    detail.show.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 }
             }
+            item { AboutFacts(about, detail.show.library_id, open) }
             detail.seasons.forEach { s ->
                 item {
                     Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -325,6 +357,16 @@ fun ShowScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f),
                         )
+                        // Het seizoen als (niet) gezien markeren (0.11.0)
+                        val seasonWatched = s.episodes.isNotEmpty() && s.episodes.all { it.watched }
+                        if (s.season != null) {
+                            WatchedButton(
+                                app,
+                                seasonWatched,
+                                { ProgressBatchIn(show_id = detail.show.id, season = s.season, watched = it) },
+                                R.string.season_mark_watched to R.string.season_mark_unwatched,
+                            ) { round++ }
+                        }
                         // Het hele seizoen offline (0.2.23): wat je nog niet zag
                         if (s.episodes.any { it.node_id != null }) {
                             TextButton(onClick = { scope.launch { Offline.downloadSeason(app, context, s.episodes) } }) {
@@ -351,6 +393,7 @@ fun ShowScreen(app: PlatformApp, id: String, open: (String) -> Unit) {
                     )
                 }
             }
+            item { DiscoverRow(app, stringResource(R.string.similar), about.similar, open) }
         }
     }
 }

@@ -440,7 +440,7 @@ button.ins-barlist-row:hover {
   white-space: nowrap;
 }
 
-/* In Beheer → Inzichten (Jonas 8-12): de naam van het dashboard als kop onder die van Beheer, de
+/* In Beheer → Inzichten (8-12): de naam van het dashboard als kop onder die van Beheer, de
    knoppen rechts zoals bij een paginakop */
 .ins-title h2 {
   flex: 1 1 auto;

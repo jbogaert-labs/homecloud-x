@@ -19,6 +19,9 @@ export default {
     artists: "Artiesten",
     playlists: "Afspeellijsten",
     youtube: "YouTube",
+    listening: "Luisteren",
+    podcasts: "Podcasts",
+    recognize: "Herkennen",
   },
   sort: {
     label: "Sorteren",
@@ -91,6 +94,7 @@ export default {
     speed: "Snelheid",
     mute: "Geluid uit",
     unmute: "Geluid aan",
+    lyrics: "Songtekst",
     queue: "De rij",
     close: "Speler sluiten",
     loading: "Laden…",

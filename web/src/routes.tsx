@@ -69,13 +69,19 @@ export const routes: readonly RouteDef[] = [
   route("/prullenbak", () => import("./Trash"), ["trash", "browser"], "trash.title", "files", {
     roles: ["admin", "user"],
   }),
-  route("/fotos", () => import("./photos/PhotosPage"), photos, "photos.title", "photos", { roles: ["admin", "user"] }),
+  route("/fotos", () => import("./photos/PhotosPage"), [...photos, "photos_extra"], "photos.title", "photos", { roles: ["admin", "user"] }),
   route("/albums", () => import("./photos/AlbumsPage"), photos, "photos.albums", "photos", { roles: ["admin", "user"] }),
   route("/album/:id", () => import("./photos/AlbumPage"), photos, "photos.album", "photos"),
   // Ontdekken (idee J4): personen, plaatsen en dingen; gebruikt ook de teksten van photos_people
   route("/fotos/ontdekken", () => import("./photos/ExplorePage"), ["photos", "photos_people"], "photos.explore.title", "photos", own),
   // Fase 6 (Z0, Keuze 48): elk een eigen chunk en een eigen gebied, gevuld door Z5 en Z6. Alleen
   // eigen bestanden, dus niet voor gasten (die hebben er geen)
+  // Zoals PhotoPrism: kalender, mappen, archief, een map als tijdlijn en het jaaroverzicht
+  route("/fotos/kalender", () => import("./photos/extra/CalendarPage"), ["photos", "photos_extra"], "photos_extra.calendar.title", "photos", own),
+  route("/fotos/mappen", () => import("./photos/extra/FoldersPage"), ["photos", "photos_extra"], "photos_extra.folders.title", "photos", own),
+  route("/fotos/archief", () => import("./photos/PhotosPage"), [...photos, "photos_extra"], "photos_extra.archive.title", "photos", own),
+  route("/fotos/map/:id", () => import("./photos/PhotosPage"), [...photos, "photos_extra"], "photos.title", "photos", own),
+  route("/fotos/jaar/:year?", () => import("./photos/extra/YearPage"), ["photos", "photos_extra"], "photos_extra.nav.year", "photos", own),
   route("/fotos/kaart", () => import("./photos/map/MapPage"), ["photos_map"], "photos_map.title", "photos", own),
   route("/fotos/personen", () => import("./photos/people/PeoplePage"), people, "photos_people.title", "photos", own),
   route("/fotos/personen/:id", () => import("./photos/people/PersonPage"), people, "photos_people.person", "photos", own),
@@ -105,12 +111,14 @@ export const routes: readonly RouteDef[] = [
   route("/media/bibliotheek/:id", () => import("./media/Library"), media, "media.library", "media"),
   route("/media/item/:node", () => import("./media/ItemPage"), media, "media.item", "media"),
   route("/media/serie/:id", () => import("./media/ShowPage"), media, "media.show", "media"),
+  // Zoals Plex: Geschiedenis met het jaaroverzicht (media/HistoryPage.tsx)
+  route("/media/geschiedenis", () => import("./media/HistoryPage"), media, "media.discover.history", "media"),
   // Fase 11, stap 6: een film of serie vragen (media/RequestsPage.tsx)
   route("/media/verzoeken", () => import("./media/RequestsPage"), media, "media.requests.title", "media"),
   // De pagina Torrents: zoeken via Prowlarr, downloaden via qBittorrent, verzoeken in eigen woorden
   // (media/TorrentsPage.tsx)
   route("/media/torrents", () => import("./media/TorrentsPage"), media, "media.torrents.title", "media"),
-  // Fase 11, stap 9: het begin van de app voor de LG webOS-tv (tv/TvStart.tsx, tv/tv.ts)
+  // Fase 11, stap 9: het begin van de app voor de LG webOS-tv (tv/TvStart.tsx, tv/mode.ts en tv/tv.ts)
   route("/tv", () => import("./tv/TvStart"), media, "media.title", "media"),
   // Live tv (IPTV): de kanalen, de speler en de gids (live/LivePage.tsx)
   route("/live/:id?", () => import("./live/LivePage"), ["live", "media"], "live.title", "media"),
@@ -119,6 +127,7 @@ export const routes: readonly RouteDef[] = [
   route("/muziek/album/:id", () => import("./music/AlbumPage"), music, "music.album", "music"),
   route("/muziek/artiest/:key", () => import("./music/ArtistPage"), music, "music.artist", "music"),
   route("/muziek/lijst/:id", () => import("./music/PlaylistPage"), music, "music.playlist", "music"),
+  route("/muziek/slim/:kind", () => import("./luisteren/SmartPage"), ["music", "luisteren"], "luisteren.smart", "music"),
   // Recent: je laatst gewijzigde bestanden over alle mappen heen (recent/RecentPage.tsx)
   route("/recent", () => import("./recent/RecentPage"), ["recent", "browser"], "recent.title", "files", own),
   // Favorieten: eigen mappen en bestanden met een ster (recent/FavoritesPage.tsx)
@@ -137,6 +146,8 @@ export const routes: readonly RouteDef[] = [
   // Gaming (plugin gaming, docs/gaming.md): Moonlight Web openen. Jonas 8-12: een tabblad van
   // Media → Games, dus dezelfde markering in het menu
   route("/gaming", () => import("./gaming/GamingPage"), ["gaming"], "gaming.title", "games", own),
+  // Streaming (plugin streaming, docs/streaming.md): Stremio, Netflix, Spotify, ... vanuit Media
+  route("/streaming", () => import("./streaming/StreamingPage"), ["streaming"], "streaming.title", "streaming", own),
   // Home Assistant en je eigen homepage, ingebed (plugins home-assistant en homepage, docs/inbedden.md)
   route("/home-assistant", () => import("./inbedden/HomeAssistantPage"), ["inbedden"], "inbedden.ha.title", "homeassistant", own),
   route("/homepage", () => import("./inbedden/HomepagePage"), ["inbedden"], "inbedden.homepage.title", "homepage", own),
@@ -183,6 +194,8 @@ export const routes: readonly RouteDef[] = [
   }),
   // Gesprekken (plugin gesprekken, docs/gesprekken.md): chatten en bellen
   route("/gesprekken/:id?", () => import("./gesprekken/GesprekkenPage"), ["gesprekken"], "gesprekken.title", "chat", own),
+  // Telefoon koppelen (plugin telefoon, zoals KDE Connect): ?toestel=<id>
+  route("/telefoon", () => import("./telefoon/TelefoonPage"), ["telefoon"], "telefoon.title", "phone", own),
   // Budget (plugin budget, docs/budget.md): /budget, /budget/rekeningen/:id, /budget/rapporten, …
   route("/budget/:tab?/:id?", () => import("./budget/BudgetPage"), ["budget"], "budget.title", "budget", own),
   // Boodschappen (plugin boodschappen, docs/boodschappen.md)
@@ -193,7 +206,10 @@ export const routes: readonly RouteDef[] = [
   // QR-codes (plugin qr-codes, docs/qr.md)
   route("/qr", () => import("./qr/QrPage"), ["qr", "tools", "browser", "toolstabs"], "qr.title", "qr", own),
   // VaultX-snapshots (plugin vaultx, docs/vaultx.md)
-  route("/vaultx", () => import("./vaultx/VaultxPage"), ["vaultx", "toolstabs"], "vaultx.title", "vaultx", own),
+  // Alleen beheerders: de snapshot is de (versleutelde) kluis van wie VaultX beheert
+  route("/vaultx", () => import("./vaultx/VaultxPage"), ["vaultx", "toolstabs"], "vaultx.title", "vaultx", {
+    roles: ["admin"],
+  }),
   // Op afstand (plugin rustdesk, docs/rustdesk.md)
   route("/op-afstand", () => import("./rustdesk/RemotePage"), ["rustdesk", "toolstabs"], "rustdesk.title", "remote", own),
   // Games (plugin games, docs/games.md): de bibliotheken Games

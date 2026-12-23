@@ -11,7 +11,7 @@
 // Z0b: in die tab ook de blokken "Gezichten" (X2) en "Zoeken op beeld" (X3); hun gebieden
 // photos_faces en beeld laden met de tab (SEARCH_TAB_AREAS).
 //
-// Jonas 8-12 ("inzichten naar beheer"): het tabblad Inzichten (plugin inzichten) voor Plugins, met
+// 8-12 ("inzichten naar beheer"): het tabblad Inzichten (plugin inzichten) voor Plugins, met
 // een dashboard in het adres: /beheer/inzichten/:id. De pagina is die van /inzichten.
 //
 // Fase 11 (fixlijst 26-11): het tabblad "Film/serie downloaden" (Alt+0) direct na Media, met
@@ -73,6 +73,12 @@ const INSIGHTS_TAB: TabInfo = { id: "insights", path: "inzichten", label: "admin
 /** Over & updates (plugin updates, docs/updates.md), voor Plugins. Geen sneltoets. */
 const UPDATES_TAB: TabInfo = { id: "updates", path: "over-updates", label: "admin.tabs.updates" };
 
+/** Crashreporter (19/12), altijd, voor Plugins. Geen sneltoets. */
+const CRASH_TAB: TabInfo = { id: "crash", path: "crashreporter", label: "admin.tabs.crash" };
+
+/** Disk management (plugin schijfbeheer, docs/disk-management.md), before Crashreporter. No shortcut. */
+const DISKS_TAB: TabInfo = { id: "disks", path: "schijfbeheer", label: "admin.tabs.disks" };
+
 /** Plugins (docs/plugins.md), altijd, als laatste. Geen sneltoets: Alt+0 … Alt+9 zijn op. */
 const PLUGINS_TAB: TabInfo = { id: "plugins", path: "plugins", label: "admin.tabs.plugins" };
 
@@ -83,13 +89,15 @@ export function tabsFor(
   media = false,
   insights = false,
   updates = false,
+  disks = false,
 ): readonly TabInfo[] {
   const tabs = status && status.state !== "off" ? [...TABS, OFFICE_TAB] : [...TABS];
   if (media) tabs.push(MEDIA_TAB, DOWNLOADS_TAB);
   tabs.push(SEARCH_TAB);
   if (insights) tabs.push(INSIGHTS_TAB);
   if (updates) tabs.push(UPDATES_TAB);
-  tabs.push(PLUGINS_TAB);
+  if (disks) tabs.push(DISKS_TAB);
+  tabs.push(CRASH_TAB, PLUGINS_TAB);
   return tabs;
 }
 
@@ -111,7 +119,9 @@ const NasBlock = lazy(() => import("./admin/NasBlock"));
 const DownloadsTab = lazy(() => import("./admin/DownloadsTab"));
 const SearchTab = lazyWithAreas(() => import("./admin/SearchTab"), SEARCH_TAB_AREAS);
 const PluginsTab = lazy(() => import("./admin/PluginsTab"));
+const CrashreporterTab = lazyWithAreas(() => import("./crashreporter/CrashreporterTab"), ["crashreporter"]);
 const UpdatesTab = lazyWithAreas(() => import("./updates/UpdatesTab"), ["updates"]);
+const SchijfbeheerTab = lazyWithAreas(() => import("./schijfbeheer/SchijfbeheerTab"), ["schijfbeheer", "notify"]);
 const AdminInsights = lazyWithAreas<RouteProps>(
   () => import("./insights/InsightsPage").then((m) => ({ default: m.AdminInsights })),
   ["insights"],
@@ -131,7 +141,13 @@ export default function BeheerPage({ params }: RouteProps): JSX.Element | null {
   const user = useCurrentUser();
   const media = useStatus(adminMediaStatus) !== null;
   const on = usePlugins();
-  const tabs = tabsFor(useOfficeStatus(), media, on?.has("inzichten") ?? false, on?.has("updates") ?? false);
+  const tabs = tabsFor(
+    useOfficeStatus(),
+    media,
+    on?.has("inzichten") ?? false,
+    on?.has("updates") ?? false,
+    on?.has("schijfbeheer") ?? false,
+  );
   const current = tabOf(params.tab, tabs);
   useScope("admin");
   useShortcuts(
@@ -192,6 +208,16 @@ export default function BeheerPage({ params }: RouteProps): JSX.Element | null {
         {current.id === "updates" && (
           <Suspense fallback={<p>{t("common.loading")}</p>}>
             <UpdatesTab />
+          </Suspense>
+        )}
+        {current.id === "disks" && (
+          <Suspense fallback={<p>{t("common.loading")}</p>}>
+            <SchijfbeheerTab />
+          </Suspense>
+        )}
+        {current.id === "crash" && (
+          <Suspense fallback={<p>{t("common.loading")}</p>}>
+            <CrashreporterTab />
           </Suspense>
         )}
         {current.id === "plugins" && (

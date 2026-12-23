@@ -14,6 +14,8 @@ import org.platform.app.api.MediaProfiles
 import org.platform.app.api.SubOffset
 import org.platform.app.api.MediaHome
 import org.platform.app.api.PlayOut
+import org.platform.app.api.PodcastEpisode
+import org.platform.app.api.PodcastEpisodePage
 import org.platform.app.api.ShowDetail
 import org.platform.app.live.clockOf
 import org.platform.app.media.chapterAt
@@ -163,5 +165,31 @@ class ContractTest {
         assertEquals(2048L, v.size)
         assertEquals("Ines", v.replaced_by!!.display_name)
         assertTrue(org.platform.app.ui.versionLine(v).endsWith("2 kB · Ines"))
+    }
+
+    @Test
+    fun podcasts() {
+        val page = read("podcast_episodes", PodcastEpisodePage.serializer())
+        assertEquals("Test Pod", page.feed.title)
+        assertEquals(3, page.feed.episodes)
+        val ep = page.items.first { it.position_s > 0 }
+        assertEquals(600, ep.position_s)
+        assertEquals(3723, ep.duration_s)
+        assertEquals(null, page.next)
+        val play = read("podcast_play", PodcastEpisode.serializer())
+        assertTrue(play.url!!.startsWith("/api/v1/podcasts/audio/"))
+    }
+
+    @Test
+    fun streaming() {
+        // Streaming (0.11.0): GET /api/v1/streaming van een echte server
+        val o = read("streaming", org.platform.app.api.StreamingOverview.serializer())
+        val netflix = o.services.first { it.id == "netflix" }
+        assertEquals("com.netflix.ninja", netflix.android_tv)
+        assertEquals("window", netflix.mode)
+        assertTrue(o.services.any { it.custom })
+        val pin = o.pins.first { it.service == "spotify" }
+        assertTrue(pin.url.startsWith("https://open.spotify.com/embed/"))
+        assertTrue(pin.link.startsWith("https://open.spotify.com/"))
     }
 }

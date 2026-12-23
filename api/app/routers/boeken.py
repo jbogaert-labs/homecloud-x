@@ -83,6 +83,7 @@ from app.errors import fail
 from app.media import library as media_library
 from app.models import Blob, Book, BookAuthor, BookGrab, BookRead, MediaLibrary, User
 from app.security import AdminUser, CurrentUser
+from app.thuis.store import today as local_today
 
 router = APIRouter(prefix="/api/v1/boeken", tags=["boeken"], dependencies=[Depends(vertaal.taal)])
 covers_router = APIRouter(prefix="/api/v1/boeken", tags=["boeken"])
@@ -980,7 +981,7 @@ async def add_author(body: AuthorIn, admin: AdminUser, session: Session, setting
     if body.monitor in ("missing", "existing"):
         _tree, present = await manage.presence_of(session, lib)
     if body.monitor != "all" or same is not None:
-        manage.apply_monitor(mine, body.monitor, present, dt.date.today())
+        manage.apply_monitor(mine, body.monitor, present, local_today())
     if not body.search:
         for b in added:
             b.searched_at = engine._now()  # niet meteen zoeken: pas bij de volgende beurt

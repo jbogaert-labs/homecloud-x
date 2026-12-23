@@ -100,6 +100,14 @@ describe("classify", () => {
     expect(classify(req("/bewerken/abc", { mode: "navigate" }), ORIGIN)).toBe("shell");
   });
 
+  it("de spelerpagina van de emulators nooit: eigen document met eigen koppen", () => {
+    for (const path of ["/emulator", "/emulator/", "/emulator/player.js", "/emulator/data/cores/mgba-wasm.data"]) {
+      expect(classify(req(path), ORIGIN)).toBeNull();
+      expect(classify(req(path, { mode: "navigate" }), ORIGIN)).toBeNull();
+    }
+    expect(classify(req("/emulatoren", { mode: "navigate" }), ORIGIN)).toBe("shell");
+  });
+
   it("zoeken en foto's (fase 6, ook Z0b): de pagina's zijn de schil; de API en de zoekvraag nooit in de cache", () => {
     for (const path of ["/zoeken?q=factuur", "/fotos/kaart", "/fotos/personen", "/fotos/personen/p1", "/dubbel"]) {
       expect(classify(req(path, { mode: "navigate" }), ORIGIN)).toBe("shell");

@@ -26,6 +26,7 @@ import logging
 import os
 import re
 import uuid
+import weakref
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -64,6 +65,7 @@ STIL_UREN = 24
 STATE_KEY = "meldingen_poll"
 KEEP_BERICHTEN = 50  # per probleem
 TOPIC = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+SILENT_SUFFIX = re.compile(r"@\s*(\d{1,4})\s*$")
 RESOLVED_TAGS = {"opgelost", "resolved", "white_check_mark", "heavy_check_mark"}
 RESOLVED_TITLE = re.compile(r"^\s*(opgelost|resolved|weer ok|ok)\s*[:\-–]\s*", re.I)
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
@@ -73,6 +75,10 @@ EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 class Kanaal:
     topic: str
     name: str
+    # Own "silent" threshold in hours (topic=Name@hours); None = the plugin option stil_uren.
+    # A quiet app only publishes when something is wrong, so 24 h of silence is normal for it
+    # (webcheck 20/12: Vault-X, Homepage and Media warned every day): @0 = never warn.
+    stil_uren: int | None = None
 
 
 @dataclass(frozen=True)
@@ -87,18 +93,27 @@ class Config:
     def on(self) -> bool:
         return bool(self.url and self.kanalen)
 
+    def silent_after(self, k: Kanaal) -> int:
+        """Hours of silence before this channel warns (0 = never)."""
+        return self.stil_uren if k.stil_uren is None else k.stil_uren
+
 
 def parse_kanalen(text: str) -> tuple[Kanaal, ...]:
-    """'media=Media, clusterforge=ClusterForge, vaultx' → kanalen (ongeldige topics vallen weg)."""
+    """'media=Media, clusterforge=ClusterForge, vaultx' → kanalen (ongeldige topics vallen weg).
+    'vaultx=Vault-X@0' or 'vaultx@72': own silent threshold in hours (0 = never warn)."""
     out: list[Kanaal] = []
     seen: set[str] = set()
     for part in re.split(r"[,;\n]", text or ""):
+        hours: int | None = None
+        if m := SILENT_SUFFIX.search(part):
+            hours = int(m.group(1))
+            part = part[: m.start()]
         topic, _, name = part.partition("=")
         topic = topic.strip()
         if not TOPIC.match(topic) or topic in seen:
             continue
         seen.add(topic)
-        out.append(Kanaal(topic, name.strip()[:60] or topic))
+        out.append(Kanaal(topic, name.strip()[:60] or topic, hours))
     return tuple(out[:30])
 
 
@@ -263,7 +278,11 @@ async def store(session: AsyncSession, kanaal: str, m: Incoming) -> MeldingProbl
             closed_at=m.at if (m.opgelost or m.priority < 3) else None,
         )
         session.add(p)
-        await session.flush()
+        try:
+            await session.flush()
+        except IntegrityError:  # another round (or node) stored this problem just now
+            await session.rollback()
+            return None
     elif m.opgelost:
         if p.open:
             p.open = False
@@ -392,8 +411,29 @@ async def _store_safe(session: AsyncSession, kanaal: str, m: Incoming) -> Meldin
         return None
 
 
+_refresh_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _refresh_lock() -> asyncio.Lock:
+    """One refresh at a time in this process: the background round and the Refresh button
+    fetch the same new messages, and the second one would only find them taken (audit L13).
+    One lock per event loop, so a test that starts a new loop gets its own."""
+    loop = asyncio.get_running_loop()
+    lock = _refresh_locks.get(loop)
+    if lock is None:
+        lock = _refresh_locks[loop] = asyncio.Lock()
+    return lock
+
+
 async def refresh(session: AsyncSession, cfg: Config) -> dict[str, Any]:
     """Alle kanalen ophalen. {new, errors: {kanaal: code}}."""
+    async with _refresh_lock():
+        return await _refresh(session, cfg)
+
+
+async def _refresh(session: AsyncSession, cfg: Config) -> dict[str, Any]:
     # (open, prioriteit, titel) meteen bewaren: een rollback bij een volgend bericht laat de
     # objecten verlopen
     new: list[tuple[bool, int, str]] = []
@@ -476,13 +516,17 @@ async def _warn_silent(
 ) -> None:
     """Een kanaal dat lang niets gaf of al lang niet op te halen is: één melding in het belletje
     van de beheerders (per stilte één keer, tot er weer iets binnenkomt)."""
-    if not cfg.stil_uren:
+    limits = {k.topic: cfg.silent_after(k) for k in cfg.kanalen}
+    if not any(limits.values()):
         return
     last = await last_received(session)
     names = {k.topic: k.name for k in cfg.kanalen}
     for topic, entry in status.items():
+        limit = limits.get(topic, 0)
+        if not limit:
+            continue
         hours = silent_hours(entry, last.get(topic), now)
-        if hours < cfg.stil_uren or entry.get("stil_gemeld"):
+        if hours < limit or entry.get("stil_gemeld"):
             continue
         entry["stil_gemeld"] = now.isoformat()
         try:
@@ -649,7 +693,7 @@ async def overview(session: AsyncSession, cfg: Config, user_id: uuid.UUID) -> di
                 "polled_at": p.get("at"),
                 # Testronde 13/12: "laatste melding ontvangen om" + waarschuwing als het stil is
                 "last_at": _iso(last.get(k.topic)),
-                "silent": bool(cfg.stil_uren and p and hours >= cfg.stil_uren),
+                "silent": bool(cfg.silent_after(k) and p and hours >= cfg.silent_after(k)),
                 "silent_hours": int(hours),
             }
         )

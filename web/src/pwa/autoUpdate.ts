@@ -1,4 +1,4 @@
-// Een nieuwe versie vanzelf laden als er niets openstaat (Jonas 8-12: de melding "Nieuwe versie
+// Een nieuwe versie vanzelf laden als er niets openstaat (8-12: de melding "Nieuwe versie
 // beschikbaar — Vernieuwen" bleef staan; "herlaad bij een nieuwe versie automatisch als er
 // niets openstaat"). Eigen chunk: register.ts laadt dit pas als er een nieuwe versie klaarstaat.
 //
@@ -115,7 +115,7 @@ export interface SwitchEnv {
  * wisselt pas als de oude worker niets meer te doen heeft. Is die nog bezig (de nieuwe pagina laadt
  * net haar chunks via hem, een video speelt, een vraag aan de API), dan begint het wisselen niet.
  * Herladen komt dan bij de oude worker terecht terwijl de browser hem stopt om te wisselen, en de
- * pagina blijft hangen met de melding nog open (Chromium; Jonas 8-12: de melding bleef staan).
+ * pagina blijft hangen met de melding nog open (Chromium; 8-12: de melding bleef staan).
  * Daarom na SWITCH_MS de omweg: de registratie uitschrijven, zodat het herladen rechtstreeks naar de
  * server gaat. registerServiceWorker() zet daarna de nieuwe versie, zonder wachten: er is dan geen
  * oude worker meer.

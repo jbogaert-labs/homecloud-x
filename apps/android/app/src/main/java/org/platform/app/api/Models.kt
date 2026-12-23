@@ -86,6 +86,7 @@ data class CardPage(val items: List<Card> = emptyList(), val next: String? = nul
 @Serializable
 data class Show(
     val id: String,
+    val library_id: String? = null,
     val title: String,
     val year: Int? = null,
     val overview: String? = null,
@@ -316,6 +317,14 @@ data class AlbumCard(
 @Serializable
 data class AlbumPage(val items: List<AlbumCard> = emptyList(), val next: String? = null)
 
+/** Een regel van een songtekst (GET /api/v1/media/lyrics/{node}); ms null zonder tijden. */
+@Serializable
+data class LyricLine(val ms: Long? = null, val text: String = "")
+
+/** De songtekst van een nummer (plugin songteksten); geen tekst: source null en geen regels. */
+@Serializable
+data class Lyrics(val source: String? = null, val synced: Boolean = false, val lines: List<LyricLine> = emptyList())
+
 @Serializable
 data class MusicTrack(
     val node_id: String,
@@ -438,3 +447,178 @@ data class OfficeStatus(
     val edit_formats: List<String> = emptyList(),
     val max_bytes: Long = 0,
 )
+
+// --- luisteren (18-12): /api/v1/media/listens en /api/v1/media/smart/{kind} ---
+
+@Serializable
+data class ListenIn(val node_id: String, val played_ms: Long, val listened_at: String? = null)
+
+@Serializable
+data class ListenOut(val counted: Boolean = false, val reason: String? = null)
+
+@Serializable
+data class SmartTrack(
+    val track: MusicTrack,
+    val album: String? = null,
+    val cover: String? = null,
+    val plays: Int = 0,
+)
+
+@Serializable
+data class SmartList(val kind: String, val items: List<SmartTrack> = emptyList())
+
+// Muziek zoeken (19-12): GET /api/v1/media/music/search?q= (api/app/media/music_search.py), voor
+// "speel X op Platform" in Android Auto en de Assistent (music/VoiceSearch.kt)
+@Serializable
+data class MusicArtist(val key: String, val name: String, val album_count: Int = 0)
+
+@Serializable
+data class ArtistDetail(val name: String, val albums: List<AlbumCard> = emptyList())
+
+@Serializable
+data class MusicSearch(
+    val q: String = "",
+    val tracks: List<SmartTrack> = emptyList(),
+    val albums: List<AlbumCard> = emptyList(),
+    val artists: List<MusicArtist> = emptyList(),
+)
+// Podcasts (plugin podcasts, api/app/routers/podcasts.py; 0.9.2)
+
+@Serializable
+data class PodcastFeed(
+    val id: String,
+    val title: String = "",
+    val author: String = "",
+    val description: String = "",
+    val cover: String = "",
+    val auto_download: Boolean = false,
+    val keep: Int = 3,
+    val refresh_error: String? = null,
+    val episodes: Int = 0,
+    val unplayed: Int = 0,
+    val downloaded: Int = 0,
+)
+
+@Serializable
+data class PodcastEpisode(
+    val id: String,
+    val feed_id: String = "",
+    val feed_title: String? = null,
+    val cover: String? = null,
+    val title: String = "",
+    val description: String = "",
+    val published_at: String? = null,
+    val duration_s: Int? = null,
+    val downloaded: Boolean = false,
+    val pinned: Boolean = false,
+    val position_s: Int = 0,
+    val played: Boolean = false,
+    /** Alleen in het antwoord van …/play: het adres van de audio (met een token) */
+    val url: String? = null,
+)
+
+@Serializable
+data class PodcastEpisodePage(val feed: PodcastFeed, val items: List<PodcastEpisode> = emptyList(), val next: Int? = null)
+
+@Serializable
+data class PodcastProgressIn(val position_s: Int, val duration_s: Int? = null, val played: Boolean? = null)
+
+@Serializable
+data class PodcastSubscribeIn(val url: String, val auto_download: Boolean = true)
+
+// --- Media zoals Plex (0.11.0): api/app/routers/media_discover.py en media_musicplus.py ---
+
+@Serializable
+data class Person(val name: String, val job: String = "cast")
+
+@Serializable
+data class About(
+    val genres: List<String> = emptyList(),
+    val rating: Double? = null,
+    val people: List<Person> = emptyList(),
+    val on_watchlist: Boolean = false,
+    val similar: List<Card> = emptyList(),
+)
+
+@Serializable
+data class HomeMore(
+    val watchlist: List<Card> = emptyList(),
+    val top_rated: List<Card> = emptyList(),
+    val because_title: String? = null,
+    val because: List<Card> = emptyList(),
+)
+
+@Serializable
+data class GenreCount(val name: String, val count: Int = 0)
+
+@Serializable
+data class WatchlistState(val on_watchlist: Boolean)
+
+/** GET /api/v1/media/items/{id}: wat het filmscherm nodig heeft (de rest van Item laten we weg). */
+@Serializable
+data class ItemBrief(
+    val node_id: String,
+    val library_id: String? = null,
+    val title: String,
+    val year: Int? = null,
+    val kind: String,
+    val poster: String? = null,
+    val backdrop: String? = null,
+    val overview: String? = null,
+    val duration_ms: Long? = null,
+    val progress: CardProgress? = null,
+    val watched: Boolean = false,
+)
+
+/** POST /api/v1/media/progress/batch: bestanden, of een serie (met een seizoen) als gezien markeren. */
+@Serializable
+data class ProgressBatchIn(
+    val node_ids: List<String>? = null,
+    val show_id: String? = null,
+    val season: Int? = null,
+    val watched: Boolean,
+)
+
+@Serializable
+data class ProgressBatchOut(val updated: Int = 0)
+
+@Serializable
+data class Radio(val mode: String, val title: String = "", val items: List<SmartTrack> = emptyList())
+
+// Streaming (plugin streaming, api/app/routers/streaming.py; 0.11.0)
+
+@Serializable
+data class StreamingService(
+    val id: String,
+    val name: String,
+    val kind: String = "video",
+    val web: String = "",
+    val mode: String = "window",
+    val android: String = "",
+    val android_tv: String = "",
+    val embeds_links: Boolean = false,
+    val note: String = "",
+    val note_en: String = "",
+    val custom: Boolean = false,
+)
+
+@Serializable
+data class StreamingPin(
+    val id: String,
+    val link: String,
+    val title: String = "",
+    val service: String = "",
+    val kind: String = "",
+    val url: String = "",
+    val height: Int = 0,
+    val video: Boolean = false,
+)
+
+@Serializable
+data class StreamingOverview(
+    val services: List<StreamingService> = emptyList(),
+    val pins: List<StreamingPin> = emptyList(),
+)
+
+@Serializable
+data class StreamingPinIn(val link: String, val title: String = "")

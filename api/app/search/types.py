@@ -111,9 +111,20 @@ class GroupItem(BaseModel):
     n: int
 
 
+class PhotoGroupItem(BaseModel):
+    """Een eigen foto waarvan de titel of omschrijving past (photos/extra, zoals PhotoPrism)."""
+
+    id: uuid.UUID
+    parent_id: uuid.UUID | None
+    name: str
+    title: str | None
+    thumb: str | None
+
+
 class Groups(BaseModel):
     people: list[GroupItem] = []
     places: list[GroupItem] = []
+    photos: list[PhotoGroupItem] = []
 
 
 class IndexProgress(BaseModel):

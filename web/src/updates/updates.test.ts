@@ -33,3 +33,22 @@ describe("Over & updates: de release voor ClusterForge", () => {
     expect(cfTarget(null)).toBeNull();
   });
 });
+
+describe("Over & updates: changelog sinds deze versie en het live logboek", () => {
+  const r = (tag: string, newer: boolean) => ({ tag, name: tag, notes: "", published_at: null, url: "", prerelease: false, newer, branch: "main" });
+  it("alleen nieuwere releases, oudste eerst", async () => {
+    const { changesSince } = await import("./UpdatesTab");
+    const list = changesSince({ releases: [r("v1.2.0", true), r("v1.1.0", true), r("v1.0.0", false)] });
+    expect(list.map((x) => x.tag)).toEqual(["v1.1.0", "v1.2.0"]);
+    expect(changesSince(null)).toEqual([]);
+  });
+
+  it("regels toevoegen, nieuw logboek vervangt, hooguit max regels", async () => {
+    const { appendLog } = await import("./UpdatesTab");
+    expect(appendLog(["a"], { lines: ["b"], reset: false })).toEqual(["a", "b"]);
+    expect(appendLog(["a"], { lines: ["x"], reset: true })).toEqual(["x"]);
+    const same = ["a"];
+    expect(appendLog(same, { lines: [], reset: false })).toBe(same);
+    expect(appendLog(["a", "b"], { lines: ["c"], reset: false }, 2)).toEqual(["b", "c"]);
+  });
+});

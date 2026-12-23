@@ -7,6 +7,35 @@ desktop: "About this app") and on `/apps`.
 
 ## Android
 
+- **0.11.0** — *Media like Plex*: a movie page (play or resume, score, genres, director and cast,
+  *On my list*, mark watched, *More like this*); library filters (watched, genre, decade, a
+  person from a tap) and sorting by rating or random; *Random episode* and watched buttons per
+  season and series; start page rows *On my list*, *Because you watched …* and *Top rated*, and
+  *Surprise me*. In Music: *Library radio*, *My favourites* and *Artist radio* on an album.
+  Also *"Play X on Platform"*: voice search in Android Auto and with the Google Assistant.
+- **0.11.0** — *Streaming* (with the streaming plugin on): a Streaming button on the Media tab.
+  A tap starts the app of Netflix, Prime Video, Apple TV, Disney+, Stremio, Spotify and the
+  others; on Android TV their TV app first. Not installed: the site opens, otherwise the Play
+  Store. Links you save as players open in the service's app.
+- **0.10.0** — *Phone link* (with the telefoon plugin on), like KDE Connect: link the phone to the
+  platform on the Sync tab. The phone's notifications then appear at the bottom right of the
+  browser (and as computer notifications with the desktop app), where you dismiss them, reply or
+  use one of their buttons. From the web app you make the phone ring, control its music and
+  volume, put text on its clipboard, open a link and send a file (to Downloads). *Files to the
+  cloud* puts files in the Telefoon folder. *Remote*: control what plays in a browser, the desktop
+  app or on the TV and have it play something from Continue watching or an album; the app's own
+  music can be controlled from the web too. Notification access is one button; the app's own
+  notifications, ongoing ones (music, navigation) and secret ones are never sent.
+- **0.9.2** — *Podcasts* (with the podcasts plugin on): a Podcasts button on the Music tab with
+  Continue listening, your subscriptions and subscribing by address. An episode continues where
+  you stopped (also when you last listened in the browser) and the app sends the position back
+  every 15 seconds, on pause and at the end. In *Android Auto* there is a Podcasts folder next to
+  your music libraries: Continue listening, New and each subscription.
+- **0.9.1** — *Listening*: what you play in the app or in the car counts for the platform's
+  listening statistics and smart playlists (half a track or 4 minutes; seeking does not count).
+  Without a connection (offline music) the app remembers and reports them later. At the top of
+  Music, one tap plays *Most played*, *Not heard in a while* or *Recently added*; in Android Auto
+  they are in the folder *Smart playlists*.
 - **0.9.0** — *Notifications on the phone*, without the ntfy app: shares, messages and calls in
   Conversations, reminders, finished downloads, a new sign-in on your account ... arrive as
   Android notifications, in the app's language. Each type has its own Android channel (Messages,
@@ -77,7 +106,7 @@ desktop: "About this app") and on `/apps`.
   steps. Under *Maps* you fetch a region (Belgium, Benelux, ...) to the phone: then the map, your
   location and a route you already planned also work without network. Resumes after an
   interruption, Wi-Fi only by default, and *Update* when the platform has a newer map.
-- **0.5.0** — *Notification centre* (the platform's plugin meldingen, for the admin): the bell at
+- **0.5.0** — *Notification center* (the platform's plugin `meldingen`, for the admin): the bell at
   the top right in Media opens the status board (per application green/yellow/orange/red with the
   open problems) and the list of problems; tap = read, *Mark all read*, filter by channel, open
   or unread. Every 15 minutes new problems arrive as a notification on the phone: down or data
@@ -207,6 +236,10 @@ desktop: "About this app") and on `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.7.0** — Windows the web app opens (such as Netflix or Spotify on the *Streaming* page) open
+  in your normal browser, where DRM and your logins work.
+- **0.6.0** — *Phone link* (telefoon plugin): the notifications of your linked Android phone also
+  as computer notifications, while the window is not in front. Off with *Show notifications*.
 - **0.5.0** — *Its own app window*: the app no longer opens the web app, but its own window with
   a sidebar: *Overview* (sync status, recent files, notifications, continue watching), *Files*
   (browse, search, open, download, upload, new folder), *Media* (continue watching, next episode,

@@ -35,7 +35,7 @@ from app import webauthn as wa
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import Passkey, User
-from app.routers.auth import Tokens, issue_tokens
+from app.routers.auth import Tokens, confirm_identity, issue_tokens
 from app.security import ACCOUNT_DISABLED, CurrentUser, client_ip, login_limiter
 from app.useragent import device_label
 
@@ -64,6 +64,13 @@ class GetOptions(BaseModel):
     public_key: dict[str, Any]
 
 
+class Confirm(BaseModel):
+    """Bevestigen vóór een nieuwe passkey (auth.confirm_identity)."""
+
+    password: str = Field(default="", max_length=1024)
+    code: str = Field(default="", max_length=32)
+
+
 class NewPasskey(BaseModel):
     state: str = Field(max_length=1000)
     name: str = Field(default="", max_length=100)
@@ -82,11 +89,18 @@ class PasskeyLogin(BaseModel):
 
 
 def rp_id(request: Request) -> str:
-    """De rp-id is de hostnaam waarop de web-app draait (zoals de browser hem ziet)."""
-    host = request.url.hostname
+    """The rp id: the host name the web app runs on (as the browser sees it). With
+    PLATFORM_PASSKEY_RP_ID set, only that host name: a request for any other host is refused."""
+    host = (request.url.hostname or "").lower()
     if not host:
         raise errors.fail(400, "passkey_invalid", INVALID)
-    return host
+    fixed = get_settings().passkey_rp_id.strip().lower().rstrip(".")
+    if not fixed:
+        return host
+    if host != fixed:
+        log.info("passkey geweigerd: host %s hoort niet bij %s", host, fixed)
+        raise errors.fail(400, "passkey_invalid", INVALID)
+    return fixed
 
 
 def _out(p: Passkey) -> PasskeyOut:
@@ -103,8 +117,15 @@ async def passkeys(user: CurrentUser, session: Session) -> list[PasskeyOut]:
 
 @router.post("/passkeys/options", response_model=CreateOptions)
 async def create_options(
-    request: Request, user: CurrentUser, session: Session, settings: Settings_
+    request: Request,
+    user: CurrentUser,
+    session: Session,
+    settings: Settings_,
+    body: Confirm | None = None,
 ) -> CreateOptions:
+    # Alleen na het wachtwoord (en 2FA): de state van hieronder is het bewijs voor POST /passkeys
+    body = body or Confirm()
+    await confirm_identity(session, user, request, body.password, body.code)
     challenge, state = wa.new_state(settings.secret(), "create", str(user.id))
     existing = await session.scalars(
         select(Passkey.credential_id).where(Passkey.user_id == user.id)

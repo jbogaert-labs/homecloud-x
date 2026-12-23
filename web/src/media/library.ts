@@ -8,9 +8,14 @@ import { permissionOf } from "../sharing";
 import type { IconName } from "../ui/Icon";
 import type { AnalysisState, AnalysisStep, Card, ExtraKind, Library, LibraryKind, MediaHome, ScanState, StreamBrief } from "./types";
 
-/** De sorteringen van GET /libraries/{id}/items (sort=). */
-export type Sort = "title" | "added" | "year";
-export const SORTS: readonly Sort[] = ["title", "added", "year"];
+/** De sorteringen van GET /libraries/{id}/items (sort=); score en willekeurig zoals Plex. */
+export type Sort = "title" | "added" | "year" | "rating" | "random";
+export const SORTS: readonly Sort[] = ["title", "added", "year", "rating", "random"];
+
+/** De sorteringen die bij een bibliotheek horen: op score alleen bij films en series (TMDB). */
+export function sortsFor(kind: LibraryKind): readonly Sort[] {
+  return kind === "movies" || kind === "shows" ? SORTS : SORTS.filter((s) => s !== "rating");
+}
 
 /** De soorten in een lijst (type=); een bibliotheek muziek kent ze niet (dat is M9). */
 export type ListType = "movie" | "show" | "video";
@@ -87,7 +92,7 @@ export function affectsLibrary(e: EventLike, libraryId: string): boolean {
 
 /** Laat deze gebeurtenis de start (/media) opnieuw laden? Alles van bibliotheken en items, de
  * stand van het kijken (Verder kijken), delingen (een bibliotheek die je nu wel of niet ziet). */
-/** Films, Series en Video's (Jonas 8-12: Video weer opgesplitst): de start van media voor één
+/** Films, Series en Video's (8-12: Video weer opgesplitst): de start van media voor één
  * soort, op een eigen adres. */
 export const HOME_KINDS = { "/media/films": "movies", "/media/series": "shows", "/media/videos": "videos" } as const;
 export type HomeKind = (typeof HOME_KINDS)[keyof typeof HOME_KINDS];

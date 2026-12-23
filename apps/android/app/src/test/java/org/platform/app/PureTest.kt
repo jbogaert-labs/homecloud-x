@@ -377,6 +377,56 @@ class PureTest {
         assertEquals("lib" to "abc", t.parse("lib:abc"))
         assertEquals("album" to "x-1", t.parse("album:x-1"))
         assertEquals("track" to "0000-1111", t.parse("0000-1111"))
+        assertEquals("smart" to "", t.parse("smart"))
+        assertEquals("smartlist" to "forgotten", t.parse("smart:forgotten"))
+        assertEquals("Lang niet gehoord", t.smartName("forgotten", en = false))
+        assertEquals("Recently added", t.smartName("recent", en = true))
+        // Podcasts (0.9.2)
+        assertEquals("podcasts" to "", t.parse("podcasts"))
+        assertEquals("podlist" to "continue", t.parse("podlist:continue"))
+        assertEquals("podfeed" to "f-1", t.parse("podfeed:f-1"))
+        assertEquals("podep" to "e-1", t.parse("podep:e-1"))
+    }
+
+    @Test
+    fun podcastsVerderLuisteren() {
+        val p = org.platform.app.music.Podcasts
+        assertEquals(0L, p.resumeMs(0, 600, false))
+        assertEquals(120_000L, p.resumeMs(120, 600, false))
+        assertEquals(120_000L, p.resumeMs(120, null, false))
+        assertEquals(0L, p.resumeMs(595, 600, false))
+        assertEquals(0L, p.resumeMs(120, 600, true))
+        assertEquals("podep:abc", p.mediaId("abc"))
+        assertEquals("abc", p.episodeId("podep:abc"))
+        assertEquals(true, p.isEpisode("podep:abc"))
+        assertEquals(false, p.isEpisode("0000-1111"))
+        assertEquals(false, p.isEpisode(null))
+        assertEquals(61, p.seconds(61_900))
+        assertEquals(null, p.seconds(-1))
+        assertEquals("1:02:03", org.platform.app.music.clock(3723))
+        assertEquals("2:05", org.platform.app.music.clock(125))
+    }
+
+    @Test
+    fun luisterbeurten() {
+        val r = org.platform.app.music.ListenRule
+        assertEquals(100_000L, r.threshold(200_000))
+        assertEquals(r.CAP_MS, r.threshold(600_000))
+        assertEquals(null, r.threshold(20_000))
+        assertEquals(r.CAP_MS, r.threshold(null))
+
+        val c = org.platform.app.music.ListenCounter()
+        c.start("n1", 200_000, 0, "2026-12-18T10:00:00Z", playing = true)
+        assertEquals(null, c.update(true, 60_000))
+        assertEquals(null, c.update(false, 90_000)) // gepauzeerd op 90 s
+        assertEquals(null, c.update(false, 500_000)) // de pauze telt niet
+        assertEquals(null, c.update(true, 500_000))
+        assertEquals(100_000L, c.update(true, 510_000))
+        assertEquals(null, c.update(true, 600_000)) // één keer per keer afspelen
+        c.start("n1", 200_000, 600_000, "2026-12-18T10:10:00Z", playing = true) // herhaling
+        assertEquals(120_000L, c.update(true, 720_000))
+        c.start("kort", 20_000, 0, "x", playing = true)
+        assertEquals(null, c.update(true, 20_000))
     }
 
     @Test
@@ -716,5 +766,100 @@ class PureTest {
         assertEquals("files/$id", allowedRoute("files/$id"))
         assertEquals("notificaties", allowedRoute("notificaties"))
         assertNull(allowedRoute("files/../x"))
+    }
+
+    @Test
+    fun telefoonKoppelen() {
+        val l = org.platform.app.telefoon.PhoneListener
+        assertTrue(l.forward("org.whatsapp", "org.platform.app", false, false, false, "Mama", "Eten!"))
+        assertFalse(l.forward("org.platform.app", "org.platform.app", false, false, false, "x", "y"))
+        assertFalse(l.forward("com.spotify", "org.platform.app", true, false, false, "Song", ""))
+        assertFalse(l.forward("org.whatsapp", "org.platform.app", false, true, false, "3 berichten", ""))
+        assertFalse(l.forward("org.bank", "org.platform.app", false, false, true, "Code", "123456"))
+        assertFalse(l.forward("org.x", "org.platform.app", false, false, false, " ", ""))
+
+        val api = org.platform.app.telefoon.TelefoonApi
+        assertTrue(api.gone(401, """{"detail": {"code": "telefoon_token", "message": "weg"}}"""))
+        assertFalse(api.gone(401, """{"detail": {"code": "toestel_token"}}"""))
+        val c = api.json.decodeFromString(
+            org.platform.app.telefoon.PhoneCommand.serializer(),
+            """{"id":"1","kind":"player","action":"open","item":{"kind":"album","id":"abc","title":"T"},"extra":1}""",
+        )
+        assertEquals("player", c.kind)
+        assertEquals("abc", c.item?.id)
+        val f = api.json.decodeFromString(
+            org.platform.app.telefoon.PhoneCommand.serializer(),
+            """{"id":"2","kind":"file","name":"a.pdf","size":14,"url":"/api/v1/download/x?token=y"}""",
+        )
+        assertEquals(14L, f.size)
+
+        assertEquals("1:23", org.platform.app.telefoon.clock(83.4))
+        assertEquals("1:06:40", org.platform.app.telefoon.clock(4000.0))
+        assertEquals("–", org.platform.app.telefoon.clock(null))
+        assertEquals("telefoon", allowedRoute("telefoon"))
+    }
+
+    @Test
+    fun voiceSearchPicksWhatToPlay() {
+        val vs = org.platform.app.music.VoiceSearch
+        fun track(id: String, title: String) = org.platform.app.api.SmartTrack(org.platform.app.api.MusicTrack(id, title, "Queen"))
+        val found = org.platform.app.api.MusicSearch(
+            q = "queen",
+            tracks = listOf(track("t1", "Bohemian Rhapsody"), track("t2", "Love of My Life")),
+            albums = listOf(org.platform.app.api.AlbumCard("a1", title = "A Night at the Opera", album_artist = "Queen")),
+            artists = listOf(org.platform.app.api.MusicArtist("queen", "Queen", 1)),
+        )
+        assertEquals(org.platform.app.music.VoiceSearch.Pick.Smart, vs.pick("", null, null, null, org.platform.app.api.MusicSearch()))
+        // Precies de naam van een artiest: die artiest, niet de nummers
+        assertEquals(org.platform.app.music.VoiceSearch.Pick.Artist("queen"), vs.pick("Queen", null, null, null, found))
+        // Precies een titel: dat nummer eerst (ook met andere hoofdletters en leestekens)
+        assertEquals(org.platform.app.music.VoiceSearch.Pick.Tracks(1), vs.pick("love of my life!", null, null, null, found))
+        assertEquals(org.platform.app.music.VoiceSearch.Pick.Album("a1"), vs.pick("a night at the opéra", null, null, null, found))
+        // De Assistent zegt "album"
+        assertEquals(org.platform.app.music.VoiceSearch.Pick.Album("a1"), vs.pick("queen", vs.FOCUS_ALBUM, null, null, found))
+        // Iets dat alleen ergens in past: de nummers
+        assertEquals(org.platform.app.music.VoiceSearch.Pick.Tracks(0), vs.pick("rhaps", null, null, null, found))
+        assertEquals(org.platform.app.music.VoiceSearch.Pick.Nothing, vs.pick("zzz", null, null, null, org.platform.app.api.MusicSearch()))
+        assertEquals(listOf(3, 1, 2, 4), vs.first(listOf(1, 2, 3, 4), 2))
+        assertEquals(listOf(1, 2), vs.first(listOf(1, 2), 5))
+        assertEquals("ac dc", vs.norm("AC/DC"))
+        assertEquals("artist" to "queen", org.platform.app.music.MusicTree.parse("artist:queen"))
+    }
+
+    @Test
+    fun discoverLikePlex() {
+        val d = org.platform.app.media.Discover
+        val f = org.platform.app.media.Discover.Filters(genre = "Sci-Fi & Fantasy", person = "Ana de Armas", watched = "unwatched", decade = 1990)
+        assertEquals(
+            "&cursor=abc&q=dune&sort=rating&genre=Sci-Fi+%26+Fantasy&person=Ana+de+Armas&watched=unwatched&decade=1990",
+            d.libraryQuery("abc", "dune", "rating", f),
+        )
+        assertEquals("", d.libraryQuery("", "", "title", org.platform.app.media.Discover.Filters()))
+        assertFalse(org.platform.app.media.Discover.Filters().any)
+        assertTrue(org.platform.app.media.Discover.Filters(decade = 2000).any)
+        assertEquals(listOf(2020, 2010), d.decades(2026).take(2))
+        assertEquals(1920, d.decades(2026).last())
+        val seen = Card(node_id = "a", title = "1", kind = "episode", watched = true)
+        val fresh = Card(node_id = "b", title = "2", kind = "episode")
+        val gone = Card(node_id = null, title = "3", kind = "episode")
+        assertEquals("b", d.randomEpisode(listOf(ShowSeason(1, listOf(seen, fresh, gone))))?.node_id)
+        assertEquals("a", d.randomEpisode(listOf(ShowSeason(1, listOf(seen, gone))))?.node_id)
+        assertNull(d.randomEpisode(listOf(ShowSeason(1, listOf(gone)))))
+        assertEquals("media/item/m", d.open(Card(node_id = "m", title = "F", kind = "movie")))
+        assertEquals("play/v", d.open(Card(node_id = "v", title = "V", kind = "video")))
+        assertEquals("1:42:00", d.clock(6_120_000))
+        assertEquals("4:05", d.clock(245_000))
+    }
+
+    @Test
+    fun streamingCandidates() {
+        val s = org.platform.app.api.StreamingService(id = "netflix", name = "Netflix", android = "com.netflix.mediaclient", android_tv = "com.netflix.ninja")
+        assertEquals(listOf("com.netflix.ninja", "com.netflix.mediaclient"), org.platform.app.streaming.Streaming.candidates(s, tv = true))
+        assertEquals(listOf("com.netflix.mediaclient", "com.netflix.ninja"), org.platform.app.streaming.Streaming.candidates(s, tv = false))
+        val same = s.copy(android = "com.stremio.one", android_tv = "com.stremio.one")
+        assertEquals(listOf("com.stremio.one"), org.platform.app.streaming.Streaming.candidates(same, tv = true))
+        assertEquals(emptyList<String>(), org.platform.app.streaming.Streaming.candidates(s.copy(android = "", android_tv = ""), tv = false))
+        assertEquals("en", org.platform.app.streaming.Streaming.noteOf(s.copy(note = "nl", note_en = "en"), english = true))
+        assertEquals("nl", org.platform.app.streaming.Streaming.noteOf(s.copy(note = "nl", note_en = ""), english = true))
     }
 }

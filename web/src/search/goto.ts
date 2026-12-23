@@ -53,12 +53,13 @@ const PAGES: readonly Row[] = [
   ["/tools", "search.goto.tools", "tools hulpmiddelen utilities", undefined],
   ["/studio", "search.goto.studio", "studio editors bewerken word excel foto video", "own"],
   ["/apps", "search.goto.apps", "apps android windows tv telefoon download", "plugin:apps"],
-  // Alles uit het hoofdmenu (Jonas 7-12: "zoeken zoals bij Nextcloud", ook de plugins)
+  // Alles uit het hoofdmenu (7-12: "zoeken zoals bij Nextcloud", ook de plugins)
   ["/dashboard", "shell.nav.dashboard", "dashboard widgets overzicht start", "plugin:dashboard"],
   ["/mail", "search.goto.mail", "mail e-mail inbox imap smtp berichten email", "plugin:mail"],
   ["/meldingen", "shell.nav.alerts", "meldingscentrum meldingen status storingen problemen alerts brandjes clusterforge", "plugin:meldingen"],
   ["/pushmeldingen", "search.goto.push", "pushmeldingen ntfy meldingen notificaties push notifications", "plugin:ntfy-client"],
   ["/gesprekken", "shell.nav.chat", "gesprekken chat bellen videobellen berichten talk call", "plugin:gesprekken"],
+  ["/telefoon", "shell.nav.phone", "telefoon koppelen kde connect gsm android meldingen afstandsbediening klembord bestanden phone link remote", "plugin:telefoon"],
   ["/extern", "search.goto.extern", "externe opslag nas smb sftp ftp nfs share server external storage", "plugin:extern"],
   ["/downloader", "shell.nav.downloader", "downloader downloaden pyload jdownloader links download ftp video torrent", "plugin:downloader"],
   ["/overdracht", "shell.nav.transfer", "bestandsoverdracht overdracht wetransfer gokapi versturen delen transfer", "plugin:overdracht"],

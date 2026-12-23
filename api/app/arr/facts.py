@@ -1,4 +1,4 @@
-"""Collectie en kijkwijzer uit TMDB (fase 11, stap 7).
+"""Collectie, kijkwijzer, genres, score en makers uit TMDB (fase 11, stap 7; migratie 0070).
 
 Elke `ROUND` (vanuit de lus van mediabeheer) vraagt de app voor hooguit `BATCH` films en series
 met een TMDB-id wat TMDB weet over hun collectie (alle delen van een filmreeks) en de kijkwijzer
@@ -74,7 +74,14 @@ async def todo(session: AsyncSession, now: datetime, limit: int) -> list[tuple[s
     have = {
         (f.kind, f.tmdb_id): _aware(f.fetched_at) for f in await session.scalars(select(MediaFacts))
     }
-    out = [key for key in wanted if key not in have or now - have[key] >= REFRESH]
+    old = {
+        (f.kind, f.tmdb_id)
+        for f in await session.scalars(select(MediaFacts).where(MediaFacts.genres.is_(None)))
+    }
+    # Nieuw eerst, dan wat van voor migratie 0070 is (zonder genres), dan wat te oud is
+    out = [key for key in wanted if key not in have]
+    out += [key for key in wanted if key in old and key not in out]
+    out += [key for key in wanted if key in have and key not in old and now - have[key] >= REFRESH]
     return out[:limit]
 
 
@@ -93,6 +100,9 @@ async def store(session: AsyncSession, kind: str, number: str, facts: tmdb.Facts
     row.collection_id = facts.collection_id
     row.collection_name = facts.collection_name
     row.age = facts.age
+    row.genres = list(facts.genres)
+    row.rating = facts.rating
+    row.people = list(facts.people)
     row.fetched_at = now
     await session.commit()
 

@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.boeken import formats
 from app.boeken.lists import MAX_CSV, ListError, _isbn
 from app.models import Book, BookAuthor, BookRead
+from app.thuis.store import today as local_today
 
 STATUSES = ("want", "reading", "read", "stopped")
 # Hoe ver een status is (samenvoegen houdt de verste)
@@ -59,7 +60,8 @@ def now() -> datetime:
 
 
 def today() -> date:
-    return now().date()
+    """Vandaag in PLATFORM_TIMEZONE (niet in UTC: wie om 00:30 begint, begint vandaag)."""
+    return local_today()
 
 
 def clean_place(raw: Any) -> dict[str, Any] | None:

@@ -535,7 +535,10 @@ async def _tracks(session: AsyncSession, library: MediaLibrary) -> list[TrackIn]
                 node_id=node_id,
                 name=name,
                 dirs=list(reversed(chain)),
-                tags=tags if isinstance(tags, dict) else {},
+                # Zonder de songtekst (tot 16 kB, media/lyrics.py): die hoort niet bij groeperen
+                tags={k: v for k, v in tags.items() if "lyrics" not in k}
+                if isinstance(tags, dict)
+                else {},
                 duration_ms=duration,
                 title=title,
                 artist=artist,
@@ -861,10 +864,36 @@ analysis.step("audio_info", 40, _audio_applies)(_audio_step)
 # --- lezen ----------------------------------------------------------------------------------------
 
 
+GAIN_RE = re.compile(r"^\s*([+-]?\d+(?:[.,]\d+)?)\s*(?:db)?\s*$", re.I)
+
+
+def gain_of(tags: dict[str, Any] | None, album: bool = False) -> float | None:
+    """De ReplayGain van een nummer in dB (referentie -18 LUFS), voor "volume gelijktrekken":
+    REPLAYGAIN_TRACK_GAIN ("-7.21 dB"), anders R128_TRACK_GAIN van Opus (Q7.8 ten opzichte
+    van -23 LUFS, dus +5 dB). None zonder (bruikbare) tag. Begrensd op -30..+20 dB."""
+    if not isinstance(tags, dict):
+        return None
+    scope = "album" if album else "track"
+    raw = tags.get(f"replaygain_{scope}_gain")
+    if isinstance(raw, str) and (m := GAIN_RE.match(raw)):
+        value = float(m.group(1).replace(",", "."))
+    else:
+        r128 = tags.get(f"r128_{scope}_gain")
+        try:
+            value = int(str(r128).strip()) / 256 + 5 if r128 is not None else None
+        except ValueError:
+            value = None
+    if value is None or value != value:
+        return None
+    return round(max(-30.0, min(20.0, value)), 2)
+
+
 def track_of(item: MediaItem, tags: Any, duration_ms: int | None) -> Track:
     """Een nummer voor de API: de tags als ze er zijn, anders wat de scanner uit de naam haalde."""
     tags = tags if isinstance(tags, dict) else {}
     return Track(
+        gain_db=gain_of(tags),
+        album_gain_db=gain_of(tags, album=True),
         node_id=item.node_id,
         title=tag(tags, TITLE) or item.title,
         artist=tag(tags, ARTIST) or item.artist,

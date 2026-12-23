@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Cookie, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, EmailStr, Field
 from sqlalchemy import delete, event, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -179,12 +179,23 @@ class NewUser(NewUserBase):
     quota_bytes: int | None = Field(default=None, ge=0)
 
 
+def _storable(value: str) -> str:
+    """No NUL and no lone UTF-16 surrogate: PostgreSQL, UTF-8 and argon2 refuse those."""
+    if "\x00" in value or any("\ud800" <= c <= "\udfff" for c in value):
+        raise ValueError("contains a character that cannot be stored")
+    return value
+
+
+Storable = Annotated[str, AfterValidator(_storable)]
+
+
 class Login(BaseModel):
-    email: str
-    password: str
+    # 320: the longest address SMTP allows; 1024: well above any password this app sets (200)
+    email: Storable = Field(max_length=320)
+    password: Storable = Field(max_length=1024)
     # Code uit de authenticator-app of een herstelcode, als 2FA aan staat
-    code: str | None = Field(default=None, max_length=32)
-    device: str = Field(default="", max_length=200)
+    code: Storable | None = Field(default=None, max_length=32)
+    device: Storable = Field(default="", max_length=200)
 
 
 class ResetAsk(BaseModel):
@@ -454,7 +465,8 @@ async def use_code(session: AsyncSession, user: User, code: str) -> bool:
     gelijktijdige verzoeken met dezelfde code slaagt er precies één."""
     if user.totp_secret is None:
         return False
-    step = totp.verify(user.totp_secret, code, user.totp_last_step)
+    secret = totp.reveal(user.totp_secret)
+    step = totp.verify(secret, code, user.totp_last_step) if secret is not None else None
     if step is not None:
         result = await session.execute(
             update(User)
@@ -485,7 +497,8 @@ async def use_pending_code(session: AsyncSession, user: User, code: str) -> bool
     één keer (en niet als er intussen een ander geheim is aangevraagd)."""
     if user.totp_pending is None:
         return False
-    step = totp.verify(user.totp_pending, code, 0)
+    pending = totp.reveal(user.totp_pending)
+    step = totp.verify(pending, code, 0) if pending is not None else None
     if step is None:
         return False
     result = await session.execute(
@@ -1134,10 +1147,11 @@ async def totp_setup(user: LoggedInUser, session: Session) -> TotpSetup:
     na /auth/2fa/enable met een code die klopt."""
     if user.totp_secret is not None:
         raise errors.fail(409, "totp_already_on", "2FA staat al aan")
-    user.totp_pending = totp.new_secret()
+    secret = totp.new_secret()
+    user.totp_pending = totp.seal(secret)  # versleuteld in de database (app/sealbox.py)
     await session.commit()
-    uri = totp.provisioning_uri(user.totp_pending, user.email, ISSUER)
-    return TotpSetup(secret=user.totp_pending, uri=uri, qr=totp.qr_data_uri(uri))
+    uri = totp.provisioning_uri(secret, user.email, ISSUER)
+    return TotpSetup(secret=secret, uri=uri, qr=totp.qr_data_uri(uri))
 
 
 @router.post("/auth/2fa/enable", tags=["2fa"])
@@ -1355,6 +1369,30 @@ async def has_own_password(session: AsyncSession, user: User) -> bool:
     row = await session.get(Setting, NO_OWN_PASSWORD)
     unset = row.value if row is not None and isinstance(row.value, dict) else {}
     return unset.get(str(user.id)) != user.password_hash
+
+
+async def confirm_identity(
+    session: AsyncSession, user: User, request: Request, password: str, code: str = ""
+) -> None:
+    """Een nieuwe manier om in te loggen (passkey, app-wachtwoord) pas na het wachtwoord, en de
+    2FA-code als die aan staat: een gestolen sessie mag geen blijvende toegang bijmaken. Een fout
+    telt mee voor de blokkade van 2FA. Een account zonder eigen wachtwoord (alleen SSO) heeft
+    niets om te bevestigen."""
+    if not await has_own_password(session, user):
+        return
+    if not password:
+        raise errors.fail(400, "reauth_required", "Bevestig dit met je wachtwoord")
+    if user.totp_secret is not None:
+        if not code.strip():
+            raise errors.fail(400, "totp_required", "Vul ook de code uit je authenticator-app in")
+        if not await second_factor(session, user, request, code.strip(), password):
+            raise errors.fail(400, "bad_password_or_code", "Wachtwoord of code klopt niet")
+        return
+    failures = await start_attempt(session, user, "pogingen")
+    ok = await check_password(user.password_hash, password)
+    await end_attempt(session, user, request, ok, failures, "Fout wachtwoord bij bevestigen")
+    if not ok:
+        raise errors.fail(400, "wrong_current_password", "Je huidige wachtwoord klopt niet")
 
 
 async def mark_no_own_password(session: AsyncSession, user: User, own: bool = False) -> None:

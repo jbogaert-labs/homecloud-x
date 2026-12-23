@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from app.config import Settings
@@ -224,6 +224,11 @@ class Facts:
     collection_id: int | None = None
     collection_name: str | None = None
     age: int | None = None
+    # Voor filters, sorteren en "Meer zoals dit" (migratie 0070, zoals Plex): de genres in de
+    # taal van de vraag, de score van TMDB (0-10) en de belangrijkste makers en acteurs
+    genres: list[str] = field(default_factory=list)
+    rating: float | None = None
+    people: list[dict[str, str]] = field(default_factory=list)
 
 
 def _ratings(data: dict[str, Any], kind: str) -> dict[str, list[str]]:
@@ -257,12 +262,49 @@ def age_of(data: dict[str, Any], kind: str) -> int | None:
     return None
 
 
+FACT_CAST = 10
+
+
+def people_of(data: dict[str, Any], kind: str) -> list[dict[str, str]]:
+    """De regie (of de makers van een serie) en de eerste FACT_CAST acteurs: [{name, job}]
+    met job director | creator | cast. Zonder credits in het antwoord: []."""
+    credits = _dict(data.get("credits" if kind == "movie" else "aggregate_credits"))
+    out: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+
+    def add(name: Any, job: str) -> None:
+        text = _text(name, 120)
+        if text and (text, job) not in seen:
+            seen.add((text, job))
+            out.append({"name": text, "job": job})
+
+    if kind == "tv":
+        for row in _list(data.get("created_by"))[:4]:
+            add(_dict(row).get("name"), "creator")
+    directors = 0
+    for row in _list(credits.get("crew"))[:500]:
+        row = _dict(row)
+        jobs = [_dict(j).get("job") for j in _list(row.get("jobs"))] or [row.get("job")]
+        if "Director" in jobs and directors < 3 and kind == "movie":
+            add(row.get("name"), "director")
+            directors += 1
+    for row in _list(credits.get("cast"))[:FACT_CAST]:
+        add(_dict(row).get("name"), "cast")
+    return out
+
+
 def facts_of(data: dict[str, Any], kind: str) -> Facts:
     collection = _dict(data.get("belongs_to_collection")) if kind == "movie" else {}
+    rating = _float(data.get("vote_average"))
+    votes = _int(data.get("vote_count")) or 0
     return Facts(
         collection_id=_int(collection.get("id"), 1),
         collection_name=_text(collection.get("name"), 255),
         age=age_of(data, kind),
+        genres=_names(data.get("genres"), 8),
+        # Een score van een handvol stemmen zegt niets (TMDB geeft dan vaak 10 of 0)
+        rating=round(min(max(rating, 0.0), 10.0), 1) if rating is not None and votes >= 5 else None,
+        people=people_of(data, kind),
     )
 
 
@@ -476,7 +518,7 @@ class Tmdb:
 
     async def facts(self, kind: str, number: int, lang: str = "nl-NL") -> Facts:
         """Collectie en kijkwijzer van een film (kind movie) of serie (kind tv)."""
-        extra = "release_dates" if kind == "movie" else "content_ratings"
+        extra = "release_dates,credits" if kind == "movie" else "content_ratings,aggregate_credits"
         params = {"language": self._lang(lang), "append_to_response": extra}
         return facts_of(await self._get(f"/{kind}/{number}", params), kind)
 

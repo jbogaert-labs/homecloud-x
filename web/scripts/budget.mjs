@@ -119,19 +119,19 @@ export const LIMITS = {
   // 113,5 KB: de tabbladbalk (testronde 8/12): de apps per categorie voor het mega-menu
   // (nav/apps.ts), favorieten, de balk passend maken (nav/fit.ts), de onderbalk op een telefoon
   // en typen opvangen tot de launcher er staat (gemeten 113,3); de launcher zelf laadt lazy
-  // 114,5 KB: Jonas 8-12, Werkplaats werd Studio en Tools: de vijftien editors staan per soort in
+  // 114,5 KB: 8-12, Werkplaats werd Studio en Tools: de vijftien editors staan per soort in
   // het menu Studio (apps en namen), Games kreeg de tabbladen Bibliotheek en Streamen (gemeten
   // 114,2); Inzichten in Beheer laadt lazy
   // 115 KB: Home Assistant en Eigen homepage (plugins home-assistant en homepage, bugfixronde
   // 8/12 punt 18): twee routes, twee menu-items en een icoon; samen met het Meldingscentrum
   // gemeten 114,76 (wat ruimte voor het schommelen van de hashes); de pagina laadt lazy
-  // 115,5 KB: Jonas 8-12: Camera's een eigen tabblad, Video weer Films en Series (drie routes en
+  // 115,5 KB: 8-12: Camera's een eigen tabblad, Video weer Films en Series (drie routes en
   // twee menu-items), Tools één link met tabbladen (de rij staat op elke tool-pagina en laadt met
   // die pagina; in de eerste lading de hub in de balk en het kleine gebied toolstabs in de routes),
   // gemeten 115,2; de pagina's laden lazy
   // 115,6 KB: Weer (plugin weer, 8-12): route, menu-item, Ctrl+K-regel en de tekst van een
   // melding (gemeten 115,3); de pagina, de radar en de Start-tegel zijn eigen chunks
-  // 115,8 KB: de AI-assistent kijkt mee met wat een pagina van de server laadt (Jonas 8-12,
+  // 115,8 KB: de AI-assistent kijkt mee met wat een pagina van de server laadt (8-12,
   // "pagina meesturen via de API"): watchJson in api.ts en het uitzetten ervan in de schil
   // (gemeten 115,59); de rest zit in het chunk van de assistent
   // 116,0 KB: Navigatie (plugin navigatie, 8-12): route, menu-item en Ctrl+K-regel (gemeten
@@ -152,7 +152,13 @@ export const LIMITS = {
   // 117,2 KB: 16-12 gemeten 117,1 KB op main (CI van fb133f9); de tweetalige teksten van 0.9.1
   // zitten in lazy chunks (beheer, tools, diagram, taken, de foutcatalogi), dus dit is het
   // schommelen van de hashes en de basis van 14/12, niet een nieuwe functie in de schil
-  initialJs: 117.2 * KB,
+  // 117,4 KB: songteksten (plugin songteksten, 18-12): de basis stond op 117,2 KB (al rood); de
+  // twee woordenboeken van het gebied songteksten in de lijst van i18n (+0,1 KB). Het paneel zelf
+  // is een eigen chunk die pas laadt als je het opent
+  // 118 KB: v0.9.5 (19-12) zette de eerste lading op 118,0 KB: routes en menu-items van podcasts,
+  // emulators, telefoon en muziekherkenning, en de lazy PhoneHost in App.tsx. De haak van telefoon
+  // (telefoon/mediaHook.ts) ging uit de eerste lading naar de spelers (gemeten 117,8 KB)
+  initialJs: 118 * KB,
   // 47 KB: Favorieten (BACKLOG punt 25) zet een actie en de lijst met sterren in Bestanden (de
   // route zat op 45,4 KB); lazy maken kost meer (een gedeelde chunk voor het register)
   // 48 KB: AI-vergroten (foto's en video's) zet een actie en zijn teksten in Bestanden; de dialoog
@@ -177,7 +183,7 @@ export const LIMITS = {
   // de regel in het menu; de pagina laadt pas bij het kiezen
   // 52,5 KB: bugfixronde 1 van 8/12 (punt 4): je bibliotheken met grootte en kopieën bovenaan
   // Mijn bestanden; alleen de lazy import en de plek, het paneel is een eigen chunk (blobinfo)
-  // 54 KB: Jonas 8-12, elke bibliotheek een eigen sectie met de gewone lijst (gemeten 53,4 KB): de
+  // 54 KB: 8-12, elke bibliotheek een eigen sectie met de gewone lijst (gemeten 53,4 KB): de
   // lijst van een bibliotheek als sectie en welke bibliotheken je hebt (blobinfo/sections.ts); de
   // kopregels, in- en uitklappen en herschikken zijn een eigen chunk (LibrarySections)
   filesRoute: 54 * KB,
@@ -194,14 +200,26 @@ export const LIMITS = {
   // 36 KB: bugs 6/12: beeld-in-beeld over pagina's heen (14), menu weg na stilte op de tv (16)
   // 36,5 KB: bugfixronde 1 van 8/12: Nederlandse ondertitels standaard aan per profiel
   // (media/prefs.ts, de keuze in tracks.ts en de knop in het menu)
-  player: 36.5 * KB,
+  // 36,8 KB: de haak van telefoon (telefoon/mediaHook.ts, ±0,3 KB) laadt nu met de speler in
+  // plaats van in de eerste lading (19-12, gemeten 36,5 KB)
+  player: 36.8 * KB,
   // 40,5 KB: YouTube (8-12): de kanaalpagina met albums en afspeellijsten, een eigen lazy chunk
   // (YouTubeArtists) die pas laadt als je een kanaal opent
   // 42 KB: Boeken deel 2 (13-12, gemeten 41,7 KB): luisterboeken in de muziekspeler (snelheid,
   // voortgang bij pauze en elke 15 s); de voortgang zelf (media/spoken.ts) laadt pas bij het
   // eerste luisterboek. De speler is nu een eigen chunk (Boeken start hem lazy): ±0,2 KB extra
   // aan imports tussen de chunks
-  music: 42 * KB,
+  // 42,5 KB: songteksten (18-12, gemeten 42,1 KB): de knop en het lazy paneel in de muziekbalk;
+  // het paneel, de tekst en de css zitten in src/songteksten/ (eigen chunk)
+  // 43,8 KB: v0.9.5 (19-12) bracht muziek op 48,4 KB. Luisteren (statistieken, slimme
+  // afspeellijsten, ListenBrainz) staat nu in src/luisteren/ met een eigen woordenboek, en de teller
+  // laadt pas bij het eerste nummer (-4,8 KB). Wat blijft: de tabs Podcasts, Herkennen en Luisteren
+  // in MusicHome, de knop Songtekst in de muziekbalk en de haak van telefoon (gemeten 43,6 KB)
+  // 44,8 KB: muziek zoals Plexamp (19-12, gemeten 44,6 KB): sterren, radio en het menu Geluid
+  // zitten in src/musicplus/ (eigen chunk en woordenboek, lazy), gelijktrekken en overgang laden
+  // pas bij het eerste nummer. Wat blijft: de lazy ingang music/plus.tsx (met de lijst van
+  // preloads), de haak voor het volume in de speler en de knoppen op de pagina's
+  music: 44.8 * KB,
   // Fase 6 (Keuze 48). mapRoute en mapData staan in het ontwerp; search, dupes en people zijn
   // het voorstel van Z0: zoveel als een route van Bestanden of media
   search: 45 * KB,

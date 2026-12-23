@@ -25,6 +25,7 @@ export default {
     games: "Games",
     books: "Boeken",
     gaming: "Gaming",
+    streaming: "Streaming",
     homeAssistant: "Home Assistant",
     homepage: "Homepage",
     remote: "Op afstand",
@@ -40,6 +41,8 @@ export default {
     browser: "Browser",
     // Gesprekken (plugin gesprekken): chatten en bellen
     chat: "Gesprekken",
+    // Telefoon koppelen (plugin telefoon)
+    phone: "Telefoon",
     camera: "Camera's",
     // Websites volgen (plugin websites), niet voor een gast
     websites: "Websites",

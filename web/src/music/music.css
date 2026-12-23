@@ -516,7 +516,7 @@ a.music-card:hover .music-card-title {
   color: var(--muted);
 }
 
-/* De kanaalnaam bij een video: aanklikbaar zoals op YouTube (Jonas 8-12) */
+/* De kanaalnaam bij een video: aanklikbaar zoals op YouTube (8-12) */
 button.youtube-channel {
   font-weight: 600;
 }
@@ -552,4 +552,45 @@ button.youtube-channel:focus-visible {
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
+}
+
+/* Luisteren (ListenPanel.tsx, SmartPage.tsx) */
+.music-listen-title {
+  margin-top: var(--space-5, 1.5rem);
+  font-size: 1.15rem;
+}
+.music-listen-summary {
+  font-weight: 600;
+}
+.music-smart,
+.music-lb {
+  margin-block: var(--space-4, 1rem);
+}
+.music-smart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.music-smart-head h3 {
+  margin: 0 auto 0 0;
+}
+.music-top-artists {
+  padding-left: 1.5rem;
+}
+.music-top-artists li {
+  margin-block: 0.25rem;
+}
+
+/* Sterren (19-12, zoals Plexamp) */
+.music-stars {
+  letter-spacing: 0.05em;
+  color: var(--accent, var(--fg));
+}
+
+.music-track-stars {
+  flex: none;
+  color: var(--accent, var(--muted));
+  font-size: var(--text-s);
+  letter-spacing: 0.05em;
 }

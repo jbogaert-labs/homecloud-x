@@ -104,7 +104,7 @@ async def _groups(session: AsyncSession, user: User, p: SearchParams) -> Groups 
     """De groepen bovenaan de resultaten (Z6 personen, Z3 plaatsen) van search.hooks.groups():
     elke haak geeft Groups of None, samen in de volgorde van de haken; None als er geen is. Een
     haak die faalt, geeft niets: één logregel met de naam van de haak, nooit de vraag."""
-    people, places = [], []
+    people, places, photos = [], [], []
     for fn in search_hooks.groups():
         try:
             found = await fn(session, user, p)
@@ -114,7 +114,10 @@ async def _groups(session: AsyncSession, user: User, p: SearchParams) -> Groups 
         if found is not None:
             people += found.people
             places += found.places
-    return Groups(people=people, places=places) if people or places else None
+            photos += found.photos
+    if not (people or places or photos):
+        return None
+    return Groups(people=people, places=places, photos=photos)
 
 
 def _built(fields: dict) -> None:

@@ -42,6 +42,20 @@ _STORYTOLD = "https://github.com/storytold"
 
 
 @dataclass(frozen=True)
+class Part:
+    """Een extra download bij een Asset (bv. de cores van EmulatorJS, elk een eigen npm-pakket):
+    een zip of een .tgz, met een eigen sha256. Wat onder `root` staat, komt in de map `dest` van
+    de plugin (relatief, "" = bovenaan)."""
+
+    url: str
+    sha256: str
+    size: int
+    root: str = ""
+    dest: str = ""
+    drop: tuple[str, ...] = ("README.md", "package.json")
+
+
+@dataclass(frozen=True)
 class Asset:
     """Een zip-bestand met een statische site (of andere bestanden) dat de server bij het
     installeren ophaalt en controleert. Een andere versie is een bewuste wijziging hier: versie,
@@ -60,6 +74,14 @@ class Asset:
     drop: tuple[str, ...] = (".htaccess", "_headers")
     # Achtervoegsels die er ook gzip naast krijgen (de server stuurt .gz als de browser het kan)
     gzip: tuple[str, ...] = (".wasm", ".js", ".html")
+    # Extra downloads die er na het hoofdbestand bij komen (elk met eigen sha256). Het hoofdbestand
+    # mag ook een .tgz zijn (npm): install.py herkent het aan de eerste bytes.
+    parts: tuple[Part, ...] = ()
+
+    @property
+    def total_size(self) -> int:
+        """Alles samen, voor /beheer en de voortgang."""
+        return self.size + sum(p.size for p in self.parts)
 
 
 @dataclass(frozen=True)
@@ -77,6 +99,22 @@ class Option:
     # "module:functie" die (settings, stand, host in de adresbalk) krijgt en teruggeeft wat er
     # geldt als het veld leeg blijft; Beheer → Plugins toont het grijs in het lege veld
     auto: str = ""
+
+
+_NPM = "https://registry.npmjs.org/@emulatorjs"
+_EJS = "4.2.3"
+
+
+def _ejs_core(core: str, size: int, sha256: str) -> Part:
+    """Eén core van EmulatorJS (npm @emulatorjs/core-<core>): de .data-bestanden en reports/ in
+    data/cores/, waar loader.js ze zoekt."""
+    return Part(
+        url=f"{_NPM}/core-{core}/-/core-{core}-{_EJS}.tgz",
+        sha256=sha256,
+        size=size,
+        root="package",
+        dest="data/cores",
+    )
 
 
 # Vaste haakpunten (docs/plugins.md, richtlijn 3): de kern vraagt `plugins.hooks(state, punt)`
@@ -163,6 +201,10 @@ class Plugin:
     # aan staat, komt de origin daarvan in frame-src van de CSP (plugins.frame_sources,
     # main.web_csp). Leeg: niets.
     frame_option: str = ""
+    # "module:functie" die (stand) krijgt en de origins teruggeeft die de web-app daarnaast mag
+    # inbedden zolang de plugin aan staat (plugin streaming: de spelers van de muziekdiensten,
+    # Stremio Web en eigen diensten). Pas geïmporteerd als de plugin aan staat. Leeg: niets.
+    frame_extra: str = ""
 
     @property
     def experimental(self) -> bool:
@@ -177,8 +219,18 @@ class Plugin:
 
     @property
     def default_on(self) -> bool:
-        """Zonder rij in de stand: ingebouwd = geïnstalleerd en aan (behalve off_by_default:
-        geïnstalleerd maar uit), met download = niet."""
+        """Without a row in the state: on for a built-in, stable plugin (installed, and enabled
+        unless off_by_default or in OFF_ON_NEW_INSTALL). Experimental plugins are installed but
+        off, except EXPERIMENTAL_ON_NEW_INSTALL; a plugin with a download is not installed.
+        Existing installations keep what they had: plugins.keep_old_defaults pins the old
+        default (old_default_on) once, before the first start with these defaults."""
+        if not self.old_default_on or self.id in OFF_ON_NEW_INSTALL:
+            return False
+        return not self.experimental or self.id in EXPERIMENTAL_ON_NEW_INSTALL
+
+    @property
+    def old_default_on(self) -> bool:
+        """The default up to 0.10.1: every built-in plugin on, except off_by_default."""
         return self.builtin and not self.off_by_default
 
 
@@ -216,6 +268,17 @@ STABLE: frozenset[str] = frozenset(
         "ntfy",
     }
 )
+
+# Stable, but off on a new installation: downloading media (torrent search, the *arr
+# automation, yt-dlp, music downloads) and IPTV are opt-in, so a fresh install only brings
+# files, photos, calendar and media playback. An admin turns them on in Admin → Plugins.
+OFF_ON_NEW_INSTALL: frozenset[str] = frozenset(
+    {"tpb", "mediabeheer", "lidarr", "youtube", "iptv", "downloader"}
+)
+
+# Experimental, but on for a new installation: About & updates tells the admin about new
+# (security) releases, which a fresh install should not miss.
+EXPERIMENTAL_ON_NEW_INSTALL: frozenset[str] = frozenset({"updates"})
 
 # De plugins, in de volgorde van /beheer. Elke ombouw van een bestaande feature voegt hier zijn
 # regel toe (docs/plugins.md, "Volgorde van het werk").
@@ -843,6 +906,69 @@ PLUGINS: tuple[Plugin, ...] = (
         permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
         off_by_default=True,
     ),
+    # DLNA/UPnP-mediaserver (app/dlna): films, series en muziek op tv's, receivers en apps
+    # zonder eigen app. SSDP op UDP 1900 en HTTP op de poort hieronder; multicast vraagt het
+    # host-netwerk (network_mode: host). Standaard uit: hij opent poorten en kent geen login.
+    Plugin(
+        id="dlna",
+        category="functie",
+        menu="media",
+        name="DLNA-mediaserver",
+        name_en="DLNA media server",
+        description=(
+            "Films, series en muziek afspelen op tv's, receivers, versterkers en apps die DLNA "
+            "of UPnP kennen (VLC, Kodi, BubbleUPnP), zonder eigen app. Toont de bibliotheken van "
+            "één account, alleen in je thuisnetwerk; geen login (DLNA kent dat niet). Direct "
+            "afspelen, zonder transcoderen. Opent UDP 1900 en een HTTP-poort; de container "
+            "heeft het host-netwerk nodig."
+        ),
+        description_en=(
+            "Play movies, series and music on TVs, receivers, amplifiers and apps that speak "
+            "DLNA or UPnP (VLC, Kodi, BubbleUPnP), without an app of our own. Shows the libraries "
+            "of one account, on your home network only; no login (DLNA has none). Direct play, "
+            "no transcoding. Opens UDP 1900 and an HTTP port; the container needs host networking."
+        ),
+        tasks=("app.dlna.server:serve",),
+        options=(
+            Option(
+                key="name",
+                label="Naam op de tv",
+                label_en="Name on the TV",
+                default="Platform",
+            ),
+            Option(
+                key="account",
+                label="Account (e-mailadres)",
+                label_en="Account (email address)",
+                help="Wiens bibliotheken de tv ziet; leeg = de eerste beheerder",
+                help_en="Whose libraries the TV sees; empty = the first administrator",
+            ),
+            Option(key="port", label="Poort", label_en="Port", kind="number", default=8200),
+            Option(
+                key="address",
+                label="Adres (IPv4)",
+                label_en="Address (IPv4)",
+                help="Het IP dat tv's bereiken; leeg = PLATFORM_LAN_ADDRESS of automatisch",
+                help_en="The IP TVs reach; empty = PLATFORM_LAN_ADDRESS or automatic",
+            ),
+            Option(
+                key="networks",
+                label="Extra netwerken",
+                label_en="Extra networks",
+                help="Naast de privé-netwerken, bv. 100.64.0.0/10; met komma's",
+                help_en="Besides the private networks, e.g. 100.64.0.0/10; comma-separated",
+            ),
+            Option(
+                key="node",
+                label="Alleen op node",
+                label_en="Only on node",
+                help="In het cluster: de node die de server draait; leeg = elke node",
+                help_en="In the cluster: the node that runs the server; empty = every node",
+            ),
+        ),
+        permissions=("bestanden-lezen", "netwerk"),
+        off_by_default=True,
+    ),
     # Printserver (Jonas 13-12, docs/printserver.md): CUPS in een eigen container
     # (infra/printserver) voor de drivers; de voordeur is eigen code in het API-proces: IPP en
     # AirPrint (631, ook ipps), LPD (515), raw 9100-9109 per printer en print-shares via nas-smb.
@@ -1148,6 +1274,92 @@ PLUGINS: tuple[Plugin, ...] = (
         routers=("app.routers.youtube:router",),
         tasks=("app.youtube.subs:serve",),
         permissions=("bestanden-schrijven", "netwerk", "achtergrond"),
+    ),
+    # Podcasts (Jonas 18-12, docs/podcasts.md): abonneren via RSS, automatisch downloaden naar
+    # de server, verder luisteren waar je stopte, in de tab Podcasts van Muziek en in de
+    # Android-app (ook Android Auto). Eigen tabellen (0068) en map data_dir/podcasts. Uit = geen
+    # routes, geen taak, geen tab; abonnementen, plekken en bestanden blijven.
+    Plugin(
+        id="podcasts",
+        category="functie",
+        menu="media",
+        name="Podcasts",
+        name_en="Podcasts",
+        description="Podcasts in Muziek → Podcasts: abonneren met het adres van de RSS-feed (of "
+        "een OPML-bestand), nieuwe afleveringen automatisch op de server zetten, en verder "
+        "luisteren waar je stopte, ook in de Android-app en Android Auto. Uit: de tab verdwijnt; "
+        "abonnementen en gedownloade afleveringen blijven.",
+        description_en="Podcasts in Music → Podcasts: subscribe with the RSS feed address (or an "
+        "OPML file), put new episodes on the server automatically, and continue where you left "
+        "off, also in the Android app and Android Auto. Off: the tab goes away; subscriptions "
+        "and downloaded episodes are kept.",
+        routers=("app.routers.podcasts:router",),
+        tasks=("app.podcasts.service:serve",),
+        migrations=("0068",),
+        data_dirs=("podcasts",),
+        permissions=("netwerk", "achtergrond"),
+    ),
+    # Muziekherkenning (Jonas 18-12): Muziek → Herkennen, naast YouTube. Welk nummer speelt er
+    # (microfoon of bestand), en Spotify-achtig ontdekken: gelijkaardige artiesten, de populairste
+    # nummers en een radio uit je eigen bibliotheek. Gratis diensten met een eigen sleutel: AudD
+    # (300 herkenningen), AcoustID (open source), ListenBrainz (token). Standaard uit: het stuurt
+    # een fragment of vingerafdruk en MBID's naar buiten. Geen migratie (data_dir/muziekherkenning).
+    Plugin(
+        id="muziekherkenning",
+        category="integratie",
+        menu="media",
+        name="Muziekherkenning",
+        name_en="Music recognition",
+        description="Muziek → Herkennen: welk nummer speelt er? Neem een stukje op met de "
+        "microfoon of kies een bestand; staat het in je bibliotheek, dan speel je het meteen, "
+        "anders zoek je het op YouTube. Ontdekken zoals Spotify: gelijkaardige artiesten, hun "
+        "populairste nummers en een radio uit je eigen muziek (MusicBrainz en ListenBrainz). "
+        "Vraagt een gratis sleutel van AudD en/of AcoustID. Uit: de tab verdwijnt; je "
+        "geschiedenis blijft.",
+        description_en="Music → Recognize: what song is playing? Record a bit with the "
+        "microphone or pick a file; if it is in your library you play it right away, otherwise "
+        "you look it up on YouTube. Discover like Spotify: similar artists, their most popular "
+        "tracks and a radio from your own music (MusicBrainz and ListenBrainz). Needs a free key "
+        "from AudD and/or AcoustID. Off: the tab goes away; your history is kept.",
+        routers=("app.routers.muziekherkenning:router",),
+        permissions=("bestanden-lezen", "netwerk"),
+        off_by_default=True,
+        data_dirs=("muziekherkenning",),
+        options=(
+            Option(
+                key="audd_token",
+                label="API-token van AudD (microfoon)",
+                label_en="AudD API token (microphone)",
+                kind="secret",
+                help="Herkent ook een opname met achtergrondgeluid, zoals Shazam. Gratis: maak "
+                "een account op dashboard.audd.io (de eerste 300 herkenningen). Leeg: AcoustID.",
+                help_en="Also recognizes a recording with background noise, like Shazam. Free: "
+                "create an account on dashboard.audd.io (the first 300 recognitions). Empty: "
+                "AcoustID.",
+            ),
+            Option(
+                key="acoustid_key",
+                label="API-sleutel van AcoustID (bestanden)",
+                label_en="AcoustID API key (files)",
+                kind="secret",
+                help="Gratis voor open source: registreer een applicatie op "
+                "acoustid.org/new-application. Herkent volledige bestanden (ook uit je "
+                "bibliotheek); een opname met de microfoon vaak niet.",
+                help_en="Free for open source: register an application on "
+                "acoustid.org/new-application. Recognizes whole files (also from your library); "
+                "a microphone recording often not.",
+            ),
+            Option(
+                key="listenbrainz_token",
+                label="Token van ListenBrainz (populairste nummers)",
+                label_en="ListenBrainz token (top tracks)",
+                kind="secret",
+                help="Gratis: listenbrainz.org → Instellingen → User token. Leeg: Ontdekken toont "
+                "alleen gelijkaardige artiesten.",
+                help_en="Free: listenbrainz.org → Settings → User token. Empty: Discover only "
+                "shows similar artists.",
+            ),
+        ),
     ),
     # Lidarr (fixlijst 26-11, punt 8): albums downloaden via de eigen container lidarr
     # (ARR=aan), klaar in de muziekbibliotheek. Was kern; ingebouwd en standaard aan. Uit = geen
@@ -1729,8 +1941,13 @@ PLUGINS: tuple[Plugin, ...] = (
                 label_en="Channels (topic=Name, ...)",
                 default="",
                 help="Een topic per applicatie, bv. media=Media, clusterforge=ClusterForge, "
-                "vaultx=VaultX. Leeg: NTFY_KANALEN, anders media en clusterforge.",
-                help_en="One topic per application, e.g. media=Media, clusterforge=ClusterForge.",
+                "vaultx=VaultX. Leeg: NTFY_KANALEN, anders media en clusterforge. Een app die "
+                "alleen iets stuurt als er iets mis is: @0 achter het kanaal (vaultx=VaultX@0) "
+                "waarschuwt nooit dat het stil is, @72 pas na 72 uur.",
+                help_en="One topic per application, e.g. media=Media, clusterforge=ClusterForge. "
+                "Empty: NTFY_KANALEN, else media and clusterforge. For an app that only sends "
+                "when something is wrong: @0 after the channel (vaultx=VaultX@0) never warns "
+                "that it is silent, @72 only after 72 hours.",
             ),
             Option(
                 key="iedereen",
@@ -1748,12 +1965,49 @@ PLUGINS: tuple[Plugin, ...] = (
                 kind="number",
                 default=24,
                 help="Komt er zo lang niets binnen op een kanaal (of lukt ophalen niet), dan een "
-                "melding in het belletje. 0 = nooit.",
+                "melding in het belletje. 0 = nooit. Per kanaal anders: @uren in Kanalen.",
                 help_en="No message on a channel for this long (or fetching fails): a "
-                "notification in the bell. 0 = never.",
+                "notification in the bell. 0 = never. Per channel: @hours in Channels.",
             ),
         ),
         permissions=("netwerk", "achtergrond"),
+    ),
+    # Telefoon koppelen (Jonas 18-12, "zoals KDE Connect"; app/telefoon): de Android-app (0.10.0)
+    # koppelt zich met een eigen sleutel. Meldingen van de telefoon rechtsonder in de web-app, de
+    # telefoon bedienen, bestanden over de cloud en de afstandsbediening tussen tabbladen en apps.
+    # Meldingen en spelers alleen in het geheugen; uit = geen routes, geen JS, de koppelingen
+    # blijven (tabel phone_link, 0069).
+    Plugin(
+        id="telefoon",
+        category="functie",
+        menu="communicatie",
+        name="Telefoon koppelen",
+        name_en="Phone link",
+        description="Je Android-telefoon en de web-app samen, zoals KDE Connect: de meldingen "
+        "van je telefoon rechtsonder in de browser (wegklikken of antwoorden), de telefoon "
+        "bedienen (rinkelen, muziek, volume, klembord, een link openen), bestanden via de cloud "
+        "van en naar je telefoon, en je telefoon of een ander tabblad als afstandsbediening voor "
+        "albums, films en series die in een browser spelen.",
+        description_en="Your Android phone and the web app together, like KDE Connect: your "
+        "phone's notifications at the bottom right of the browser (dismiss or reply), control "
+        "the phone (ring, music, volume, clipboard, open a link), files via the cloud to and from "
+        "your phone, and your phone or another tab as a remote for albums, films and series "
+        "playing in a browser.",
+        routers=("app.routers.telefoon:router",),
+        migrations=("0069",),
+        options=(
+            Option(
+                key="folder",
+                label="Map voor bestanden",
+                label_en="Folder for files",
+                default="Telefoon",
+                help="In de hoofdmap van elke gebruiker: wat de telefoon naar de cloud stuurt en "
+                "wat je vanuit de browser naar de telefoon stuurt.",
+                help_en="In each user's home folder: what the phone sends to the cloud and what "
+                "you send from the browser to the phone.",
+            ),
+        ),
+        permissions=("bestanden-lezen", "bestanden-schrijven", "netwerk"),
     ),
     # ntfy-client (Jonas 7/12): de web-app als ntfy-app. Servers toevoegen (meerdere), topics
     # volgen, berichten lezen, als gelezen markeren, wissen en sturen (docs/ntfy-client.md). Los
@@ -1857,6 +2111,65 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("netwerk",),
         frame_option="url",
+        off_by_default=True,
+    ),
+    # Streaming (Jonas 19-12, docs/streaming.md): bekende streamingdiensten vanuit Media. De grote
+    # videodiensten verbieden inbedden en spelen alleen met DRM in hun eigen site of app: die opent
+    # de web-app in een eigen venster en de Android-app in hun eigen app. Wat wel ingebed kan: de
+    # spelers van de muziekdiensten (een link wordt een speler) en Stremio Web als het mag.
+    Plugin(
+        id="streaming",
+        category="integratie",
+        menu="media",
+        name="Streaming",
+        name_en="Streaming",
+        description="Een pagina Streaming in Media met Stremio, Netflix, Prime Video, Apple TV, "
+        "Disney+, YouTube, Spotify, Apple Music, Deezer, SoundCloud, Tidal en YouTube Music. "
+        "Stremio Web staat ingebed als de site het toestaat; een link van een nummer, album of "
+        "afspeellijst wordt een speler in de pagina. Netflix en de andere betaaldiensten laten "
+        "zich niet inbedden (en spelen alleen met DRM in hun eigen site of app): die openen in "
+        "een eigen venster, en de Android-app (ook op Android TV) start hun eigen app.",
+        description_en="A Streaming page in Media with Stremio, Netflix, Prime Video, Apple TV, "
+        "Disney+, YouTube, Spotify, Apple Music, Deezer, SoundCloud, Tidal and YouTube Music. "
+        "Stremio Web is embedded when the site allows it; a link to a track, album or playlist "
+        "becomes a player in the page. Netflix and the other paid services cannot be embedded "
+        "(and only play with DRM in their own site or app): they open in their own window, and "
+        "the Android app (Android TV too) starts their own app.",
+        routers=("app.routers.streaming:router",),
+        options=(
+            Option(
+                key="diensten",
+                label="Getoonde diensten",
+                label_en="Services shown",
+                help="De ids, met komma's ertussen, in de volgorde van de pagina: stremio, "
+                "netflix, prime, appletv, disney, youtube, spotify, applemusic, deezer, "
+                "soundcloud, tidal, ytmusic. Leeg: allemaal.",
+                help_en="The ids, separated by commas, in page order: stremio, netflix, prime, "
+                "appletv, disney, youtube, spotify, applemusic, deezer, soundcloud, tidal, "
+                "ytmusic. Empty: all of them.",
+            ),
+            Option(
+                key="stremio_url",
+                label="Adres van Stremio Web",
+                label_en="Stremio Web address",
+                kind="url",
+                help="Leeg: https://web.stremio.com. Of je eigen Stremio Web (een eigen "
+                "container), liefst https op hetzelfde domein als media.",
+                help_en="Empty: https://web.stremio.com. Or your own Stremio Web (your own "
+                "container), preferably https on the same domain as media.",
+            ),
+            Option(
+                key="eigen",
+                label="Eigen diensten",
+                label_en="Own services",
+                help="Naam|https://adres|android.pakket, meerdere met een puntkomma ertussen; het "
+                "pakket mag weg. Bv. VRT MAX|https://www.vrt.be/vrtmax/|be.vrt.vrtnu",
+                help_en="Name|https://address|android.package, several separated by a semicolon; "
+                "the package is optional. E.g. VRT MAX|https://www.vrt.be/vrtmax/|be.vrt.vrtnu",
+            ),
+        ),
+        permissions=("netwerk",),
+        frame_extra="app.streaming.diensten:frame_origins",
         off_by_default=True,
     ),
     # Home Assistant in media (bugfixronde 8/12 punt 18, docs/inbedden.md): het dashboard van Home
@@ -2007,6 +2320,107 @@ PLUGINS: tuple[Plugin, ...] = (
         routers=("app.routers.games:router",),
         permissions=("bestanden-lezen",),
     ),
+    # Emulators (Jonas 18-12, "ingebedde emulators bij games"): spelen in de browser met
+    # EmulatorJS (github.com/EmulatorJS/EmulatorJS, GPL-3.0; de cores elk onder hun eigen licentie,
+    # vaste versie en sha256, nagekeken op 18-12-2026). De emulatie draait op het toestel van de
+    # speler (WebAssembly, WebGL voor beeld en shaders): de server heeft geen gpu nodig. ROMs en
+    # saves staan in de bibliotheek Games (app/emulators.py); er komen geen ROMs of BIOS mee.
+    Plugin(
+        id="emulators",
+        category="functie",
+        menu="media",
+        name="Emulators",
+        name_en="Emulators",
+        description="Speel je eigen ROMs uit de bibliotheek Games in de browser (EmulatorJS): "
+        "Game Boy (Advance), NES, SNES, Mega Drive, Nintendo 64, Nintendo DS, PlayStation en "
+        "PSP (PPSSPP). De emulatie draait op je eigen toestel; saves en savestates komen in de "
+        "bibliotheek. Er zitten geen ROMs of BIOS bij.",
+        description_en="Play your own ROMs from the Games library in the browser (EmulatorJS): "
+        "Game Boy (Advance), NES, SNES, Mega Drive, Nintendo 64, Nintendo DS, PlayStation and "
+        "PSP (PPSSPP). Emulation runs on your own device; saves and save states go into the "
+        "library. No ROMs or BIOS files are included.",
+        version=_EJS,
+        asset=Asset(
+            version=_EJS,
+            url=f"{_NPM}/emulatorjs/-/emulatorjs-{_EJS}.tgz",
+            sha256="8033a18a3398cae5efd7a4c12a633b10672435977290959633d671365b589639",
+            size=548_792,
+            root="package",
+            required=("data/loader.js", "data/src/emulator.js", "data/cores/mgba-wasm.data"),
+            drop=(".htaccess", "_headers", "index.html"),
+            gzip=(".js", ".json", ".css"),
+            parts=(
+                _ejs_core(
+                    "mgba",
+                    4_345_076,
+                    "9ea664b4f998f6304a49c31a427206e2c12a3c1aa3652765ec5aa6db42cad529",
+                ),
+                _ejs_core(
+                    "fceumm",
+                    4_333_221,
+                    "72d7ec8a1cace14448b9f2e177e64a37120543e117d274072b02b67576d54025",
+                ),
+                _ejs_core(
+                    "snes9x",
+                    4_500_669,
+                    "0b8481c27fb929693e3c8fa3aa8773c173fa9e220c5a5b84bec234cf451a765b",
+                ),
+                _ejs_core(
+                    "genesis_plus_gx",
+                    4_937_706,
+                    "3f4ac27829f3a86734cb1b27f62078a1f1413f08cb0bb7e421b95aec31a0dfa3",
+                ),
+                _ejs_core(
+                    "mupen64plus_next",
+                    5_963_169,
+                    "2b8952aabbe32dc620cbde31b4456a16d7ff96116f471283699dc9ae09724417",
+                ),
+                _ejs_core(
+                    "melonds",
+                    4_903_401,
+                    "6cbd17e0019bd0896265b2d03490a9f14627335ece3daeb6208ff89ee08d0045",
+                ),
+                _ejs_core(
+                    "pcsx_rearmed",
+                    4_282_111,
+                    "d641b90c4d4bea0a29e55803a5bc7bd02eb9980e7b4684be6e64618ff165d923",
+                ),
+                _ejs_core(
+                    "ppsspp",
+                    15_439_219,
+                    "38596bf7ee879b6fdb4570a58b165af3a6e4167c98b11a5d540c6ddfa4ae3278",
+                ),
+            ),
+        ),
+        requires=("games",),
+        routers=("app.routers.emulators:router", "app.routers.emulators:player"),
+        permissions=("bestanden-lezen", "bestanden-schrijven"),
+        options=(
+            Option(
+                key="shader",
+                label="Beeldfilter (shader)",
+                label_en="Picture filter (shader)",
+                default="",
+                help="Standaardfilter voor het beeld, op de gpu van de speler (WebGL): leeg = "
+                "scherp, of bv. 2xScaleHQ.glslp, 4xScaleHQ.glslp, sabr (opschalen) of "
+                "crt-easymode.glslp (oude tv). Elke speler kan het in het menu veranderen.",
+                help_en="Default picture filter, on the player's gpu (WebGL): empty = sharp, or "
+                "e.g. 2xScaleHQ.glslp, 4xScaleHQ.glslp, sabr (upscaling) or crt-easymode.glslp "
+                "(old TV). Every player can change it in the menu.",
+            ),
+            Option(
+                key="webgl2",
+                label="WebGL 2 gebruiken",
+                label_en="Use WebGL 2",
+                kind="bool",
+                default=True,
+                help="Snellere weergave met de gpu van het toestel. Uit voor oude toestellen "
+                "(dan de legacy-cores; PSP heeft altijd WebGL 2 nodig).",
+                help_en="Faster rendering with the device's gpu. Off for old devices (then the "
+                "legacy cores; PSP always needs WebGL 2).",
+            ),
+        ),
+    ),
     # Boeken (Jonas 7-12, vervangt Readarr, docs/boeken.md): een bibliotheek Boeken (eigen
     # kopieën in het cluster) met schrijvers en boeken van Open Library, gevolgde boeken vanzelf
     # zoeken (Prowlarr) en downloaden (qBittorrent), e-books en luisterboeken, overnemen uit
@@ -2064,6 +2478,22 @@ PLUGINS: tuple[Plugin, ...] = (
         "own name and order. Profiles: put playlists on your profile and browse those of others. "
         "Download a folder or playlist at once as a zip.",
         routers=("app.routers.muziekmappen:router",),
+        permissions=("bestanden-lezen",),
+    ),
+    # Songteksten (idee 8, 18-12): de tekst van een nummer in de muziekspeler, meescrollend met
+    # tijden (LRC) uit een .lrc naast het nummer of uit de tag in het bestand (media/lyrics.py).
+    # Geen migratie. Uit = geen route, en de knop in de speler is weg.
+    Plugin(
+        id="songteksten",
+        category="functie",
+        menu="media",
+        name="Songteksten",
+        name_en="Lyrics",
+        description="Songteksten in de muziekspeler: meescrollend en per regel oplichtend als er "
+        "tijden zijn (LRC). Uit een .lrc-bestand naast het nummer of uit de tag in het bestand.",
+        description_en="Lyrics in the music player: scrolling along and highlighting line by line "
+        "when they are timed (LRC). From an .lrc file next to the track or from the file's tag.",
+        routers=("app.routers.media_lyrics:router",),
         permissions=("bestanden-lezen",),
     ),
     # VaultX-ontvangst (Jonas 6-12, docs/vaultx.md): VaultX zet versleutelde alleen-lezen
@@ -2133,11 +2563,12 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Alleen adressen op internet",
                 label_en="Internet addresses only",
                 kind="bool",
-                default=False,
-                help="Aan: de server haalt geen pagina's uit het eigen netwerk (192.168.…, "
-                "localhost) op.",
-                help_en="On: the server does not fetch pages from the local network "
-                "(192.168.…, localhost).",
+                default=True,
+                help="Aan (standaard): de server haalt geen pagina's uit het eigen netwerk "
+                "(192.168.…, localhost) op. Uit: een beheerder mag dat wel; andere gebruikers "
+                "nooit.",
+                help_en="On (default): the server does not fetch pages from the local network "
+                "(192.168.…, localhost). Off: an admin may; other users never.",
             ),
         ),
         permissions=("netwerk", "achtergrond"),
@@ -2171,11 +2602,13 @@ PLUGINS: tuple[Plugin, ...] = (
                 label="Alleen adressen op internet",
                 label_en="Internet addresses only",
                 kind="bool",
-                default=False,
-                help="Aan: de server haalt geen pagina's uit het eigen netwerk (192.168.…, "
-                "localhost) op en stuurt er geen webhook naartoe.",
-                help_en="On: the server does not fetch pages from the local network "
-                "(192.168.…, localhost) and sends no webhook there.",
+                default=True,
+                help="Aan (standaard): de server haalt geen pagina's uit het eigen netwerk "
+                "(192.168.…, localhost) op en stuurt er geen webhook naartoe. Uit: een "
+                "beheerder mag dat wel; andere gebruikers nooit.",
+                help_en="On (default): the server does not fetch pages from the local network "
+                "(192.168.…, localhost) and sends no webhook there. Off: an admin may; other "
+                "users never.",
             ),
         ),
         permissions=("netwerk", "achtergrond"),
@@ -3527,6 +3960,113 @@ PLUGINS: tuple[Plugin, ...] = (
                 default="https://buymeacoffee.com/jbogaertlabs",
                 help="Leeg: geen knop.",
                 help_en="Empty: no button.",
+            ),
+        ),
+        permissions=("netwerk", "beheer"),
+    ),
+    # Disk management (goal: replace TrueNAS with this platform over time;
+    # docs/disk-management.md): Admin → Disk management. Phase A only reads, through the
+    # Proxmox API with an audit-only API token: disks with SMART health, ZFS pools, storages and
+    # the mount points of the containers, plus an hourly check with notifications (kind
+    # disk_health). Off by default; no tables, off = no routes, no task, no JS.
+    Plugin(
+        id="schijfbeheer",
+        category="functie",
+        menu="systeem",
+        name="Schijfbeheer",
+        name_en="Disk management",
+        description="Beheer → Schijfbeheer: de schijven, ZFS-pools, opslag en mount points van "
+        "je Proxmox-servers op één plek, met de SMART-gezondheid en slijtage van elke schijf. "
+        "Elk uur een controle met een melding bij een defecte of versleten schijf, een pool "
+        "die niet in orde of te vol is, een oude scrub of een node die offline is. Met "
+        '"Wijzigingen toestaan" aan: een schijf van een container toevoegen of vergroten en een '
+        "ZFS-pool maken uit lege schijven, telkens met een droogloop, eerst het commando, een "
+        "getypte bevestiging en je wachtwoord.",
+        description_en="Admin → Disk management: the disks, ZFS pools, storages and mount points "
+        "of your Proxmox servers in one place, with the SMART health and wear of every disk. "
+        "Hourly check with a notification for a failing or worn disk, a pool that is not "
+        'healthy or too full, an old scrub or an offline node. With "Allow changes" on: add or '
+        "grow a disk of a container and create a ZFS pool from empty disks, each with a dry run, "
+        "the command shown first, a typed confirmation and your password.",
+        routers=("app.routers.schijfbeheer:router",),
+        tasks=("app.schijfbeheer.monitor:loop", "app.schijfbeheer.snapshots:loop"),
+        off_by_default=True,
+        options=(
+            Option(
+                key="url",
+                label="Adres van Proxmox",
+                label_en="Proxmox address",
+                kind="url",
+                help="Het adres van de webinterface van een node, bv. https://192.168.1.10:8006. "
+                "In een Proxmox-cluster ziet één node alle nodes.",
+                help_en="The web interface address of a node, e.g. https://192.168.1.10:8006. In "
+                "a Proxmox cluster one node sees all nodes.",
+            ),
+            Option(
+                key="token_id",
+                label="Token-ID",
+                label_en="Token ID",
+                help="Bv. media@pve!schijfbeheer. Zie de handleiding voor de rol met alleen "
+                "Sys.Audit, VM.Audit en Datastore.Audit.",
+                help_en="E.g. media@pve!schijfbeheer. See the guide for the role with only "
+                "Sys.Audit, VM.Audit and Datastore.Audit.",
+            ),
+            Option(
+                key="token_secret",
+                label="Token-geheim",
+                label_en="Token secret",
+                kind="secret",
+                help="Proxmox toont het één keer, bij het aanmaken van de token.",
+                help_en="Proxmox shows it once, when you create the token.",
+            ),
+            Option(
+                key="fingerprint",
+                label="Vingerafdruk van het certificaat",
+                label_en="Certificate fingerprint",
+                help="SHA-256, zoals Proxmox hem toont onder node → Systeem → Certificaten "
+                "(pve-ssl.pem). Leeg: alleen met een geldig certificaat. Het token gaat nooit "
+                "naar een server met een ander certificaat.",
+                help_en="SHA-256, as Proxmox shows it under node → System → Certificates "
+                "(pve-ssl.pem). Empty: only with a valid certificate. The token never goes to "
+                "a server with a different certificate.",
+            ),
+            Option(
+                key="allow_writes",
+                label="Wijzigingen toestaan",
+                label_en="Allow changes",
+                kind="bool",
+                default=False,
+                help="Uit: Schijfbeheer kijkt alleen. Aan: schijven aan een CT toevoegen of "
+                "vergroten en ZFS-pools maken (de token heeft dan ook de schrijfrol nodig, zie de "
+                "handleiding). Elke wijziging vraagt een bevestiging en je wachtwoord.",
+                help_en="Off: Disk management only looks. On: add or grow disks of a CT and "
+                "create ZFS pools (the token then also needs the write role, see the guide). "
+                "Every change asks for a confirmation and your password.",
+            ),
+            Option(
+                key="cf_url",
+                label="Adres van ClusterForge",
+                label_en="ClusterForge address",
+                kind="url",
+                help="Voor scrubs, snapshots, pools uitbreiden, log/cache, datasets en de ARC "
+                "(ClusterForge voert ze uit op de host). Bv. http://192.168.1.20:8080.",
+                help_en="For scrubs, snapshots, growing pools, log/cache, datasets and the ARC "
+                "(ClusterForge runs them on the host). E.g. http://192.168.1.20:8080.",
+            ),
+            Option(
+                key="cf_token",
+                label="API-token van ClusterForge",
+                label_en="ClusterForge API token",
+                kind="secret",
+                help="ClusterForge → Instellingen → API-tokens, doel ZFS-handelingen (cfa_…).",
+                help_en="ClusterForge → Settings → API tokens, purpose ZFS actions (cfa_…).",
+            ),
+            Option(
+                key="cf_fingerprint",
+                label="Vingerafdruk van ClusterForge (https)",
+                label_en="ClusterForge fingerprint (https)",
+                help="Alleen bij https met een eigen certificaat: SHA-256 van het certificaat.",
+                help_en="Only for https with its own certificate: SHA-256 of the certificate.",
             ),
         ),
         permissions=("netwerk", "beheer"),

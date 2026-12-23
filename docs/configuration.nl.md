@@ -40,7 +40,22 @@ van de snelle start). Zonder allebei: de taal van de browser, anders Engels.
 
 *Beheer → Plugins* toont elke plugin met zijn instellingen. Ingebouwde plugins staan standaard
 aan; plugins met een download (bv. de editors) installeer je met één klik. Uitzetten wist nooit
-gegevens.
+gegevens. ROMs spelen uit een bibliotheek Games: zie [Emulators](emulators.nl.md).
+
+### DLNA-mediaserver
+
+De plugin *DLNA-mediaserver* (standaard uit) laat tv's, receivers, versterkers en apps als VLC,
+Kodi en BubbleUPnP je films, series en muziek afspelen zonder eigen app. Ze zien de bibliotheken
+van één account (instelling *Account*; leeg = de eerste beheerder), alleen vanuit een
+privé-netwerk. Er is geen login (DLNA kent dat niet) en geen transcoderen: de tv krijgt het
+bestand zoals het is. Een externe `.srt` gaat mee als ondertitel.
+
+Tv's vinden de server via multicast (SSDP, UDP 1900). Dat komt niet door het bridge-netwerk van
+Docker: zet de container op het host-netwerk (`network_mode: host`, of macvlan). De HTTP-poort
+is standaard 8200. Kondigt de server het verkeerde IP aan, vul dan *Adres* in. In een cluster
+kies je met *Alleen op node* één node, anders verschijnt elke node als eigen server.
+
+Sonos speelt geen DLNA-servers af; gebruik daar de muziekbibliotheek via SMB (plugin *SMB*).
 
 ## Huisstijl
 
@@ -54,6 +69,7 @@ gegevens.
 | `PORT` / `HTTPS_PORT` | `80` / `443` | poorten op de host |
 | `TRUSTED_PROXIES` | leeg | adressen van de reverse proxy |
 | `SECURE_COOKIES` | `false` | `true` als het via https gaat |
+| `PASSKEY_RP_ID` | leeg | het domein van de passkeys (bv. `media.example.com`); leeg = de hostnaam van het verzoek |
 | `MAX_UPLOAD_BYTES` | 50 GiB | grootste upload |
 | `HEALTH_TOKEN` | leeg | token voor `/health/details` en `/metrics` (monitoring) |
 | `OFFICE`, `ANALYSE`, `BEELD`, `PLAATSEN`, `ZELFUPDATE` | `aan` | onderdelen (`aan`/`uit`) |

@@ -1,0 +1,50 @@
+// Streaming (plugin streaming): bekende streamingdiensten vanuit Media
+const nl = {
+  title: "Streaming",
+  intro: "Je streamingdiensten op één plek. Wat zich laat inbedden, speelt hier in de pagina; de rest opent in een eigen venster (of in de app van de dienst op je telefoon of tv).",
+  tv: "Op de tv werken eigen vensters niet: open Netflix, Prime Video en de andere diensten met hun eigen tv-app. Je spelers hieronder werken wel.",
+  video: "Films en series",
+  music: "Muziek",
+  open: "Hier openen",
+  window: "In eigen venster",
+  back: "Terug",
+  reload: "Herladen",
+  atService: "Openen bij {name}",
+  frame: "{name} (ingebed)",
+  blocked: "De browser laat dit adres hier nog niet toe. Herlaad de pagina, of open het in een eigen venster.",
+  siteHint: "Blijft het leeg of vraagt de site om in te loggen terwijl dat niet lukt? Open de dienst dan in een eigen venster.",
+  mode: {
+    frame: "Speelt hier in de pagina",
+    wait: "Nakijken of het hier kan…",
+    window: "Opent in een eigen venster",
+  },
+  kinds: {
+    track: "nummer",
+    album: "album",
+    playlist: "afspeellijst",
+    artist: "artiest",
+    episode: "aflevering",
+    show: "podcast",
+    station: "radiostation",
+    video: "video",
+    profile: "profiel",
+  },
+  pins: {
+    title: "Mijn spelers",
+    intro: "Plak een link van een nummer, album, afspeellijst, artiest of podcast van Spotify, Apple Music, Deezer, SoundCloud, Tidal of YouTube: het wordt de speler van die dienst, hier in de pagina. Volledige nummers als je in deze browser bij die dienst bent ingelogd, anders fragmenten.",
+    link: "Link",
+    name: "Naam (mag leeg)",
+    add: "Speler toevoegen",
+    empty: "Nog geen spelers. Kopieer bij de dienst de link (Delen → Link kopiëren) en plak hem hierboven.",
+    remove: "{title} weghalen",
+  },
+  why: {
+    title: "Wat kan wel en wat niet?",
+    drm: "Netflix, Prime Video, Apple TV, Disney+, YouTube en YouTube Music laten zich niet in een andere site zetten: ze verbieden het met X-Frame-Options of frame-ancestors, en hun video staat achter DRM (Widevine, PlayReady, FairPlay) die alleen in hun eigen site of app speelt. Daarom opent media ze in een eigen venster, en start de Android-app (ook op Android TV) hun eigen app. Inloggen en afspelen gebeuren daar, zoals altijd.",
+    music: "Spotify, Apple Music, Deezer, SoundCloud, Tidal en YouTube maken zelf spelers om in te bedden: een link wordt hier zo'n speler. Stremio Web staat hier ingebed als de site het toestaat; om te kijken heeft Stremio een streaming-server nodig (de Stremio-app op je computer of een eigen container).",
+    apps: "In de Android-app staat Streaming op het tabblad Media: een tik start de app van de dienst als die geïnstalleerd is, anders de site. Je spelers openen daar in de app van de dienst. De desktop-app opent eigen vensters in je gewone browser, waar DRM wel werkt.",
+    admin: "Diensten kiezen, Stremio Web instellen of eigen diensten toevoegen: Beheer → Plugins → Streaming",
+  },
+};
+
+export default nl;

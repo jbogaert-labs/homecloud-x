@@ -1,0 +1,127 @@
+name: Desktop-app
+
+# Fase 11, stap 11-12: de desktop-app (apps/desktop, Tauri 2) bouwen voor Windows (.exe, een
+# installatieprogramma van NSIS), Linux (.deb, amd64), Linux op arm64 (.deb, ook voor
+# telefoons met Droidian) en macOS (.dmg, Intel en Apple-chip in één). Ze gaan in de release
+# "clients"; het platform haalt ze daar zelf op voor de downloadpagina /apps.
+on:
+  push:
+    # Een tag clients-v* bouwt altijd (paden tellen niet voor tags) en publiceert (14/12)
+    tags: ["clients-v*"]
+    branches: [main]
+    paths:
+      - "apps/desktop/**"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+
+# Een nieuwere push op dezelfde branch stopt de oude run (Actions zit vaak vol; 30-11)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Alleen deze builds komen in de release "clients" (en zo op /apps en in de update-check):
+# main en tags clients-v*. Elke andere branch of PR alleen als artifact
+# onder Actions (14/12: /apps toonde Android 0.7.2 van een werkbranch).
+env:
+  PUBLISH: ${{ github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/clients-v')) }}
+
+jobs:
+  build:
+    timeout-minutes: 30
+    name: Bouwen (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            bundle: nsis
+            out: platform-windows.exe
+          - name: Linux
+            os: ubuntu-22.04
+            bundle: deb
+            out: platform-linux.deb
+          - name: Linux arm64 en Droidian
+            os: ubuntu-22.04-arm
+            bundle: deb
+            out: platform-linux-arm64.deb
+          - name: macOS
+            os: macos-latest
+            bundle: dmg
+            target: universal-apple-darwin
+            out: platform-macos.dmg
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: apps/desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Pakketten voor Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      # De tests (update, autostart, systeemvak, contract met de server), alleen op Linux amd64
+      - name: Tests
+        if: matrix.name == 'Linux'
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --locked
+      - name: Bouwen
+        env:
+          # De publieke sleutel voor de handtekening van updates (0.4.2), een variabele van het
+          # repo; leeg: de app kijkt alleen de sha256 na (zie docs/runbooks/client-apps.md)
+          PLATFORM_UPDATE_PUBKEY: ${{ vars.PLATFORM_UPDATE_PUBKEY }}
+        run: npx --yes @tauri-apps/cli@2.12.6 build --bundles ${{ matrix.bundle }} ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
+      - name: Namen voor de downloadpagina
+        run: |
+          mkdir -p out
+          dir=src-tauri/target/${{ matrix.target && format('{0}/', matrix.target) || '' }}release/bundle/${{ matrix.bundle }}
+          cp "$dir"/*.${{ matrix.bundle == 'nsis' && 'exe' || matrix.bundle }} out/${{ matrix.out }}
+      - name: Ondertekenen (minisign, alleen met de sleutel in de geheimen van het repo)
+        if: env.PUBLISH == 'true'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::warning::Geen TAURI_SIGNING_PRIVATE_KEY: geen handtekening (apps met een sleutel weigeren deze update)"
+            exit 0
+          fi
+          for f in out/*; do
+            # Schrijft <bestand>.sig ernaast (base64 van de minisign-handtekening, zoals Tauri)
+            npx --yes @tauri-apps/cli@2.12.6 signer sign "$f"
+          done
+      - name: In de release "clients" zetten (het platform haalt ze daar op)
+        # Alleen main en tags clients-v* (zie PUBLISH bovenaan)
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          # Windows heeft geen python3, wel python
+          py=$(command -v python3 || command -v python)
+          # Kanalen (14/12): een tag clients-v* gaat naar stabiel (clients-stabiel) en test
+          # (clients), main alleen naar test
+          for tag in $([[ "$GITHUB_REF" == refs/tags/clients-v* ]] && echo clients-stabiel) clients; do
+            "$py" -I "$GITHUB_WORKSPACE/tools/release/clients_publish.py" --tag "$tag" \
+              --version "$version" out/*
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ matrix.out }}
+          path: apps/desktop/out/*
+          retention-days: 30

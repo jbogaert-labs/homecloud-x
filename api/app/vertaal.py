@@ -91,6 +91,10 @@ _RULES: list[tuple[str, str]] = [
     (r"niet leesbaar", "not readable"),
     (r"niet te verplaatsen", "cannot be moved"),
     (r"binnen, maar de bron is niet weg te halen", "imported, but the source cannot be removed"),
+    (
+        r"de kopie is niet bewezen gelijk; de bron blijft staan",
+        "the copy could not be proven identical; the source was kept",
+    ),
     (r"geen gewoon bestand", "not a regular file"),
     (r"harde link", "hard link"),
     (r"ongeldige naam", "invalid name"),

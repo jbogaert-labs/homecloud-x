@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+import weakref
 from typing import Any
 
 from sqlalchemy import select
@@ -331,6 +332,22 @@ async def run_round(settings: Settings, session: AsyncSession) -> None:
     await meldingen.run(session, users, opts)
 
 
+_fetch_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def fetch_lock() -> asyncio.Lock:
+    """One fetch at a time in this process: the background round and the page's requests. Both
+    read and rewrite weer:status (_status); without the lock one of them loses the other's
+    change. One lock per event loop, so a test that starts a new loop gets its own."""
+    loop = asyncio.get_running_loop()
+    lock = _fetch_locks.get(loop)
+    if lock is None:
+        lock = _fetch_locks[loop] = asyncio.Lock()
+    return lock
+
+
 async def loop(settings: Settings) -> None:
     """De taak van de plugin (alleen terwijl hij aan staat)."""
     from app import singleton
@@ -342,7 +359,10 @@ async def loop(settings: Settings) -> None:
         try:
             async with singleton.once(settings, "weer") as mine:
                 if mine:
-                    async with AsyncSession(engine, expire_on_commit=False) as session:
+                    async with (
+                        fetch_lock(),
+                        AsyncSession(engine, expire_on_commit=False) as session,
+                    ):
                         await run_round(settings, session)
         except asyncio.CancelledError:
             raise

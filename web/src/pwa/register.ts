@@ -7,12 +7,14 @@
 //   bij het installeren de schil op en mag niet met de eerste weergave concurreren.
 // - Een nieuwe versie wacht tot de gebruiker "Vernieuwen" kiest (applyUpdate), of tot er een
 //   goed moment is: een andere pagina of even niets doen, en niets dat openstaat (autoUpdate.ts,
-//   Jonas 8-12). Nam een ander tabblad de nieuwe versie al, dan herlaadt "Vernieuwen" gewoon.
+//   8-12). Nam een ander tabblad de nieuwe versie al, dan herlaadt "Vernieuwen" gewoon.
 //   Wisselt de browser niet meteen naar de nieuwe worker, dan nooit herladen terwijl hij nog
 //   wisselt: eerst uitschrijven (switchVersion in autoUpdate.ts).
 // - Een build met VITE_SW=off schrijft elke worker uit en gooit de caches weg (de noodknop).
 
 const SW_URL = "/sw.js";
+/** Performance mark: the first check after opening is done (e2e waits for it before a new build). */
+export const CHECKED_MARK = "pwa:checked";
 const READY_PREFIX = "app:ready:";
 /** Zonder eigen meetpunt van de pagina (alleen "route" van de schil): zo lang na load. */
 const READY_FALLBACK_MS = 5000;
@@ -174,6 +176,10 @@ export function registerServiceWorker(): void {
       .catch(() => undefined);
     return;
   }
+  // Only a page that a worker already served can find a version that came out while it was
+  // closed. On the very first install there is none; otherwise a version that came out right
+  // after (while the first check still ran) was taken silently, without the notice (e2e 20/12).
+  const served = navigator.serviceWorker.controller !== null;
   void (async () => {
     await afterLoad();
     await afterPageReady();
@@ -181,7 +187,8 @@ export function registerServiceWorker(): void {
     const reg = await navigator.serviceWorker.register(SW_URL, { scope: "/" });
     // De eerste controle vóór het volgen: wat die vindt, kwam terwijl de pagina dicht was
     await reg.update().catch(() => undefined);
-    fresh = reg.installing ?? reg.waiting;
+    fresh = served ? (reg.installing ?? reg.waiting) : null;
     watch(reg);
+    performance.mark(CHECKED_MARK);
   })().catch(() => undefined); // geen worker: de app werkt gewoon, alleen niet offline
 }

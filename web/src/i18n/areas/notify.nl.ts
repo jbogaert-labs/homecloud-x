@@ -47,6 +47,17 @@ export default {
   cameraBack: "Camera {camera} is weer bereikbaar",
   recorderOffline: "De camera-opnemer is onbereikbaar sinds {since}",
   recorderBack: "De camera-opnemer is weer bereikbaar",
+  // Schijfbeheer (plugin schijfbeheer): een probleem op een Proxmox-node, of opgelost
+  diskHealth: {
+    disk_failed: "Schijf {item} op {node}: SMART {value}",
+    disk_worn: "Schijf {item} op {node}: nog {value}% levensduur",
+    pool_state: "ZFS-pool {item} op {node} is {value}",
+    pool_full: "ZFS-pool {item} op {node} is voor {value}% vol",
+    scrub_old: "ZFS-pool {item} op {node}: laatste scrub {value} dagen geleden",
+    node_offline: "Proxmox-node {node} is offline",
+    resolved: "{item} op {node} is weer in orde",
+    nodeBack: "Proxmox-node {node} is weer online",
+  },
   damaged: "Beschadigde bestanden in media: {count} (nieuw: {names})",
   damagedStarted: "; opnieuw downloaden is gestart",
   damagedPaused: "; automatisch herstel staat op pauze (te veel tegelijk)",

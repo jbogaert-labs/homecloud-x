@@ -1,4 +1,4 @@
-// Mijn bestanden per bibliotheek (Jonas 8-12: "iedere bibliotheek apart zoals onderaan mijn
+// Mijn bestanden per bibliotheek (8-12: "iedere bibliotheek apart zoals onderaan mijn
 // bestanden maar met grote hoeveelheid files enzo bij, die ik bibliotheek per bibliotheek kan open
 // en dichtvouwen en herrangschikken. lijsten moeten blijven zoals ze vroeger waren allemaal onder
 // elkaar"). Dit stuk zit in het chunk van Bestanden en is klein: welke bibliotheken je hebt en

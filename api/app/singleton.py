@@ -15,12 +15,20 @@ node, één proces) is elke ronde van jezelf.
 
 Wie het laatst draaide (BACKLOG punt 55): na elke ronde die van jou was, schrijft `once` in de
 tabel setting (sleutel `achtergrond:<naam>`) welke node, wanneer, hoe lang en of het lukte.
+A round that was cancelled (the app stopping for an update or restart, or its plugin turned off)
+is recorded as stopped, not as failed: a long-running loop such as the downloader queue only ever
+ends that way (webcheck 20/12: "failed: CancelledError").
+A round that ends the same way as last time (same node, no new error) is written at most every
+RECORD_EVERY_S: most rounds run every few seconds and find nothing to do, and a write after each
+of them kept the disk busy on an idle server (about 24 syncs a minute). The latest round of this
+process stays in memory (`latest`), so /beheer still shows it right away.
 GET /api/v1/admin/background toont dat op /beheer, zodat je ziet dat het slot werkt: één
 node per ronde, en na een uitval neemt een andere het over.
 """
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import logging
 import time
@@ -36,6 +44,12 @@ from app.db import get_engine
 from app.models import Setting
 
 PREFIX = "achtergrond:"
+# An unchanged outcome is written at most this often (see the module docstring)
+RECORD_EVERY_S = 600.0
+
+# Per (database, round): the latest outcome of this process, and when and what was last written
+_latest: dict[tuple[str, str], dict] = {}
+_written: dict[tuple[str, str], tuple[tuple, float]] = {}
 
 log = logging.getLogger("platform.singleton")
 
@@ -56,26 +70,43 @@ async def once(settings: Settings, name: str) -> AsyncIterator[bool]:
             return
         started, t0 = datetime.now(UTC), time.monotonic()
         error: str | None = None
+        stopped = False
         try:
             yield True
+        except asyncio.CancelledError:
+            stopped = True
+            raise
         except BaseException as exc:
             error = f"{type(exc).__name__}: {exc}"[:300]
             raise
         finally:
-            await _record(settings, name, started, time.monotonic() - t0, error)
+            await _record(settings, name, started, time.monotonic() - t0, error, stopped)
 
 
 async def _record(
-    settings: Settings, name: str, started: datetime, seconds: float, error: str | None
+    settings: Settings,
+    name: str,
+    started: datetime,
+    seconds: float,
+    error: str | None,
+    stopped: bool = False,
 ) -> None:
     """Wie de ronde draaide; een fout hier breekt de ronde nooit."""
+    value = {
+        "node": settings.node_name,
+        "started_at": started.isoformat(),
+        "seconds": round(seconds, 3),
+        "error": error,
+        "stopped": stopped,
+    }
+    key = (settings.db_url, name)
+    _latest[key] = value
+    outcome = (settings.node_name, error, stopped)
+    now = time.monotonic()
+    last = _written.get(key)
+    if last is not None and last[0] == outcome and now - last[1] < RECORD_EVERY_S:
+        return
     try:
-        value = {
-            "node": settings.node_name,
-            "started_at": started.isoformat(),
-            "seconds": round(seconds, 3),
-            "error": error,
-        }
         async with AsyncSession(get_engine(settings)) as session:
             row = await session.get(Setting, (PREFIX + name)[:64])
             if row is None:
@@ -83,8 +114,14 @@ async def _record(
             else:
                 row.value = value
             await session.commit()
+        _written[key] = (outcome, now)
     except Exception:  # noqa: BLE001
         log.warning("%s: niet bijgehouden wie de ronde draaide", name, exc_info=True)
+
+
+def latest(settings: Settings, name: str) -> dict | None:
+    """The latest outcome of this round in this process (maybe newer than what is written)."""
+    return _latest.get((settings.db_url, name))
 
 
 @asynccontextmanager

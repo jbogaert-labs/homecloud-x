@@ -425,6 +425,8 @@ export type NavSection =
   | "games"
   | "dashboard"
   | "gaming"
+  // Streaming (plugin streaming)
+  | "streaming"
   | "remote"
   | "vaultx"
   | "transfer"
@@ -453,6 +455,8 @@ export type NavSection =
   | "opnsense"
   // Toestel zoeken (plugin toestel-zoeken)
   | "toestel"
+  // Telefoon koppelen (plugin telefoon)
+  | "phone"
   // Printers (plugin printserver)
   | "printers"
   // Jarvis (plugin jarvis)

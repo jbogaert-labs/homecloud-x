@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime
 
 from app.weer import taal
 
-# Uit de specificatie van Jonas (referentie/weercodes-nl.json, 8/12)
+# Uit de specificatie van de eigenaar (referentie/weercodes-nl.json, 8/12)
 CODES: dict[int, tuple[str, str]] = {
     0: ("heldere lucht", "zon"),
     1: ("overwegend helder", "zon-wolk"),

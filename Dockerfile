@@ -107,6 +107,9 @@ RUN useradd --system --uid 10002 --no-create-home media \
 # uit deze kopie van python die niemand mag lezen; dan is het vanaf zijn exec niet dumpbaar. Hij
 # vindt de standaardbibliotheek en het venv via /opt/venv/pyvenv.cfg (ops/text.py: python()).
 RUN install -o root -g root -m 0711 "$(readlink -f /opt/venv/bin/python)" /opt/venv/bin/python-tekst
+# The commit this image was built from (release.yml passes it), for Admin -> About & updates
+ARG PLATFORM_REVISION=""
+ENV PLATFORM_BUILD_COMMIT=$PLATFORM_REVISION
 USER platform
 VOLUME /data
 # 8080 = http (ook voor de Let's Encrypt-controle), 8443 = https zodra er een certificaat is

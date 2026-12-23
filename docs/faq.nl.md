@@ -26,10 +26,13 @@ erbij kwam (draai het één keer opnieuw).
 
 **Waar staan de logboeken?**
 `docker compose logs platform` in `/opt/platform/src/infra/single` (met
-`--env-file /opt/platform/.env`), en *Beheer → Taken* voor achtergrondtaken.
+`--env-file /opt/platform/.env`), *Beheer → Taken* voor achtergrondtaken, en *Beheer →
+Crashreporter* voor fouten van de server en de web-app (exporteren als `.txt` of `.json`).
 
 **Hoe meld ik een fout of een beveiligingsprobleem?**
-Fouten: een GitHub-issue met het sjabloon. Beveiligingsproblemen: privé, zie
+Fouten: *Beheer → Crashreporter → Bug melden op GitHub* opent het sjabloon met de versie en de
+installatie al ingevuld; *Deze crash melden op GitHub* zet er ook die crash als log bij. Kijk
+de log eerst na op persoonlijke gegevens. Beveiligingsproblemen: privé, zie
 [SECURITY.md](https://github.com/jbogaert-labs/media/blob/main/SECURITY.md).
 
 **Wat is de licentie?**

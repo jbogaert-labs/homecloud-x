@@ -26,6 +26,7 @@ import {
   usePlayingNode,
   usePlaylists,
 } from "./parts";
+import { StarsButton } from "./plus";
 import { player } from "./player";
 import { artistName, multiDisc, toQueue, totalMs, trackLabel } from "./tracks";
 
@@ -155,6 +156,7 @@ function Album({ id, params }: { id: string; params: Record<string, string> }): 
             >
               {t("music.actions.play")}
             </Button>
+            <StarsButton kind="album" target={album.id} label={album.title} />
             <RowMenu label={t("music.actions.more", { title: album.title })} items={albumMenu} tabbable />
             <Link to={MUSIC_HOME} className="btn ghost">
               {t("music.title")}

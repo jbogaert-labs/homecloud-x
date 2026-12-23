@@ -9,6 +9,7 @@ import {
   errorText,
   fmt,
   fold,
+  errorCatalogReady,
   initI18n,
   interpolate,
   loadAreas,
@@ -51,6 +52,7 @@ const AREAS: Area[] = [
   "photos_people",
   // Fase 6 (Z0b)
   "photos_faces",
+  "photos_extra",
   "beeld",
   // Fase 6 (X1)
   "ocr",
@@ -85,8 +87,13 @@ const AREAS: Area[] = [
   "dashboard",
   "gaming",
   "inbedden",
+  "streaming",
   "rustdesk",
   "muziekmappen",
+  "songteksten",
+  "luisteren",
+  "musicplus",
+  "muziekherkenning",
   "vaultx",
   "overdracht",
   "downloader",
@@ -94,10 +101,12 @@ const AREAS: Area[] = [
   "ondertekenen",
   "opnsense",
   "toestel",
+  "telefoon",
   "chromium",
   "boodschappen",
   "workouts",
   "voeding",
+  "podcasts",
   "diagram",
   "gesprekken",
   "extern",
@@ -106,6 +115,8 @@ const AREAS: Area[] = [
   "netwerk",
   "weer",
   "updates",
+  "crashreporter",
+  "schijfbeheer",
   "navigatie",
   "budget",
   "webscraper",
@@ -364,6 +375,8 @@ describe("foutcatalogi (errors/*.ts)", () => {
   it("en: initI18n laadt de catalogi en errorText vertaalt een fout van de API op code", async () => {
     resetI18nForTests("en");
     await initI18n();
+    // The catalog loads in the background (one chunk) and does not hold up the first render
+    await errorCatalogReady();
     const body = (code: string, message: string, params?: Record<string, unknown>) => ({
       detail: { message, code, ...(params ? { params } : {}) },
     });

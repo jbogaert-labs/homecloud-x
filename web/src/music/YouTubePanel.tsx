@@ -4,9 +4,10 @@
 // nummer na afloop meteen geïndexeerd. De gebeurtenis youtube.mp3 zegt wanneer het klaar is.
 // Daarnaast: als video (mp4) bewaren, sponsorstukken eruit knippen (SponsorBlock) en abonnementen
 // op kanalen zonder Google-account, met per kanaal automatisch bewaren (api/app/youtube/subs.py).
-// De kanaalnaam bij een video is aanklikbaar zoals op YouTube (Jonas 8-12): die opent de
+// De kanaalnaam bij een video is aanklikbaar zoals op YouTube (8-12): die opent de
 // kanaalpagina (YouTubeArtists) met zijn albums en afspeellijsten, elk in één keer te downloaden.
 // Een geplakte link naar een kanaal of een afspeellijst opent die pagina meteen.
+// ?yt=<zoekterm> (Muziek → Herkennen, "Zoek op YouTube") zoekt meteen; daarna weg uit het adres.
 import {
   type FormEvent,
   type JSX,
@@ -21,13 +22,14 @@ import { useServerEvents } from "../events";
 import { FolderPicker } from "../FolderPicker";
 import { errorText, loadAreas, t } from "../i18n";
 import type { Library } from "../media/types";
+import { useQueryParam } from "../router";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { toast } from "../ui/toast";
 import type { Start } from "./YouTubeArtists";
 import { linkKind } from "./youtubeLinks";
 
-// Artiesten in één keer downloaden (Jonas 7-12): een eigen chunk
+// Artiesten in één keer downloaden (7-12): een eigen chunk
 const YouTubeArtists = lazy(() => import("./YouTubeArtists").then((m) => ({ default: m.YouTubeArtists })));
 
 type View = "search" | "subs" | "artists";
@@ -104,6 +106,7 @@ export default function YouTubePanel({
   const [subs, setSubs] = useState<Sub[]>([]);
   const [feed, setFeed] = useState<Result[] | null>(null);
   const [channel, setChannel] = useState("");
+  const [asked, setAsked] = useQueryParam("yt");
 
   const loadSubs = useCallback(async () => {
     setSubs(await api.request<Sub[]>("GET", `${BASE}/abonnementen`));
@@ -205,7 +208,20 @@ export default function YouTubePanel({
 
   async function search(e: FormEvent) {
     e.preventDefault();
-    const q = query.trim();
+    await find(query.trim());
+  }
+
+  // ?yt= uit een andere tab: één keer zoeken, dan weg uit het adres
+  useEffect(() => {
+    if (!enabled || !asked) return;
+    const q = asked.trim().slice(0, 200);
+    setAsked(null, { replace: true });
+    setView("search");
+    setQuery(q);
+    void find(q);
+  }, [enabled, asked]);
+
+  async function find(q: string) {
     if (!q) return;
     // Een link naar een afspeellijst of een kanaal: meteen die lijst of dat kanaal
     const link = linkKind(q);

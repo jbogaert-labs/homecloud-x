@@ -31,6 +31,35 @@ def _key(secret: str) -> bytes:
     return base64.b32decode(secret + "=" * (-len(secret) % 8))
 
 
+# In de database staat het geheim versleuteld (app/sealbox.py): 20 bytes worden 64 tekens, en
+# passen zo in de bestaande kolom. Een oud, onversleuteld geheim (base32, 32 tekens) werkt nog en
+# wordt bij het starten versleuteld (seal_all).
+SEALED_LEN = 64
+
+
+def seal(secret: str) -> str:
+    from app import sealbox
+
+    return sealbox.seal_text("totp", "totp", _key(secret))
+
+
+def is_sealed(stored: str) -> bool:
+    return len(stored) == SEALED_LEN
+
+
+def reveal(stored: str | None) -> str | None:
+    """Het geheim (base32) uit wat er in de database staat; None als het niet te ontsleutelen
+    is (een ander app-geheim, bv. een database terugzetten op een andere installatie)."""
+    if stored is None:
+        return None
+    if not is_sealed(stored):
+        return stored
+    from app import sealbox
+
+    raw = sealbox.unseal_text("totp", "totp", stored)
+    return base64.b32encode(raw).decode().rstrip("=") if raw is not None else None
+
+
 def code_at(secret: str, step: int) -> str:
     digest = hmac.new(_key(secret), struct.pack(">Q", step), hashlib.sha1).digest()
     offset = digest[-1] & 0x0F

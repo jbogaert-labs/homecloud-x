@@ -49,6 +49,8 @@ Kind = Literal[
     "sso_unlinked",
     "passkey_added",
     "passkey_removed",
+    # Schijfbeheer (plugin): a change through the Proxmox API; detail = the command
+    "disk_change",
 ]
 KINDS: tuple[str, ...] = Kind.__args__  # type: ignore[attr-defined]
 KEEP = timedelta(days=180)

@@ -29,13 +29,14 @@ from typing import Annotated, Any
 from urllib.parse import urlsplit
 
 from fastapi import Depends
+from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import errors
 from app.config import Settings
-from app.db import get_session
-from app.models import Setting
+from app.db import get_engine, get_session
+from app.models import Setting, User
 from app.plugins import catalog
 
 log = logging.getLogger("app.plugins")
@@ -45,13 +46,21 @@ CACHE_S = 5.0
 
 # "uit" of "aan": alle plugins, ongeacht de stand (Settings.plugins_force, het perf-budget)
 force = ""
+# True: the old defaults (every built-in plugin on; Settings.plugin_defaults="aan", the tests)
+# (set again from Settings at the start; the environment covers processes without a Runtime)
+all_defaults = os.environ.get("PLATFORM_PLUGIN_DEFAULTS", "") == "aan"
 _cache: dict[str, dict[str, Any]] | None = None
 _read_at = 0.0
+# Counts every store(): a read() that was already running when a write happened no longer puts
+# the old row in memory (a background task read just before a change and then overwrote it with
+# the old state until CACHE_S later)
+_stored = 0
 _lock = asyncio.Lock()
 
 
 def _default(plugin: catalog.Plugin) -> dict[str, Any]:
-    return {"installed": plugin.builtin, "enabled": plugin.default_on}
+    enabled = plugin.old_default_on if all_defaults else plugin.default_on
+    return {"installed": plugin.builtin, "enabled": enabled}
 
 
 def effective(raw: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
@@ -82,9 +91,12 @@ async def read(session: AsyncSession, *, fresh: bool = False) -> dict[str, dict[
     global _cache, _read_at
     if not fresh and _cache is not None and time.monotonic() - _read_at < CACHE_S:
         return effective(_cache)
+    before = _stored
     row = await session.get(Setting, KEY, populate_existing=True)
-    _cache = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
-    _read_at = time.monotonic()
+    value = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
+    if before != _stored and _cache is not None:
+        return effective(_cache)  # written meanwhile: that state is newer than this row
+    _cache, _read_at = value, time.monotonic()
     return effective(_cache)
 
 
@@ -103,7 +115,7 @@ async def read_or_none(maker: Any) -> dict[str, dict[str, Any]] | None:
 
 async def store(session: AsyncSession, plugin_id: str, **changes: Any) -> dict[str, Any]:
     """Wijzigt de rij van één plugin (en commit). Geeft de nieuwe stand van die plugin."""
-    global _cache, _read_at
+    global _cache, _read_at, _stored
     async with _lock:
         row = await session.get(Setting, KEY, populate_existing=True)
         value = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
@@ -117,7 +129,62 @@ async def store(session: AsyncSession, plugin_id: str, **changes: Any) -> dict[s
             row.value = value  # een nieuw dict: SQLAlchemy ziet de wijziging
         await session.commit()
         _cache, _read_at = value, time.monotonic()
+        _stored += 1
         return effective(value)[plugin_id]
+
+
+# Marks that keep_old_defaults ran on this database (setting key; value {"version": n})
+DEFAULTS_KEY = "plugins_defaults"
+DEFAULTS_VERSION = 2
+
+
+async def keep_old_defaults(settings: Settings) -> list[str]:
+    """Once per database, before the plugins start: on an installation that is already in use
+    (it has a user), pin every plugin that was on by default before 0.10.2 (old_default_on) and
+    is off by default now, so an update never turns off something that was running. A new
+    installation (no user yet) gets the new defaults. Returns the pinned plugin ids."""
+    global _cache, _read_at, _stored, all_defaults
+    all_defaults = settings.plugin_defaults == "aan"
+    if all_defaults:
+        return []  # nothing changes; the marker waits for a start with the new defaults
+    maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
+    pinned: list[str] = []
+    async with _lock, maker() as session:
+        marker = await session.get(Setting, DEFAULTS_KEY)
+        done = (
+            marker.value.get("version", 0)
+            if marker is not None and isinstance(marker.value, dict)
+            else 0
+        )
+        if done >= DEFAULTS_VERSION:
+            return pinned
+        in_use = bool(await session.scalar(select(func.count()).select_from(User)))
+        row = await session.get(Setting, KEY, populate_existing=True)
+        value = dict(row.value) if row is not None and isinstance(row.value, dict) else {}
+        if in_use:
+            for plugin in catalog.PLUGINS:
+                if not plugin.old_default_on or plugin.default_on:
+                    continue
+                current = value.get(plugin.id)
+                current = current if isinstance(current, dict) else {}
+                if "enabled" not in current:  # still on the default: keep it on
+                    value[plugin.id] = {**current, "installed": True, "enabled": True}
+                    pinned.append(plugin.id)
+        if pinned:
+            if row is None:
+                session.add(Setting(key=KEY, value=value))
+            else:
+                row.value = value
+        if marker is None:
+            session.add(Setting(key=DEFAULTS_KEY, value={"version": DEFAULTS_VERSION}))
+        else:
+            marker.value = {"version": DEFAULTS_VERSION}
+        await session.commit()
+        if pinned:
+            _cache, _read_at = value, time.monotonic()
+            _stored += 1
+            log.info("plugins: kept on after the update (old default): %s", ", ".join(pinned))
+    return pinned
 
 
 def on(plugin_id: str) -> bool:
@@ -152,11 +219,77 @@ def require(plugin_id: str):
 
 
 def options_of(state: dict[str, dict[str, Any]], plugin_id: str) -> dict[str, Any]:
-    """De instellingen van een plugin: wat bewaard is, anders de standaard uit de catalogus."""
+    """De instellingen van een plugin: wat bewaard is, anders de standaard uit de catalogus.
+    Geheimen (kind "secret") staan versleuteld in de database en komen hier ontsleuteld uit."""
     plugin = catalog.by_id()[plugin_id]
     saved = (state.get(plugin_id) or {}).get("options")
     saved = saved if isinstance(saved, dict) else {}
-    return {o.key: saved.get(o.key, o.default) for o in plugin.options}
+    out = {}
+    for o in plugin.options:
+        value = saved.get(o.key, o.default)
+        out[o.key] = reveal_secret(plugin_id, o.key, value) if o.kind == "secret" else value
+    return out
+
+
+# Geheimen van plugins (tokens, wachtwoorden, API-sleutels) versleuteld in de database
+# (app/sealbox.py), met de plugin en de sleutel als associated data.
+SECRET_PURPOSE = "plugin secrets"
+
+
+def seal_secret(plugin_id: str, key: str, value: Any) -> Any:
+    if not isinstance(value, str) or not value:
+        return value
+    from app import sealbox
+
+    return sealbox.seal(SECRET_PURPOSE, f"{plugin_id}:{key}", value.encode())
+
+
+def reveal_secret(plugin_id: str, key: str, value: Any) -> Any:
+    """Het geheim; een oude onversleutelde waarde zoals ze is; "" als het niet te ontsleutelen
+    is (een ander app-geheim)."""
+    if not isinstance(value, dict):
+        return value
+    from app import sealbox
+
+    raw = sealbox.unseal(SECRET_PURPOSE, f"{plugin_id}:{key}", value)
+    return raw.decode() if raw is not None else ""
+
+
+async def seal_stored_options(session: AsyncSession) -> int:
+    """Bij het starten: oude onversleutelde geheimen van plugins versleutelen. Geeft het aantal."""
+    state = await read(session, fresh=True)
+    count = 0
+    for plugin in catalog.PLUGINS:
+        saved = (state.get(plugin.id) or {}).get("options")
+        if not isinstance(saved, dict):
+            continue
+        changed = dict(saved)
+        for o in plugin.options:
+            if o.kind == "secret" and isinstance(saved.get(o.key), str) and saved[o.key]:
+                changed[o.key] = seal_secret(plugin.id, o.key, saved[o.key])
+                count += 1
+        if changed != saved:
+            await store(session, plugin.id, options=changed)
+    return count
+
+
+async def unseal_stored_options(session: AsyncSession) -> int:
+    """Before a database downgrade: sealed secrets back to plain text, the form older versions
+    read (app/seal_at_rest.py). Returns the number."""
+    state = await read(session, fresh=True)
+    count = 0
+    for plugin in catalog.PLUGINS:
+        saved = (state.get(plugin.id) or {}).get("options")
+        if not isinstance(saved, dict):
+            continue
+        changed = dict(saved)
+        for o in plugin.options:
+            if o.kind == "secret" and isinstance(saved.get(o.key), dict):
+                changed[o.key] = reveal_secret(plugin.id, o.key, saved[o.key])
+                count += 1
+        if changed != saved:
+            await store(session, plugin.id, options=changed)
+    return count
 
 
 def hooks(state: dict[str, dict[str, Any]], point: str) -> list[tuple[str, Any]]:
@@ -235,6 +368,16 @@ def frame_url(state: dict[str, dict[str, Any]], plugin_id: str) -> str:
     return value if origin_of(value) else ""
 
 
+def _frame_extra(ref: str, state: dict[str, dict[str, Any]]) -> list[str]:
+    """De origins van Plugin.frame_extra ("module:functie"); een fout erin kost alleen die."""
+    module, _, name = ref.partition(":")
+    try:
+        return list(getattr(importlib.import_module(module), name)(state))
+    except Exception:  # noqa: BLE001 - een kapotte plugin mag de CSP niet breken
+        log.exception("frame_extra %s", ref)
+        return []
+
+
 # [de stand waarvoor berekend, force, de origins met een spatie ertussen]
 _frames_for: list[Any] = [object(), "", ""]
 
@@ -248,11 +391,14 @@ def frame_sources() -> str:
     state = effective(_cache)
     found: list[str] = []
     for plugin in catalog.PLUGINS:
-        if not plugin.frame_option or not _is_on(state, plugin.id):
+        if not (plugin.frame_option or plugin.frame_extra) or not _is_on(state, plugin.id):
             continue
-        origin = origin_of(options_of(state, plugin.id).get(plugin.frame_option))
-        if origin and origin not in found:
-            found.append(origin)
+        origins = [origin_of(options_of(state, plugin.id).get(plugin.frame_option))]
+        if plugin.frame_extra:
+            origins += [origin_of(o) for o in _frame_extra(plugin.frame_extra, state)]
+        for origin in origins:
+            if origin and origin not in found:
+                found.append(origin)
     _frames_for[:] = [_cache, force, " ".join(found)]
     return _frames_for[2]
 

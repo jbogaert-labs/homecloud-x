@@ -1,4 +1,4 @@
-// Aanvulling van het platform op Moonlight Web (plugin gaming, docs/gaming.md, Jonas 8-12).
+// Aanvulling van het platform op Moonlight Web (plugin gaming, docs/gaming.md, 8-12).
 // start.sh zet dit script in index.html en stream.html van Moonlight Web, vóór de app zelf. Het
 // doet drie dingen en raakt verder niets:
 // 1. Standaardinstellingen, één keer per browser: muis "Relative" (vast in het beeld, zoals in

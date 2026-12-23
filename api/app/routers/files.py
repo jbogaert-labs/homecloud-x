@@ -43,7 +43,7 @@ from app.config import Settings, get_settings
 from app.db import Session
 from app.dbgate import BoostLock
 from app.media import hooks as media_hooks
-from app.mime import read_head, sniff
+from app.mime import read_head, served, sniff
 from app.models import (
     Blob,
     Comment,
@@ -977,8 +977,11 @@ async def new_folder(
     session.add(folder)
     try:
         await session.commit()
-    except IntegrityError:
-        await session.rollback()  # de map is intussen definitief verwijderd
+    except IntegrityError as e:
+        await session.rollback()
+        if errors.name_clash(e):  # a concurrent request came first (index of 0074)
+            raise errors.fail(409, "name_taken", "Er bestaat al iets met deze naam") from None
+        # the folder was deleted for good in the meantime
         raise errors.fail(404, "folder_not_found", "Map niet gevonden") from None
     await notify(session, folder, "node.created")
     return await one_out(session, user, folder, found.child(folder))
@@ -1811,6 +1814,7 @@ async def send_file(
         mime = sniff(await anyio.to_thread.run_sync(read_head, path), node.name)
     else:
         mime = node.mime or "application/octet-stream"
+    mime = served(mime)  # never script or style on the app's origin
     if any(t in mime for t in ACTIVE_TYPES):
         # Geüploade HTML/SVG mag geen scripts draaien onder het adres van het platform
         headers["Content-Security-Policy"] = "sandbox"

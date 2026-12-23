@@ -154,7 +154,7 @@ def _out(
         error_en=error_en if status == "error" else None,
         version=row.get("version") if row.get("installed") else None,
         available_version=plugin.asset.version if plugin.asset else None,
-        size=plugin.asset.size if plugin.asset else None,
+        size=plugin.asset.total_size if plugin.asset else None,
         installed_at=row.get("installed_at"),
         progress=list(done) if done and status == "installing" else None,
         permissions=list(plugin.permissions),
@@ -351,6 +351,8 @@ async def set_options(
         if option.kind == "secret" and value in ("", None):
             continue
         saved[key] = _clean(option, value)
+        if option.kind == "secret":
+            saved[key] = plugins.seal_secret(plugin.id, key, saved[key])
     _own_host_free(plugin, saved, request)
     await plugins.store(session, plugin.id, options=saved)
     log.info("Plugin %s: instellingen bewaard door %s", plugin.id, admin.email)

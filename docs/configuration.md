@@ -40,7 +40,22 @@ otherwise English.
 
 *Admin → Plugins* lists every plugin with its settings. Built-in plugins are on by default;
 plugins with a download (e.g. the editors) are installed with one click. Turning a plugin off
-never deletes data.
+never deletes data. Playing ROMs from a Games library: see [Emulators](emulators.md).
+
+### DLNA media server
+
+The *DLNA media server* plugin (off by default) lets TVs, receivers, amplifiers and apps such as
+VLC, Kodi and BubbleUPnP play your movies, series and music without an app of our own. They see
+the libraries of one account (setting *Account*; empty = the first administrator), from a private
+network only. There is no login (DLNA has none) and no transcoding: the TV gets the file as it
+is. An external `.srt` is passed along as subtitles.
+
+TVs find the server through multicast (SSDP, UDP 1900), which does not cross Docker's bridge
+network: run the container on the host network (`network_mode: host`, or macvlan). The HTTP port
+is 8200 by default. If the server announces the wrong IP, fill in *Address*. In a cluster, pick
+one node with *Only on node*, or every node shows up as its own server.
+
+Sonos does not play from DLNA servers; use its music library over SMB (plugin *SMB*) instead.
 
 ## Branding
 
@@ -54,6 +69,7 @@ never deletes data.
 | `PORT` / `HTTPS_PORT` | `80` / `443` | ports on the host |
 | `TRUSTED_PROXIES` | empty | reverse proxy addresses |
 | `SECURE_COOKIES` | `false` | `true` when served over https |
+| `PASSKEY_RP_ID` | empty | the domain passkeys belong to (e.g. `media.example.com`); empty = the request's host name |
 | `MAX_UPLOAD_BYTES` | 50 GiB | largest upload |
 | `HEALTH_TOKEN` | empty | token for `/health/details` and `/metrics` (monitoring) |
 | `OFFICE`, `ANALYSE`, `BEELD`, `PLAATSEN`, `ZELFUPDATE` | `aan` | optional parts (`aan`/`uit`) |

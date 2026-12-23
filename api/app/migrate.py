@@ -84,7 +84,10 @@ def _sqlite_migration_engine(url: str) -> AsyncEngine:
 
     @event.listens_for(engine.sync_engine, "begin")
     def _begin(conn) -> None:
-        conn.exec_driver_sql("BEGIN IMMEDIATE")
+        # Een gewone (uitgestelde) BEGIN: het schrijfslot pas bij de eerste schemawijziging. Staat
+        # de database al op head, dan leest de upgrade alleen en wacht hij op niemand; met BEGIN
+        # IMMEDIATE wachtte elke start op een schrijver die nog bezig was (en stopte na 5 s)
+        conn.exec_driver_sql("BEGIN")
 
     return engine
 

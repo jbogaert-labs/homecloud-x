@@ -119,6 +119,15 @@ async def test_downgrade_met_ja_vraagt_niets(settings):
     assert await revision(settings) == "0005"
 
 
+@pytest.mark.anyio
+async def test_a_downgrade_only_prints_what_goes_away(settings):
+    """The installation test compares the output line by line: no warning in between."""
+    result = await run_cli(settings, "db-downgrade", "0009", stdin=b"ja\n")
+    assert result.returncode == 0
+    out = (result.stdout + result.stderr).decode()
+    assert "Warning" not in out, out
+
+
 def test_welke_revisies_een_downgrade_weghaalt():
     """Alleen een downgrade die 0010 weghaalt, raakt zoeken en foto's (fase 6, §3.1); 0011 de
     gezichten en 0012 de beeldindex (§3.1a). 0013 (PostgreSQL, 0.8.2) maakt op SQLite niets

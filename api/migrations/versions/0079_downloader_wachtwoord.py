@@ -21,14 +21,13 @@ depends_on = None
 
 
 def upgrade() -> None:
-    with op.batch_alter_table("dl_package") as batch:
-        batch.add_column(sa.Column("passwords", sa.Text(), nullable=True))
-        batch.add_column(
-            sa.Column("start_now", sa.Boolean(), nullable=False, server_default=sa.false())
-        )
+    op.add_column("dl_package", sa.Column("passwords", sa.Text(), nullable=True))
+    op.add_column(
+        "dl_package",
+        sa.Column("start_now", sa.Boolean(), nullable=False, server_default=sa.false()),
+    )
 
 
 def downgrade() -> None:
-    with op.batch_alter_table("dl_package") as batch:
-        batch.drop_column("start_now")
-        batch.drop_column("passwords")
+    op.drop_column("dl_package", "start_now")
+    op.drop_column("dl_package", "passwords")

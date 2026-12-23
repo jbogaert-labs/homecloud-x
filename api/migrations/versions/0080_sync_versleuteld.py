@@ -21,16 +21,15 @@ depends_on = None
 
 
 def upgrade() -> None:
-    with op.batch_alter_table("sync_folder") as batch:
-        batch.add_column(sa.Column("passwords", sa.JSON(), nullable=True))
-    with op.batch_alter_table("sync_device") as batch:
-        for name in ("send_kib", "recv_kib"):
-            batch.add_column(sa.Column(name, sa.Integer(), nullable=False, server_default="0"))
+    # No batch: that reflects `node` as well (folder_id) and warns about its expression index
+    op.add_column("sync_folder", sa.Column("passwords", sa.JSON(), nullable=True))
+    for name in ("send_kib", "recv_kib"):
+        op.add_column(
+            "sync_device", sa.Column(name, sa.Integer(), nullable=False, server_default="0")
+        )
 
 
 def downgrade() -> None:
-    with op.batch_alter_table("sync_device") as batch:
-        batch.drop_column("recv_kib")
-        batch.drop_column("send_kib")
-    with op.batch_alter_table("sync_folder") as batch:
-        batch.drop_column("passwords")
+    op.drop_column("sync_device", "recv_kib")
+    op.drop_column("sync_device", "send_kib")
+    op.drop_column("sync_folder", "passwords")

@@ -187,6 +187,18 @@ def test_spraakdienst_stukjes(monkeypatch):
     assert not sp.authorized("Bearer ")  # zonder token nooit open
 
 
+def test_speech_service_keeps_no_group_of_root(monkeypatch, tmp_path):
+    sp = _spraak_module()
+    calls = []
+    monkeypatch.setattr(sp, "MODELS", tmp_path)
+    monkeypatch.setattr(sp.os, "geteuid", lambda: 0)
+    monkeypatch.setattr(sp.os, "chown", lambda *a: None)
+    for name in ("setgroups", "setgid", "setuid"):
+        monkeypatch.setattr(sp.os, name, lambda value, name=name: calls.append((name, value)))
+    sp.prepare()
+    assert calls == [("setgroups", []), ("setgid", sp.UID), ("setuid", sp.UID)]
+
+
 # --- via de API ---------------------------------------------------------------------------------
 
 

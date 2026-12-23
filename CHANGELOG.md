@@ -11,6 +11,14 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Added
 
+- **Turn the background off without losing the photo.** *Admin → Branding* has a *Show background*
+  switch next to the background photo. Off looks exactly like an installation without a
+  background; the photo stays stored and comes back when the switch is turned on again. Choosing
+  a new photo turns it on.
+- **The accent color stays readable in light and dark mode.** A custom accent color is now
+  adjusted per theme: where needed it is made slightly darker (light) or lighter (dark) until
+  links and borders reach a contrast of at least 4.5:1 against the page and panels. A color that
+  is already readable is used as chosen, and without a custom color nothing changes.
 - **Disk usage** (plugin `schijfgebruik`): see what takes up the space, like QDirStat. A map in which every block is as large as the folder or file, the largest files and folders, usage per type, format and age, and cleaning up: move to the trash or remove older versions. Administrators can also look at the disk of the server (read only). See `docs/schijfgebruik.md`.
 - **Watch statistics** (plugin `kijkstatistieken`): who watched what, when and on which device, like Tautulli. Charts per day and hour, the most watched films and shows, direct or transcoded and why, and the full history with search and export. Administrators see everyone and can get a notification when someone starts or stops; others only see themselves. See `docs/kijkstatistieken.md`.
 - **Website changes: more of changedetection.io.** Follow the price and stock of a product; only get a notification when words appear or disappear, an amount passes a value or a product is back in stock; send your own headers; and import a backup of changedetection.io or a list of addresses. Pages that need JavaScript open in the optional page browser (`infra/page-browser`), with steps and a picture. Migration 0076. See `docs/websites.md`.

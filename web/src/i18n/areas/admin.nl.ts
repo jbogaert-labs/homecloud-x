@@ -50,10 +50,13 @@ export default {
   // BACKLOG punt 55: wie het achtergrondwerk doet
   branding: {
     title: "Huisstijl",
-    intro: "Een eigen logo (bovenbalk en inlogscherm) en een achtergrond voor het inlogscherm, voor iedereen. PNG, JPEG of WebP.",
+    intro: "Een eigen logo (bovenbalk en inlogscherm) en een achtergrond achter elke pagina, voor iedereen. PNG, JPEG of WebP.",
     logo: "Logo",
     background: "Achtergrond",
     logoHint: "Liefst breed en met een doorzichtige achtergrond; hooguit {mb} MB.",
+    backgroundOn: "Achtergrond tonen",
+    backgroundShown: "Achtergrond staat aan",
+    backgroundHidden: "Achtergrond staat uit; de foto blijft bewaard",
     backgroundHint: "Een grote foto, bijvoorbeeld 1920×1080; hooguit {mb} MB.",
     default: "Standaard",
     choose: "{what} kiezen…",
@@ -61,7 +64,7 @@ export default {
     saved: "Huisstijl bewaard",
     removed: "Standaard teruggezet",
     accent: "Accentkleur",
-    accentHint: "Knoppen, links en de selectie, in het lichte en het donkere thema. De tekst op de knoppen wordt vanzelf wit of zwart.",
+    accentHint: "Knoppen, links en de selectie. In het lichte en het donkere thema wordt de kleur zo nodig iets donkerder of lichter, zodat links en randen leesbaar blijven (minstens 4,5:1). De tekst op de knoppen wordt vanzelf wit of zwart.",
     saveAccent: "Kleur bewaren",
     tooLarge: "Te groot (hooguit {mb} MB)",
     language: "Standaardtaal",

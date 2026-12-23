@@ -913,3 +913,38 @@ async def test_zonder_aanmelding_niets_na_de_grote_preview(client, admin, settin
     sha = await grote_preview(client, headers, settings)
     assert await jobs.run_pending(settings) == 1
     assert await stand(maker, sha) == ([256, 1024], False, ["done"])
+
+
+@pytest.mark.anyio
+async def test_no_preview_job_for_content_without_a_preview(client, admin, settings):
+    """Nakijkronde 22/12 (1.3): an upload the renderer has nothing for (random bytes, a .bin)
+    gets "none" at once and no preview job; text, images and documents still get one."""
+    from tests.test_files import put, root
+
+    headers, _ = admin
+    parent = (await root(client, headers))["folder"]["id"]
+    cases = {
+        "data.bin": (bytes(range(256)) * 8, False),
+        "notes.txt": (b"just some text\n", True),
+        "letter.rtf": (b"{\\rtf1\\ansi hello}", True),  # the document server makes a PDF
+    }
+    for name, (data, _) in cases.items():
+        r = await put(client, headers, parent, name, data)
+        assert r.status_code == 201, r.text
+    async with get_engine(settings).connect() as conn:
+        for name, (_, wanted) in cases.items():
+            sha, preview, rv = (
+                await conn.execute(
+                    select(Blob.sha256, Blob.preview, Blob.render_version)
+                    .join(Node, Node.blob_id == Blob.sha256)
+                    .where(Node.name == name)
+                )
+            ).one()
+            n = await conn.scalar(
+                select(func.count()).select_from(Job).where(Job.key == previews.key(sha))
+            )
+            assert (n == 1) is wanted, name
+            if not wanted:
+                assert preview == "none" and rv == previews.RENDER_VERSION
+    assert previews.needs_job("application/octet-stream", bytes(range(256)), "x.bin") is False
+    assert previews.needs_job("image/jpeg", b"", "a.jpg") is True

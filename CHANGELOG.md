@@ -35,6 +35,8 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Indexes on every foreign key (migration 0073).** 65 foreign-key columns had no index, so deleting a file, a user or a blob made the database scan whole tables per row. Emptying the trash with 200 files went from 10.2 s to 38 ms on a database with 600,000 plays; collecting unused content no longer scans `version` per blob. A test keeps new foreign keys from coming in without an index.
 - **A quieter idle server.** Background rounds that end the same way as last time are recorded at most every 10 minutes instead of after every round, and the downloader queue waits for a change instead of asking the database every second while nothing is queued. Admin → Background still shows the latest round right away.
 - **Admin → Plugins is sent gzip-compressed** (142 kB → 36 kB); it holds no secrets.
+- **No preview job for files that cannot have a preview.** Every upload queued a preview job, also for archives, binaries and other content without a thumbnail, media data or conversion; the worker then woke up only to record "no preview". Such files now get that result at upload, so a folder of 1,000 of them adds no work to the queue.
+- **The photo settings are fetched once per page.** The three photo blocks on the Account page each asked for the same settings at the same time; they now share one request.
 
 ### Added
 

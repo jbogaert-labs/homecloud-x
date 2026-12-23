@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import httpx
 import pytest
@@ -23,6 +23,38 @@ from tests.factories import maker
 pytestmark = pytest.mark.anyio
 V = "/api/v1/thuis/voertuigen"
 P = "/api/v1/thuis/planten"
+
+
+# A fixed clock: 00:30 in Amsterdam on 23 December, when UTC (and a CI runner) is still on the
+# 22nd. The tests compare with store.today(), the app's day, and must not depend on the hour.
+NU = datetime(2026, 12, 22, 23, 30, tzinfo=UTC)
+
+
+class _Klok(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return NU.astimezone(tz) if tz is not None else NU.replace(tzinfo=None)
+
+
+@pytest.fixture(autouse=True)
+def vaste_klok(monkeypatch):
+    monkeypatch.setattr(store, "datetime", _Klok)
+
+
+def test_vandaag_is_de_dag_van_de_app_ook_als_utc_nog_gisteren_is(monkeypatch):
+    """Just after midnight in Amsterdam the app is on the new day, whatever the server's own
+    time zone; with another zone it follows that zone."""
+    from app.config import get_settings
+
+    assert NU.date() == date(2026, 12, 22)
+    for zone, day in (
+        ("Europe/Amsterdam", date(2026, 12, 23)),
+        ("UTC", date(2026, 12, 22)),
+        ("America/New_York", date(2026, 12, 22)),
+        ("Pacific/Kiritimati", date(2026, 12, 23)),
+    ):
+        monkeypatch.setattr(get_settings(), "timezone", zone)
+        assert store.today() == day, zone
 
 
 def dag(delta: int) -> str:

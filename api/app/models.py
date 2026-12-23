@@ -2331,7 +2331,7 @@ class VirusResult(Base):
     signature: bij besmet wat clamd vond; bij fout de reden (het antwoord van clamd, of
     "missing": het bestand ontbreekt op schijf); bij te_groot "clamd" als de grens van clamd
     zelf (StreamMaxLength) en niet de optie max_mb de reden was. Een fout wordt later vanzelf
-    opnieuw geprobeerd (retry_at, oplopende wachttijd, migratie 0075); na MAX_ATTEMPTS pogingen
+    opnieuw geprobeerd (retry_at, oplopende wachttijd, migratie 0076); na MAX_ATTEMPTS pogingen
     blijft retry_at leeg en geeft de scan het op."""
 
     __tablename__ = "virus_result"

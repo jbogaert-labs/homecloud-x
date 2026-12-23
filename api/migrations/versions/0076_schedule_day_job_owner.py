@@ -1,8 +1,8 @@
 """Recurring budget transactions keep their day of the month; jobs get an owner; failed virus
 scans are retried
 
-Revision ID: 0075
-Revises: 0074
+Revision ID: 0076
+Revises: 0075
 Create Date: 2026-12-22 23:00:00.000000
 
 A monthly schedule on the 29th, 30th or 31st moved to the 28th after February and stayed there:
@@ -19,7 +19,7 @@ virus_result.attempts and virus_result.retry_at: a scan that failed ("fout") is 
 later, with a growing wait, instead of never. Rows that failed before this revision are due
 right away.
 
-Chain: ... -> 0073 (fk_indexes) -> 0074 (unique_live_name) -> 0075 (this one).
+Chain: ... -> 0073 (fk_indexes) -> 0074 (unique_live_name) -> 0075 (user_usage) -> 0076 (this one).
 """
 
 from datetime import UTC, datetime
@@ -27,8 +27,8 @@ from datetime import UTC, datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0075"
-down_revision = "0074"
+revision = "0076"
+down_revision = "0075"
 branch_labels = None
 depends_on = None
 

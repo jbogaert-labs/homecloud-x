@@ -21,7 +21,7 @@ er wordt niets overgeslagen. Inhoud groter dan de optie max_mb wordt niet gescan
 Een andere fout bij een inhoud terwijl clamd wel antwoordt (een verbinding die breekt terwijl
 clamd herstart, een time-out, een ontbrekend bestand) is "fout" met de reden, en wordt later
 vanzelf opnieuw geprobeerd: na 5 minuten, dan telkens dubbel zo lang, hooguit een dag tussen
-twee pogingen (retry_at, 0075). Na MAX_ATTEMPTS pogingen geeft de scan het op; de reden blijft
+twee pogingen (retry_at, 0076). Na MAX_ATTEMPTS pogingen geeft de scan het op; de reden blijft
 zichtbaar in Bestanden.
 
 Bij de eerste keer aanzetten begint de cursor bij nu, tenzij de optie "bestaande" aan staat:

@@ -36,7 +36,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **A quieter idle server.** Background rounds that end the same way as last time are recorded at most every 10 minutes instead of after every round, and the downloader queue waits for a change instead of asking the database every second while nothing is queued. Admin → Background still shows the latest round right away.
 - **Admin → Plugins is sent gzip-compressed** (142 kB → 36 kB); it holds no secrets.
 - **No preview job for files that cannot have a preview.** Every upload queued a preview job, also for archives, binaries and other content without a thumbnail, media data or conversion; the worker then woke up only to record "no preview". Such files now get that result at upload, so a folder of 1,000 of them adds no work to the queue.
-- **The photo settings are fetched once per page.** The blocks of the Photos page each asked for the same settings at the same time; they now share one request.
+- **The photo settings are fetched once per page.** The three photo blocks on the Account page each asked for the same settings at the same time; they now share one request.
 
 ### Added
 

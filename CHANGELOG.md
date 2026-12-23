@@ -52,6 +52,14 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
+- **Interrupted upgrades on SQLite.** A failed or interrupted upgrade no longer leaves the
+  database half migrated: the schema changes and the recorded revision now commit or roll back
+  together, so the next start continues instead of stopping with "table ... already exists".
+- **Monthly events that started years ago** no longer disappear from the calendar and their
+  reminders (after about three years for monthly, longer with an interval).
+- **Photo timeline on PostgreSQL.** The app's connections now turn PostgreSQL's JIT
+  compiler off. The month list of a large photo library had a high estimated cost, so
+  PostgreSQL first spent about 0.75 s compiling the query, which itself takes about 0.1 s.
 - **Translate (own engine) on arm64**: the plugin now also fetches its runtime (ctranslate2,
   sentencepiece, numpy, PyYAML) as pinned aarch64 wheels with their sha256, so it works on a
   Raspberry Pi 4/5 and other arm64 servers. On arm64 the runtime goes to

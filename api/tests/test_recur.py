@@ -141,3 +141,20 @@ def test_venster_zonder_duur():
     assert starts(data, u(2026, 12, 8, 9), u(2026, 12, 8, 9) + timedelta(minutes=1)) == [
         u(2026, 12, 8, 9)
     ]
+
+
+def test_maandelijks_jaren_geleden_begonnen_blijft_zichtbaar():
+    """Bugaudit H2: met een maand van 28 dagen sloeg de uitbreiding na ruim drie jaar te veel
+    perioden over. Starts 4, 7 en 10 jaar terug, ook met INTERVAL en BYDAY."""
+    for years, interval in ((4, 1), (7, 2), (10, 3), (10, 1)):
+        y = 2026 - years
+        data = cal(f"DTSTART:{y}1215T090000Z", f"DTEND:{y}1215T100000Z",
+                   f"RRULE:FREQ=MONTHLY;INTERVAL={interval}")  # fmt: skip
+        assert starts(data, u(2026, 12, 1), u(2027, 1, 1)) == [u(2026, 12, 15, 9)], years
+    # De tweede dinsdag van elke maand, sinds januari 2016
+    data = cal("DTSTART:20160112T090000Z", "DTEND:20160112T100000Z",
+               "RRULE:FREQ=MONTHLY;BYDAY=2TU")  # fmt: skip
+    assert starts(data, u(2026, 12, 1), u(2027, 1, 1)) == [u(2026, 12, 8, 9)]
+    # Jaarlijks sinds 1990: elk jaar telt, ook schrikkeljaren
+    data = cal("DTSTART:19901215T090000Z", "DTEND:19901215T100000Z", "RRULE:FREQ=YEARLY")
+    assert starts(data, u(2026, 12, 1), u(2027, 1, 1)) == [u(2026, 12, 15, 9)]

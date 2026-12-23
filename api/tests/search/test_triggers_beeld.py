@@ -23,6 +23,7 @@ import sqlalchemy as sa
 from alembic import command
 
 from app.db import get_engine
+from app.usage_counter import TRIGGER_NAMES
 from tests.search.migratie import NOW, SHA_DOC, SHA_JPG, SHA_TXT, fill_0009, migrate, settings_at
 
 pytestmark = pytest.mark.anyio
@@ -233,6 +234,7 @@ async def test_search_triggers_zet_ook_deze_terug(tmp_path, fts5):
                 )
             ).all()
         )
+    found = {k: v for k, v in found.items() if k not in TRIGGER_NAMES}  # 0074, not search
     assert found == (schema.TRIGGERS if fts5 else schema.TRIGGERS_NO_FTS)
     assert await _gen(settings) == {eva: 2}  # Bram heeft nog geen rij: X3 begint daar bij 0
     # Nog eens: niets te doen, en gen blijft

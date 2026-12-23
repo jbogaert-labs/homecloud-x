@@ -16,6 +16,7 @@ import sqlite3
 
 import pytest
 
+from app.usage_counter import TRIGGER_NAMES
 from tests.search import spike
 
 # In de bench alleen met de kolommen die de view en de triggers lezen
@@ -52,19 +53,23 @@ def test_het_schema_van_de_bench_is_dat_van_head(bench, tmp_path):
         assert naam in head, f"{soort} {naam} staat in de bench maar niet op head"
         assert sql == head[naam][2], f"{soort} {naam} is anders dan op head"
 
-    # Alles wat zoeken raakt staat erin: elke trigger, de view, de FTS-tabellen en de indexen
+    # The storage counter's triggers (migration 0075) are not about search and stay out of the
+    # bench. Alles wat zoeken raakt staat erin: elke trigger, de view, de FTS-tabellen en de indexen
     # op node, photo_geo en dup_pair
     def nodig(objecten):
         return {
             naam
             for naam, (soort, tabel, _) in objecten.items()
-            if soort in ("trigger", "view")
+            if (soort == "trigger" and naam not in TRIGGER_NAMES)
+            or soort == "view"
             or naam in ("fts_node", "fts_name")
             or (soort == "index" and tabel in ("node", "photo_geo", "dup_pair"))
         }
 
     assert nodig(kopie) == nodig(head)
-    triggers = {n for n, (soort, _, _) in head.items() if soort == "trigger"}
+    triggers = {
+        n for n, (soort, _, _) in head.items() if soort == "trigger" and n not in TRIGGER_NAMES
+    }
     for naam in triggers:
         tabel = head[naam][1]
         assert tabel in kopie, f"trigger {naam} hoort bij {tabel}, en die tabel ontbreekt"

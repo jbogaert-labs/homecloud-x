@@ -32,7 +32,7 @@ from app import jobs
 from app.cluster import Disk
 from app.config import Settings
 from app.db import get_engine
-from app.models import Blob, Node, Version
+from app.models import Blob, Node, UsageCounter, User, Version
 
 log = logging.getLogger("platform.usage")
 
@@ -89,8 +89,41 @@ def trashed_tree():
 async def user_usage(
     session: AsyncSession, user_ids: Collection[uuid.UUID] | None = None
 ) -> dict[uuid.UUID, UserUsage]:
+    """Het gebruik per gebruiker. user_ids: alleen deze; None: iedereen. Wie niets heeft,
+    ontbreekt. From the counter that triggers keep (migration 0075, app/usage_counter.py): one
+    row per user instead of a sum over all his files. A user without a row is counted."""
+    query = select(UsageCounter)
+    if user_ids is not None:
+        query = query.where(UsageCounter.user_id.in_(list(user_ids)))
+    result: dict[uuid.UUID, UserUsage] = {}
+    seen: set[uuid.UUID] = set()
+    for row in await session.scalars(query):
+        seen.add(row.user_id)
+        found = UserUsage(
+            files_bytes=row.files_bytes,
+            trash_bytes=row.trash_bytes,
+            versions_bytes=row.versions_bytes,
+            file_count=row.file_count,
+        )
+        if found.used_bytes or found.file_count:
+            result[row.user_id] = found
+    if user_ids is None:
+        no_row = ~select(UsageCounter.user_id).where(UsageCounter.user_id == User.id).exists()
+        missing = list((await session.scalars(select(User.id).where(no_row))).all())
+    else:
+        missing = [u for u in user_ids if u not in seen]
+    if missing:
+        # Users without a counter row (none after migration 0075): count their files
+        result.update(await count_usage(session, missing))
+    return result
+
+
+async def count_usage(
+    session: AsyncSession, user_ids: Collection[uuid.UUID] | None = None
+) -> dict[uuid.UUID, UserUsage]:
     """Het gebruik per gebruiker in twee query's, hoeveel gebruikers het ook zijn (geen query
-    per gebruiker). user_ids: alleen deze; None: iedereen. Wie niets heeft, ontbreekt."""
+    per gebruiker), counted from the files themselves (user_usage uses the counter).
+    user_ids: alleen deze; None: iedereen. Wie niets heeft, ontbreekt."""
     trashed = trashed_tree()
     is_file = Node.kind == "file"
     in_trash = trashed.c.id.is_not(None)

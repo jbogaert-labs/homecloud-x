@@ -40,6 +40,7 @@ import itertools
 import json
 import random
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -1729,6 +1730,33 @@ def test_set_met_beeld_tsv_is_streng(nep, commons, werk, tmp_path, monkeypatch):
     set_pad.write_text("\n".join(regels) + "\n")
     with pytest.raises(bm.Fout, match="kat-2.jpg: sha256"):
         bm.set_(bm.Werk(tmp_path / "werk3"), set_pad)
+
+
+def test_set_met_fotos_haalt_niets_van_commons(nep, commons, werk, tmp_path, monkeypatch):
+    """CI op 8db7c76: Wikimedia maakte thumbnails opnieuw (andere bytes) en hernoemde bestanden
+    (404). Met --fotos komt elke foto uit die map (in CI de tag van beeld_fotos.ref); een foto
+    die daar ontbreekt of niet klopt is rood, en er gaat geen enkele vraag naar Commons."""
+    monkeypatch.setattr(bm.time, "monotonic", lambda: 1000.0)
+    assert bm.set_(werk, tmp_path / "geen.tsv") == bm.VOORSTEL
+    set_pad = tmp_path / "beeld.tsv"
+    set_pad.write_text(werk.voorstel_set.read_text())
+    vastgelegd = tmp_path / "fotos"
+    shutil.copytree(werk.set, vastgelegd)
+    vragen = len(nep.vragen)
+    werk2 = bm.Werk(tmp_path / "werk2")
+    assert bm.set_(werk2, set_pad, fotos_map=vastgelegd) == 0
+    assert len(nep.vragen) == vragen
+    assert len(list(werk2.set.iterdir())) == 120
+    assert _kort(werk2) == ["BZ4 set: 120 foto's kloppen met beeld.tsv (uit fotos/, 0 van Commons)"]
+    (vastgelegd / "kat-2.jpg").write_bytes(b"\xff\xd8\xff anders")
+    (vastgelegd / "hond-1.jpg").unlink()
+    with pytest.raises(bm.Fout, match=r"2 van 120 foto's .*: (hond-1, kat-2|kat-2, hond-1)"):
+        bm.set_(bm.Werk(tmp_path / "werk3"), set_pad, fotos_map=vastgelegd)
+    assert len(nep.vragen) == vragen
+    # --fotos zonder beeld.tsv (een voorstel) is een fout, geen stille download
+    with pytest.raises(bm.Fout, match="kan alleen met beeld.tsv"):
+        bm.set_(bm.Werk(tmp_path / "werk4"), tmp_path / "geen.tsv", fotos_map=vastgelegd)
+    assert len(nep.vragen) == vragen
 
 
 def test_ci_op_45bb926_de_thumbnails_staan_op_thumb_wikimedia_org(nep, commons, werk, tmp_path):

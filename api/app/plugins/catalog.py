@@ -937,7 +937,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 key="name",
                 label="Naam op de tv",
                 label_en="Name on the TV",
-                default="Platform",
+                default="HomeCloud-X",
             ),
             Option(
                 key="account",
@@ -3788,7 +3788,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 key="device_name",
                 label="Naam van het platform op je apparaten",
                 label_en="Name of the platform on your devices",
-                default="Platform",
+                default="HomeCloud-X",
             ),
             Option(
                 key="addresses",

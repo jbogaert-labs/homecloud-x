@@ -30,7 +30,7 @@ describe("meldingen", () => {
       "Systeem: node3: etcd onbereikbaar.",
     );
     expect(noticeText(n("systeem", { state: "open", level: "down", text: "De database heeft geen primary." }))).toBe(
-      "Platform plat: De database heeft geen primary.",
+      "HomeCloud-X ligt plat: De database heeft geen primary.",
     );
     expect(noticeText(n("systeem", { state: "resolved", level: "down", text: "De database heeft geen primary." }))).toBe(
       "Systeem weer in orde: De database heeft geen primary.",

@@ -51,7 +51,7 @@ const en: Translation<typeof nl> = {
       step1: "Create a free account at webostv.developer.lge.com, install the Developer Mode app from the LG Content Store on the TV, sign in there and turn on Dev Mode Status.",
       step2: "Download the .ipk above to your computer.",
       step3: "Install it with webOS Dev Manager or with ares-install (see apps/webos/README.md), using the IP address and Passphrase from the Developer Mode app.",
-      step4: "Start Platform on the TV and sign in. To choose another address: hold the red button while the app starts.",
+      step4: "Start HomeCloud-X on the TV and sign in. To choose another address: hold the red button while the app starts.",
     },
     android: {
       name: "Android",
@@ -69,8 +69,8 @@ const en: Translation<typeof nl> = {
       name: "Linux phone (Droidian) and Linux on arm64",
       text: "The same app as for Linux, for devices with an arm64 chip: phones with Droidian or postmarketOS and e.g. a Raspberry Pi.",
       step1: "Install the .deb on the phone: sudo apt install ./platform-linux-arm64.deb",
-      step2: "Open Platform settings, enter the platform address and sign in. Optionally choose a folder to sync.",
-      step3: "A phone has no system tray: syncing runs while the app is open. Open the settings with the Platform settings shortcut.",
+      step2: "Open HomeCloud-X settings, enter the platform address and sign in. Optionally choose a folder to sync.",
+      step3: "A phone has no system tray: syncing runs while the app is open. Open the settings with the HomeCloud-X settings shortcut.",
     },
     macos: {
       name: "macOS",
@@ -84,7 +84,7 @@ const en: Translation<typeof nl> = {
       text: "Not an App Store app (an own app there costs money every year), but the platform itself as an app on your home screen: no address bar, its own icon.",
       step1: "Open this platform's address in Safari.",
       step2: "Tap the share button (square with arrow) and choose Add to Home Screen.",
-      step3: "Open Platform from the home screen and sign in. Upload files and photos with the upload button; background sync is not possible on iOS.",
+      step3: "Open HomeCloud-X from the home screen and sign in. Upload files and photos with the upload button; background sync is not possible on iOS.",
     },
   },
   account: {

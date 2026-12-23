@@ -182,8 +182,8 @@ function manifest() {
   const icon = (src, size, type, purpose = "any") => ({ src, sizes: size, type, purpose });
   return {
     id: "/",
-    name: "Platform",
-    short_name: "Platform",
+    name: "HomeCloud-X",
+    short_name: "HomeCloud-X",
     description: "Je bestanden, foto's en documenten op je eigen server",
     lang: "nl",
     dir: "ltr",

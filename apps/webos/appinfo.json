@@ -1,10 +1,10 @@
 {
   "id": "org.platform.tv",
   "version": "1.0.2",
-  "vendor": "Platform",
+  "vendor": "HomeCloud-X",
   "type": "web",
   "main": "index.html",
-  "title": "Platform",
+  "title": "HomeCloud-X",
   "icon": "icon.png",
   "largeIcon": "largeIcon.png",
   "resolution": "1920x1080",

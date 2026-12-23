@@ -200,7 +200,7 @@ describe("woordenboeken", () => {
 describe("t", () => {
   it("common, shell en auth zijn er meteen (nl)", () => {
     expect(locale()).toBe("nl");
-    expect(t("shell.brand")).toBe("Platform");
+    expect(t("shell.brand")).toBe("HomeCloud-X");
     expect(t("common.dialog.typeToConfirm", { text: "VERWIJDER" })).toBe("Typ VERWIJDER om te bevestigen.");
     // auth is van P1: alleen dat het geladen is, niet de tekst zelf
     expect(t("auth.title")).not.toBe("auth.title");

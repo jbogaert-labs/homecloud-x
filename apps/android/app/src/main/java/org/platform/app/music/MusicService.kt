@@ -233,7 +233,7 @@ class MusicService : MediaLibraryService() {
                 }
 
                 // Een item van de app heeft alleen de node-id (mediaId): het adres hier invullen.
-                // Een spraakopdracht ("speel X op Platform", 19-12) is een item zonder id met een
+                // Een spraakopdracht ("speel X op HomeCloud-X", 19-12) is een item zonder id met een
                 // zoektekst: VoiceSearch maakt daar nummers van.
                 override fun onAddMediaItems(
                     mediaSession: MediaSession,

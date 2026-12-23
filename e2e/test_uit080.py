@@ -1091,7 +1091,7 @@ def test_over_met_de_analyse_uit_voor_de_gast(wereld: Wereld, browsers: Browsers
     page.goto("/over")
     verkeer.stil()
     main = page.get_by_role("main")
-    expect(page).to_have_title("Over dit platform · Platform")
+    expect(page).to_have_title("Over dit platform · HomeCloud-X")
     expect(main.get_by_role("heading", name="Over dit platform", level=1)).to_be_visible()
     for regel in (
         "Plaatsnamen: GeoNames cities1000 (als rg_cities1000.csv uit reverse_geocoder 1.5.1), "

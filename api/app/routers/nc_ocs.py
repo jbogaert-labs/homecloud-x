@@ -35,7 +35,7 @@ router = APIRouter(include_in_schema=False)
 
 NC_VERSION = (30, 0, 0)
 FLOW_TTL = timedelta(minutes=20)
-PRODUCT = "Platform"
+PRODUCT = "HomeCloud-X"
 
 
 def base_url(request: Request) -> str:

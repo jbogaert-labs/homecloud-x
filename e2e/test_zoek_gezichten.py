@@ -915,7 +915,7 @@ def test_over_met_alleen_het_toetsenbord(wereld: Wereld, aan: Browsers) -> None:
     expect(page).to_have_url(re.compile(r"/over$"))
     kop = page.get_by_role("heading", name="Over dit platform", level=1)
     expect(kop).to_be_focused()
-    expect(page).to_have_title("Over dit platform · Platform")
+    expect(page).to_have_title("Over dit platform · HomeCloud-X")
     main = page.get_by_role("main")
     expect(main.get_by_role("listitem").filter(has_not=page.get_by_role("link"))).to_have_text(
         list(OVER)

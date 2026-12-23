@@ -2,7 +2,7 @@
 #   pip install -r requirements-docs.txt && mkdocs build --strict
 # Published centrally by the organisation's workflow (no Pages workflow in this repo).
 # Another language later: add a languages entry and <page>.<lang>.md files.
-site_name: All-in-one Platform
+site_name: HomeCloud-X
 site_description: Self-hosted files, office and media in one platform
 site_url: https://docs.jbogaert.be/media/
 repo_url: https://github.com/jbogaert-labs/media

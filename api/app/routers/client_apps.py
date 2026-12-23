@@ -148,12 +148,12 @@ def webos_ipk(folder: Path, url: str) -> tuple[str, str, bytes]:
     ).encode()
     files = [(f"{base}/{name}", (folder / name).read_bytes(), 0o644) for name in WEBOS_FILES]
     files.append((f"{base}/config.js", config, 0o644))
-    package = json.dumps({"app": app_id, "id": app_id, "version": version, "loc_name": "Platform"})
+    package = json.dumps({"app": app_id, "id": app_id, "version": version, "loc_name": "HomeCloud-X"})
     files.append((f"./usr/palm/packages/{app_id}/packageinfo.json", package.encode(), 0o644))
     control = (
         f"Package: {app_id}\nVersion: {version}\nSection: misc\nPriority: optional\n"
         f"Architecture: all\nInstalled-Size: {sum(len(d) for _, d, _ in files) // 1024 + 1}\n"
-        "Maintainer: Platform\nDescription: Platform voor de tv\nwebOS-Package-Format-Version: 2\n"
+        "Maintainer: HomeCloud-X\nDescription: HomeCloud-X voor de tv\nwebOS-Package-Format-Version: 2\n"
         "webOS-Packager-Version: x.y.x\n"
     ).encode()
     ipk = _ar(

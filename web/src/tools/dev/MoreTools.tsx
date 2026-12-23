@@ -60,7 +60,7 @@ function newSecret(): string {
 export function Totp(): JSX.Element {
   const [secret, setSecret] = useState(newSecret);
   const [label, setLabel] = useState("jonas");
-  const [issuer, setIssuer] = useState("Platform");
+  const [issuer, setIssuer] = useState("HomeCloud-X");
   const now = useNow(1000);
   const r = useMemo(() => {
     if (!secret.trim()) return null;

@@ -1,4 +1,4 @@
-"""Muziek zoeken op tekst: nummers, albums en artiesten (19-12, voor "speel X op Platform" in
+"""Muziek zoeken op tekst: nummers, albums en artiesten (19-12, voor "speel X op HomeCloud-X" in
 Android Auto en de Assistent).
 
 GET /api/v1/media/music/search?q=&limit= (routers/media_music.py) zoekt in alle

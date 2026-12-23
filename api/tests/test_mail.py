@@ -197,4 +197,4 @@ async def test_meldingen_per_mail_via_de_relay(client, admin, settings, rt, monk
     await asyncio.gather(*notify._after)
     [(server, msg, rcpt)] = seen
     assert server == ("192.168.1.210", 25, "none") and rcpt == [ADMIN["email"]]
-    assert msg["Subject"] == "Platform: Reservekopie mislukt" and msg["From"] == "s@voorbeeld.nl"
+    assert msg["Subject"] == "HomeCloud-X: Reservekopie mislukt" and msg["From"] == "s@voorbeeld.nl"

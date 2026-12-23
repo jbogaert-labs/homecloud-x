@@ -14,7 +14,7 @@ ADMIN = "/api/v1/admin/plugins"
 
 def test_manifest():
     p = catalog.by_id()["tools"]
-    assert p.builtin and p.default_on and len(p.routers) == 7
+    assert p.builtin and p.default_on and len(p.routers) == 8
     assert catalog.by_id()["vertalen-lokaal"].requires == ("tools",)
 
 

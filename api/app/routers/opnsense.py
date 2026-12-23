@@ -37,7 +37,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app import errors, plugins, vertaal
+from app import errors, logtext, plugins, vertaal
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import Blob, Node, OpnsenseBackup, User
@@ -241,7 +241,7 @@ async def remove(version_id: uuid.UUID, admin: AdminUser, session: Session) -> R
     row = await _row(session, version_id)
     await session.delete(row)
     await session.commit()
-    log.info("OPNsense: version %s deleted by %s", version_id, admin.email)
+    log.info("OPNsense: version %s deleted by %s", version_id, logtext.clean(admin.email))
     return Response(status_code=204)
 
 
@@ -499,5 +499,10 @@ async def restore(
     except client.OpnError as e:
         log.warning("OPNsense: restore by %s failed (%s)", admin.email, e.code)
         raise _fail(e) from None
-    log.info("OPNsense: version %s restored by %s (%s)", version_id, admin.email, body.method)
+    log.info(
+        "OPNsense: version %s restored by %s (%s)",
+        version_id,
+        logtext.clean(admin.email),
+        logtext.clean(body.method),
+    )
     return {"message": re.sub(r"\s+", " ", message).strip()}

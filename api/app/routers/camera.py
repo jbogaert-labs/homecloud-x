@@ -28,7 +28,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.background import BackgroundTask
 
-from app import camera, camera_clip, disposition, errors, plugins, vertaal
+from app import camera, camera_clip, disposition, errors, logtext, plugins, vertaal
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import User
@@ -408,5 +408,9 @@ async def delete(cam: str, body: PeriodIn, admin: AdminUser, session: Session) -
         json={"from": frm, "to": to},
         timeout=60,
     )
-    log.info("camera: %s segments of %s deleted by an administrator", out.get("deleted"), cam)
+    log.info(
+        "camera: %s segments of %s deleted by an administrator",
+        out.get("deleted"),
+        logtext.clean(cam),
+    )
     return out

@@ -62,7 +62,7 @@ from fastapi import BackgroundTasks
 from sqlalchemy import func, or_, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import access, events, jobs, photodate, render_meta
+from app import access, events, jobs, logtext, photodate, render_meta
 from app.config import Settings
 from app.db import get_engine
 from app.media import hooks as media_hooks
@@ -1072,7 +1072,7 @@ async def heal(settings: Settings, sha: str) -> bool:
                 blob.preview_meta = meta
                 await jobs.enqueue(session, LARGE_TYPE, {"sha": sha}, key=large_key(sha))
             await session.commit()
-    log.warning("Preview of %s was not complete on disk; queued again", sha[:12])
+    log.warning("Preview of %s was not complete on disk; queued again", logtext.clean(sha[:12]))
     return True
 
 

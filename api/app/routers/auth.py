@@ -19,6 +19,7 @@ from app import (
     errors,
     jobs,
     loginguard,
+    logtext,
     notify,
     plugins,
     resetcode,
@@ -1077,7 +1078,7 @@ async def change_user(
             await session.rollback()
             raise email_taken() from None
     if blocked:
-        log.warning("Administrator %s blocked user %s", admin_id, user_id)
+        log.warning("Administrator %s blocked user %s", admin_id, logtext.clean(user_id))
     changed = ", ".join(sorted(body.model_dump(exclude_unset=True)))
     kind = "user_blocked" if blocked else "user_changed"
     if body.disabled is False:

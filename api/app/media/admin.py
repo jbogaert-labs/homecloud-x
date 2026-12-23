@@ -48,7 +48,7 @@ from typing import Any
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import access, errors, jobs
+from app import access, errors, jobs, logtext
 from app.config import BenchResult, MediaConfig, Settings
 from app.media import errors as media_errors
 from app.media import integrity
@@ -705,7 +705,7 @@ def stop_session(session_id: uuid.UUID) -> bool:
 
     stopped = sessions.stop(session_id, "stopped")
     if stopped:
-        log.info("media session %s stopped from Admin", session_id)
+        log.info("media session %s stopped from Admin", logtext.clean(session_id))
     return stopped
 
 

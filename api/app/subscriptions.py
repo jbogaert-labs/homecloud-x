@@ -41,7 +41,7 @@ import httpx
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import ical, netguard
+from app import ical, logtext, netguard
 from app.config import Settings
 from app.db import get_engine
 from app.models import DavCollection, DavObject
@@ -118,7 +118,7 @@ async def _plugin_page(url: str) -> Page:
         except SubscribeError:
             raise
         except Exception as exc:  # noqa: BLE001 - een fout in de plugin houdt de rest niet op
-            log.exception("plugin %s: source %s", plugin_id, url)
+            log.exception("plugin %s: source %s", logtext.clean(plugin_id), logtext.clean(url))
             raise SubscribeError("De bron gaf een fout") from exc
         if text is not None:
             raw = text.encode()

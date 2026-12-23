@@ -49,7 +49,7 @@ from anyio import to_thread
 from sqlalchemy import func, select, text, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import analysis, errors, events, jobs, photo_hash, photometa, render_meta
+from app import analysis, errors, events, jobs, logtext, photo_hash, photometa, render_meta
 from app.analysis import Step
 from app.db import get_engine
 from app.extract import step as text_step
@@ -402,7 +402,7 @@ async def start_rebuild(db: AsyncSession, settings: Settings, what: RebuildWhat)
             raise errors.fail(409, "not_built", "Geen FTS-index op deze database")
         await db.commit()
         start_fts(settings, what)
-        log.info("Search: index rebuild started (%s)", what)
+        log.info("Search: index rebuild started (%s)", logtext.clean(what))
         return
     # De herbouw van photometa zelf, ook als er tegelijk een van de index loopt (die toont GET
     # eerst)
@@ -427,7 +427,7 @@ async def start_rebuild(db: AsyncSession, settings: Settings, what: RebuildWhat)
     await _store(db, rebuild={"what": what, "started_at": _iso(now())})
     await photometa.kick(db)
     await db.commit()
-    log.info("Search: rebuild started (%s)", what)
+    log.info("Search: rebuild started (%s)", logtext.clean(what))
 
 
 def _running() -> Exception:

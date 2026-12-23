@@ -125,7 +125,10 @@ def _wrong_secret(state: OfficeState, was: str, problem: str | None) -> None:
     """DS leeft, maar weigert ons token: een fout in de instellingen (Keuze 10 en 28).
     problem is de reden van de vorige ronde: alleen bij een overgang een regel in het log."""
     if was != "misconfigured" or problem != SECRET_PROBLEM:
-        log.error("office: %s; editing and conversion are off", SECRET_PROBLEM)
+        log.error(
+            "office: the document server refuses our signed commands (error 6): the office key "
+            "does not match the document server's; editing and conversion are off"
+        )
     state.health = "misconfigured"
     state.problem = SECRET_PROBLEM
     state.down_since = None

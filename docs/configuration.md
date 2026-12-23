@@ -7,7 +7,7 @@ change run the install script again, or `docker compose up -d`.
 ## HTTPS
 
 **Directly from the internet**: point your domain (A record) to your public IP and forward ports
-**80 and 443** to the server. Enter the domain under *Admin → Overview → HTTPS*. The platform
+**80 and 443** to the server. Enter the domain under *Admin → Security → HTTPS*. The platform
 requests a Let's Encrypt certificate itself and renews it in time. *Test mode* uses the Let's
 Encrypt staging environment first.
 
@@ -38,7 +38,8 @@ otherwise English.
 
 ## Plugins
 
-*Admin → Plugins* lists every plugin with its settings. Built-in plugins are on by default;
+*Admin → Plugins* lists every plugin with its settings. On a new installation the
+stable plugins are on and the experimental ones off (see [Installation](install.md#what-is-on-after-a-new-install));
 plugins with a download (e.g. the editors) are installed with one click. Turning a plugin off
 never deletes data. Playing ROMs from a Games library: see [Emulators](emulators.md).
 
@@ -81,6 +82,7 @@ the watch does nothing there.
 | `TRUSTED_PROXIES` | empty | reverse proxy addresses |
 | `SECURE_COOKIES` | `false` | `true` when served over https |
 | `PASSKEY_RP_ID` | empty | the domain passkeys belong to (e.g. `media.example.com`); empty = the request's host name |
+| `TIMEZONE` | `Europe/Amsterdam` | time zone of the calendar, notifications and photos without one (e.g. `Europe/London`); the one-line install fills in the zone of the machine |
 | `MAX_UPLOAD_BYTES` | 50 GiB | largest upload |
 | `HEALTH_TOKEN` | empty | token for `/health/details` and `/metrics` (monitoring) |
 | `ALERT_WATCH` | `false` | alerts on server problems (see above) |

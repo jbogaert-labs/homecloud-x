@@ -25,6 +25,7 @@ Ofwel beheert ClusterForge de installatie (werk daar bij), ofwel gebruik je de s
 erbij kwam (draai het één keer opnieuw).
 
 **Waar staan de logboeken?**
+Installatie met één regel: `cd /opt/media && docker compose logs platform`. Volledige installatie:
 `docker compose logs platform` in `/opt/platform/src/infra/single` (met
 `--env-file /opt/platform/.env`), *Beheer → Taken* voor achtergrondtaken, en *Beheer →
 Crashreporter* voor fouten van de server en de web-app (exporteren als `.txt` of `.json`).

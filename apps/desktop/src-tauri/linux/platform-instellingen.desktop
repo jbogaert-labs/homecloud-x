@@ -1,11 +1,12 @@
 [Desktop Entry]
 Categories=Utility;
-Comment=Server, inloggen en de map om te synchroniseren
+Comment=Server, sign-in and the folder to sync
+Comment[nl]=Server, inloggen en de map om te synchroniseren
 Exec=platform-desktop --instellingen
 StartupWMClass=platform-desktop
 Icon=platform-desktop
-Name=HomeCloud-X instellingen
-Name[en]=HomeCloud-X settings
+Name=HomeCloud-X settings
+Name[nl]=HomeCloud-X instellingen
 Terminal=false
 Type=Application
 X-Purism-FormFactor=Workstation;Mobile;

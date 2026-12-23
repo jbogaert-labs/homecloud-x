@@ -7,6 +7,7 @@ import pytest
 from app import __version__, jobs
 from app.cluster import DbMember, Disk, NodeStatus, disk_notice, summarize
 from app.main import app
+from app.media import monitor as media_monitor
 from app.routers import admin as admin_router
 from tests.factories import maker
 
@@ -166,3 +167,24 @@ def test_cluster_meldingen_met_code():
     assert [n.code for n in notices] == ["db_no_sync", "node_down", "disk_full"]
     assert notices[1].params == {"node": "node1", "parts": "api"}
     assert disk_notice("x", Disk(total_bytes=10, used_bytes=5, free_bytes=5)) is None
+
+
+@pytest.mark.anyio
+async def test_a_note_about_the_setup_is_not_a_problem(client, admin, monkeypatch):
+    """The one-line install runs the media worker inside the app: shown, but the status stays ok."""
+    headers, _ = admin
+    monkeypatch.setattr(app.state, "started_at", datetime.now(UTC), raising=False)
+    monkeypatch.setattr(jobs, "runner_alive", lambda: True)
+    monkeypatch.setattr(admin_router, "disk_notice", lambda *_: None)
+    found = [media_monitor.media_notice("media_sandbox_off")]
+
+    async def notices(*_):
+        return found
+
+    monkeypatch.setattr(media_monitor, "notices", notices)
+    body = await status(client, headers)
+    assert body["status"] == "ok"
+    assert [n["code"] for n in body["notices"]] == ["media_sandbox_off"]
+    # Next to a real problem it is degraded as before
+    found.append(media_monitor.media_notice("media_worker_down"))
+    assert (await status(client, headers))["status"] == "degraded"

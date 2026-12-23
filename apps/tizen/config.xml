@@ -5,7 +5,7 @@
   Samsung's Tizen Studio (of de tizen-cli) maakt hier een ondertekend .wgt van (README.md).
 -->
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
-        id="http://platform.local/tv" version="1.0.0" viewmodes="maximized">
+        id="http://platform.local/tv" version="1.0.1" viewmodes="maximized">
     <tizen:application id="PlatfrmTV0.Platform" package="PlatfrmTV0" required_version="6.0"/>
     <name>HomeCloud-X</name>
     <description>Het platform op de tv: media, muziek en live tv met de afstandsbediening.</description>

@@ -67,7 +67,7 @@ The core and the stable plugins. Off until an admin turns them on in *Admin → 
 - every plugin marked **Experimental** (except *About & updates*).
 
 An update never turns a plugin off: an installation that was already in use keeps every plugin that
-was on.
+was on. A plugin that is new in the update starts off.
 
 For the plugin *Virus scan* add ClamAV (about 1 GB RAM extra): `curl … | VIRUSSCAN=aan bash`
 (Windows: `$env:VIRUSSCAN = "aan"` before the command), or put `VIRUSSCAN=aan` in `.env` and run

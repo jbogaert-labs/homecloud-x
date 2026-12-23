@@ -124,6 +124,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   On PostgreSQL the node that is busy with it now holds a lease in the database
   (`app/uploadlease.py`, migration 0083), and reserving room in a quota is done by one node at a
   time.
+- **No more endless waiting on a silent connection.** An upload resumes by itself, open tabs no longer wait for each other, and the app opens from its kept copy when the server does not answer.
+- **Printing from the Markdown and e-book tools** keeps its layout, and too many requests no longer lead to the login screen.
+- **Steadier server**: bounded request sizes, and an unexpected error is a readable message in your language.
+- **Small things**: better contrast in the light theme, fewer requests from pages in the background, and three texts that stayed Dutch in the English app.
 - Sync: the port in the address for your devices no longer has a thousands separator.
 - **Text fields** no longer stick out of the page on a phone.
 - **Home:** fixed reminders are shown in the language of the app, and pages with a wide log no longer run off the screen on a phone.

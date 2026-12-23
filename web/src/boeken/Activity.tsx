@@ -40,7 +40,9 @@ export function ActivityView(): JSX.Element {
   const live = data?.queue.some((g) => g.state === "downloading") ?? false;
   useEffect(() => {
     if (!live) return;
-    const timer = window.setInterval(() => void load(), POLL_MS);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, POLL_MS);
     return () => window.clearInterval(timer);
   }, [live, load]);
 

@@ -124,6 +124,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Photo timeline on PostgreSQL.** The app's connections now turn PostgreSQL's JIT
   compiler off. The month list of a large photo library had a high estimated cost, so
   PostgreSQL first spent about 0.75 s compiling the query, which itself takes about 0.1 s.
+- **Translate (own engine) on arm64**: the plugin now also fetches its runtime (ctranslate2,
+  sentencepiece, numpy, PyYAML) as pinned aarch64 wheels with their sha256, so it works on a
+  Raspberry Pi 4/5 and other arm64 servers. On arm64 the runtime goes to
+  `runtime-<cp>-aarch64/`, so amd64 and arm64 nodes can share one data folder; amd64 keeps its
+  old folder and fetches nothing again.
 - **Long tracks keep playing after a short network interruption.** When the connection of a track
   that is still loading drops, the music player now continues with a Range request from the first
   missing byte, instead of starting the download over and stopping with "network error". What is

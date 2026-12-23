@@ -8,20 +8,15 @@ import os
 import secrets
 import shutil
 import signal
-import socket
 import subprocess
 import time
 from pathlib import Path
 
 import httpx
 
+from tests.live import free_port
+
 BINARY = os.environ.get("SYNCTHING_BIN") or shutil.which("syncthing")
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 class Syncthing:

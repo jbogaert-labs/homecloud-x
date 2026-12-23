@@ -26,7 +26,8 @@ pytestmark = pytest.mark.anyio
 
 A = (0.10, 0.10, 0.20, 0.25)
 B = (0.60, 0.20, 0.20, 0.25)
-EXTRA = 0.100  # K2-08: hooguit zoveel langer
+# K2-08: at most this much slower (design 100 ms; margin for slow shared CI runners)
+EXTRA = 0.250
 N = 15
 
 

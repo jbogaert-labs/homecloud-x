@@ -26,6 +26,7 @@ import logging
 import os
 import re
 import uuid
+import weakref
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -277,7 +278,11 @@ async def store(session: AsyncSession, kanaal: str, m: Incoming) -> MeldingProbl
             closed_at=m.at if (m.opgelost or m.priority < 3) else None,
         )
         session.add(p)
-        await session.flush()
+        try:
+            await session.flush()
+        except IntegrityError:  # another round (or node) stored this problem just now
+            await session.rollback()
+            return None
     elif m.opgelost:
         if p.open:
             p.open = False
@@ -406,8 +411,29 @@ async def _store_safe(session: AsyncSession, kanaal: str, m: Incoming) -> Meldin
         return None
 
 
+_refresh_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _refresh_lock() -> asyncio.Lock:
+    """One refresh at a time in this process: the background round and the Refresh button
+    fetch the same new messages, and the second one would only find them taken (audit L13).
+    One lock per event loop, so a test that starts a new loop gets its own."""
+    loop = asyncio.get_running_loop()
+    lock = _refresh_locks.get(loop)
+    if lock is None:
+        lock = _refresh_locks[loop] = asyncio.Lock()
+    return lock
+
+
 async def refresh(session: AsyncSession, cfg: Config) -> dict[str, Any]:
     """Alle kanalen ophalen. {new, errors: {kanaal: code}}."""
+    async with _refresh_lock():
+        return await _refresh(session, cfg)
+
+
+async def _refresh(session: AsyncSession, cfg: Config) -> dict[str, Any]:
     # (open, prioriteit, titel) meteen bewaren: een rollback bij een volgend bericht laat de
     # objecten verlopen
     new: list[tuple[bool, int, str]] = []

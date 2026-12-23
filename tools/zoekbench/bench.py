@@ -166,6 +166,7 @@ class Boom:
         self.voc = woordenschat(self.rng)
         self._mappen: dict[str, list[tuple[str, int]]] = {}
         self._bestanden: list[tuple[str, str, str]] = []  # (sha, eigenaar, soort)
+        self._namen: set[tuple[str, str]] = set()  # (ouder, naam in kleine letters), levend
         self._bouw()
         if fotograaf:
             self._fotograaf()
@@ -188,6 +189,14 @@ class Boom:
         node_id = self._id()
         t = self._moment()
         weg = _tijd(DAG - timedelta(days=self.rng.randint(1, 20))) if deleted else None
+        if parent is not None and not deleted:
+            # One live name per folder (migration 0074): a twin gets a number, as in the app
+            name, i, stam = name, 0, name
+            while (parent, name.lower()) in self._namen:
+                i += 1
+                voor, punt, ext = stam.rpartition(".")
+                name = f"{voor} ({i}).{ext}" if punt and voor else f"{stam} ({i})"
+            self._namen.add((parent, name.lower()))
         self.nodes.append(
             (node_id, parent, owner, name, kind, mime, 1000 if blob else 0, blob, _tijd(t),
              _tijd(t), weg, fold(name), _tijd(taken) if taken else None)
@@ -868,6 +877,8 @@ DDL = (
     "CREATE INDEX ix_photo_geo_place ON photo_geo (owner_id, dead, place_id)",
     # index ix_photo_geo_tile
     "CREATE INDEX ix_photo_geo_tile ON photo_geo (owner_id, dead, x16, y16, taken_at, node_id)",
+    # index ux_node_parent_live_name
+    "CREATE UNIQUE INDEX ux_node_parent_live_name ON node (parent_id, lower(name)) WHERE deleted_at IS NULL",
     # search_src
     "CREATE VIEW search_src AS\n  SELECT n.num AS num, n.blob_id AS blob_id, n.id AS node_id, n.search_name AS name,\n         replace(replace(coalesce((SELECT group_concat(m.title, ' ') FROM media_item m WHERE m.node_id = n.id), ''), 'ß', 'ss'), 'ẞ', 'ss') AS extra,\n         replace(replace(coalesce(t.body, ''), 'ß', 'ss'), 'ẞ', 'ss') AS body,\n         replace(replace(coalesce(t.ocr, ''), 'ß', 'ss'), 'ẞ', 'ss') AS ocr,\n         replace(replace(coalesce(t.meta, ''), 'ß', 'ss'), 'ẞ', 'ss') AS meta,\n         replace(replace(coalesce(po.text, ''), 'ß', 'ss'), 'ẞ', 'ss') AS pocr\n  FROM node n\n  LEFT JOIN blob_text t ON t.blob_sha = n.blob_id\n  LEFT JOIN photo_ocr po ON po.node_id = n.id",
     # fts_node

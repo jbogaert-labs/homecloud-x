@@ -5,7 +5,7 @@
 #   tools/demo/demo.sh            # screenshots + GIF in docs/assets/
 #   DEMO_GIF=uit tools/demo/demo.sh
 #
-# Nodig: uv (api), python3, node met Playwright, ffmpeg (voor de GIF). web/dist moet gebouwd zijn
+# Nodig: uv (api), python3, node met Playwright, ffmpeg (voor de films en de GIF). web/dist moet gebouwd zijn
 # (cd web && npm ci && npm run build).
 set -euo pipefail
 
@@ -21,7 +21,7 @@ cd "$top/api"
 PLATFORM_MODE=standalone PLATFORM_DATABASE_URL='' PLATFORM_JWT_SECRET='' \
   PLATFORM_DATA_DIR=$data PLATFORM_WEB_DIST=$top/web/dist PLATFORM_HOST=127.0.0.1 \
   PLATFORM_HTTP_PORT=$port PLATFORM_HTTPS_PORT=$((port + 363)) PLATFORM_RATE_LIMITS=false \
-  PLATFORM_ENVIRONMENT=e2e PLATFORM_DEFAULT_LOCALE=en PLATFORM_SETUP_CODE=uit \
+  PLATFORM_ENVIRONMENT=e2e PLATFORM_MEDIA_ENABLED=true PLATFORM_DEFAULT_LOCALE=en PLATFORM_SETUP_CODE=uit \
   PLATFORM_COMMIT=$(git -C "$top" rev-parse HEAD) PLATFORM_BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
   uv run python -m app.serve >"$log" 2>&1 &
 server=$!

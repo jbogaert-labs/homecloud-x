@@ -20,6 +20,8 @@ tweestapsverificatie uit voor de demobeheerder en start `maak.mjs`, dat:
   foto's, *Projects*, …);
 - schermafbeeldingen neemt in het Engels en het Nederlands (1440×900 op schaal 2×) in
   `docs/assets/screenshots/`;
+- zet daarna de plugins voor agenda, taken, media en thuis aan met verzonnen films en spullen, voor
+  de vijf screenshots bovenaan `README.md`;
 - met `--video` een korte rondleiding opneemt die `demo.sh` met ffmpeg omzet naar
   `docs/assets/demo.gif` (8 fps, 960 px breed).
 

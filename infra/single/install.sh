@@ -1602,10 +1602,31 @@ checkpoint() {
   fi
 }
 
+# Is de app zijn database aan het bijwerken (app/migrate.py zegt wanneer hij begint en klaar is)?
+migrating() {
+  local id
+  id=$(platform_container)
+  [ -n "$id" ] || return 1
+  docker logs "$id" 2>&1 | grep -E 'Database bijwerken: (begin|klaar)' | tail -n 1 | grep -q ': begin'
+}
+
+# Wachten tot de app antwoordt: een minuut, en zolang hij de database bijwerkt hooguit een kwartier.
+# De app antwoordt pas na de migraties; stopte het script eerder, dan draaide de zelfupdate een
+# update die gewoon bezig was terug, en de volgende keer weer.
 wait_health() {
-  for _ in $(seq 1 30); do
+  local i told=0 idle=0
+  for ((i = 0; i < 450; i++)); do
     if curl -fs -o /dev/null "http://127.0.0.1:$PORT/health"; then return 0; fi
-    sleep 2
+    sleep "${HEALTH_SLEEP:-2}"
+    idle=$((idle + 1))
+    if [ "$idle" -ge 30 ]; then
+      migrating || break
+      idle=0
+      if [ "$told" = 0 ]; then
+        told=1
+        zeg "De database wordt bijgewerkt; bij veel bestanden kan dat enkele minuten duren…" "Updating the database; with many files this can take a few minutes…"
+      fi
+    fi
   done
   curl -fs -o /dev/null "http://127.0.0.1:$PORT/health"
 }

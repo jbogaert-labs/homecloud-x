@@ -35,6 +35,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Indexes on every foreign key (migration 0073).** 65 foreign-key columns had no index, so deleting a file, a user or a blob made the database scan whole tables per row. Emptying the trash with 200 files went from 10.2 s to 38 ms on a database with 600,000 plays; collecting unused content no longer scans `version` per blob. A test keeps new foreign keys from coming in without an index.
 - **A quieter idle server.** Background rounds that end the same way as last time are recorded at most every 10 minutes instead of after every round, and the downloader queue waits for a change instead of asking the database every second while nothing is queued. Admin → Background still shows the latest round right away.
 - **Admin → Plugins is sent gzip-compressed** (142 kB → 36 kB); it holds no secrets.
+- **The database under load.** The photo timeline and the storage usage per user no longer build a list of all trashed folders for every request. On PostgreSQL a statement stops after 120 seconds and a wait for a lock after 30, a busy database gives a "try again" (503) instead of an error, and the pool is configurable: `PLATFORM_DB_POOL_SIZE` (5), `PLATFORM_DB_POOL_OVERFLOW` (10) and `PLATFORM_DB_COMMAND_TIMEOUT` (120, `0` for no limits). On SQLite a request waits up to 30 seconds for another write, so copying a large folder no longer makes other changes fail.
+- **Old rows are cleaned up.** An hourly job removes expired sessions (after 7 days), failed jobs and find-my-device commands (90 days), and closed problem reports, the transfer log and the markers of deleted calendar items (180 days). A calendar app that has been away longer than that syncs everything again.
+- **Migration 0081**: one queued job per key, indexes for the clean-up and for the notification overview, and eleven indexes removed that another index already covered.
+- **Backup docs**: how to copy a running platform safely, what a database copy leaves out, how to check a restore, and what to copy in a cluster.
 
 ### Added
 
@@ -49,6 +53,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   `X.Y.Z`, `X.Y` and `latest`.
 - **Repository checks**: the organisation's shared workflow checks for Dutch text in the English
   version and for dead links on every pull request.
+- **`python -m app.cli blobs-check`** compares the database with the files on disk, for example after a restore. `--opzij` moves files without a reference aside; it deletes nothing.
 
 ### Fixed
 
@@ -70,6 +75,12 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **The downloader queue works after the server restarts its event loop.** Its wake-up event was created once per process and bound to the first loop, so a later loop stopped the queue with "bound to a different event loop".
 - **Odd input gives an error message instead of a server error.** A login with a NUL character, a lone surrogate or a 20,000-character address, and a path with `%00`, ended in a 500. They now get 4xx, and the login request has an 8 kB limit.
 - **Self-update: a tag moved upstream no longer blocks the update.** `zelfupdate.sh` now fetches with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag"), so the update stopped with "tag not found" and nothing changed.
+- **Downloads and streams no longer keep a database connection.** A few slow downloads could use up all connections, after which every request failed.
+- **A database failover in a cluster**: the app only connects to the primary, drops dead connections right away and reports in `/health/ready` when the database is read-only. A background job that lost its lock stops instead of running on two nodes.
+- **The same job could be queued twice** when two requests came in at the same moment.
+- **YouTube subscriptions** changed while the hourly round was running were overwritten by it.
+- **An update with a long migration** is no longer treated as failed after a minute: the install script waits up to 15 minutes while the database is being updated.
+- **Self-update rollback** also restores `platform.db-wal`, so the latest changes are not lost.
 
 ## [0.10.1] - 2026-12-21
 

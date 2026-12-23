@@ -26,7 +26,6 @@ import anyio.to_thread
 from pydantic import BaseModel
 from sqlalchemy import case, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.orm import aliased
 
 from app import jobs
 from app.cluster import Disk
@@ -77,31 +76,22 @@ class UserUsage(BaseModel):
         return self.files_bytes + self.trash_bytes + self.versions_bytes
 
 
-def trashed_tree():
-    """Recursieve CTE met de id van alles wat in een prullenbak ligt: de weggegooide nodes en
-    alles eronder (UNION, zodat een weggegooid bestand in een weggegooide map één keer telt)."""
-    top = select(Node.id).where(Node.deleted_at.is_not(None))
-    found = top.cte("trashed", recursive=True)
-    child = aliased(Node)
-    return found.union(select(child.id).where(child.parent_id == found.c.id))
-
-
 async def user_usage(
     session: AsyncSession, user_ids: Collection[uuid.UUID] | None = None
 ) -> dict[uuid.UUID, UserUsage]:
     """Het gebruik per gebruiker in twee query's, hoeveel gebruikers het ook zijn (geen query
-    per gebruiker). user_ids: alleen deze; None: iedereen. Wie niets heeft, ontbreekt."""
-    trashed = trashed_tree()
-    is_file = Node.kind == "file"
-    in_trash = trashed.c.id.is_not(None)
+    per gebruiker). user_ids: alleen deze; None: iedereen. Wie niets heeft, ontbreekt. In de
+    prullenbak (zelf, of onder een weggegooide map) is node.dead, dat triggers bijhouden: elk
+    accountverzoek en elke tokenverversing vraagt dit, dus geen zoektocht door de boom."""
+    live, trash = Node.dead == 0, Node.dead != 0
     query = (
         select(
             Node.owner_id,
-            func.coalesce(func.sum(case((is_file & ~in_trash, Node.size), else_=0)), 0),
-            func.coalesce(func.sum(case((is_file & in_trash, Node.size), else_=0)), 0),
-            func.count(case((is_file & ~in_trash, 1))),
+            func.coalesce(func.sum(case((live, Node.size), else_=0)), 0),
+            func.coalesce(func.sum(case((trash, Node.size), else_=0)), 0),
+            func.count(case((live, 1))),
         )
-        .outerjoin(trashed, trashed.c.id == Node.id)
+        .where(Node.kind == "file")
         .group_by(Node.owner_id)
     )
     versions = (

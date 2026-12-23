@@ -5,9 +5,10 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
+from alembic.migration import MigrationContext
 
 from app.config import Settings
-from app.db import get_engine, sqlite_path, wal_truncate_retry
+from app.db import get_engine, sqlite_path, unlimited, wal_truncate_retry
 
 MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
 # Zo lang hooguit probeert checkpoint() de WAL leeg te maken (bij het starten is er geen lezer)
@@ -37,10 +38,27 @@ async def upgrade(settings: Settings) -> None:
         cfg.attributes["connection"] = connection
         # Voor migraties die tijden omzetten (0006: de terugvaldatum van foto's)
         cfg.attributes["timezone"] = settings.timezone
-        command.upgrade(cfg, "head")
+        now = MigrationContext.configure(connection).get_current_revision()
+        if now == (head := head_revision()):
+            return command.upgrade(cfg, "head")
+        # Deze twee regels leest infra/single/install.sh (migrating): zolang wacht hij.
+        # print: tijdens het starten heeft de log van de app nog geen uitvoer voor info
+        print(f"Database bijwerken: begin ({now or 'leeg'} -> {head})", flush=True)
+        try:
+            command.upgrade(cfg, "head")
+        finally:
+            print("Database bijwerken: klaar", flush=True)
 
-    async with get_engine(settings).begin() as conn:
-        await conn.run_sync(_run)
+    if settings.db_url.startswith("postgresql"):
+        engine = get_engine(unlimited(settings))  # een index op een grote tabel mag lang duren
+        try:
+            async with engine.begin() as conn:
+                await conn.run_sync(_run)
+        finally:
+            await engine.dispose()
+    else:
+        async with get_engine(settings).begin() as conn:
+            await conn.run_sync(_run)
     await checkpoint(settings)
     # Wat de database na de migratie kan (de FTS-tabellen van 0010 of niet): één keer lezen,
     # dan hoeft de eerste zoekvraag dat niet te doen. Hier geïmporteerd: zoeken trekt de

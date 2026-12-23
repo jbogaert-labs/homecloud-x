@@ -334,6 +334,8 @@ async def add_sub(body: SubIn, user: CurrentUser, session: Session, settings: Co
         data = await subs.feed(settings, _channel_ref(body.channel))
     except service.YoutubeError as exc:
         raise fail(502, "youtube_failed", str(exc)) from None
+    await session.commit()
+    rows = await subs.load(session, user, change=True)  # het ophalen duurde even
     for row in rows:
         if row["channel"] == data["id"]:
             return subs.public(row)
@@ -358,12 +360,12 @@ async def put_sub(
     session: Session,
 ) -> dict:
     _no_guest(user)
-    rows = [dict(r) for r in await subs.load(session, user)]
-    row = _find(rows, channel)
     if body.auto != "off":
         if body.folder is None:
             raise fail(422, "youtube_no_folder", "Kies een map voor automatisch bewaren")
         await target_folder(session, user, body.folder)  # 403/404/422 zoals bij uploaden
+    rows = [dict(r) for r in await subs.load(session, user, change=True)]
+    row = _find(rows, channel)
     row.update(
         auto=body.auto, folder=str(body.folder) if body.folder else None, sponsor=body.sponsor
     )
@@ -377,7 +379,7 @@ async def delete_sub(
     channel: Annotated[str, PathParam(pattern=CHANNEL_ID)], user: CurrentUser, session: Session
 ) -> None:
     _no_guest(user)
-    rows = await subs.load(session, user)
+    rows = await subs.load(session, user, change=True)
     _find(rows, channel)
     await subs.store(session, user, [r for r in rows if r["channel"] != channel])
     await session.commit()

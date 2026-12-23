@@ -444,6 +444,7 @@ async def download_file(item_id: uuid.UUID, token: str, session: Session, settin
     path = svc.pc_file(settings, item.path) if item.path else None
     if path is None or user is None or user.disabled_at is not None:
         raise fail(404, "not_found", "Dit bestand is er niet (meer)")
+    await session.close()  # F1: zie files.download
     return FileResponse(
         path,
         media_type="application/octet-stream",

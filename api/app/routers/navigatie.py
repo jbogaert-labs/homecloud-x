@@ -35,6 +35,7 @@ from pydantic import BaseModel, Field
 
 from app import vertaal
 from app.config import Settings, get_settings
+from app.db import Session
 from app.errors import fail
 from app.navigatie import dienst, regios, route, verkeer
 from app.navigatie import pmtiles as P
@@ -276,7 +277,7 @@ async def verkeer_in(
 
 
 @router.get("/regios/{regio}/bestand")
-async def regio_bestand(regio: str, settings: Config, user: CurrentUser):
+async def regio_bestand(regio: str, settings: Config, user: CurrentUser, session: Session):
     if regio not in regios.by_id():
         raise fail(404, "not_found", "Onbekende regio")
     path = dienst.map_path(settings, regio)
@@ -286,6 +287,7 @@ async def regio_bestand(regio: str, settings: Config, user: CurrentUser):
     # nog dezelfde kaart is (plus ETag/If-Range van FileResponse)
     have = {i["id"]: i for i in dienst.installed(settings)}
     version = str(have.get(regio, {}).get("installed_at") or "")
+    await session.close()  # F1: zie files.download
     return FileResponse(
         path,
         media_type="application/vnd.pmtiles",

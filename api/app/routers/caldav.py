@@ -515,6 +515,8 @@ async def report(request: Request, session: AsyncSession, c: DavCollection, logi
             if not m or int(m.group(1)) > c.seq:
                 raise DavError(403, "Onbekende sync-token", "d:valid-sync-token")
             since = int(m.group(1))
+            if since < c.pruned_seq:
+                raise DavError(403, "Verlopen sync-token", "d:valid-sync-token")
         query = select(DavObject).where(DavObject.collection_id == c.id, DavObject.seq > since)
         if not token:
             query = query.where(DavObject.deleted.is_(False))

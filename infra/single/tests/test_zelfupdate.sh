@@ -135,6 +135,16 @@ check "back-up: .env en commit in de map van root, niet in data" \
 check "de bron is de git-remote van de server" grep -q "repo=$origin" "$work/installs.log"
 check "logboek geschreven" grep -q "Gelukt" "$work/data/updates/laatste.log"
 
+echo "== app gestopt na een crash: de -wal gaat mee, heen en terug"
+setup nieuw-faalt v2.0.0
+echo laatste >"$work/data/platform.db-wal"
+own_data
+run
+b=$(find "$work/data/backup" -mindepth 1 -maxdepth 1 -name 'zelfupdate-*')
+check "back-up: met -wal" grep -qx laatste "$b/platform.db-wal"
+check "database terug" grep -qx origineel "$work/data/platform.db"
+check "-wal terug" grep -qx laatste "$work/data/platform.db-wal"
+
 echo "== nieuwe versie faalt: terugrollen"
 setup nieuw-faalt v2.0.0
 run

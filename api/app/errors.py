@@ -245,10 +245,11 @@ def database_down_types() -> tuple[type[BaseException], ...]:
     voor app.add_exception_handler. Niet elke OSError: een download waarvan de client wegvalt,
     moet zijn eigen fout houden."""
     from sqlalchemy.exc import DBAPIError
+    from sqlalchemy.exc import TimeoutError as PoolTimeout
 
     from app.db import DatabaseUnavailable
 
-    return (DBAPIError, DatabaseUnavailable)
+    return (DBAPIError, DatabaseUnavailable, PoolTimeout)
 
 
 # The unique index of migration 0074: one live name per folder

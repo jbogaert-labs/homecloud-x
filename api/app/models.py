@@ -234,9 +234,7 @@ class DavCollection(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    owner_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("user.id", ondelete="CASCADE"), index=True
-    )
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(12))
     slug: Mapped[str] = mapped_column(String(100))
     name: Mapped[str] = mapped_column(String(200))
@@ -245,6 +243,9 @@ class DavCollection(Base):
     # Voor een agenda: welke onderdelen erin mogen (VEVENT,VTODO)
     components: Mapped[str] = mapped_column(String(64), default="VEVENT,VTODO")
     seq: Mapped[int] = mapped_column(Integer, default=0)
+    # Tot en met deze stand zijn grafstenen opgeruimd (app/retention.py, 0081): een client met een
+    # oudere sync-token moet opnieuw beginnen, anders houdt hij wat intussen gewist werd
+    pruned_seq: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Een abonnement (BACKLOG punt 34): het iCal-adres; dan alleen lezen (app.subscriptions)
     source_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -278,7 +279,7 @@ class DavShare(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     collection_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("dav_collection.id", ondelete="CASCADE"), index=True
+        ForeignKey("dav_collection.id", ondelete="CASCADE")
     )
     grantee_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("user.id", ondelete="CASCADE"), nullable=True, index=True
@@ -395,7 +396,8 @@ class RefreshToken(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     device: Mapped[str] = mapped_column(String(200), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Met index: app/retention.py ruimt op wat al een tijd verlopen is
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Vanaf welk IP-adres dit token werd uitgegeven (voor het sessie-overzicht)
@@ -629,9 +631,7 @@ class Share(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    node_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("node.id", ondelete="CASCADE"), index=True
-    )
+    node_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("node.id", ondelete="CASCADE"))
     owner_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("user.id", ondelete="CASCADE"), index=True
     )
@@ -678,13 +678,24 @@ class Job(Base):
 
     __tablename__ = "job"
     # jobs.claim: de eerste wachtende taak van deze soorten, op volgorde (0009)
-    __table_args__ = (Index("ix_job_queue", "status", "type", "run_after", "created_at"),)
+    # ux_job_key_queued: per key hooguit één wachtende taak (jobs.enqueue, 0081). Een lopende
+    # taak telt niet mee: die mag zijn opvolger klaarzetten (jobs.chain)
+    __table_args__ = (
+        Index("ix_job_queue", "status", "type", "run_after", "created_at"),
+        Index(
+            "ux_job_key_queued",
+            "key",
+            unique=True,
+            sqlite_where=text("status = 'queued'"),
+            postgresql_where=text("status = 'queued'"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     type: Mapped[str] = mapped_column(String(32), index=True)
     # Om dubbel werk te voorkomen, bijv. "preview:<sha256>"
     key: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
-    status: Mapped[str] = mapped_column(String(16), default="queued", index=True)
+    status: Mapped[str] = mapped_column(String(16), default="queued")
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     attempts: Mapped[int] = mapped_column(default=0)
     max_attempts: Mapped[int] = mapped_column(default=3)
@@ -949,7 +960,7 @@ class ArrWanted(Base):
     year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     runtime_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
     library_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("media_library.id", ondelete="CASCADE"), index=True
+        ForeignKey("media_library.id", ondelete="CASCADE")
     )
     profile: Mapped[str] = mapped_column(String(32), default="hd-1080p")
     seasons: Mapped[list | None] = mapped_column(JSON, nullable=True)
@@ -2926,9 +2937,7 @@ class SyncDevice(Base):
     __table_args__ = (UniqueConstraint("user_id", "device_id", name="uq_sync_device_user"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("user.id", ondelete="CASCADE"), index=True
-    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     device_id: Mapped[str] = mapped_column(String(63), index=True)
     name: Mapped[str] = mapped_column(String(200), default="")
     addresses: Mapped[list] = mapped_column(JSON, default=list)
@@ -3169,10 +3178,7 @@ class BookAuthor(Base):
     photo: de sha van de foto in de eigen opslag (app/boeken/covers.py)."""
 
     __tablename__ = "book_author"
-    __table_args__ = (
-        Index("ix_book_author_library", "library_id"),
-        UniqueConstraint("library_id", "ol_key", name="uq_book_author_ol"),
-    )
+    __table_args__ = (UniqueConstraint("library_id", "ol_key", name="uq_book_author_ol"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     library_id: Mapped[uuid.UUID] = mapped_column(
@@ -3207,7 +3213,6 @@ class Book(Base):
 
     __tablename__ = "book"
     __table_args__ = (
-        Index("ix_book_library", "library_id"),
         Index("ix_book_author", "author_id"),
         UniqueConstraint("library_id", "ol_key", name="uq_book_ol"),
     )
@@ -3318,9 +3323,7 @@ class FindDevice(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("user.id", ondelete="CASCADE"), index=True
-    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     install_id: Mapped[str] = mapped_column(String(64))
     name: Mapped[str] = mapped_column(String(80))
     model: Mapped[str] = mapped_column(String(120), default="")
@@ -3555,7 +3558,11 @@ class MeldingBericht(Base):
     hetzelfde bericht nooit twee keer binnen, ook niet als elke node van het cluster ophaalt."""
 
     __tablename__ = "melding_bericht"
-    __table_args__ = (UniqueConstraint("kanaal", "ntfy_id", name="uq_melding_bericht_ntfy_id"),)
+    __table_args__ = (
+        UniqueConstraint("kanaal", "ntfy_id", name="uq_melding_bericht_ntfy_id"),
+        # meldingen._since en last_received: het laatste bericht per kanaal
+        Index("ix_melding_bericht_kanaal_at", "kanaal", "at"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     probleem_id: Mapped[uuid.UUID] = mapped_column(
@@ -3815,9 +3822,7 @@ class PodcastFeed(Base):
     __table_args__ = (UniqueConstraint("owner_id", "url", name="uq_podcast_feed_owner_url"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    owner_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("user.id", ondelete="CASCADE"), index=True
-    )
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     url: Mapped[str] = mapped_column(String(2000))
     title: Mapped[str] = mapped_column(String(300), default="")
     author: Mapped[str] = mapped_column(String(200), default="")
@@ -3879,9 +3884,7 @@ class PhoneLink(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("user.id", ondelete="CASCADE"), index=True
-    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     install_id: Mapped[str] = mapped_column(String(64))
     name: Mapped[str] = mapped_column(String(80))
     model: Mapped[str] = mapped_column(String(120), default="")

@@ -97,7 +97,8 @@ app_container() {
 }
 
 # Een volledige kopie van platform.db (ook de gezichten): via de draaiende app met
-# sqlite3.backup (klopt ook terwijl er geschreven wordt), anders een gewone kopie.
+# sqlite3.backup (klopt ook terwijl er geschreven wordt). Draait de app niet, dan een gewone kopie,
+# met de -wal erbij: na een crash staan de laatste wijzigingen alleen daar.
 backup_db() {
   local dest=$1 cid
   [ -f "$DATA_ROOT/platform.db" ] || { zeg "Geen platform.db in $DATA_ROOT" "No platform.db in $DATA_ROOT"; return 1; }
@@ -115,6 +116,9 @@ sys.exit(0 if ok == "ok" else 1)
 ' /data/platform.db "/data/backup/$(basename "$dest")/platform.db" </dev/null
   else
     as_app cp -p "$DATA_ROOT/platform.db" "$dest/platform.db"
+    if as_app test -s "$DATA_ROOT/platform.db-wal"; then
+      as_app cp -p "$DATA_ROOT/platform.db-wal" "$dest/platform.db-wal"
+    fi
   fi
   as_app test -s "$dest/platform.db"
 }
@@ -130,7 +134,8 @@ restore() {
     umask 077
     cp "$1/platform.db" "$2/.platform.db.terug" &&
       rm -f "$2/platform.db-wal" "$2/platform.db-shm" "$2/platform.db-journal" &&
-      mv -f "$2/.platform.db.terug" "$2/platform.db"' restore "$b" "$DATA_ROOT"
+      mv -f "$2/.platform.db.terug" "$2/platform.db" || exit 1
+    [ ! -f "$1/platform.db-wal" ] || cp "$1/platform.db-wal" "$2/platform.db-wal"' restore "$b" "$DATA_ROOT"
 }
 
 # De nieuwste $KEEP back-ups van de zelfupdate blijven (in de map van root en in data)

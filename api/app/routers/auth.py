@@ -229,7 +229,7 @@ class RecoveryCodes(BaseModel):
 
 async def used_bytes(session: Session, user_id: uuid.UUID) -> int:
     """Bestanden (ook in de prullenbak) plus hun eerdere versies: the counter that triggers keep
-    (migration 0074, app/usage_counter.py); summed the old way only if the user has no row."""
+    (migration 0075, app/usage_counter.py); summed the old way only if the user has no row."""
     counted = await usage_counter.used_bytes(session, user_id)
     if counted is not None:
         return int(counted)

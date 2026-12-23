@@ -373,7 +373,7 @@ class RecoveryCode(Base):
 
 class UsageCounter(Base):
     """What a user stores (files, also in the trash, plus earlier versions), kept by database
-    triggers (migration 0074, app/usage_counter.py). No foreign key: the trigger on user removes
+    triggers (migration 0075, app/usage_counter.py). No foreign key: the trigger on user removes
     the row."""
 
     __tablename__ = "user_usage"

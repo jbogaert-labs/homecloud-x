@@ -90,7 +90,7 @@ async def user_usage(
     session: AsyncSession, user_ids: Collection[uuid.UUID] | None = None
 ) -> dict[uuid.UUID, UserUsage]:
     """Het gebruik per gebruiker. user_ids: alleen deze; None: iedereen. Wie niets heeft,
-    ontbreekt. From the counter that triggers keep (migration 0074, app/usage_counter.py): one
+    ontbreekt. From the counter that triggers keep (migration 0075, app/usage_counter.py): one
     row per user instead of a sum over all his files. A user without a row is counted."""
     query = select(UsageCounter)
     if user_ids is not None:
@@ -113,7 +113,7 @@ async def user_usage(
     else:
         missing = [u for u in user_ids if u not in seen]
     if missing:
-        # Users without a counter row (none after migration 0074): count their files
+        # Users without a counter row (none after migration 0075): count their files
         result.update(await count_usage(session, missing))
     return result
 

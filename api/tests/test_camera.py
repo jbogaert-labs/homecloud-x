@@ -329,6 +329,24 @@ def test_opnemer_logt_de_fout_van_ffmpeg(data, monkeypatch, tmp_path, capsys):
 # --- de opnemer: opslag en opruimen ------------------------------------------------------------
 
 
+def test_opnemer_instellingen_alleen_voor_de_eigenaar(tmp_path, monkeypatch):
+    path = tmp_path / "config.json"
+    # Een achtergebleven tijdelijk bestand met ruimere rechten telt niet mee
+    path.with_suffix(".tmp").write_text("oud")
+    path.with_suffix(".tmp").chmod(0o644)
+    modes = []
+    dump = op.json.dumps
+
+    def dumps(*args, **kw):
+        modes.append(path.with_suffix(".tmp").stat().st_mode & 0o777)
+        return dump(*args, **kw)
+
+    monkeypatch.setattr(op.json, "dumps", dumps)
+    op.Store(path).save({"cameras": [{"id": "tuin", "url": "rtsp://a:geheim@192.168.0.9/"}]})
+    assert modes == [0o600] and path.stat().st_mode & 0o777 == 0o600
+    assert op.Store(path).camera("tuin")["url"].startswith("rtsp://a:geheim@")
+
+
 def _segment(data: Path, cam: str, start: float, seconds: float = 60, size: int = 1000) -> Path:
     when = datetime.fromtimestamp(start, UTC)
     p = data / "rec" / cam / when.strftime("%Y-%m-%d") / when.strftime("%H%M%S.mp4")

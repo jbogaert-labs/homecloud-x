@@ -353,8 +353,11 @@ class Store:
         with self.lock:
             config = clean_config(raw, self.config)
             tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(config, indent=1), "utf-8")
-            os.chmod(tmp, 0o600)
+            # Vanaf het begin alleen voor de eigenaar: er staan camerawachtwoorden in
+            tmp.unlink(missing_ok=True)
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(json.dumps(config, indent=1))
             tmp.replace(self.path)
             self.config = config
             return config

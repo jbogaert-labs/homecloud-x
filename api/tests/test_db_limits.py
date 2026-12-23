@@ -37,7 +37,10 @@ async def test_limits_per_connection_and_none_for_migrations(settings):
     limits = db.connect_options(120)
     assert limits["command_timeout"] == 120
     assert limits["target_session_attrs"] == "read-write"
-    assert db.connect_options(0) == {"target_session_attrs": "read-write"}
+    assert db.connect_options(0) == {
+        "target_session_attrs": "read-write",
+        "server_settings": {"jit": "off"},
+    }
     pg = settings.model_copy(update={"database_url": "postgresql+asyncpg://u:p@127.0.0.1:1/x"})
     assert db.unlimited(pg).db_command_timeout == 0
     assert get_engine(db.unlimited(pg)) is not get_engine(pg)

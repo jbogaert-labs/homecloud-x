@@ -1,5 +1,10 @@
 """De tijdlijn bij 50.000 foto's: /photos/months en /photos?month= in minder dan 100 ms
-(mediaan van 5 verzoeken, gemeten aan het hele verzoek via de ASGI-client)."""
+(mediaan van 5 verzoeken, gemeten aan het hele verzoek via de ASGI-client).
+
+Na het vullen krijgt PostgreSQL eerst ANALYZE, zoals een echte database die statistieken over
+zijn tabellen heeft. Zonder statistieken schat de planner 1 rij voor 50.000 foto's en kiest hij
+een ander plan dan in gebruik; of autovacuum ze al verzameld heeft voor de meting begint, hangt
+van het toeval af."""
 
 import statistics
 import time
@@ -7,7 +12,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import insert
+from sqlalchemy import insert, text
 
 from app.models import Blob, Node
 from app.photodate import day_of
@@ -72,6 +77,10 @@ async def seed(settings) -> None:
         if rows:
             await session.execute(insert(Node), rows)
         await session.commit()
+        if session.get_bind().dialect.name == "postgresql":
+            await session.execute(text("ANALYZE node"))
+            await session.execute(text("ANALYZE blob"))
+            await session.commit()
 
 
 async def timed(client, headers, path, **params) -> tuple[float, dict]:

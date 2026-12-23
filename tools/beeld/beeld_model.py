@@ -12,7 +12,8 @@ een contact mee.
     beeld_model.py vergelijk --werk W --lock L    twee omzettingen (en die met --fp32) en
                                                   models.lock (BZ2)
     beeld_model.py set      --werk W --set S      de 120 foto's van Keuze 83 (BZ4); --niet N:
-                                                  de foto's die een voorstel nooit neemt
+                                                  de foto's die een voorstel nooit neemt;
+                                                  --fotos F: de foto's uit map F, niets ophalen
     beeld_model.py uitslag  --werk W              rood zolang er een voorstel ligt
 
 De map W (in CI $RUNNER_TEMP/beeld) houdt alles bij elkaar: bron/, uit1/, uit2/, uitfp32/, set/,
@@ -32,8 +33,10 @@ Twee standen, zoals fotos.lock (het patroon van het ontwerp):
 Zo ook de set: zonder api/tests/analyse/sets/beeld.tsv stelt `set` er een voor uit de
 gestructureerde gegevens van Wikimedia Commons (voorstel-beeld.tsv) en haalt hij die foto's op,
 elk als thumbnail van de vaste breedte DUIM_BREEDTE (1280 px), niet als origineel. Met beeld.tsv
-haalt hij alleen wat in set/ ontbreekt of niet klopt (in CI staat set/ in een cache op de sha256
-van beeld.tsv). Een voorstel neemt eerst foto's zonder teken van een kunstwerk, een collectie of
+en --fotos haalt hij niets: elke foto komt uit die map (in CI de tag van BEELD_FOTOS, zie
+FOTOS_REF), en een foto die ontbreekt of niet klopt is rood. Met beeld.tsv zonder --fotos haalt
+hij wat in set/ ontbreekt of niet klopt van Commons (alleen nog voor een mens die de set
+opnieuw vastlegt). Een voorstel neemt eerst foto's zonder teken van een kunstwerk, een collectie of
 een persoon (de eerste keus) en vult pas daarna aan met de rest (de tweede keus; _tweede_keus),
 en nooit een foto uit api/tests/analyse/sets/beeld_niet.tsv (een mens wees hem af; lees_niet);
 met beeld.tsv is een foto uit die lijst een fout. Van thumb.wikimedia.org (de thumbnails) en
@@ -2060,7 +2063,8 @@ def set_tsv(fotos: list[Foto]) -> str:
     kop = (
         "# De kwaliteitsset van zoeken op beeld (fase 6, Keuze 83; voorgesteld door de job\n"
         "# beeld-model uit de gestructureerde gegevens van Wikimedia Commons). Alleen CC0 of\n"
-        "# publiek domein, zonder P180 = mens. De foto's staan nooit in de repository.\n"
+        "# publiek domein, zonder P180 = mens. De foto's zelf staan in de tag van\n"
+        "# beeld_fotos.ref, niet in main; de CI haalt ze daar, nooit van Commons.\n"
         f"# Per foto de thumbnail van {DUIM_BREEDTE} px breed: url, bytes en sha256 van precies\n"
         "# dat bestand (het origineel als dat niet breder is). bron is de pagina van het\n"
         "# origineel.\n"
@@ -2068,7 +2072,14 @@ def set_tsv(fotos: list[Foto]) -> str:
     return kop + "\t".join(KOLOMMEN) + "\n" + "".join(f.regel() + "\n" for f in fotos)
 
 
-def set_(werk: Werk, set_pad: Path, *, combis=None, niet_pad: Path | None = None) -> int:
+def set_(
+    werk: Werk,
+    set_pad: Path,
+    *,
+    combis=None,
+    niet_pad: Path | None = None,
+    fotos_map: Path | None = None,
+) -> int:
     """Gaat het ophalen mis, dan zegt de fout ook hoe ver set kwam en wat hij ophaalde (een
     thumbnail of een origineel; Voortgang); in een voorstel is het totaal het doel van Keuze 83
     (120). De regel van een goede set zegt hoeveel er als origineel kwamen, de bytes en de tijd.
@@ -2076,7 +2087,13 @@ def set_(werk: Werk, set_pad: Path, *, combis=None, niet_pad: Path | None = None
 
     niet_pad (None: NIET, dat mag ontbreken; een opgegeven pad dat er niet is, is een fout):
     beeld_niet.tsv. Een voorstel neemt er nooit een foto uit; met beeld.tsv is een foto uit die
-    lijst een fout, vóór er iets wordt opgehaald."""
+    lijst een fout, vóór er iets wordt opgehaald.
+
+    fotos_map (alleen met beeld.tsv): de map met de vastgelegde foto's, <sleutel>.jpg (in CI de
+    tag van FOTOS_REF). Dan haalt set niets van Commons: Wikimedia maakt een thumbnail soms
+    opnieuw met andere bytes, of hernoemt het bestand (404), en dan was de check rood zonder dat
+    er iets aan de code veranderde (CI op 8db7c76). Een foto die in die map ontbreekt of niet
+    klopt met beeld.tsv is een fout."""
     # Alleen in het log, niet in het blok: het tempo, en of er een contact meegaat (nooit welk)
     print(
         f"BZ4 set: de API van Commons hooguit één vraag per {_tussen('API'):.0f} s, thumb één "
@@ -2090,10 +2107,14 @@ def set_(werk: Werk, set_pad: Path, *, combis=None, niet_pad: Path | None = None
     if niet_pad is not None and not niet_pad.is_file():
         raise Fout(f"beeld_niet.tsv: {niet_pad} is er niet (--niet)")
     niet = _lees_niet_pad(niet_pad if niet_pad is not None else NIET)
+    if fotos_map is not None and not set_pad.is_file():
+        raise Fout(f"--fotos {fotos_map} kan alleen met beeld.tsv ({set_pad} is er niet)")
     if set_pad.is_file():
         fotos = lees_set(set_pad.read_text(encoding="utf-8"), combis)
         _niet_in_set(fotos, niet or {}, "beeld.tsv")
         werk.set.mkdir(exist_ok=True)
+        if fotos_map is not None:
+            return _set_uit_map(werk, fotos, fotos_map)
         voortgang = Voortgang(len(fotos))
         uit_cache = 0
         try:
@@ -2138,6 +2159,28 @@ def set_(werk: Werk, set_pad: Path, *, combis=None, niet_pad: Path | None = None
     return VOORSTEL
 
 
+def _set_uit_map(werk: Werk, fotos: list[Foto], fotos_map: Path) -> int:
+    """Elke foto van beeld.tsv uit fotos_map naar set/, na grootte en sha256; nooit het net op."""
+    if not fotos_map.is_dir():
+        raise Fout(f"--fotos: {fotos_map} is geen map")
+    fout = []
+    for f in fotos:
+        bron_ = fotos_map / f"{f.sleutel}.jpg"
+        if not _klopt(bron_, f.bytes, f.sha256):
+            fout.append(f.sleutel)
+            continue
+        shutil.copyfile(bron_, werk.set / f"{f.sleutel}.jpg")
+    if fout:
+        raise Fout(
+            f"{len(fout)} van {len(fotos)} foto's ontbreken in {fotos_map} of kloppen niet met "
+            f"beeld.tsv (grootte en sha256): {', '.join(fout[:10])}"
+        )
+    werk.meld(
+        f"BZ4 set: {len(fotos)} foto's kloppen met beeld.tsv (uit {fotos_map.name}/, 0 van Commons)"
+    )
+    return 0
+
+
 def uitslag(werk: Werk) -> int:
     rood = []
     if werk.voorstel_lock.is_file():
@@ -2166,6 +2209,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--niet", type=Path, help="beeld_niet.tsv (set); zonder: de standaard, die mag ontbreken"
     )
+    p.add_argument(
+        "--fotos", type=Path, help="set: de vastgelegde foto's (<sleutel>.jpg), niets ophalen"
+    )
     p.add_argument("--uit", type=Path, action="append", default=[], help="een uitvoermap")
     p.add_argument("--log", type=Path, action="append", default=[], help="stderr van de omzetter")
     p.add_argument("--uit-fp32", type=Path, help="de uitvoermap van de omzetting met --fp32 (BZ4)")
@@ -2182,7 +2228,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.stap == "vergelijk":
             return vergelijk(werk, args.lock, args.uit, args.log, args.uit_fp32, args.log_fp32)
         if args.stap == "set":
-            return set_(werk, args.set, niet_pad=args.niet)
+            return set_(werk, args.set, niet_pad=args.niet, fotos_map=args.fotos)
         return uitslag(werk)
     except (Fout, lock.LockError) as e:
         werk.meld(f"FOUT {args.stap}: {e}")

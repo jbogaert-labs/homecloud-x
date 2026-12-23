@@ -8,9 +8,12 @@ from pathlib import Path
 from alembic import command
 from alembic.config import Config
 from alembic.migration import MigrationContext
+from sqlalchemy import event
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from app.config import Settings
-from app.db import get_engine, sqlite_path, unlimited, wal_truncate_retry
+from app.db import get_engine, sqlite_path, sqlite_pragmas, unlimited, wal_truncate_retry
 
 MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
 # Zo lang hooguit probeert checkpoint() de WAL leeg te maken (bij het starten is er geen lezer)
@@ -53,16 +56,21 @@ async def upgrade(settings: Settings) -> None:
         finally:
             say("Database bijwerken: klaar")
 
-    if settings.db_url.startswith("postgresql"):
-        engine = get_engine(unlimited(settings))  # een index op een grote tabel mag lang duren
+    if settings.db_url.startswith("sqlite") and sqlite_path(settings.db_url) is None:
+        # SQLite in het geheugen: dat moet de verbinding van de app zijn, anders migreert een
+        # tweede engine een andere database
+        async with get_engine(settings).begin() as conn:
+            await conn.run_sync(_run)
+    else:
+        if sqlite_path(settings.db_url) is None:  # PostgreSQL, al transactioneel
+            engine = get_engine(unlimited(settings))  # een index op een grote tabel mag lang duren
+        else:
+            engine = _sqlite_migration_engine(settings.db_url)
         try:
             async with engine.begin() as conn:
                 await conn.run_sync(_run)
         finally:
             await engine.dispose()
-    else:
-        async with get_engine(settings).begin() as conn:
-            await conn.run_sync(_run)
     await checkpoint(settings)
     # Wat de database na de migratie kan (de FTS-tabellen van 0010 of niet): één keer lezen,
     # dan hoeft de eerste zoekvraag dat niet te doen. Hier geïmporteerd: zoeken trekt de
@@ -72,6 +80,33 @@ async def upgrade(settings: Settings) -> None:
     search_engine.forget(settings.db_url)
     async with get_engine(settings).connect() as conn:
         await search_engine.read_conn_info(conn)
+
+
+def _sqlite_migration_engine(url: str) -> AsyncEngine:
+    """Een eigen engine voor de migraties op SQLite, waarin ook het schema transactioneel is.
+
+    De sqlite3-module opent pas een transactie vóór een INSERT of UPDATE: een CREATE TABLE of
+    ALTER TABLE ervoor wordt meteen vastgelegd. Stopt een upgrade halverwege (een fout in een
+    latere migratie, een gestopte container, een volle schijf), dan bleven die tabellen staan
+    terwijl alembic_version op de oude revisie bleef, en startte de app daarna niet meer
+    ("table ... already exists"). Hier zet de driver geen eigen BEGIN/COMMIT meer
+    (isolation_level None) en opent SQLAlchemy de transactie zelf met BEGIN: schema en
+    alembic_version slagen samen of rollen samen terug, zoals op PostgreSQL."""
+    engine = create_async_engine(url, poolclass=NullPool, hide_parameters=True)
+
+    @event.listens_for(engine.sync_engine, "connect")
+    def _connect(conn, record) -> None:
+        sqlite_pragmas(conn, record)
+        conn.isolation_level = None
+
+    @event.listens_for(engine.sync_engine, "begin")
+    def _begin(conn) -> None:
+        # Een gewone (uitgestelde) BEGIN: het schrijfslot pas bij de eerste schemawijziging. Staat
+        # de database al op head, dan leest de upgrade alleen en wacht hij op niemand; met BEGIN
+        # IMMEDIATE wachtte elke start op een schrijver die nog bezig was (en stopte na 5 s)
+        conn.exec_driver_sql("BEGIN")
+
+    return engine
 
 
 async def checkpoint(settings: Settings) -> bool:

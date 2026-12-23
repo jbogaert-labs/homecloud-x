@@ -54,6 +54,19 @@ def privacy(conn) -> None:
     cur.close()
 
 
+def sqlite_pragmas(conn, _record=None) -> None:
+    """De pragma's op elke nieuwe SQLite-verbinding (ook die van de migraties, app/migrate.py)."""
+    cur = conn.cursor()
+    cur.execute("PRAGMA journal_mode=WAL")
+    cur.execute("PRAGMA foreign_keys=ON")
+    cur.execute("PRAGMA busy_timeout=5000")
+    # Het checkpoint van de WAL niet in een COMMIT, terwijl die het schrijfslot heeft:
+    # dat doet de checkpointer van app/dbgate.py, op een eigen verbinding
+    cur.execute("PRAGMA wal_autocheckpoint=0")
+    cur.close()
+    privacy(conn)
+
+
 @lru_cache
 def _engine(
     url: str, pool_size: int = 5, overflow: int = 10, command_timeout: float = 120
@@ -68,18 +81,7 @@ def _engine(
     pool = {} if ":memory:" in url else {"pool_size": pool_size, "max_overflow": overflow}
     engine = create_async_engine(url, pool_pre_ping=not sqlite, hide_parameters=True, **pool)
     if sqlite:
-
-        @event.listens_for(engine.sync_engine, "connect")
-        def _sqlite_pragmas(conn, _record):
-            cur = conn.cursor()
-            cur.execute("PRAGMA journal_mode=WAL")
-            cur.execute("PRAGMA foreign_keys=ON")
-            cur.execute("PRAGMA busy_timeout=5000")
-            # Het checkpoint van de WAL niet in een COMMIT, terwijl die het schrijfslot heeft:
-            # dat doet de checkpointer van app/dbgate.py, op een eigen verbinding
-            cur.execute("PRAGMA wal_autocheckpoint=0")
-            cur.close()
-            privacy(conn)
+        event.listen(engine.sync_engine, "connect", sqlite_pragmas)
 
         # Eén schrijver tegelijk, op volgorde (de nacontrole van golf 4, app/dbgate.py)
         dbgate.install(engine)
@@ -113,13 +115,16 @@ IDLE_TRANSACTION_MS = 3_600_000
 def connect_options(command_timeout: float) -> dict[str, Any]:
     """Wat elke verbinding met PostgreSQL meekrijgt (asyncpg.connect). Altijd alleen een server
     die mag schrijven: na een overname kan het adres even naar een replica wijzen."""
-    options: dict[str, Any] = {"target_session_attrs": "read-write"}
+    # Zonder JIT: de vragen van de app zijn kort, maar een plan met een hoge geschatte kost (een
+    # subquery die zelden draait telt mee als draaide hij voor elke rij) liet LLVM eerst ~750 ms
+    # compileren voor een tijdlijn die zelf ~100 ms kost. JIT helpt alleen lange analytische
+    # vragen, en die stelt de app niet.
+    server = {"jit": "off"}
+    options: dict[str, Any] = {"target_session_attrs": "read-write", "server_settings": server}
     if command_timeout > 0:
         options["command_timeout"] = command_timeout
-        options["server_settings"] = {
-            "lock_timeout": str(LOCK_TIMEOUT_MS),
-            "idle_in_transaction_session_timeout": str(IDLE_TRANSACTION_MS),
-        }
+        server["lock_timeout"] = str(LOCK_TIMEOUT_MS)
+        server["idle_in_transaction_session_timeout"] = str(IDLE_TRANSACTION_MS)
     return options
 
 

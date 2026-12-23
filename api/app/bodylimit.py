@@ -28,7 +28,17 @@ LIMITS = (  # langste voorvoegsel eerst
 DEFAULT = 1 * MB  # snelkoppelingen, QR, archieven (alleen JSON)
 
 
+# A few kB for routes that take a small JSON body before anyone is logged in: an address, a
+# password and a 2FA code fit many times over, a 100 kB body gets 413 before it is parsed
+KB = 1024
+EXACT = {
+    "/api/v1/auth/login": 8 * KB,
+}
+
+
 def limit_for(path: str) -> int | None:
+    if path in EXACT:
+        return EXACT[path]
     if not path.startswith(PREFIX):
         return None
     for prefix, limit in LIMITS:
@@ -38,7 +48,7 @@ def limit_for(path: str) -> int | None:
 
 
 def _body(limit: int) -> bytes:
-    most = f"{limit // MB} MB"
+    most = f"{limit // MB} MB" if limit >= MB else f"{limit // KB} kB"
     return json.dumps(
         {"detail": {"message": f"Te groot (hooguit {most})", "code": "too_large"}}
     ).encode()

@@ -38,6 +38,7 @@ from sqlalchemy import (
     Uuid,
     event,
     false,
+    func,
     text,
     true,
 )
@@ -564,6 +565,17 @@ Index(
     sqlite_where=_LIVE,
 )
 Index("ix_node_owner_blob", Node.owner_id, Node.blob_id, sqlite_where=_LIVE)
+# One live name per folder, without regard to case (migration 0074): the API checks this too
+# (files.sibling, with Python's lower()), but only this index holds when requests run at once.
+_NOT_TRASHED = text("deleted_at IS NULL")
+Index(
+    "ux_node_parent_live_name",
+    Node.parent_id,
+    func.lower(Node.name),
+    unique=True,
+    sqlite_where=_NOT_TRASHED,
+    postgresql_where=_NOT_TRASHED,
+)
 
 
 class Version(Base):

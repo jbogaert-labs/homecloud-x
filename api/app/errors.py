@@ -251,12 +251,50 @@ def database_down_types() -> tuple[type[BaseException], ...]:
     return (DBAPIError, DatabaseUnavailable)
 
 
+# The unique index of migration 0074: one live name per folder
+NAME_INDEX = "ux_node_parent_live_name"
+
+
+def name_clash(exc: BaseException) -> bool:
+    """Did an INSERT or UPDATE hit the unique name per folder? Then a concurrent request with
+    the same name came first. SQLite and PostgreSQL both name the index in the error."""
+    from sqlalchemy.exc import IntegrityError
+
+    return isinstance(exc, IntegrityError) and NAME_INDEX in str(exc.orig)
+
+
+# PostgreSQL: a NUL character (22021) or a character the encoding has no room for (22P05)
+_BAD_TEXT_STATES = ("22021", "22P05")
+
+
+def _bad_text_response(request: Request) -> JSONResponse:
+    error = fail(400, "invalid_input", INVALID_INPUT, explain=": text the server cannot store")
+    return JSONResponse(status_code=400, content={"detail": localized(request, error.detail)})
+
+
+async def bad_text(request: Request, exc: Exception) -> JSONResponse:
+    """400 instead of 500 for text that cannot be encoded: a lone UTF-16 surrogate ("\\ud800"
+    in JSON) is a valid Python string, but neither UTF-8, argon2 nor a database takes it."""
+    if not isinstance(exc, UnicodeEncodeError):
+        raise exc
+    return _bad_text_response(request)
+
+
 async def database_down(request: Request, exc: Exception) -> JSONResponse:
     """503 met een duidelijke melding als de database even niet te bereiken is, ook na de
     herkansingen bij het verbinden (app/db.py); elke andere fout gaat door naar de gewone 500
     (met traceback in het log)."""
     from app import db
 
+    if name_clash(exc):
+        # Two requests at once with one name in one folder: the second gets what the check
+        # beforehand would have given it, not a 500
+        error = fail(409, "name_taken", "Er bestaat al iets met deze naam")
+        return JSONResponse(
+            status_code=error.status_code, content={"detail": localized(request, error.detail)}
+        )
+    if getattr(getattr(exc, "orig", None), "sqlstate", None) in _BAD_TEXT_STATES:
+        return _bad_text_response(request)
     if not db.unavailable(exc):
         raise exc
     db.log.warning(

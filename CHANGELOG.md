@@ -56,6 +56,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   removed content nobody used any more could also remove the copy another node had just received.
   Cleaning up and uploading now take a lock on that content in the database
   (`app/bloblock.py`). Nothing changes on a single server with SQLite.
+- **Several active nodes: an upload can continue on another node.** The lock on a running upload
+  lived in the memory of one process, so two nodes could write or finish the same upload at once.
+  On PostgreSQL the node that is busy with it now holds a lease in the database
+  (`app/uploadlease.py`, migration 0082), and reserving room in a quota is done by one node at a
+  time.
 - **Long tracks keep playing after a short network interruption.** When the connection of a track
   that is still loading drops, the music player now continues with a Range request from the first
   missing byte, instead of starting the download over and stopping with "network error". What is

@@ -30,6 +30,7 @@ from typing import Any
 import httpx
 
 from app.opnsense.config import MAX_BYTES
+from app.striptags import strip_tags
 
 TIMEOUT = 30.0
 # Na het terugzetten laadt OPNsense alles opnieuw: dat kan even duren
@@ -50,7 +51,6 @@ _HEADER = re.compile(r'setRequestHeader\("X-CSRFToken",\s*"([A-Za-z0-9_-]{8,64})
 _ALERT = re.compile(
     r'<div class="alert alert-(danger|info)"[^>]*>(.*?)</div>\s*</div>', re.S | re.I
 )
-_TAG = re.compile(r"<[^>]+>")
 
 
 class OpnError(Exception):
@@ -257,7 +257,7 @@ def _csrf(page: str) -> dict[str, str]:
 
 
 def _plain(fragment: str) -> str:
-    text = _TAG.sub(" ", fragment)
+    text = strip_tags(fragment, " ")
     text = html.unescape(re.sub(r"\s+", " ", text)).strip()
     return text.replace("×", "").replace("Close", "").strip()[:500]
 

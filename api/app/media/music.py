@@ -235,6 +235,7 @@ def _common(values: Iterable[str | None]) -> str | None:
 
 def without_guests(artist: str) -> str:
     """De artiest zonder gast (feat., ft., featuring); zonder iets ervoor de naam zelf."""
+    artist = " ".join(artist.split())
     return GUEST.sub("", artist).strip() or artist
 
 

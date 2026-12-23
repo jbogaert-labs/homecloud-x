@@ -137,6 +137,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   *Search by image* under Account says so when the server does not have it.
 - **Docs**: HTTPS is under *Admin → Security*, where the logs of a one-line install are, which
   subtitle sites are asked by default, and which plugins start on.
+- Playlists, podcast feeds, recipe pages, documents and task imports with very long texts are read faster.
 - Sync: the port in the address for your devices no longer has a thousands separator.
 - **Text fields** no longer stick out of the page on a phone.
 - **Home:** fixed reminders are shown in the language of the app, and pages with a wide log no longer run off the screen on a phone.

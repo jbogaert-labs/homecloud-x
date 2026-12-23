@@ -8,12 +8,14 @@ from __future__ import annotations
 import html
 import json
 import re
+from collections.abc import Iterator
 from fractions import Fraction
 from html.parser import HTMLParser
 from typing import Any
 
-LD = re.compile(r"<script[^>]+application/ld\+json[^>]*>(.*?)</script>", re.S | re.I)
-TAG = re.compile(r"<[^>]+>")
+from app.striptags import strip_tags
+
+SCRIPT = re.compile(r"<script([^<>]*)>|</script>", re.I)
 
 
 class NoRecipe(ValueError):
@@ -44,13 +46,14 @@ def _text(v: Any) -> str:
         return " ".join(_text(x) for x in v)
     if isinstance(v, dict):
         return _text(v.get("text") or v.get("name") or "")
-    return html.unescape(TAG.sub("", str(v))).strip()
+    return html.unescape(strip_tags(str(v))).strip()
 
 
 def _steps(v: Any) -> list[str]:
     out: list[str] = []
     if isinstance(v, str):
-        return [s.strip() for s in re.split(r"\n+", html.unescape(TAG.sub("\n", v))) if s.strip()]
+        text = html.unescape(strip_tags(v, "\n"))
+        return [s.strip() for s in re.split(r"\n+", text) if s.strip()]
     for x in v if isinstance(v, list) else [v]:
         if isinstance(x, dict) and str(x.get("@type", "")).lower() == "howtosection":
             name = _text(x.get("name"))
@@ -66,7 +69,7 @@ def _steps(v: Any) -> list[str]:
 
 def _minutes(v: Any) -> int | None:
     """Minuten uit een ISO-duur (PT1H30M, P0DT45M)."""
-    s = str(v or "").upper()
+    s = str(v or "")[:64].upper()
     if not s.startswith("P"):
         return None
     date_part, _, time_part = s[1:].partition("T")
@@ -167,10 +170,22 @@ def recipe_data(d: dict[str, Any], url: str = "") -> dict[str, Any]:
     }
 
 
+def _ld_blocks(page: str) -> Iterator[str]:
+    """The contents of every <script type="application/ld+json">, in one pass over the page."""
+    start: int | None = None
+    for m in SCRIPT.finditer(page):
+        if m.group(1) is None:
+            if start is not None:
+                yield page[start : m.start()]
+            start = None
+        elif start is None and "application/ld+json" in m.group(1).lower():
+            start = m.end()
+
+
 def parse(page: str, url: str = "") -> dict[str, Any]:
     """{title, data} van het eerste recept op de pagina: JSON-LD, en anders microdata
     (itemprop); NoRecipe als er geen is."""
-    for block in LD.findall(page):
+    for block in _ld_blocks(page):
         try:
             doc = json.loads(block.strip())
         except ValueError:

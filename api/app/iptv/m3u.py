@@ -19,7 +19,8 @@ import re
 from dataclasses import dataclass, field
 
 MAX_CHANNELS = 20_000
-_ATTR = re.compile(r'([A-Za-z0-9_-]+)="([^"]*)"')
+# Only from the start of a word
+_ATTR = re.compile(r'(?<![A-Za-z0-9_-])([A-Za-z0-9_-]+)="([^"]*)"')
 
 
 @dataclass(frozen=True)

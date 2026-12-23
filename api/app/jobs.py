@@ -61,7 +61,6 @@ from sqlalchemy import (
     func,
     or_,
     select,
-    text,
     true,
     update,
 )
@@ -357,16 +356,13 @@ def _row(
 def insert_new(dialect: str, rows: list[dict[str, Any]]):
     """De INSERT voor nieuwe taken, zonder wat er intussen al klaarstaat: de unieke index
     ux_job_key_queued laat per key één wachtende taak toe. Alleen kijken en dan toevoegen was niet
-    genoeg: twee verzoeken tegelijk zagen allebei niets. Geeft de id's
-    van wat erin kwam."""
+    genoeg: twee verzoeken tegelijk zagen allebei niets. Geeft de id's van wat erin kwam.
+
+    De index staat er niet bij: dan werkt dit ook op een database die nog op een oudere migratie
+    staat."""
     table = Job.__table__
     make = pg_insert if dialect == "postgresql" else sqlite_insert
-    return (
-        make(table)
-        .values(rows)
-        .on_conflict_do_nothing(index_elements=[table.c.key], index_where=text("status = 'queued'"))
-        .returning(table.c.id)
-    )
+    return make(table).values(rows).on_conflict_do_nothing().returning(table.c.id)
 
 
 async def _insert(session: AsyncSession, rows: list[dict[str, Any]]) -> int:

@@ -278,8 +278,10 @@ async def verkeer_in(
 
 @router.get("/regios/{regio}/bestand")
 async def regio_bestand(regio: str, settings: Config, user: CurrentUser, session: Session):
-    if regio not in regios.by_id():
+    known = regios.by_id().get(regio)
+    if known is None:
         raise fail(404, "not_found", "Onbekende regio")
+    regio = known.id  # het pad komt uit onze eigen lijst, niet uit het verzoek
     path = dienst.map_path(settings, regio)
     if not path.is_file():
         raise fail(404, "not_found", "Deze regio is niet geïnstalleerd")

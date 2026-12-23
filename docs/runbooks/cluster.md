@@ -438,6 +438,7 @@ can do harm.
 Content is stored once, so one node can be cleaning up a file while another receives the same one. Both
 take a PostgreSQL advisory lock on that content (`app/bloblock.py`): the upload waits for the clean-up and
 then stores its own copy, and the clean-up skips content that is being added.
+
 A resumable upload may continue on another node. Whoever is busy with it holds a lease in its row
 (`app/uploadlease.py`), renewed every 15 seconds. If that node drops out, another one can continue after
 at most a minute; until then the client hears `upload_busy` and tries again by itself.

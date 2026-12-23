@@ -51,10 +51,13 @@ const en: Translation<typeof nl> = {
   // BACKLOG item 55: who does the background work
   branding: {
     title: "Branding",
-    intro: "Your own logo (top bar and sign-in page) and a background for the sign-in page, for everyone. PNG, JPEG or WebP.",
+    intro: "Your own logo (top bar and sign-in page) and a background behind every page, for everyone. PNG, JPEG or WebP.",
     logo: "Logo",
     background: "Background",
     logoHint: "Preferably wide with a transparent background; at most {mb} MB.",
+    backgroundOn: "Show background",
+    backgroundShown: "Background turned on",
+    backgroundHidden: "Background turned off; the photo is kept",
     backgroundHint: "A large photo, for example 1920×1080; at most {mb} MB.",
     default: "Default",
     choose: "Choose {what}…",
@@ -62,7 +65,7 @@ const en: Translation<typeof nl> = {
     saved: "Branding saved",
     removed: "Default restored",
     accent: "Accent color",
-    accentHint: "Buttons, links and the selection, in the light and the dark theme. Text on buttons turns white or black by itself.",
+    accentHint: "Buttons, links and the selection. In the light and the dark theme the color is made slightly darker or lighter where needed, so links and borders stay readable (at least 4.5:1). Text on buttons turns white or black by itself.",
     saveAccent: "Save color",
     tooLarge: "Too large (at most {mb} MB)",
     language: "Default language",

@@ -49,6 +49,14 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Added
 
+- **Turn the background off without losing the photo.** *Admin → Branding* has a *Show background*
+  switch next to the background photo. Off looks exactly like an installation without a
+  background; the photo stays stored and comes back when the switch is turned on again. Choosing
+  a new photo turns it on.
+- **The accent color stays readable in light and dark mode.** A custom accent color is now
+  adjusted per theme: where needed it is made slightly darker (light) or lighter (dark) until
+  links and borders reach a contrast of at least 4.5:1 against the page and panels. A color that
+  is already readable is used as chosen, and without a custom color nothing changes.
 - **Two-factor setup on a phone**: a link next to the QR code opens the authenticator app with
   the key filled in.
 - **Installer**: a failed image download now says to check the connection and run the same

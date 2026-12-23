@@ -1,0 +1,5 @@
+# The photos of beeld.tsv (1280 px Wikimedia Commons thumbnails, CC0 or public domain; sources and
+# licences in the README.md of that commit). They live in this tag, outside main, so a clone of
+# main stays small and CI never downloads them from Commons. One line: the ref, then the commit
+# it must point at (the beeld-model job checks both). A new set means a new tag, never a moved one.
+refs/tags/testdata/beeld-fotos-v1 7f74770b5aba4550631d6cfb58f0a5d6d47daad1

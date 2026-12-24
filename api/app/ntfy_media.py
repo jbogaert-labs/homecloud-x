@@ -496,7 +496,7 @@ async def deliver(cfg: Config, bind, msg: Message, *, resolved: bool = False) ->
         return False
     ok, why = await post(cfg, msg)
     if not ok:
-        log.warning("ntfy: %s niet verstuurd (%s), later opnieuw", msg.title, why)
+        log.warning("ntfy: %s not sent (%s), retrying later", msg.title, why)
         _queue.append((cfg, msg))
         del _queue[:-QUEUE_MAX]
     return ok
@@ -569,7 +569,7 @@ async def loop(settings: Settings) -> None:
     try:
         await announce_update(settings, config(plugins.current()), bind)
     except Exception:  # noqa: BLE001
-        log.exception("ntfy: update melden mislukt")
+        log.exception("ntfy: reporting an update failed")
     while True:
         await asyncio.sleep(RETRY_S)
         with contextlib.suppress(Exception):
@@ -577,7 +577,7 @@ async def loop(settings: Settings) -> None:
         try:
             await retry()
         except Exception:  # noqa: BLE001
-            log.exception("ntfy: wachtrij mislukt")
+            log.exception("ntfy: queue failed")
 
 
 def test_message() -> Message:

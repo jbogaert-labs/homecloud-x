@@ -66,6 +66,7 @@ export const PATHS: Partial<Record<IconName, readonly string[]>> = {
   shield: ["M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z", "M9 12l2 2 4-4"],
   star: ["M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.85L12 16.9l-5.25 2.75 1-5.85L3.5 9.7l5.9-.9z"],
   comment: ["M4 5h16v11H9l-5 4z"],
+  plus: ["M12 5v14", "M5 12h14"],
   phone: ["M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z", "M11 18h2"],
   mic: ["M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z", "M5 11a7 7 0 0 0 14 0", "M12 18v3", "M9 21h6"],
   // De apps in het menu en de launcher (tabbladbalk, testronde 8/12; nav/apps.ts)

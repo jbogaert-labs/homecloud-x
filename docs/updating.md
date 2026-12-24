@@ -45,10 +45,10 @@ install. To stay on one version, put `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media
 **Do not update from the platform**: the page shows "Managed by ClusterForge" and hides the button.
 The page lists the exact steps with the newest tag filled in:
 
-1. *Databases → platform → Dumps → Dump nu*, and wait until the dump is good.
-2. *Clusters → your cluster → Specificatie → Wijzigen… → Versie*: the tag → *Toepassen*.
-3. *Commando's → Platform bijwerken* and *Platform terug*: the tag in the script address → *Bewaren*.
-4. *Commando's → Platform bijwerken → Uitvoeren…* on all nodes. If it says `NOG NIET KLAAR`, run it again.
+1. *Databases → platform → Dumps → Dump now*, and wait until the dump is good.
+2. *Clusters → your cluster → Specification → Edit… → Version*: the tag → *Apply*.
+3. *Commands*, the commands *Platform bijwerken* (update) and *Platform terug* (roll back): the tag in the script address → *Save*.
+4. *Commands → Platform bijwerken → Run…* on all nodes. If it says `NOG NIET KLAAR` (not done yet), run it again.
 5. Reload the page with Ctrl+Shift+R.
 
 Don't do this, or you can damage the cluster:
@@ -59,5 +59,5 @@ Don't do this, or you can damage the cluster:
   (migrations), and an old node then writes data in a shape that no longer fits;
 - don't skip the dump: without a dump there is no way back if a migration goes wrong.
 
-Back to the previous version: *Commando's → Platform terug* on the whole cluster. ClusterForge
+Back to the previous version: *Commands → Platform terug* on the whole cluster. ClusterForge
 updates itself with its own self-update.

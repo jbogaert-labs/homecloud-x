@@ -280,7 +280,7 @@ async def _save_files(
         try:
             node = await save_file(session, settings, user, folder, ref.name or "bijlage", content)
         except Exception:  # noqa: BLE001 - quotum vol of zo: de taak komt er wel
-            log.warning("bijlage %s niet bewaard", ref.name, exc_info=True)
+            log.warning("attachment %s not saved", ref.name, exc_info=True)
             continue
         out.append(
             vtodo.Attach(
@@ -999,7 +999,7 @@ async def _run_ms(settings: Settings, user_id: uuid.UUID, token: str) -> None:
         except Problem as exc:
             state.update(state="error", error=exc.message, error_code=exc.code)
         except Exception:  # noqa: BLE001
-            log.exception("overnemen uit Microsoft To Do mislukt")
+            log.exception("importing from Microsoft To Do failed")
             state.update(state="error", error="Het overnemen liep mis; probeer het opnieuw",
                          error_code="taken_ms_error")  # fmt: skip
         state.update(finished_at=datetime.now(UTC).isoformat())

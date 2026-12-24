@@ -32,7 +32,7 @@ import anyio
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 
-from app import errors, plugins, vaultx
+from app import errors, logtext, plugins, vaultx
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import Setting
@@ -71,9 +71,18 @@ async def _note(session, request: Request, ok: bool, what: str, error: str | Non
         return
     _last_noted = (key, now)
     if ok:
-        log.info("VaultX-snapshot ontvangen: %s (van %s)", what, _from(request))
+        log.info(
+            "VaultX snapshot received: %s (from %s)",
+            logtext.clean(what),
+            logtext.clean(_from(request)),
+        )
     else:
-        log.warning("VaultX-snapshot geweigerd: %s (%s, van %s)", error, what, _from(request))
+        log.warning(
+            "VaultX snapshot refused: %s (%s, from %s)",
+            logtext.clean(error),
+            logtext.clean(what),
+            logtext.clean(_from(request)),
+        )
     value = {"at": datetime.now(UTC).isoformat(), "ok": ok, "what": what, "error": error}
     try:
         row = await session.get(Setting, LAST_KEY)
@@ -83,7 +92,7 @@ async def _note(session, request: Request, ok: bool, what: str, error: str | Non
             row.value = value
         await session.commit()
     except Exception:  # noqa: BLE001 - het log heeft het al
-        log.warning("VaultX: laatste poging niet bewaard", exc_info=True)
+        log.warning("VaultX: last attempt not saved", exc_info=True)
         await session.rollback()
 
 
@@ -119,7 +128,7 @@ async def put_snapshot(snap_id: str, request: Request, session: Session, setting
         raise
     except Exception as e:
         # Bv. geen rechten op de map (bugfixronde 8/12 punt 1): herkenbaar in het log
-        log.exception("VaultX-snapshot %s: opslaan mislukt", snap_id)
+        log.exception("VaultX snapshot %s: saving failed", logtext.clean(snap_id))
         await _note(
             session, request, False, what, f"opslaan mislukt: {type(e).__name__}: {e}"[:300]
         )

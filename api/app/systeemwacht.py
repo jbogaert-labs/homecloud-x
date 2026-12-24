@@ -190,7 +190,7 @@ async def current(app: Any, settings: Settings) -> ClusterStatus:
             request = SimpleNamespace(app=app, headers={})
             _, extra = await system_info(request, session, settings)  # type: ignore[arg-type]
     except Exception:  # noqa: BLE001 - database weg: dat zegt het deel hierboven al
-        log.debug("systeeminfo niet gelezen", exc_info=True)
+        log.debug("system info not read", exc_info=True)
         extra = []
     base.notices = [*base.notices, *extra]
     return base
@@ -235,7 +235,7 @@ async def _ntfy_direct(events: list[Event]) -> None:
             msg.priority, msg.tags = 1, ["opgelost", *msg.tags]
         ok, why = await ntfy_media.post(cfg, msg)
         if not ok:
-            log.warning("systeemwacht: ntfy niet bereikt (%s)", why)
+            log.warning("system watch: ntfy not reached (%s)", why)
 
 
 def smtp_of(settings: Settings) -> tuple[str, int] | None:
@@ -302,12 +302,12 @@ async def _mail_direct(settings: Settings, events: list[Event]) -> None:
     if msg is None:
         return
     if relay is None:
-        log.warning("systeemwacht: PLATFORM_ALERT_MAIL zonder relay (PLATFORM_ALERT_SMTP)")
+        log.warning("system watch: PLATFORM_ALERT_MAIL without a relay (PLATFORM_ALERT_SMTP)")
         return
     try:
         await asyncio.to_thread(_send_mail, relay, msg)
     except (OSError, smtplib.SMTPException) as exc:
-        log.warning("systeemwacht: mail niet verstuurd (%s)", exc)
+        log.warning("system watch: mail not sent (%s)", exc)
 
 
 async def deliver(settings: Settings, events: list[Event]) -> str:
@@ -357,7 +357,7 @@ async def heartbeat(client: httpx.AsyncClient, url: str) -> None:
     try:
         await client.get(url, timeout=10)
     except httpx.HTTPError as exc:
-        log.warning("systeemwacht: heartbeat niet bereikt (%s)", type(exc).__name__)
+        log.warning("system watch: heartbeat not reached (%s)", type(exc).__name__)
 
 
 async def round_once(
@@ -374,7 +374,7 @@ async def round_once(
     if events:
         via = await deliver(settings, events)
         log.info(
-            "systeemwacht: %s gemeld (%s)",
+            "system watch: %s reported (%s)",
             ", ".join(f"{e.key} {e.state}" for e in events),
             via,
         )
@@ -389,7 +389,7 @@ async def round_once(
 
 async def loop(app: Any, settings: Settings) -> None:
     if settings.mode == "cluster":
-        log.info("systeemwacht: in het cluster meldt ClusterForge; de wacht doet niets")
+        log.info("system watch: in the cluster ClusterForge reports; the watch does nothing")
         return
     ignore = frozenset(c.strip() for c in settings.alert_ignore.split(",") if c.strip())
     watch = Watch(settings.alert_confirm_s, ignore)
@@ -401,5 +401,5 @@ async def loop(app: Any, settings: Settings) -> None:
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - de wacht stopt nooit
-                log.exception("systeemwacht: ronde mislukt")
+                log.exception("system watch: round failed")
             await asyncio.sleep(ROUND_S)

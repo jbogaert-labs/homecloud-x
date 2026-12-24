@@ -185,9 +185,9 @@ def _set(found: AnalyseStatus) -> None:
     if (found.state, found.reason) == (before.state, before.reason):
         return
     if found.state == "ok":
-        log.info("analyse bereikbaar (was %s)", before.state)
+        log.info("analysis reachable (was %s)", before.state)
     else:
-        log.warning("analyse %s: %s", found.state, analyse_problem(found))
+        log.warning("analysis %s: %s", found.state, analyse_problem(found))
 
 
 async def _pause(seconds: float) -> None:
@@ -202,7 +202,7 @@ async def _loop(settings: Settings) -> None:
         try:
             found = await check(settings)
         except Exception:  # de lus mag nooit stoppen
-            log.exception("de stand van de analyse")
+            log.exception("the state of the analysis")
             found = AnalyseStatus("down", "bad_answer")
         _set(found)
         if found.state == "down":

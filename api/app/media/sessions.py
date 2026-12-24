@@ -257,7 +257,7 @@ async def _release(s: Session) -> None:
         try:
             await streams.close(s)
         except Exception:
-            log.exception("de stroom van mediasessie %s sluiten", s.id)
+            log.exception("closing the stream of media session %s", s.id)
 
 
 def _close(s: Session, reason: str | None) -> bool:
@@ -270,7 +270,7 @@ def _close(s: Session, reason: str | None) -> bool:
     if reason is None:
         _table.by_sid.pop(s.sid, None)
     _spawn(_release(s))
-    log.info("mediasessie %s dicht (%s)", s.id, reason or "weg")
+    log.info("media session %s closed (%s)", s.id, reason or "weg")
     return True
 
 
@@ -403,7 +403,7 @@ async def _recheck(s: Session) -> None:
     except HTTPException:
         return  # de app stopt: close_all sluit alles
     except Exception:
-        log.exception("mediasessie %s opnieuw controleren", s.id)
+        log.exception("checking media session %s again", s.id)
         return
     if failure is not None:
         _close(s, failure)
@@ -615,7 +615,7 @@ async def create(
         seen=now,
     )
     _table.by_sid[s.sid] = s
-    log.info("mediasessie %s: %s", s.id, plan.mode)
+    log.info("media session %s: %s", s.id, plan.mode)
     # De toegang nog een keer, nu de sessie in de tabel staat (review golf 1, S2 en C1). Wat
     # play nakeek, was vóór het wachten op de probe en de index (tot 5 s): een haak die toen
     # kwam (uitloggen, blokkeren, de prullenbak, een nieuwe versie), zag deze sessie nog niet,

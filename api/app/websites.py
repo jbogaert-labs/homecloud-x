@@ -466,7 +466,7 @@ async def check(
         await session.commit()
         return False
     except Exception:  # noqa: BLE001 - een rare pagina breekt de ronde niet
-        log.exception("websites: %s niet te lezen", url)
+        log.exception("websites: %s cannot be read", url)
         w.last_checked_at, w.last_error = at, "parse"
         await session.commit()
         return False
@@ -607,7 +607,7 @@ async def loop(settings: Settings) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - de volgende ronde opnieuw
-            log.exception("websites: ronde mislukt")
+            log.exception("websites: round failed")
         await asyncio.sleep(ROUND_S)
 
 

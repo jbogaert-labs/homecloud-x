@@ -48,7 +48,7 @@ from typing import Any
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import access, errors, jobs
+from app import access, errors, jobs, logtext
 from app.config import BenchResult, MediaConfig, Settings
 from app.media import errors as media_errors
 from app.media import integrity
@@ -521,7 +521,7 @@ async def _count_into(meter: CacheMeter, settings: Settings) -> None:
     try:
         meter.view = await cache_view(settings)
     except Exception:  # noqa: BLE001 - dan de vorige meting, en later opnieuw
-        log.exception("de grootte van de cache tellen mislukt")
+        log.exception("counting the cache size failed")
         return
     meter.at = asyncio.get_running_loop().time()
 
@@ -577,7 +577,7 @@ def provider_views(tmdb: dict[str, Any] | None = None) -> list[ProviderView]:
     try:
         found = providers.status()
     except Exception:
-        log.exception("de staat van de providers")
+        log.exception("the state of the providers")
         found = {}
     out = []
     for name in providers.PROVIDERS:
@@ -659,7 +659,7 @@ async def rescan(session: AsyncSession, library_id: uuid.UUID) -> bool:
     await scanner.queue_full(session, lib.id)
     await session.commit()
     scanner.activate()
-    log.info("opnieuw scannen vanaf /beheer: bibliotheek %s", lib.id)
+    log.info("rescan from Admin: library %s", lib.id)
     return True
 
 
@@ -691,7 +691,7 @@ async def save_config(
     current = await policy.get(session)
     new = MediaConfig.model_validate({**current.model_dump(), **changes})
     await policy.save(session, new)
-    log.info("instellingen van media gewijzigd: %s", ", ".join(sorted(changes)) or "niets")
+    log.info("media settings changed: %s", ", ".join(sorted(changes)) or "niets")
     if new.musicbrainz and not current.musicbrainz:
         await lookup_soon(settings)  # MusicBrainz net aan: de albums meteen (golf 5)
     return MediaPolicy.effective(new, settings)
@@ -705,7 +705,7 @@ def stop_session(session_id: uuid.UUID) -> bool:
 
     stopped = sessions.stop(session_id, "stopped")
     if stopped:
-        log.info("mediasessie %s gestopt op /beheer", session_id)
+        log.info("media session %s stopped from Admin", logtext.clean(session_id))
     return stopped
 
 
@@ -880,10 +880,10 @@ async def _bench_run(app, settings: Settings, job: Task) -> None:
             await policy.save(session, current.model_copy(update={"bench": result}))
         media_state(app).bench_factor = result.f
         job.result = result.model_dump(mode="json")
-        log.info("de meting van media: f %.3f, f_dec %.3f", result.f, result.f_dec)
+        log.info("the media measurement: f %.3f, f_dec %.3f", result.f, result.f_dec)
     except Exception as exc:  # de meting faalt netjes; /beheer houdt de vorige
         job.error = exc.__class__.__name__
-        log.warning("de meting van media mislukte: %s", exc.__class__.__name__)
+        log.warning("the media measurement failed: %s", exc.__class__.__name__)
 
 
 def start_bench(app, settings: Settings) -> uuid.UUID:
@@ -933,10 +933,10 @@ async def lookup_soon(settings: Settings) -> None:
     try:
         added = await lookup.queue_all(settings)
     except Exception:  # noqa: BLE001 - alleen sneller; de housekeeping doet het anders
-        log.exception("media.lookup klaarzetten vanaf /beheer")
+        log.exception("queueing media.lookup from Admin")
         return
     if added:
-        log.info("media.lookup klaargezet voor %d bibliotheken", added)
+        log.info("media.lookup queued for %d libraries", added)
 
 
 async def tmdb_store(session: AsyncSession, settings: Settings, key: str) -> None:
@@ -944,7 +944,7 @@ async def tmdb_store(session: AsyncSession, settings: Settings, key: str) -> Non
 
     with _provider_errors():
         await secrets.save_tmdb(session, settings, key)
-    log.info("de sleutel van TMDB is bewaard")  # nooit de sleutel zelf
+    log.info("the TMDB key has been saved")  # nooit de sleutel zelf
     await lookup_soon(settings)
 
 
@@ -953,7 +953,7 @@ async def tmdb_clear(session: AsyncSession, settings: Settings) -> None:
 
     with _provider_errors():
         await secrets.forget_tmdb(session)
-    log.info("de sleutel van TMDB is weggehaald")
+    log.info("the TMDB key has been removed")
 
 
 async def tmdb_test(session: AsyncSession, settings: Settings) -> None:
@@ -971,6 +971,6 @@ async def tmdb_status(session: AsyncSession, settings: Settings) -> dict[str, An
     try:
         found = await secrets.status(session, settings)
     except Exception as exc:
-        log.warning("de staat van de sleutel van TMDB: %s", exc.__class__.__name__)
+        log.warning("the state of the TMDB key: %s", exc.__class__.__name__)
         return {}
     return {"set": found.get("set") is True, "ok": found.get("ok")}

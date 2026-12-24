@@ -313,7 +313,7 @@ async def _refresh(opts: dict[str, Any]) -> None:
                 items.extend(await b.meldingen(c))
                 _cache["ok_at"][b.id] = datetime.now(UTC).isoformat()
             except Exception as exc:  # noqa: BLE001 - de laatste goede data blijft staan
-                log.warning("navigatie: verkeersbron %s: %s", b.id, safe_error(str(exc)))
+                log.warning("navigation: traffic source %s: %s", b.id, safe_error(str(exc)))
                 errors[b.id] = safe_error(str(exc))
     _cache["at"] = time.monotonic()
     _cache["errors"] = errors

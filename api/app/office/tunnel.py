@@ -435,7 +435,7 @@ class Tunnel(asyncio.Protocol):
             user = await gate.check(headers, self.key)
             limit = await _max_editors() if user is not None else 0
         except Exception:  # noqa: BLE001 - de database: liever dicht dan open
-            log.exception("office: de toegangscontrole van de tunnel mislukte")
+            log.exception("office: the access check of the tunnel failed")
             self.refuse(503)
             return
         if self.state != "checking":  # intussen dicht
@@ -445,7 +445,7 @@ class Tunnel(asyncio.Protocol):
             return
         status = _limits(self.key, user.user_id, limit)
         if status is not None:
-            log.info("office: tunnel geweigerd (%d)", status)
+            log.info("office: tunnel refused (%d)", status)
             self.refuse(status)
             return
         self._register(user)
@@ -486,7 +486,7 @@ class Tunnel(asyncio.Protocol):
         try:
             user = await self.own.admit(headers, self._app())
         except Exception:  # noqa: BLE001 - de database: liever dicht dan open
-            log.exception("tunnel: de toegangscontrole van een plugin mislukte")
+            log.exception("tunnel: the access check of a plugin failed")
             self.refuse(503)
             return
         if self.state != "checking":  # intussen dicht
@@ -496,7 +496,7 @@ class Tunnel(asyncio.Protocol):
             return
         status = _own_limits(user.user_id)
         if status is not None:
-            log.info("tunnel van een plugin geweigerd (%d)", status)
+            log.info("tunnel of a plugin refused (%d)", status)
             self.refuse(status)
             return
         self.user = user
@@ -516,9 +516,9 @@ class Tunnel(asyncio.Protocol):
                 )
         except (OSError, TimeoutError):
             if self.own is None:
-                log.warning("office: tunnel naar de document server lukt niet")
+                log.warning("office: tunnel to the document server fails")
             else:
-                log.warning("tunnel naar de container van een plugin lukt niet")
+                log.warning("tunnel to the container of a plugin fails")
             self.refuse(502)
             return
         if self.state != "connecting":  # intussen dicht
@@ -553,7 +553,7 @@ class Tunnel(asyncio.Protocol):
         """Mag dit stuk door de StreamGuard? Nee: de tunnel gaat dicht."""
         verdict = self.guard.feed(data)
         if verdict == "deny":
-            log.warning("office: de socket van de browser klopt niet; de tunnel gaat dicht")
+            log.warning("office: the browser's socket is wrong; the tunnel closes")
             self.close()
             return False
         if verdict == "ok" and self.guard_timer is not None:  # de opening is goed
@@ -564,7 +564,7 @@ class Tunnel(asyncio.Protocol):
     def _guard_late(self) -> None:
         self.guard_timer = None
         if self.state == "open":
-            log.warning("office: geen geldig eerste socketpakket op tijd; de tunnel gaat dicht")
+            log.warning("office: no valid first socket packet in time; the tunnel closes")
             self.close()
 
     def _hold(self, data: bytes) -> None:
@@ -666,12 +666,12 @@ class Tunnel(asyncio.Protocol):
                 assert self.key is not None
                 allowed = await gate.still(self.user, self.key)
         except Exception:  # noqa: BLE001 - liever dicht dan open; de editor verbindt opnieuw
-            log.exception("tunnel: de controle van een tunnel mislukte")
+            log.exception("tunnel: checking a tunnel failed")
             allowed = False
         if self.state != "open":
             return
         if not allowed:
-            log.info("office: geen recht meer; de tunnel gaat dicht")
+            log.info("office: no access any more; the tunnel closes")
             self.close()
             return
         self._arm_recheck()

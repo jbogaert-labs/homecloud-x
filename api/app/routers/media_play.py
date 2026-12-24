@@ -269,7 +269,7 @@ async def index_now(settings: Settings, probe: Probe, sha: str, deadline: float)
     try:
         state = await asyncio.wait_for(keyframes.read_now(sha), remaining)
     except Exception as exc:  # de index is een verbetering: afspelen gaat door
-        log.info("keyframe-index bij play niet gelukt: %s", exc.__class__.__name__)
+        log.info("keyframe index on play failed: %s", exc.__class__.__name__)
         return probe
     if state == "none":
         return probe
@@ -317,7 +317,7 @@ async def queue_analysis(
             await analysis.enqueue(session, sha, library_id=library_id)
             await session.commit()
     except Exception:  # de rij is niet nodig om nu af te spelen
-        log.exception("analyse klaarzetten bij play")
+        log.exception("queueing analysis on play")
 
 
 # --- het antwoord ---------------------------------------------------------------------------------

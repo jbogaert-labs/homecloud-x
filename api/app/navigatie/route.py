@@ -93,6 +93,7 @@ async def plan(
     *,
     vermijd: list[list[float]] | None = None,
     alternatieven: int = 1,
+    taal: str = "nl",
     client: httpx.AsyncClient | None = None,
 ) -> list[dict[str, Any]]:
     """Een route (en alternatieven) via Valhalla. `vermijd`: punten [lon, lat] (afsluitingen)."""
@@ -105,7 +106,7 @@ async def plan(
     body: dict[str, Any] = {
         "locations": [{"lat": p["lat"], "lon": p["lon"]} for p in punten],
         "costing": PROFIELEN[profiel],
-        "directions_options": {"language": "nl-NL", "units": "kilometers"},
+        "directions_options": {"language": LANGUAGES.get(taal, "en-US"), "units": "kilometers"},
         "alternates": max(0, min(2, alternatieven)) if len(punten) == 2 else 0,
     }
     if vermijd:
@@ -174,7 +175,11 @@ def _place(row: dict[str, Any]) -> dict[str, Any] | None:
     return {"name": name or full.split(",")[0], "label": full, "lat": lat, "lon": lon}
 
 
-async def _nominatim(url: str, params: dict[str, Any]) -> Any:
+# The language of the turn-by-turn instructions (Valhalla) per app language
+LANGUAGES = {"nl": "nl-NL", "en": "en-US"}
+
+
+async def _nominatim(url: str, params: dict[str, Any], taal: str = "nl") -> Any:
     global _last_call
     async with _search_lock:
         wait = 1.0 - (time.monotonic() - _last_call)
@@ -182,7 +187,7 @@ async def _nominatim(url: str, params: dict[str, Any]) -> Any:
             await asyncio.sleep(wait)
         _last_call = time.monotonic()
         async with net.client(15.0) as c:
-            r = await c.get(url, params={**params, "format": "jsonv2", "accept-language": "nl"})
+            r = await c.get(url, params={**params, "format": "jsonv2", "accept-language": taal})
     if r.status_code != 200:
         raise RouteFout("navigatie_zoeken", f"Zoeken mislukt (HTTP {r.status_code})")
     try:
@@ -203,10 +208,10 @@ def _viewbox(near: tuple[float, float]) -> str:
 
 
 async def search(
-    base: str, q: str, near: tuple[float, float] | None = None
+    base: str, q: str, near: tuple[float, float] | None = None, taal: str = "nl"
 ) -> list[dict[str, Any]]:
     base = (base.strip() or DEFAULT_NOMINATIM).rstrip("/")
-    key = f"{base}|{q.lower()}|{near and (round(near[0], 1), round(near[1], 1))}"
+    key = f"{taal}|{base}|{q.lower()}|{near and (round(near[0], 1), round(near[1], 1))}"
     hit = _search.get(key)
     if hit and time.monotonic() - hit[0] < SEARCH_S:
         return hit[1]
@@ -214,7 +219,7 @@ async def search(
     if near:
         params["viewbox"] = _viewbox(near)
     try:
-        data = await _nominatim(f"{base}/search", params)
+        data = await _nominatim(f"{base}/search", params, taal)
     except httpx.HTTPError as exc:
         raise RouteFout("navigatie_zoeken", f"Zoeken mislukt ({exc})") from exc
     out = [p for p in (_place(r) for r in data if isinstance(r, dict)) if p]
@@ -224,14 +229,14 @@ async def search(
     return out
 
 
-async def reverse(base: str, lat: float, lon: float) -> dict[str, Any] | None:
+async def reverse(base: str, lat: float, lon: float, taal: str = "nl") -> dict[str, Any] | None:
     base = (base.strip() or DEFAULT_NOMINATIM).rstrip("/")
-    key = f"r|{base}|{lat:.5f},{lon:.5f}"
+    key = f"r|{taal}|{base}|{lat:.5f},{lon:.5f}"
     hit = _search.get(key)
     if hit and time.monotonic() - hit[0] < SEARCH_S:
         return hit[1][0] if hit[1] else None
     try:
-        data = await _nominatim(f"{base}/reverse", {"lat": lat, "lon": lon, "zoom": 18})
+        data = await _nominatim(f"{base}/reverse", {"lat": lat, "lon": lon, "zoom": 18}, taal)
     except (httpx.HTTPError, RouteFout, ValueError):
         return None
     p = _place(data) if isinstance(data, dict) else None

@@ -75,7 +75,7 @@ async def _photos(settings: Settings, cast: list[dict[str, Any]]) -> None:
         except (http.NotFound, ProviderRate, ProviderUnavailable, ProviderAuth):
             return None
         except Exception:  # noqa: BLE001 - een foto mag de pagina nooit breken
-            log.info("filminfo: foto niet opgehaald", exc_info=True)
+            log.info("filminfo: photo not fetched", exc_info=True)
             return None
 
     bodies = await asyncio.gather(*(fetch(p) for _, p in wanted))
@@ -85,7 +85,7 @@ async def _photos(settings: Settings, cast: list[dict[str, Any]]) -> None:
     try:
         shas = await art.store(settings, [b for _, b in got], tmp=True)
     except Exception:  # noqa: BLE001
-        log.info("filminfo: foto's niet omgezet", exc_info=True)
+        log.info("filminfo: photos not converted", exc_info=True)
         return
     key = art.url_key(settings)
     exp = art.expiry()

@@ -117,7 +117,7 @@ class Ssdp:
             sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, member)
         except OSError:
             # Bv. geen multicast-route in een container zonder host-netwerk: dan alleen unicast
-            log.warning("ssdp: kan 239.255.255.250 niet volgen op %s", self.host)
+            log.warning("ssdp: cannot join 239.255.255.250 on %s", self.host)
         sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, iface)
         sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
         sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_LOOP, 1)

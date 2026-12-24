@@ -191,7 +191,7 @@ def _open_infos(infos: list[proto.FileInfo], key: bytes) -> list[proto.FileInfo]
         try:
             out.append(crypt.open_info(fi, key))
         except crypt.CryptError:
-            log.warning("sync: een versleutelde regel is niet te lezen")
+            log.warning("sync: an encrypted row cannot be read")
     return out
 
 
@@ -299,7 +299,7 @@ class Engine:
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - bv. de database even weg
-                log.exception("sync: configuratie niet gelezen")
+                log.exception("sync: configuration not read")
             await asyncio.sleep(CHECK_S)
 
     async def reload(self) -> None:
@@ -418,7 +418,7 @@ class Engine:
             self._identity_mtime = mtime
             identity = await anyio.to_thread.run_sync(ident.load, self.settings)
             if identity.raw != self.identity.raw:
-                log.info("sync: nieuw apparaat-ID %s", identity.device_id)
+                log.info("sync: new device ID %s", identity.device_id)
                 self.identity = identity
                 self.me = identity.short
                 for conn in list(self.conns.values()):
@@ -439,7 +439,7 @@ class Engine:
             self._server = await asyncio.start_server(self._inbound, port=port, reuse_address=True)
             self._port = port
             self.listen_error = ""
-            log.info("sync: luistert op poort %s (apparaat %s)", port, self.identity.device_id)
+            log.info("sync: listening on port %s (device %s)", port, self.identity.device_id)
         except OSError as e:
             self.listen_error = f"Poort {port}: {e.strerror or e}"
             self._port = 0
@@ -520,7 +520,7 @@ class Engine:
                 folder.errors.clear()
                 folder.wake_scan.set()
         except Exception:  # noqa: BLE001
-            log.exception("sync %s: %s mislukte", folder.cfg.id, what)
+            log.exception("sync %s: %s failed", folder.cfg.id, what)
 
     # -- per map ------------------------------------------------------------------------------
 
@@ -556,7 +556,7 @@ class Engine:
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # noqa: BLE001 - de volgende ronde opnieuw
-                log.exception("sync %s: ronde mislukte", folder.cfg.id)
+                log.exception("sync %s: round failed", folder.cfg.id)
                 folder.error = f"{type(e).__name__}: {e}"[:300]
                 await asyncio.sleep(10)
 
@@ -585,7 +585,7 @@ class Engine:
                         )
                         found.update(r[0] for r in await session.execute(select(up.c.id)))
             except Exception:  # noqa: BLE001
-                log.warning("sync: wijzigingen niet nagekeken", exc_info=True)
+                log.warning("sync: changes not checked", exc_info=True)
                 continue
             for node_id in found & set(roots):
                 folder = roots[node_id]
@@ -601,7 +601,7 @@ class Engine:
         try:
             conn = await establish(reader, writer, self.identity, self.name, True, address)
         except ConnError as e:
-            log.debug("sync: inkomende verbinding van %s: %s", address, e)
+            log.debug("sync: incoming connection from %s: %s", address, e)
             return
         await self._connected(conn)
 
@@ -691,7 +691,7 @@ class Engine:
         self.conn_tasks[conn] = {}
         send, recv = self.limits.setdefault(dev.id, (Limit(), Limit()))
         conn.send_limits, conn.recv_limits = (self.send_limit, send), (self.recv_limit, recv)
-        log.info("sync: verbonden met %s (%s, %s)", dev.name, conn.peer_id[:7], conn.address)
+        log.info("sync: connected to %s (%s, %s)", dev.name, conn.peer_id[:7], conn.address)
         await self._seen(dev.id, conn.address)
         try:
             await self._send_config(conn)
@@ -704,7 +704,7 @@ class Engine:
                 del self.conns[dev.id]
             for t in self.conn_tasks.pop(conn, {}).values():
                 t.cancel()
-            log.info("sync: verbinding met %s dicht: %s", dev.name, conn.close_reason)
+            log.info("sync: connection to %s closed: %s", dev.name, conn.close_reason)
             await self._seen(dev.id, conn.address)
             for folder in self.folders.values():
                 if dev.id in folder.cfg.devices:
@@ -827,7 +827,7 @@ class Engine:
             )
             if refusal is not None:
                 if folder.refused.get(conn.peer_id) != refusal:
-                    log.warning("sync: map %s niet met %s: %s", rf.id, dev.name, refusal)
+                    log.warning("sync: folder %s not with %s: %s", rf.id, dev.name, refusal)
                 folder.refused[conn.peer_id] = refusal
                 continue
             folder.refused.pop(conn.peer_id, None)
@@ -860,9 +860,9 @@ class Engine:
                 await manage.accept_folder(
                     self.settings, user_id, dev.id, folder_id, info.get("label") or folder_id
                 )
-                log.info("sync: map %s van %s vanzelf aangenomen", folder_id, dev.name)
+                log.info("sync: folder %s from %s accepted automatically", folder_id, dev.name)
             except Exception:  # noqa: BLE001
-                log.warning("sync: map %s niet aangenomen", folder_id, exc_info=True)
+                log.warning("sync: folder %s not accepted", folder_id, exc_info=True)
 
     async def _on_index(self, conn: Connection, index: proto.Index, full: bool) -> None:
         folder = self.folders.get(index.folder)
@@ -1022,7 +1022,7 @@ class Engine:
                     sock.setblocking(False)
                     loop.add_reader(sock.fileno(), self._received, sock)
                 except OSError as e:
-                    log.info("sync: lokale ontdekking niet beschikbaar: %s", e)
+                    log.info("sync: local discovery not available: %s", e)
                     if sock is not None:
                         sock.close()
                     sock = None
@@ -1126,7 +1126,7 @@ class Engine:
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001
-                log.warning("sync: stand niet geschreven", exc_info=True)
+                log.warning("sync: state not written", exc_info=True)
             await asyncio.sleep(STATUS_S)
 
 
@@ -1212,7 +1212,7 @@ async def serve(settings: Settings) -> None:
                 if run in done:
                     run.result()  # een fout gaat naar de plugin (die start opnieuw)
                 else:
-                    log.warning("sync: slot van de motor kwijt; stopt")
+                    log.warning("sync: engine lock lost; stopping")
                 continue
         await forward(settings, 30.0)
 

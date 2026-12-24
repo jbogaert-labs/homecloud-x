@@ -68,7 +68,7 @@ async def _ready(session, settings: Settings) -> Callable[[str], bool]:
     try:
         await secrets.load(session, settings)
     except Exception:  # noqa: BLE001 - alleen ter informatie: dan wat in het geheugen staat
-        log.warning("de sleutel van TMDB lezen mislukt", exc_info=True)
+        log.warning("reading the TMDB key failed", exc_info=True)
     return lookup.provider_ready
 
 

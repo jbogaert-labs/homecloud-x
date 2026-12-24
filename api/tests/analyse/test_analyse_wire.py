@@ -542,7 +542,7 @@ def _driver(fake: FakeAnalyseWorker, settings):
 
 GOEDE_NAMEN = ["face_detection_yunet_2026may.onnx", "siglip2/vision.onnx", "a-b_c.1"]
 SLECHTE_NAMEN = [
-    "a.onnx\nanalyse bereikbaar (was down)",  # een tweede regel in het log
+    "a.onnx\nanalysis reachable (was down)",  # een tweede regel in het log
     "a.onnx\r",
     "a.onnx\n",
     "a\x1b[31m.onnx",
@@ -592,7 +592,7 @@ async def test_een_valse_modelnaam_komt_niet_in_het_log(fake, settings_fake, cap
     from app.analyse import monitor
 
     fake.caps = lambda: {
-        "models": [{"name": "a.onnx\nanalyse bereikbaar (was down)", "state": "ontbreekt"}],
+        "models": [{"name": "a.onnx\nanalysis reachable (was down)", "state": "ontbreekt"}],
         "built": ["caps", "cancel"],
     }
     caplog.set_level("INFO", logger="platform.analyse")
@@ -601,7 +601,7 @@ async def test_een_valse_modelnaam_komt_niet_in_het_log(fake, settings_fake, cap
     monitor._set(found)
     try:
         lines = [r.getMessage() for r in caplog.records if r.name == "platform.analyse"]
-        assert lines == ["analyse down: " + monitor.TEXT["bad_answer"]]
+        assert lines == ["analysis down: " + monitor.TEXT["bad_answer"]]
     finally:
         monitor._set_quiet(monitor.OFF)
 

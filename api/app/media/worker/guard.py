@@ -153,7 +153,7 @@ class Watch:
         reason = f"boven de geheugengrens ({own_kb // 1024} MB, grens {limit_kb // 1024} MB)"
         with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(pid, signal.SIGKILL)  # een kind is leider van zijn eigen groep
-        log.warning("kind %s gestopt: %s", pid, reason)
+        log.warning("child %s stopped: %s", pid, reason)
         if len(self.killed) >= _KILLED_MAX:
             self.killed.pop(next(iter(self.killed)))
         self.killed[pid] = reason
@@ -163,7 +163,7 @@ class Watch:
             try:
                 self.scan()
             except Exception:  # de meting mag nooit stoppen
-                log.exception("de meting van het geheugen")
+                log.exception("the memory measurement")
             await asyncio.sleep(self.interval)
 
 

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
+import org.platform.app.api.appLanguage
 
 /** Je plek zoals de GPS ze gaf. */
 data class NavFix(val lat: Double, val lon: Double, val bearing: Float?, val speed: Float?, val accuracy: Float?)
@@ -300,7 +301,8 @@ object NavEngine {
             tts = TextToSpeech(context.applicationContext) { status ->
                 ttsReady = status == TextToSpeech.SUCCESS
                 if (ttsReady) {
-                    tts?.language = Locale.forLanguageTag("nl-BE")
+                    // The instructions come in the app's language (Accept-Language), so speak that language
+                    tts?.language = Locale.forLanguageTag(if (appLanguage() == "nl") "nl-BE" else "en-US")
                     tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav")
                 }
             }

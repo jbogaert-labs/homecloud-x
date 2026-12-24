@@ -36,7 +36,7 @@ from pydantic import BaseModel, Field
 from app import vertaal
 from app.config import Settings, get_settings
 from app.db import Session
-from app.errors import fail
+from app.errors import fail, wants_english
 from app.navigatie import dienst, regios, route, verkeer
 from app.navigatie import pmtiles as P
 from app.security import AdminUser, CurrentUser
@@ -186,16 +186,24 @@ async def sprite(name: str, settings: Config, user: CurrentUser):
     return Response(data, media_type=kind, headers={"Cache-Control": CACHE})
 
 
+def _taal(request: Request) -> str:
+    """The app's language for route instructions and place names (Accept-Language)."""
+    return "en" if wants_english(request) else "nl"
+
+
 @router.get("/zoek")
 async def zoek(
     user: CurrentUser,
+    request: Request,
     q: Annotated[str, Query(min_length=2, max_length=200)],
     lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
     lon: Annotated[float | None, Query(ge=-180, le=180)] = None,
 ) -> list[dict[str, Any]]:
     near = (lon, lat) if lat is not None and lon is not None else None
     try:
-        return await route.search(str(_opts().get("zoekdienst") or ""), q.strip(), near)
+        return await route.search(
+            str(_opts().get("zoekdienst") or ""), q.strip(), near, _taal(request)
+        )
     except route.RouteFout as exc:
         raise fail(502, exc.code, str(exc)) from exc
 
@@ -203,10 +211,11 @@ async def zoek(
 @router.get("/adres")
 async def adres(
     user: CurrentUser,
+    request: Request,
     lat: Annotated[float, Query(ge=-90, le=90)],
     lon: Annotated[float, Query(ge=-180, le=180)],
 ) -> dict[str, Any]:
-    p = await route.reverse(str(_opts().get("zoekdienst") or ""), lat, lon)
+    p = await route.reverse(str(_opts().get("zoekdienst") or ""), lat, lon, _taal(request))
     return p or {"name": f"{lat:.5f}, {lon:.5f}", "label": "", "lat": lat, "lon": lon}
 
 
@@ -223,7 +232,7 @@ class RouteIn(BaseModel):
 
 
 @router.post("/route")
-async def plan_route(body: RouteIn, user: CurrentUser) -> dict[str, Any]:
+async def plan_route(body: RouteIn, user: CurrentUser, request: Request) -> dict[str, Any]:
     opts = _opts()
     items: list[dict[str, Any]] = []
     errors: dict[str, str] = {}
@@ -246,6 +255,7 @@ async def plan_route(body: RouteIn, user: CurrentUser) -> dict[str, Any]:
             body.profiel,
             vermijd=vermijd,
             alternatieven=body.alternatieven,
+            taal=_taal(request),
         )
     except route.RouteFout as exc:
         status = 422 if exc.code in ("navigatie_geen_route", "navigatie_punten") else 503

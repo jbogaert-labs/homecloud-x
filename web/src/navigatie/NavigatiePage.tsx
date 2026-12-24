@@ -5,6 +5,7 @@
 import { type JSX, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { errorText, t } from "../i18n";
+import { currentLocale } from "../i18n/locale";
 import type { RouteProps } from "../router";
 import { Button } from "../ui/Button";
 import { PageTitle } from "../ui/PageTitle";
@@ -283,7 +284,7 @@ export default function NavigatiePage(_props: RouteProps): JSX.Element {
       spoken.current = nxt.index;
       if ("speechSynthesis" in window) {
         const u = new SpeechSynthesisUtterance(nxt.step.spraak);
-        u.lang = "nl-BE";
+        u.lang = currentLocale() === "en" ? "en-US" : "nl-BE"; // the instructions come in the app's language
         window.speechSynthesis.speak(u);
       }
     }

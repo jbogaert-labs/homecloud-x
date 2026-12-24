@@ -135,7 +135,7 @@ async def test_mislukt_klaarzetten_doet_de_volgende_start(
     monkeypatch.setattr(jobs, "enqueue", op_slot)
     with caplog.at_level(logging.WARNING, logger="platform.geo"):
         await bouw_bij_de_start(settings, monkeypatch)
-    assert "geo.places niet klaargezet (OperationalError)" in caplog.text
+    assert "geo.places not prepared (OperationalError)" in caplog.text
     assert await jobs_van(settings, photo_rows.PLACES_TYPE) == []
     assert await plaatsen_van(settings) == {foto: (None, None, None)}
 

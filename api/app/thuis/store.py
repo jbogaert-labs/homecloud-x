@@ -16,6 +16,7 @@ from typing import Any
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import vertaal
 from app.models import HomeItem, HomeLog, HomeReminder, Node, User
 from app.thuis import delen, voertuig
 from app.thuis import kinds as K
@@ -184,7 +185,7 @@ async def create(
     i = HomeItem(
         user_id=user_id,
         kind=kind,
-        title=title.strip()[:300] or "Zonder naam",
+        title=title.strip()[:300] or vertaal.pick("Zonder naam", "Untitled"),
         data=K.coerce(kind, data),
         source=source,
         created_at=now(),
@@ -485,7 +486,7 @@ async def done(
 
 def safe_name(name: str) -> str:
     name = re.sub(r"[\\/:*?\"<>|\x00-\x1f]", " ", name).strip(" .")
-    return name[:120] or "Zonder naam"
+    return name[:120] or vertaal.pick("Zonder naam", "Untitled")
 
 
 async def folder_of(session: AsyncSession, user: User, i: HomeItem) -> Node:

@@ -83,7 +83,7 @@ async def serve(worker: Worker) -> int:
         where = "weigert elke hello: de afscherming faalt"
     else:
         where = "container" if worker.config.sandbox else "lokaal"
-    log.info("analyse-worker luistert (%s)", where)
+    log.info("analysis worker listening (%s)", where)
     stopped = asyncio.ensure_future(stop.wait())
     try:
         await asyncio.wait({stopped, worker.accepting}, return_when=asyncio.FIRST_COMPLETED)
@@ -93,7 +93,7 @@ async def serve(worker: Worker) -> int:
             loop.remove_signal_handler(sig)
         failed = worker.accepting.done() and not worker.accepting.cancelled()
         await worker.stop()
-        log.info("analyse-worker gestopt%s", " (aannemen faalde)" if failed else "")
+        log.info("analysis worker stopped%s", " (aannemen faalde)" if failed else "")
     return 1 if failed else 0
 
 
@@ -121,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
         shield = selftest.startup(models=models, socket_path=socket_path)
         if not shield["ok"]:
             refuse = "zelftest: " + "; ".join(shield["problems"])
-            log.error("de afscherming faalt; de worker neemt niets aan: %s", refuse)
+            log.error("the sandbox fails; the worker accepts nothing: %s", refuse)
     config = Config(
         socket=socket_path,
         models=models,

@@ -85,7 +85,7 @@ async def _load(folder: Path) -> None:
             try:
                 await apath.write_text(await _download(url), encoding="utf-8")
             except (httpx.HTTPError, ValueError, OSError) as e:
-                log.warning("mac: %s niet opgehaald: %s", block, e)
+                log.warning("mac: %s not fetched: %s", block, e)
         if await apath.exists():
             tables[block] = await anyio.to_thread.run_sync(parse, await apath.read_text("utf-8"))
     if tables:

@@ -186,7 +186,9 @@ export const LIMITS = {
   // 54 KB: 8-12, elke bibliotheek een eigen sectie met de gewone lijst (gemeten 53,4 KB): de
   // lijst van een bibliotheek als sectie en welke bibliotheken je hebt (blobinfo/sections.ts); de
   // kopregels, in- en uitklappen en herschikken zijn een eigen chunk (LibrarySections)
-  filesRoute: 54 * KB,
+  // 54,5 KB: op een gsm één plusknop voor uploaden en nieuw in Bestanden, en de mapkiezer die
+  // zijn eigen teksten laadt en wacht tot een map geladen is (review 22/12; gemeten 54,1 KB)
+  filesRoute: 54.5 * KB,
   lazyChunk: 50 * KB,
   heavyChunk: 60 * KB,
   initialCss: 12 * KB,

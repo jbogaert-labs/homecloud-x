@@ -142,7 +142,7 @@ async def run_once(settings: Settings, today: date | None = None) -> int:
                     if not await post(session, b, s):
                         break
                 except store.Invalid as e:  # bv. een gesloten rekening
-                    log.info("vaste transactie %s niet geboekt: %s", s.id, e)
+                    log.info("recurring transaction %s not booked: %s", s.id, e)
                     await session.rollback()
                     break
                 posted += 1
@@ -154,9 +154,9 @@ async def loop(settings: Settings) -> None:
         try:
             n = await run_once(settings)
             if n:
-                log.info("budget: %d vaste transacties geboekt", n)
+                log.info("budget: %d recurring transactions booked", n)
         except Exception:  # noqa: BLE001 - de volgende ronde opnieuw
-            log.exception("budget: vaste transacties boeken mislukt")
+            log.exception("budget: booking recurring transactions failed")
         await asyncio.sleep(CHECK_EVERY_S)
 
 

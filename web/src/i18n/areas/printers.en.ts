@@ -138,10 +138,10 @@ const en: Translation<typeof nl> = {
   },
   media: {
     iso_a4_210x297mm: "A4",
-    "na_letter_8.5x11in": "Letter",
+    na_letter_8_5x11in: "Letter",
     iso_a5_148x210mm: "A5",
     iso_a3_297x420mm: "A3",
-    "na_legal_8.5x14in": "Legal",
+    na_legal_8_5x14in: "Legal",
   },
   sides: {
     "one-sided": "One-sided",

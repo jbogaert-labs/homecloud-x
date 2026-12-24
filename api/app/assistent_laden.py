@@ -162,7 +162,7 @@ async def remember_model(settings: Settings, model: str) -> None:
         async with maker(settings)() as session:
             await remember(session, laatst_geladen=model)
     except Exception:  # noqa: BLE001 - alleen een geheugensteun
-        log.warning("Assistent: model niet onthouden", exc_info=True)
+        log.warning("Assistant: model not remembered", exc_info=True)
 
 
 def saver(settings: Settings) -> Done:
@@ -234,11 +234,11 @@ class Loader:
         try:
             await pull_into_memory(cfg, load.model, load.expected)
             load.seconds = time.monotonic() - load.started
-            log.info("Assistent: model %s geladen in %.1f s", load.model, load.seconds)
+            log.info("Assistant: model %s loaded in %.1f s", load.model, load.seconds)
         except AssistError as e:
             load.error = e
         except Exception:  # noqa: BLE001
-            log.exception("Assistent: laden mislukt")
+            log.exception("Assistant: loading failed")
             load.error = AssistError("load", "Het model laden lukte niet. Probeer het opnieuw.")
         finally:
             forget()  # /api/ps en /api/show opnieuw vragen
@@ -247,7 +247,7 @@ class Loader:
             try:
                 await on_done(load)
             except Exception:  # noqa: BLE001
-                log.warning("Assistent: laadtijd niet onthouden", exc_info=True)
+                log.warning("Assistant: load time not remembered", exc_info=True)
 
 
 LOADER = Loader()
@@ -282,7 +282,7 @@ async def pull_into_memory(cfg: Config, model: str, expected: float) -> None:
             "busy", "Het is nu te druk bij de AI-server. Probeer het zo meteen opnieuw."
         )
     if r.status_code != 200:
-        log.warning("Ollama gaf %s bij laden: %s", r.status_code, r.text[:300])
+        log.warning("Ollama returned %s while loading: %s", r.status_code, r.text[:300])
         raise AssistError("load", "Het model laden lukte niet. Probeer het opnieuw.")
 
 
@@ -387,5 +387,5 @@ async def begin(
             model=_name(now[0]),
         )
     expected = estimate(size_of(name, models), previous(mem, name))
-    log.info("Assistent: model %s laden (geschat %.0f s)", name, expected)
+    log.info("Assistant: loading model %s (estimated %.0f s)", name, expected)
     return LOADER.start(cfg, name, expected, on_done)

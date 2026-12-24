@@ -366,7 +366,7 @@ async def _start_backfill_logged() -> None:
     try:
         await start_backfill(runtime.settings())
     except Exception:  # noqa: BLE001 - een haak mag de gezondheidslus nooit raken
-        log.exception("office: de inhaalronde starten mislukte")
+        log.exception("office: starting the catch-up round failed")
 
 
 async def start_backfill(settings: Settings) -> bool:
@@ -543,7 +543,7 @@ async def _next(maker: async_sessionmaker[AsyncSession]) -> None:
                 return
             _waiting.pop(sha, None)  # wacht niet meer (klaar, of loopt al)
     except Exception:  # noqa: BLE001 - de terugval van SLOT_SECONDS blijft
-        log.warning("office: de volgende conversie klaarzetten mislukte", exc_info=True)
+        log.warning("office: queueing the next conversion failed", exc_info=True)
 
 
 async def _attempts(maker: async_sessionmaker[AsyncSession], sha: str) -> int:
@@ -582,7 +582,7 @@ async def _give_up(
             .execution_options(synchronize_session=False)
         )
         await session.commit()
-    log.warning("office: %s voor %s", _failed_message(code), sha[:12])
+    log.warning("office: %s for %s", _failed_message(code), sha[:12])
 
 
 async def last_code(session: AsyncSession, sha: str) -> int:
@@ -669,7 +669,7 @@ async def run(settings: Settings, payload: dict[str, Any]) -> None:
             )
         if not verdict.ok:
             await _set_state(maker, sha, "unsafe")
-            log.info("office: %s gaat niet naar DS (%s)", sha[:12], verdict.reason)
+            log.info("office: %s does not go to DS (%s)", sha[:12], verdict.reason)
             return
         converted = await _convert(settings, office, sha, ext, n, asked, r)
     finally:
@@ -769,7 +769,7 @@ async def _recheck() -> None:
     try:
         await health.check_once(app)
     except Exception:  # noqa: BLE001 - de lus van health.py kijkt straks gewoon weer
-        log.warning("office: de gezondheid opnieuw controleren mislukte", exc_info=True)
+        log.warning("office: checking the health again failed", exc_info=True)
 
 
 async def _store(
@@ -823,7 +823,7 @@ async def thumbnails(settings: Settings, sha: str) -> bool:
         try:
             result = await previews.render(settings, request, scratch)
         except Exception:  # noqa: BLE001 - de PDF zelf is goed
-            log.warning("office: thumbnails van de PDF van %s mislukt", sha[:12], exc_info=True)
+            log.warning("office: thumbnails of the PDF of %s failed", sha[:12], exc_info=True)
             return False
         sizes = sorted(
             s
@@ -912,7 +912,7 @@ async def on_dead(settings: Settings, payload: dict[str, Any], _error: str) -> N
             .execution_options(synchronize_session=False)
         )
         await session.commit()
-    log.warning("office: omzetten naar PDF van %s definitief mislukt", sha[:12])
+    log.warning("office: converting %s to PDF failed for good", sha[:12])
 
 
 # --- de inhaalronde -------------------------------------------------------------------------

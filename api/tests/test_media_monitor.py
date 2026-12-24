@@ -142,7 +142,7 @@ async def test_een_fout_van_de_providers_breekt_beheer_niet(state, monkeypatch, 
 
     monkeypatch.setattr(providers, "status", broken)
     assert await codes() == []
-    assert "de staat van de providers" in caplog.text
+    assert "the state of the providers" in caplog.text
 
 
 async def test_de_volgorde_van_notices(state, monkeypatch):

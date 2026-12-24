@@ -64,6 +64,17 @@ one node with *Only on node*, or every node shows up as its own server.
 
 Sonos does not play from DLNA servers; use its music library over SMB (plugin *SMB*) instead.
 
+## Alerts on server problems
+
+Off by default; set `ALERT_WATCH=true` in `.env`. The app then checks the status of *Admin*
+every minute (database, storage folder, background jobs, certificate). When a problem stays for 3
+minutes, the admins get one notification (bell, push via ntfy, mail via the plugin Mail), and one
+more when it is resolved. With the database down, the alert goes straight to the central ntfy
+(`NTFY_URL`) and to `ALERT_MAIL`. If the whole server goes down it cannot report anything
+itself: create a 5-minute check at [healthchecks.io](https://healthchecks.io) or in Uptime Kuma
+(monitor "Push") and put its URL in `ALERT_HEARTBEAT_URL`. In a cluster ClusterForge does this;
+the watch does nothing there.
+
 ## Branding
 
 *Admin → Overview → Branding*: your own logo, sign-in background and accent colour.
@@ -79,4 +90,7 @@ Sonos does not play from DLNA servers; use its music library over SMB (plugin *S
 | `PASSKEY_RP_ID` | empty | the domain passkeys belong to (e.g. `media.example.com`); empty = the request's host name |
 | `MAX_UPLOAD_BYTES` | 50 GiB | largest upload |
 | `HEALTH_TOKEN` | empty | token for `/health/details` and `/metrics` (monitoring) |
+| `ALERT_WATCH` | `false` | alerts on server problems (see above) |
+| `ALERT_MAIL` / `ALERT_SMTP` | empty | email on a system problem to these addresses, via this relay (`host:port`; empty = relay of the plugin Mail) |
+| `ALERT_HEARTBEAT_URL` | empty | a ping every minute (healthchecks.io, Uptime Kuma) that alerts you when everything is down |
 | `OFFICE`, `ANALYSE`, `BEELD`, `PLAATSEN`, `ZELFUPDATE` | `aan` | optional parts (`aan`/`uit`) |

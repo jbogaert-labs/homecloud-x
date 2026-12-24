@@ -37,6 +37,10 @@ TIMEOUT = httpx.Timeout(30.0, read=300.0)
 _BAD = re.compile(r"[/\\\x00-\x1f\x7f]+")
 
 
+def safe_name(camera_name: str) -> str:
+    return _BAD.sub("-", camera_name).strip(" .-")[:120] or "Camera"
+
+
 def clip_name(camera_name: str, frm: float, to: float, tz: str) -> str:
     """ "Voordeur 08-12-2026 08.10-08.20.mp4" in de tijdzone van het platform (een punt in de
     tijd: Windows en Samba aanvaarden geen dubbele punt)."""
@@ -44,8 +48,7 @@ def clip_name(camera_name: str, frm: float, to: float, tz: str) -> str:
     a = datetime.fromtimestamp(frm, zone)
     b = datetime.fromtimestamp(to, zone)
     end = f"{b:%H.%M}" if b.date() == a.date() else f"{b:%d-%m-%Y %H.%M}"
-    base = _BAD.sub("-", camera_name).strip(" .-")[:120] or "Camera"
-    return f"{base} {a:%d-%m-%Y %H.%M}-{end}.mp4"
+    return f"{safe_name(camera_name)} {a:%d-%m-%Y %H.%M}-{end}.mp4"
 
 
 async def enqueue(

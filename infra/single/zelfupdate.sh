@@ -7,7 +7,8 @@
 # altijd van de git-remote van deze server, nooit van een adres uit de aanvraag.
 #
 # Stappen, met de stand in <data>/updates/status.json en de uitvoer in <data>/updates/laatste.log:
-#   1. voorbereiden: de tag ophalen en nakijken (een tag die er niet is: afgebroken, niets veranderd)
+#   1. voorbereiden: de tag ophalen en nakijken (een tag die er niet is, een oudere versie of een
+#                    ontbrekende handtekening, zie getekend: afgebroken, niets veranderd)
 #   2. backup:       .env en de commit van nu naar $PLATFORM_ROOT/backup/zelfupdate-<tijd>/ (van
 #                    root, 700), een volledige kopie van platform.db naar
 #                    <data>/backup/zelfupdate-<tijd>/ (de laatste 3 blijven bewaard)
@@ -33,6 +34,7 @@ TAG_RE='^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
 KEEP=3
 APP_UID=10001
 LOG=$PLATFORM_ROOT/.zelfupdate.log
+SIGNERS=$PLATFORM_ROOT/update-signers
 
 # Een commando als de app-gebruiker (als root), anders gewoon (tests, of al die gebruiker)
 as_app() {
@@ -87,6 +89,14 @@ health() {
   return 1
 }
 
+# Staat er een update-signers (van root; het formaat van allowed_signers in ssh-keygen(1)), dan moet
+# de tag of zijn commit ondertekend zijn met een sleutel daaruit. Zonder dat bestand: geen controle.
+getekend() {
+  [ -e "$SIGNERS" ] || return 0
+  local signed=(git -C "$SRC" -c gpg.format=ssh -c "gpg.ssh.allowedSignersFile=$SIGNERS" -c gpg.minTrustLevel=fully)
+  "${signed[@]}" verify-tag "$1" 2>/dev/null || "${signed[@]}" verify-commit "$2" 2>/dev/null
+}
+
 compose() {
   docker compose --project-directory "$SRC/infra/single" --env-file "$ENV_FILE" \
     -f "$SRC/infra/single/compose.yaml" "$@"
@@ -98,7 +108,8 @@ app_container() {
 }
 
 # Een volledige kopie van platform.db (ook de gezichten): via de draaiende app met
-# sqlite3.backup (klopt ook terwijl er geschreven wordt), anders een gewone kopie.
+# sqlite3.backup (klopt ook terwijl er geschreven wordt). Draait de app niet, dan een gewone kopie,
+# met de -wal erbij: na een crash staan de laatste wijzigingen alleen daar.
 backup_db() {
   local dest=$1 cid
   [ -f "$DATA_ROOT/platform.db" ] || { zeg "Geen platform.db in $DATA_ROOT" "No platform.db in $DATA_ROOT"; return 1; }
@@ -116,6 +127,9 @@ sys.exit(0 if ok == "ok" else 1)
 ' /data/platform.db "/data/backup/$(basename "$dest")/platform.db" </dev/null
   else
     as_app cp -p "$DATA_ROOT/platform.db" "$dest/platform.db"
+    if as_app test -s "$DATA_ROOT/platform.db-wal"; then
+      as_app cp -p "$DATA_ROOT/platform.db-wal" "$dest/platform.db-wal"
+    fi
   fi
   as_app test -s "$dest/platform.db"
 }
@@ -131,7 +145,8 @@ restore() {
     umask 077
     cp "$1/platform.db" "$2/.platform.db.terug" &&
       rm -f "$2/platform.db-wal" "$2/platform.db-shm" "$2/platform.db-journal" &&
-      mv -f "$2/.platform.db.terug" "$2/platform.db"' restore "$b" "$DATA_ROOT"
+      mv -f "$2/.platform.db.terug" "$2/platform.db" || exit 1
+    [ ! -f "$1/platform.db-wal" ] || cp "$1/platform.db-wal" "$2/platform.db-wal"' restore "$b" "$DATA_ROOT"
 }
 
 # De nieuwste $KEEP back-ups van de zelfupdate blijven (in de map van root en in data)
@@ -192,6 +207,16 @@ main() {
     zeg "Deze installatie staat al op $TAG." "This installation is already on $TAG."
     status gelukt controle
     exit 0
+  fi
+  if ! git -C "$SRC" merge-base --is-ancestor "$OLD" "$new"; then
+    zeg "$TAG bouwt niet verder op de versie van nu: een oudere of andere versie. Er is niets veranderd; kan het echt niet anders, gebruik dan install.sh met PLATFORM_SRC_REF." "$TAG does not build on the current version: it is an older or a different one. Nothing has changed; if you really need it, use install.sh with PLATFORM_SRC_REF."
+    status afgebroken voorbereiden
+    exit 1
+  fi
+  if ! getekend "$TAG" "$new"; then
+    zeg "$TAG is niet ondertekend met een sleutel uit $SIGNERS. Er is niets veranderd." "$TAG is not signed with a key from $SIGNERS. Nothing has changed."
+    status afgebroken voorbereiden
+    exit 1
   fi
   tmp_new=$(mktemp) tmp_old=$(mktemp)
   git -C "$SRC" show "$new:infra/single/install.sh" >"$tmp_new"

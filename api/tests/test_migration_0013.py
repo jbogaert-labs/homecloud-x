@@ -197,7 +197,7 @@ async def test_plaatsen_komen_terug_na_0012_en_weer_heen(at_0012, monkeypatch):
     ids = await boom(settings)
     await migrate(settings, command.upgrade, "0013")
     # De jobs hieronder draaien met de modellen van nu: geef job de kolommen die latere
-    # migraties toevoegen (0076: owner, beat_at). Een downgrade naar 0012 laat ze staan.
+    # migraties toevoegen (0083: owner, beat_at). Een downgrade naar 0012 laat ze staan.
     await run(settings, "ALTER TABLE job ADD COLUMN owner VARCHAR(64)")
     await run(settings, "ALTER TABLE job ADD COLUMN beat_at TIMESTAMP WITH TIME ZONE")
     bronnen.gebruik(monkeypatch, bronnen.maak(settings.geo_src))

@@ -79,7 +79,7 @@ de plugin aan in *Beheer → Plugins*. `VIRUSSCAN=uit` haalt de container weer w
 De meldingen volgen de taal van het systeem (Nederlands op een Nederlandstalig systeem, anders
 Engels); `INSTALL_LANG=nl` of `INSTALL_LANG=en` kiest zelf. Met Nederlands krijgt de nieuwe
 `.env` meteen `DEFAULT_LOCALE=nl`. Het image bestaat voor amd64 en arm64 (Raspberry Pi 4/5 met
-een 64-bit OS); op arm64 is de plugin *Vertalen (eigen motor)* er nog niet.
+een 64-bit OS).
 
 Lukt het binnenhalen van het image niet (geen internet, een proxy, of het register van GitHub is
 even onbereikbaar), dan zegt de installer dat: controleer de verbinding en voer hetzelfde commando

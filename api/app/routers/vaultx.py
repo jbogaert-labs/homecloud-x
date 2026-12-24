@@ -212,6 +212,7 @@ async def get_snapshot(
     }
     if signed:
         headers["Access-Control-Allow-Origin"] = "*"
+    await session.close()  # F1: zie files.download
     return FileResponse(path, media_type="application/octet-stream", headers=headers)
 
 

@@ -1,0 +1,14 @@
+#!/usr/sbin/nft -f
+# Beheerd door Ansible: cluster_only_ports (group_vars/all.yml) zijn op {{ vip_interface }} alleen
+# voor de nodes. In prerouting, dus ook voor poorten die Docker doorgeeft. Loopback en de netwerken
+# van Docker op deze node vallen erbuiten.
+{% set nodes = groups['nodes'] | map('extract', hostvars, 'ansible_host') | join(', ') %}
+table inet platform_ports
+delete table inet platform_ports
+table inet platform_ports {
+  chain prerouting {
+    type filter hook prerouting priority raw; policy accept;
+    iifname "{{ vip_interface }}" ip saddr { {{ nodes }} } accept
+    iifname "{{ vip_interface }}" tcp dport { {{ cluster_only_ports | join(', ') }} } drop
+  }
+}

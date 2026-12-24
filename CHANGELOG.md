@@ -9,8 +9,69 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+
+- **`python -m app.cli blobs-check`** compares the database with the files on disk, for example after a restore. `--opzij` moves files without a reference aside; it deletes nothing.
+- **Alerts on server problems (standalone, off by default)** (`api/app/systeemwacht.py`): with
+  `PLATFORM_ALERT_WATCH=true` the app checks the status of `/beheer` every minute (database,
+  storage folder, background jobs, HTTPS). A problem that stays for 3 minutes notifies the admins
+  once (bell, push via ntfy, mail) and again when it is resolved; with the database down it goes
+  straight to the central ntfy and `PLATFORM_ALERT_MAIL`. `PLATFORM_ALERT_HEARTBEAT_URL` pings
+  healthchecks.io or Uptime Kuma, for when the whole server is down. In a cluster ClusterForge
+  does this; the watch does nothing there. See *Configuration*.
+- **Turn the background off without losing the photo.** *Admin → Branding* has a *Show background*
+  switch next to the background photo. Off looks exactly like an installation without a
+  background; the photo stays stored and comes back when the switch is turned on again. Choosing
+  a new photo turns it on.
+- **The accent color stays readable in light and dark mode.** A custom accent color is now
+  adjusted per theme: where needed it is made slightly darker (light) or lighter (dark) until
+  links and borders reach a contrast of at least 4.5:1 against the page and panels. A color that
+  is already readable is used as chosen, and without a custom color nothing changes.
+- **Disk usage** (plugin `schijfgebruik`): see what takes up the space, like QDirStat. A map in which every block is as large as the folder or file, the largest files and folders, usage per type, format and age, and cleaning up: move to the trash or remove older versions. Administrators can also look at the disk of the server (read only). See `docs/schijfgebruik.md`.
+- **Watch statistics** (plugin `kijkstatistieken`): who watched what, when and on which device, like Tautulli. Charts per day and hour, the most watched films and shows, direct or transcoded and why, and the full history with search and export. Administrators see everyone and can get a notification when someone starts or stops; others only see themselves. See `docs/kijkstatistieken.md`.
+- **Website changes: more of changedetection.io.** Follow the price and stock of a product; only get a notification when words appear or disappear, an amount passes a value or a product is back in stock; send your own headers; and import a backup of changedetection.io or a list of addresses. Pages that need JavaScript open in the optional page browser (`infra/page-browser`), with steps and a picture. Migration 0076. See `docs/websites.md`.
+- **Vehicles: more of LubeLogger.** A reminder for service by odometer, a planning board, parts in stock, attachments per entry, charging of electric vehicles in kWh/100 km, editing of log entries, and a maintenance report to print or save as PDF. The import from LubeLogger now also brings attachments, the planner and supplies. See `docs/thuis.md`.
+- **Share a vehicle or plant** with a person or a group, to look at or to keep up together, with its folder and reminders. Migration 0077.
+- **External storage: more of FileZilla.** A transfer queue that continues after an interruption or a restart, with pause, retry and a choice for files that already exist; uploading whole folders; comparing a folder on the server with one in Files; changing permissions; importing the sites of FileZilla; and WebDAV (Nextcloud, ownCloud, a NAS). Migration 0078. See `docs/externe-opslag.md`.
+- **Cameras: more of motionEye.** Smooth live video instead of one picture per second, masks for parts of the picture that should not count as motion, a weekly schedule for recording or only for notifications, a timelapse video per day, and a webhook on motion (for example for Home Assistant). Needs camera recorder 1.3.0; rebuild it from `infra/camera`. An older recorder keeps working without these. See `docs/camera.md`.
+- **Downloader: more of pyLoad.** Archives with a password are extracted with the passwords you give, downloads can wait for set hours (with *Start now* for one package), and a user script brings the Click'n'Load button of websites to the downloader. *Extract* in Files now asks for the password of a zip, 7z or rar. Migration 0079.
+- **Translate for other apps** (plugin `vertaal-api`, off by default): programs that can use a LibreTranslate server translate through the platform, with an app password as the key.
+- **Translate (own engine) on arm64**, such as a Raspberry Pi 4 or 5 with a 64-bit system. amd64 servers fetch nothing again.
+- **PDF sequences.** Save several PDF operations with their settings under a name, and run them after each other on one PDF, a selection or a whole folder.
+- **Sync: encrypted sharing and speed limits** (plugin `sync`): share a folder with a device you do not trust, compatible with the untrusted devices of Syncthing, and limit the speed for everything together or per device. Migration 0080.
+- **Convert Kindle books**: the e-book tool reads MOBI and AZW3 (without copy protection) and writes MOBI. Images and the cover now come along in every format that can hold them.
+- **Sign with your own certificate** (plugin `ondertekenen`): a digital signature with a `.p12` or `.pfx` file, next to signing with the eID. The file and its password are not stored.
+- **Notification centre: silence threshold per channel.** Each channel can have its own number of hours before it is reported as quiet.
+- **New password, apps disconnected.** Changing your password also disconnects apps and devices: app passwords, paired phones, secret calendar and feed addresses, and phone notifications. On by default, with a checkbox to keep them.
+- **Reverse proxy check.** Admin → Status says so when requests arrive through an https proxy that is not in `TRUSTED_PROXIES`.
+- **Self-update: signed versions (optional).** With a file `update-signers` next to the installation, the update only accepts a tag signed by one of those keys.
+- **Ansible roles: sign-in for the data layer.** etcd, Patroni and SeaweedFS ask for credentials and listen on the private interface only. The playbooks need a few new secrets, see `infra/README.md`.
+- **Two-factor setup on a phone**: a link next to the QR code opens the authenticator app with
+  the key filled in.
+- **Installer**: a failed image download now says to check the connection and run the same
+  command again, instead of only the raw Docker error.
+- **Install docs**: how to uninstall the one-line install (`docker compose down -v --rmi all`
+  before the folder is deleted, with a warning that all data is gone), and a note for a minimal
+  Debian (`apt install curl` first; as root, leave out sudo).
+- **Image tags with a `v`**: a release now also tags the image `vX.Y.Z` and `vX.Y`, next to
+  `X.Y.Z`, `X.Y` and `latest`.
+- **Repository checks**: the organisation's shared workflow checks for Dutch text in the English
+  version and for dead links on every pull request.
+
 ### Changed
 
+- **About & updates** shows the commit a build was made from, instead of only the tag.
+- **Heavy or unknown input is read in a separate process** with limits on time and memory: web scraper pages, website changes, Actual Budget imports and archives (zip, 7z, rar, tar). A slow page or a large file no longer slows down the rest of the platform.
+- **Outgoing connections** of mail, notifications, live TV, wger, downloads and remote storage all use one shared path. Live TV channels on your own network need a playlist that is a file or comes from your own network.
+- **Changing a server address asks for the password again** (plugins, remote storage, mail). Clearing the address also removes the stored password.
+- **Signing in** gives the same message for every failed attempt.
+- **NAS connections** (SMB, SFTP, FTP) end when the account, app password or share behind them ends, and have a limit per address.
+- **Camera**: the key of a stream follows your sign-in.
+- **Transfers**: the download counter also follows resumed downloads.
+- **Notification topics** and the passwords of network transfers are stored encrypted.
+- **Cookies** are `Secure` behind every https proxy, also without `SECURE_COOKIES=true`.
+- **Client apps** are fetched from the releases of this repository.
+- **Containers** of the platform run with `no-new-privileges`, and mail needs TLS 1.2 or newer.
 - **One English vocabulary.** The English texts of the web app and the Android app use American
   spelling (color, favorite, recognize, center, license), "sign in" instead of a mix of "log in",
   "login" and "sign in", "movies and shows" as in the menu, "two-factor" and "manually". Option
@@ -47,31 +108,16 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Admin → Plugins is sent gzip-compressed** (142 kB → 36 kB); it holds no secrets.
 - **No preview job for files that cannot have a preview.** Every upload queued a preview job, also for archives, binaries and other content without a thumbnail, media data or conversion; the worker then woke up only to record "no preview". Such files now get that result at upload, so a folder of 1,000 of them adds no work to the queue.
 - **The photo settings are fetched once per page.** The three photo blocks on the Account page each asked for the same settings at the same time; they now share one request.
-
-### Added
-
-- **Turn the background off without losing the photo.** *Admin → Branding* has a *Show background*
-  switch next to the background photo. Off looks exactly like an installation without a
-  background; the photo stays stored and comes back when the switch is turned on again. Choosing
-  a new photo turns it on.
-- **The accent color stays readable in light and dark mode.** A custom accent color is now
-  adjusted per theme: where needed it is made slightly darker (light) or lighter (dark) until
-  links and borders reach a contrast of at least 4.5:1 against the page and panels. A color that
-  is already readable is used as chosen, and without a custom color nothing changes.
-- **Two-factor setup on a phone**: a link next to the QR code opens the authenticator app with
-  the key filled in.
-- **Installer**: a failed image download now says to check the connection and run the same
-  command again, instead of only the raw Docker error.
-- **Install docs**: how to uninstall the one-line install (`docker compose down -v --rmi all`
-  before the folder is deleted, with a warning that all data is gone), and a note for a minimal
-  Debian (`apt install curl` first; as root, leave out sudo).
-- **Image tags with a `v`**: a release now also tags the image `vX.Y.Z` and `vX.Y`, next to
-  `X.Y.Z`, `X.Y` and `latest`.
-- **Repository checks**: the organisation's shared workflow checks for Dutch text in the English
-  version and for dead links on every pull request.
+- **The database under load.** The photo timeline and the storage usage per user no longer build a list of all trashed folders for every request. On PostgreSQL a statement stops after 120 seconds and a wait for a lock after 30, a busy database gives a "try again" (503) instead of an error, and the pool is configurable: `PLATFORM_DB_POOL_SIZE` (5), `PLATFORM_DB_POOL_OVERFLOW` (10) and `PLATFORM_DB_COMMAND_TIMEOUT` (120, `0` for no limits). On SQLite a request waits up to 30 seconds for another write, so copying a large folder no longer makes other changes fail.
+- **Old rows are cleaned up.** An hourly job removes expired sessions (after 7 days), failed jobs and find-my-device commands (90 days), and closed problem reports, the transfer log and the markers of deleted calendar items (180 days). A calendar app that has been away longer than that syncs everything again.
+- **Migration 0081**: one queued job per key, indexes for the clean-up and for the notification overview, and eleven indexes removed that another index already covered.
+- **Backup docs**: how to copy a running platform safely, what a database copy leaves out, how to check a restore, and what to copy in a cluster.
 
 ### Fixed
 
+- Sync: the port in the address for your devices no longer has a thousands separator.
+- **Text fields** no longer stick out of the page on a phone.
+- **Home:** fixed reminders are shown in the language of the app, and pages with a wide log no longer run off the screen on a phone.
 - **Phone layout.** The notification panel stays on screen instead of running off the left edge.
   Account, Admin → Users and Admin → Security are no longer wider than the screen. Photos folds
   its ten filters behind one button and keeps the year scrubber between the header and the bottom
@@ -109,11 +155,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **The downloader queue works after the server restarts its event loop.** Its wake-up event was created once per process and bound to the first loop, so a later loop stopped the queue with "bound to a different event loop".
 - **Odd input gives an error message instead of a server error.** A login with a NUL character, a lone surrogate or a 20,000-character address, and a path with `%00`, ended in a 500. They now get 4xx, and the login request has an 8 kB limit.
 - **Self-update: a tag moved upstream no longer blocks the update.** `zelfupdate.sh` now fetches with `git fetch --force --tags`. Before, Git refused to overwrite a local tag that had moved upstream ("would clobber existing tag"), so the update stopped with "tag not found" and nothing changed.
-- **Recurring budget transactions keep their day (migration 0076).** A monthly transaction on the 29th, 30th or 31st moved to the 28th after February and stayed there. The series now remembers its day and falls on the last day of shorter months.
+- **Recurring budget transactions keep their day (migration 0083).** A monthly transaction on the 29th, 30th or 31st moved to the 28th after February and stayed there. The series now remembers its day and falls on the last day of shorter months.
 - **A deleted user leaves no settings behind.** Per-user settings, the user's website keys and NAS share accounts are removed, and notifications and weather alerts are no longer sent to users that no longer exist or are disabled.
 - **Self-update never stays "running" forever.** An update that is stopped or fails at any step now records which step failed, and a request or status older than 4 hours no longer blocks the next update.
 - **The cluster live bridge keeps running after a dropped connection.** A lost batch makes open apps reload their state, and a stopped sender or listener restarts.
-- **Jobs of another live process are not taken over (migration 0076).** Each job records the process that runs it and a heartbeat; a starting process only puts back its own jobs, jobs from before this change, or jobs without a recent heartbeat. On PostgreSQL, two processes that start at once take turns on the database upgrade.
+- **Jobs of another live process are not taken over (migration 0083).** Each job records the process that runs it and a heartbeat; a starting process only puts back its own jobs, jobs from before this change, or jobs without a recent heartbeat. On PostgreSQL, two processes that start at once take turns on the database upgrade.
 - **NAS sync skips names that differ only in case**, and reports them, instead of overwriting one with the other. A file that changed on the NAS during a round is no longer overwritten.
 - **Time zone and cluster settings are checked at start.** `TIMEZONE` is now passed to the app in both compose files; an invalid time zone, a cluster node without `name=ip` or an access token shorter than 2 minutes stops the start with a clear message. The web app refreshes its token in time for short token lifetimes too.
 - **Copying a SQLite database to PostgreSQL** stores times without a zone as UTC and drops NUL characters instead of failing.
@@ -121,8 +167,21 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Calendar**: yearly events with months in any order (`BYMONTH=8,4,1`) show every month, and reminders for all-day events use local midnight.
 - **Workouts**: weight files with mixed delimiters are read line by line, and weights under 20 kg are skipped as invalid.
 - **Out-of-range input gives 422 instead of 500**: dates outside 1900-2200, amounts over 10^15 cents, place ids over 64 bits, transfer sizes, wger keys with spaces and scraper columns without a name.
-- **Virus scan: failed scans are retried (migration 0076).** A file that could not be scanned while the scanner was running (for example during a restart) was never tried again. Failed scans are now retried after 5 minutes, then twice as long each time (at most a day apart), and given up after 8 attempts. A file over the scanner's own size limit is marked too large and not retried. *Files* shows the reason and the time of the next attempt. Files that failed before the update are retried right away.
+- **Virus scan: failed scans are retried (migration 0083).** A file that could not be scanned while the scanner was running (for example during a restart) was never tried again. Failed scans are now retried after 5 minutes, then twice as long each time (at most a day apart), and given up after 8 attempts. A file over the scanner's own size limit is marked too large and not retried. *Files* shows the reason and the time of the next attempt. Files that failed before the update are retried right away.
 - **Photo timeline**: archived photos are checked with one lookup instead of one per photo; the month list over 50,000 photos is about a third faster on PostgreSQL.
+- **Sessions**: the web app renews the access token before it expires, so requests no longer fail first and retry.
+- **Background tasks**: a cancelled round is shown as stopped instead of failed.
+- **Disk management**: *Import pool* and *Mount a dataset in a container* work again.
+- **Uploads and the NAS** check the free space while writing, also without a quota, and always leave some space free on the disk.
+- **Self-update** only goes to a version that builds on the installed one.
+- **Markdown** inside links and image descriptions stays as written.
+- **Weather**: two requests that store the same place at the same time no longer cause an error.
+- **Downloads and streams no longer keep a database connection.** A few slow downloads could use up all connections, after which every request failed.
+- **A database failover in a cluster**: the app only connects to the primary, drops dead connections right away and reports in `/health/ready` when the database is read-only. A background job that lost its lock stops instead of running on two nodes.
+- **The same job could be queued twice** when two requests came in at the same moment.
+- **YouTube subscriptions** changed while the hourly round was running were overwritten by it.
+- **An update with a long migration** is no longer treated as failed after a minute: the install script waits up to 15 minutes while the database is being updated.
+- **Self-update rollback** also restores `platform.db-wal`, so the latest changes are not lost.
 
 ## [0.10.1] - 2026-12-21
 
@@ -294,7 +353,6 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   the possible RAW names through the index.
 - A plugin setting changed under *Admin → Plugins* could briefly fall back to the old value
   (up to 5 seconds) when a background task read the settings at the same moment.
-- *Webscraper → Quick scrape* with the bookmarklet received nothing since the COOP header came
   in: the page it opens now goes without `Cross-Origin-Opener-Policy`, so the page you scrape can
   hand it over.
 - A new version that came out right after the first visit was taken without the *New version

@@ -7,7 +7,7 @@ import { errorText, t } from "../i18n";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { toast } from "../ui/toast";
-import { dateText, dueText, type Reminder, today } from "./api";
+import { dateText, dueText, type Reminder, reminderTitle, today } from "./api";
 
 const R = "/api/v1/thuis/herinneringen";
 
@@ -16,11 +16,14 @@ export function ReminderList({
   onChanged,
   showAdd = true,
   itemId,
+  readOnly = false,
 }: {
   items: Reminder[];
   onChanged: () => void;
   showAdd?: boolean;
   itemId?: string;
+  /** Met je gedeeld om te bekijken: geen knoppen */
+  readOnly?: boolean;
 }): JSX.Element {
   const [adding, setAdding] = useState(false);
   async function act(path: string, body?: unknown, method = "POST") {
@@ -38,18 +41,22 @@ export function ReminderList({
         {items.map((r) => (
           <li key={r.id} className={r.days_left < 0 ? "late" : r.days_left <= 7 ? "soon" : undefined}>
             <span className="thuis-grow">
-              <strong>{r.title}</strong>
+              <strong>{reminderTitle(r)}</strong>
               <span className="muted">
                 {" "}
                 · {dateText(r.due)} · {dueText(r)}
                 {r.every ? ` · ↻ ${r.every} ${t(`thuis.reminders.unit.${r.unit}`)}` : ""}
               </span>
             </span>
-            <Button onClick={() => void act(`${R}/${r.id}/gedaan`, {})}>{t("thuis.reminders.done")}</Button>{" "}
-            <Button variant="ghost" onClick={() => void act(`${R}/${r.id}/uitstellen`, { days: 7 })}>
-              {t("thuis.reminders.snooze")}
-            </Button>{" "}
-            {!r.key && (
+            {!readOnly && (
+              <>
+                <Button onClick={() => void act(`${R}/${r.id}/gedaan`, {})}>{t("thuis.reminders.done")}</Button>{" "}
+                <Button variant="ghost" onClick={() => void act(`${R}/${r.id}/uitstellen`, { days: 7 })}>
+                  {t("thuis.reminders.snooze")}
+                </Button>{" "}
+              </>
+            )}
+            {!readOnly && !r.key && (
               <Button variant="ghost" onClick={() => void act(`${R}/${r.id}`, undefined, "DELETE")}>
                 {t("thuis.reminders.remove")}
               </Button>

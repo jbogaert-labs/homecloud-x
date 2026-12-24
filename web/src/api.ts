@@ -704,8 +704,8 @@ export class Api {
     });
   revokeAppPassword = (id: string) => this.send<void>("DELETE", `/api/v1/account/app-passwords/${id}`);
   /** code: uit de authenticator-app of een herstelcode, als 2FA aan staat. Andere sessies worden uitgelogd. */
-  changePassword = (current_password: string, new_password: string, code?: string) =>
-    this.send<void>("POST", "/api/v1/auth/password", { current_password, new_password, code });
+  changePassword = (current_password: string, new_password: string, code?: string, revoke_keys = true) =>
+    this.send<void>("POST", "/api/v1/auth/password", { current_password, new_password, code, revoke_keys });
   /** Inloggen via de provider (Authentik): gekoppeld, en of je al een eigen wachtwoord hebt. */
   ssoLink = () => this.json<SsoLink>("/api/v1/auth/oidc/link");
   /** Koppelen bevestigen; de browser gaat daarna naar url (de provider). */

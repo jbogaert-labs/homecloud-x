@@ -197,16 +197,21 @@ def _queue_suggest(conn: Any, owner: uuid.UUID) -> None:
     if busy is not None:
         return
     conn.execute(
-        insert(Job).values(
-            id=uuid.uuid4(),
-            type=group.GROUP,
-            key=key,
-            payload={"owner": owner.hex, "mode": "suggest"},
-            status="queued",
-            attempts=0,
-            max_attempts=jobs.MAX_ATTEMPTS,
-            run_after=at + group.VERDICT_WAIT,
-            created_at=at,
+        jobs.insert_new(
+            conn.dialect.name,
+            [
+                {
+                    "id": uuid.uuid4(),
+                    "type": group.GROUP,
+                    "key": key,
+                    "payload": {"owner": owner.hex, "mode": "suggest"},
+                    "status": "queued",
+                    "attempts": 0,
+                    "max_attempts": jobs.MAX_ATTEMPTS,
+                    "run_after": at + group.VERDICT_WAIT,
+                    "created_at": at,
+                }
+            ],
         )
     )
 

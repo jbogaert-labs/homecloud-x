@@ -30,7 +30,7 @@ from sqlalchemy import func, select
 from app.db import Session
 from app.errors import fail
 from app.models import HomeItem, HomeLog
-from app.thuis import crud, importeren, plantgids, store
+from app.thuis import crud, delen, importeren, plantgids, store
 from app.thuis import herinneringen as H
 from app.thuis import kinds as K
 from app.thuis.crud import Cfg, Me
@@ -85,15 +85,17 @@ class CsvIn(BaseModel):
 
 @router.post("/water")
 async def water_many(body: ManyIn, user: Me, session: Session, settings: Cfg) -> dict[str, int]:
-    n = 0
+    n, owners = 0, set()
     for item_id in dict.fromkeys(body.ids):
         try:
-            i = await store.own(session, user.id, item_id, ("plant",))
-        except store.NotFound:
+            i, _level = await store.reach(session, user.id, item_id, ("plant",), "write")
+        except (store.NotFound, K.Forbidden):
             continue
+        owners.add(i.user_id)
         await store.add_log(session, i, body.kind, None, {})
         n += 1
-    await H.sync_agenda_soon(settings, user.id)
+    for owner in owners:
+        await H.sync_agenda_soon(settings, owner)
     return {"done": n}
 
 
@@ -117,7 +119,7 @@ async def dagboek(
     q = (
         select(HomeLog, HomeItem.title)
         .join(HomeItem, HomeItem.id == HomeLog.item_id)
-        .where(HomeLog.user_id == user.id, HomeItem.kind == "plant")
+        .where(delen.visible(user.id), HomeItem.kind == "plant")
     )
     if plant is not None:
         q = q.where(HomeLog.item_id == plant)
@@ -135,7 +137,7 @@ async def dagboek(
 async def overzicht(user: Me, session: Session) -> dict[str, Any]:
     """Tellingen (zoals de statistiek van Plant-it, en meer): planten per status en locatie,
     gebeurtenissen per soort (alles en de laatste 30 dagen), soorten, foto's."""
-    plants = await store.items(session, user.id, ("plant",))
+    plants = await store.items(session, user.id, ("plant",), shared=True)
     states: dict[str, int] = {}
     places: dict[str, int] = {}
     species: set[str] = set()
@@ -155,7 +157,7 @@ async def overzicht(user: Me, session: Session) -> dict[str, Any]:
     base = (
         select(HomeLog.kind, func.count())
         .join(HomeItem, HomeItem.id == HomeLog.item_id)
-        .where(HomeLog.user_id == user.id, HomeItem.kind == "plant")
+        .where(delen.visible(user.id), HomeItem.kind == "plant")
         .group_by(HomeLog.kind)
     )
     logs = dict((await session.execute(base)).all())
@@ -201,7 +203,7 @@ EXPORT_FIELDS = (
 @router.get("/export.csv")
 async def export(user: Me, session: Session) -> Response:
     """Alle planten als CSV (met de laatste waterbeurt); de CSV-import leest hem terug."""
-    plants = await store.items(session, user.id, ("plant",))
+    plants = await store.items(session, user.id, ("plant",), shared=True)
     buf = io.StringIO()
     w = csv.writer(buf, delimiter=";")
     w.writerow(("naam", *EXPORT_FIELDS, "laatst_water", "gearchiveerd"))
@@ -256,4 +258,4 @@ async def import_csv(body: CsvIn, user: Me, session: Session, settings: Cfg) -> 
     return out
 
 
-router = crud.build(PREFIX, ("plant",), summary, router=router)
+router = crud.build(PREFIX, ("plant",), summary, router=router, shared=True)

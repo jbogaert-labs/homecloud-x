@@ -93,7 +93,7 @@ async def save(body: IptvIn, admin: AdminUser, session: Session, settings: Confi
             raise fail(422, "invalid_input", str(exc), field="playlist_url") from None
         await session.commit()  # geen databaseverbinding open tijdens het ophalen (regel 8)
         try:
-            text = await refresh.fetch_text(playlist)
+            text, _ = await refresh.fetch_list(playlist)
         except refresh.FetchError as exc:
             raise fail(503, "iptv_unreachable", str(exc)) from None
     else:

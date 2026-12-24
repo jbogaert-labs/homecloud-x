@@ -226,6 +226,15 @@ async def run(settings: Settings, payload: dict[str, Any]) -> None:
         )
         if left:
             raise jobs.JobError(f"Er staan nog {left} bestanden of mappen; zo meteen opnieuw")
+        # Zijn vastgepinde apps (tabbladbalk, routers/menu.py): een rij per gebruiker
+        await session.execute(delete(Setting).where(Setting.key == f"menu:{user_id}"))
+        # Zijn voorkeuren voor media per profiel (routers/media_profiles.py)
+        await session.execute(delete(Setting).where(Setting.key == f"media_prefs:{user_id}"))
+        # De volgorde en dichtgeklapte blokken van zijn bibliotheken (routers/blobinfo.py)
+        await session.execute(delete(Setting).where(Setting.key == f"blobinfo_layout:{user_id}"))
+        # The saved PDF sequences (app/routers/pdf_sequences.py)
+        await session.execute(delete(Setting).where(Setting.key == f"pdf_sequences:{user_id}"))
+        # En elke andere instelling met zijn id in de sleutel (bugaudit M2)
         await _drop_settings(session, user_id)
         await session.execute(
             delete(User).where(User.id == user_id).execution_options(synchronize_session=False)

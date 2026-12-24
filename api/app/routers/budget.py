@@ -40,10 +40,13 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import io
+import tempfile
 import uuid
 from datetime import date
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
+import anyio
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, update
@@ -203,17 +206,21 @@ async def set_members(
 async def import_actual(
     request: Request, user: Me, session: Session, name: str = ""
 ) -> dict[str, Any]:
-    data = bytearray()
-    async for chunk in request.stream():
-        data.extend(chunk)
-        if len(data) > MAX_ACTUAL:
-            raise fail(413, "too_large", "Te groot (hooguit 300 MB)")
-    if not data:
-        raise fail(422, "budget_import", "Geef de zip uit Actual")
-    try:
-        b, stats = await actual.import_zip(session, user, bytes(data), name[:200])
-    except (actual.ActualError, store.Invalid) as e:
-        raise fail(422, "budget_import", str(e)) from None
+    with tempfile.TemporaryDirectory(prefix="actual-") as tmp:
+        upload = Path(tmp) / "upload"
+        size = 0
+        async with await anyio.open_file(upload, "wb") as f:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > MAX_ACTUAL:
+                    raise fail(413, "too_large", "Te groot (hooguit 300 MB)")
+                await f.write(chunk)
+        if not size:
+            raise fail(422, "budget_import", "Geef de zip uit Actual")
+        try:
+            b, stats = await actual.import_file(session, user, upload, name[:200])
+        except (actual.ActualError, store.Invalid) as e:
+            raise fail(422, "budget_import", str(e)) from None
     return {"book": await _book_out(session, b, user), "stats": stats}
 
 

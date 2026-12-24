@@ -18,8 +18,9 @@ a tag by itself.
 - What does NOT belong in this repo (stays in the archive): the homelab inventory and secrets.
   Internal design notes in `docs/` are fine, without real addresses (the leak scan guards that);
   they are in `exclude_docs` and do not go on the site.
-- `clients_repo` still points to the `clients` release of the archive, until the Android and
-  desktop workflows here have published with the signing keys in this repo's secrets.
+- The platform fetches the client apps from the `clients` release of this repo (`clients_repo`).
+  An Android app only gets there once the signing key is in this repo's secrets; until then an
+  installation keeps the Android app it already has.
 
 ## Before a release
 

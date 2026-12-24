@@ -38,22 +38,20 @@ async def test_lock_after_free_attempts(client, admin, settings, no_ip_limit):
     assert (await client.post(LOGIN, json=GOOD)).status_code == 200
     for _ in range(loginguard.FREE):
         assert (await client.post(LOGIN, json=BAD)).status_code == 401
-    # Op slot: het goede wachtwoord hoort dat (429), een fout wachtwoord niet (401, zoals een
-    # adres zonder account)
-    r = await client.post(LOGIN, json=GOOD)
-    assert r.status_code == 429 and r.json()["detail"]["code"] == "login_locked"
-    assert int(r.headers["Retry-After"]) <= 60
-    assert (await client.post(LOGIN, json=BAD)).status_code == 401
+    # Op slot: het goede wachtwoord, een fout wachtwoord en een onbekend adres: zelfde antwoord
     nobody = {"email": "niemand@example.nl", "password": "fout-fout-fout"}
-    assert (await client.post(LOGIN, json=nobody)).status_code == 401
+    answers = [await client.post(LOGIN, json=body) for body in (GOOD, BAD, nobody)]
+    assert {r.status_code for r in answers} == {401}
+    assert len({r.text for r in answers}) == 1
 
-    # Fouten tijdens het slot tellen niet mee
+    # Pogingen tijdens het slot tellen mee, het einde van het slot blijft staan
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
     maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
     async with maker() as session:
         row = await session.scalar(select(LoginGuard))
-        assert row.failures == loginguard.FREE
+        assert row.failures == loginguard.FREE + 2
+        assert loginguard._aware(row.locked_until) < datetime.now(UTC) + timedelta(seconds=61)
         # Het slot is voorbij: het goede wachtwoord werkt weer en de teller gaat op nul
         row.locked_until = datetime.now(UTC) - timedelta(seconds=1)
         await session.commit()

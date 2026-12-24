@@ -29,7 +29,9 @@ import {
   type Timeline,
   timeline as loadTimeline,
 } from "./api";
+import { type LiveChoice, LiveSelect, LiveVideo, liveChoice } from "./LiveView";
 import { Recordings } from "./Recordings";
+import { Timelapse } from "./Timelapse";
 import "./camera.css";
 
 const LIVE_MS = 1000;
@@ -84,6 +86,7 @@ function Badges({ cam }: { cam: Camera }): JSX.Element {
         </span>
       )}
       {cam.recording && <span className="camera-badge rec">{t("camera.rec")}</span>}
+      {cam.paused && <span className="camera-badge">{t("camera.paused")}</span>}
       {cam.motion && <span className="camera-badge motion">{t("camera.motion")}</span>}
     </span>
   );
@@ -177,6 +180,16 @@ function Player({
   const [pos, setPos] = useState(start);
   useEffect(() => setPos(start), [start]);
   const s = data.segments[pos.index];
+  // Een nieuwe sleutel begint de video niet opnieuw: pas bij een ander stuk, of als hij verlopen is
+  const [expired, setExpired] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: alleen bij een ander stuk of verlopen
+  const key = useMemo(() => list.key, [cam.id, s?.name, expired]);
+  const last = useRef(0);
+  const retry = () => {
+    if (!s || key === list.key) return;
+    setPos({ index: pos.index, offset: last.current });
+    setExpired((n) => n + 1);
+  };
   useEffect(() => {
     const v = ref.current;
     if (!v || !s) return;
@@ -192,11 +205,15 @@ function Player({
     <video
       ref={ref}
       className="camera-video"
-      src={segmentUrl(list.key, cam.id, s)}
+      src={segmentUrl(key, cam.id, s)}
+      onError={retry}
       controls
       muted
       playsInline
-      onTimeUpdate={(e) => onTime(s.start + e.currentTarget.currentTime)}
+      onTimeUpdate={(e) => {
+        last.current = e.currentTarget.currentTime;
+        onTime(s.start + e.currentTarget.currentTime);
+      }}
       onEnded={() => {
         if (pos.index + 1 < data.segments.length) setPos({ index: pos.index + 1, offset: 0 });
       }}
@@ -240,6 +257,7 @@ function CameraView({
   const [error, setError] = useState<string | null>(null);
   const [play, setPlay] = useState<{ index: number; offset: number } | null>(null);
   const [now, setNow] = useState<number | null>(null);
+  const [live, setLive] = useState<LiveChoice>(liveChoice);
   const wanted = useRef<number | null>(initial);
   const [from, to] = day;
   const today = dayRange(Date.now() / 1000)[0] === from;
@@ -291,6 +309,10 @@ function CameraView({
       <div className="camera-stage" ref={stage}>
         {play && data ? (
           <Player list={list} cam={cam} data={data} start={play} onTime={setNow} />
+        ) : list.stream && live !== "images" ? (
+          <LiveVideo key={live} list={list} cam={cam} quality={live}>
+            <LiveImage list={list} cam={cam} ms={LIVE_MS} className="big" />
+          </LiveVideo>
         ) : (
           <LiveImage list={list} cam={cam} ms={LIVE_MS} className="big" />
         )}
@@ -317,6 +339,7 @@ function CameraView({
             {t("camera.backToLive")}
           </Button>
         )}
+        {!play && list.stream && <LiveSelect value={live} onChange={setLive} />}
         <Badges cam={cam} />
       </div>
       {error && <p role="alert">{error}</p>}
@@ -342,6 +365,7 @@ function CameraView({
               stage.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
             }}
           />
+          {list.stream && <Timelapse list={list} cam={cam} admin={admin} />}
           <h2>{t("camera.events")}</h2>
           <Events list={list} cam={cam} events={data.events} onPlay={(at) => setPlay(seek(data.segments, at))} />
         </>

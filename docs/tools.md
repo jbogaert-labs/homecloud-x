@@ -120,6 +120,13 @@ photo), PDF to images (PNG/JPG), page numbers, watermark, remove password and ex
 API: `POST /api/v1/tools/pdf/{op}` (multipart: `files`, `ids`, `opts` as JSON, `save`) and
 `POST /api/v1/tools/pdf/info` (number of pages).
 
+**Sequences** (PDF sequence, like the pipelines of Stirling PDF): set up a PDF tool and choose *Add to a
+sequence*; its settings become a step. The page PDF sequence then runs the steps after each other on
+one or more PDFs, or on every PDF in a folder. Results are saved next to the originals ("scan
+(bewerkt).pdf"), and a second run of the same folder leaves those alone. One PDF per request, so you
+see the progress and can stop. Operations that need a second file or a password are not available as
+a step. Each user has their own list (setting `pdf_sequences:<user>`, no migration).
+
 ## Part 3: Translate (LibreTranslate-like)
 
 Tool **Vertalen** (Translate, Text group): translate text with language detection and swapping,
@@ -127,17 +134,34 @@ and translate files keeping their structure: `.txt`, `.md` (code blocks stay), `
 (numbers and times stay; only the subtitles themselves). In Files: pick a text or subtitle →
 **Vertalen…**; the result can go next to the original ("film.en.srt").
 
-The platform does the page and the files itself (`api/app/translate/`). The translating itself
-goes, for now, through a server with the LibreTranslate API (the container that is already
-there): an admin sets the address (and optionally the API key, stored encrypted) via
-**Instellingen** on the page; setting `tools_translate`, no migration.
+Documents (`.docx`, `.odt`) keep their own layout; a PDF comes back as a `.docx`, and a scan is read
+with text recognition first.
 
-**Own engine (later):** OPUS-MT models (Marian, ±300 MB per language pair, ONNX) in the analysis
-container, with its own tokenizer like SigLIP's. That needs new models in `models.lock` and
-analysis switched on in the cluster, so Jonas has to agree first. `engine.py` has room for it: a
-second class next to `Libre` with `languages()` and `translate()`.
+The platform does the page and the files itself (`api/app/translate/`). The translating itself is done
+by the own engine (plugin `vertalen-lokaal`, see [vertalen-lokaal.md](vertalen-lokaal.md)), or by a
+server with the LibreTranslate API: an admin sets its address (and optionally the API key, stored
+encrypted) via **Instellingen** (Settings) on the page; setting `tools_translate`, no migration.
 
-Not built yet: translating documents (.docx/.odt via office to text and back).
+**Other apps** (plugin `vertaal-api`, off by default): a program that can use a LibreTranslate server
+can use this one instead. Enter the address `https://<server>/api/v1/tools/libretranslate` and, as the
+API key, an app password (Account → Devices and app passwords). The Translate page shows the address.
+
+| Route | |
+|---|---|
+| `GET /languages` | the languages and what each can be translated to; no key needed |
+| `POST /translate` | `q` (a text, or a list of at most 500), `source` (or `auto`), `target`, `format` (`text` or `html`), `api_key`; at most 20,000 characters |
+| `POST /detect` | `q`, `api_key` |
+| `GET /frontend/settings`, `GET /health` | as LibreTranslate |
+
+JSON or a form, and errors as `{"error": "..."}`, like LibreTranslate. At most 120 requests per minute
+per user. With `format=html` the own engine translates the text between the tags, so a sentence with a
+link or bold word in it is translated in pieces. Not available: `/translate_file`, `/suggest` and
+`alternatives` (the list is empty).
+
+```sh
+curl -s "$SERVER/api/v1/tools/libretranslate/translate" -H 'Content-Type: application/json' \
+  -d '{"q": "Goedemorgen", "source": "nl", "target": "en", "api_key": "<app password>"}'
+```
 
 API: `GET/PUT /api/v1/tools/translate/config`, `POST /api/v1/tools/translate`,
 `POST /api/v1/tools/translate/file`.
@@ -169,8 +193,8 @@ In Files, in the action menu:
 - **Uitpakken** (Extract; on one zip, 7z, rar, tar, tar.gz, tgz, tar.bz2, tar.xz or tar.zst): into
   a new folder next to the archive, named after the archive ("vakantie.zip" → folder "vakantie";
   if that exists, "vakantie (1)"). Only regular files and folders; links and paths with ".." are
-  dropped. At most 10,000 items and 20 GB extracted (and the quota); an archive with a password or
-  a broken archive gives a message.
+  dropped. At most 10,000 items and 20 GB extracted (and the quota). An archive with a password asks
+  for it; the password is used once and not stored. A broken archive gives a message.
 - **Uitpakken naar…** (Extract to…): the same, into a folder you pick (where you may write). If the
   archive has only one folder or file at the top, that goes straight in; otherwise a folder named
   after the archive.
@@ -187,7 +211,11 @@ the Debian package `libarchive-tools`). Only those formats are enabled: never al
 formats, because some (mtree) read files from the server itself. Everything goes to temporary
 names of our own: a name from the archive never lands on the server's disk.
 
-API (`api/app/routers/archive_tools.py`): `POST /api/v1/tools/archive/extract {id, folder_id?}`,
+A zip with a password (also AES) is read by libarchive; 7z and rar with a password by `unar` (Debian
+package, in the image), because libarchive cannot decrypt those. Without `unar` they give the
+message that the archive has a password.
+
+API (`api/app/routers/archive_tools.py`): `POST /api/v1/tools/archive/extract {id, folder_id?, passwords?}`,
 `POST /api/v1/tools/archive/pack {ids, name, format: zip|7z|tar|tar.gz}`.
 
 ## Part 6: Converting documents
@@ -206,6 +234,19 @@ progress; the copy goes next to the original. What is possible (the office conve
 Whatever cannot go to the chosen format (or already is in it) is skipped. The office server must be
 on; the conversion limit (10 per 10 minutes per user) applies here too. Markdown and HTML to PDF is
 something the office server cannot do: that stays open.
+
+### E-books
+
+Tool **E-books en documenten** (`/tools/ebook`) works in the browser (`web/src/tools/lib/ebook.ts` and
+`mobi.ts`); the file does not go to the server. It reads EPUB, Kindle books (MOBI, AZW, AZW3), Word,
+FB2, Markdown, HTML and text, and writes EPUB, MOBI, Word, FB2, Markdown, HTML, text and PDF (print).
+Headings, bold and italic, lists, links and images come along; in Markdown and text only the
+description of an image does. The book is rebuilt from its content, so colours, fonts and the page
+layout of the original are gone.
+
+- **MOBI** is MOBI 6, which every Kindle reads over a USB cable. Send to Kindle no longer accepts
+  MOBI: use EPUB there. AZW3 is read, not written.
+- A Kindle book **with copy protection** (DRM) is refused.
 
 ## Part 7: more from IT-Tools
 
@@ -643,6 +684,7 @@ web app (`src/tools/docs.test.ts`) checks that this list follows `TOOLS` in `reg
 | `pdf-attachments` | Extract attachments | PDF |
 | `pdf-inspect` | PDF info | PDF |
 | `pdf-compare` | Compare PDFs | PDF |
+| `pdf-sequence` | PDF sequence | PDF |
 | `translate` | Translate | Text |
 | `ocr-image` | Text from image | Text |
 | `base64` | Base64 | Data and formats |

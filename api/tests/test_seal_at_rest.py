@@ -3,11 +3,14 @@ van plugins. Een gelekte kopie van de database (backup, dump) geeft ze niet meer
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
 from sqlalchemy import select, update
 
-from app import plugins, seal_at_rest, totp
-from app.models import Setting, User
+from app import ntfy, ntfy_client, overdracht_nas, plugins, seal_at_rest, totp
+from app.models import Setting, Transfer, User
+from app.nas import ntlm
 from tests.conftest import ADMIN
 from tests.factories import maker
 from tests.test_2fa import enable
@@ -110,3 +113,32 @@ async def test_voor_een_downgrade_alles_weer_leesbaar_voor_een_oude_versie(clien
     code = totp.code_at(secret, totp.current_step() + 1)
     r = await client.post("/api/v1/auth/login", json={**body, "code": code})
     assert r.status_code == 200, r.text
+
+
+async def test_onderwerpen_en_nt_hashes_heen_en_terug(client, admin, settings):
+    async with maker(settings)() as session:
+        me = str((await session.scalar(select(User))).id)
+        topic = "p" + "a" * 32
+        subs = [{"id": "1", "server_id": "2", "topic": "alarm-geheim", "name": "x"}]
+        session.add(Setting(key=ntfy.KEY, value={topic: me}))
+        session.add(Setting(key=ntfy_client.KEY, value={me: {"servers": [], "subs": subs}}))
+        await session.commit()
+
+    async def stored() -> str:
+        async with maker(settings)() as session:
+            rows = [await session.get(Setting, k) for k in (ntfy.KEY, ntfy_client.KEY)]
+            assert str(await ntfy.user_of(session, topic)) == me
+            assert (await ntfy_client.mine(session, uuid.UUID(me)))["subs"] == subs
+            return str([r.value for r in rows])
+
+    assert topic in await stored()  # oud en leesbaar werkt nog
+    await seal_at_rest.run(settings)
+    text = await stored()
+    assert topic not in text and "alarm-geheim" not in text
+    assert await seal_at_rest.unseal_all(settings) == 2
+    assert topic in await stored()
+
+    t = Transfer(nas_login=None)
+    password = await overdracht_nas.set_login(t)
+    assert overdracht_nas.nt_of(t) == ntlm.nt_hash(password)
+    assert len(t.nas_nt) <= 64 and ntlm.nt_hash(password).hex() != t.nas_nt

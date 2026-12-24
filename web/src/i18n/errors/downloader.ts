@@ -3,5 +3,6 @@
 export default {
   downloader_no_links: { en: "No links found" },
   downloader_scan_off: { en: "The virus scan is off (Admin → Plugins)" },
+  downloader_cnl: { en: "The links of this Click'n'Load button cannot be read" },
   downloader_too_many: { en: "Too many downloads in the queue at once" },
 } satisfies Record<string, { en: string }>;

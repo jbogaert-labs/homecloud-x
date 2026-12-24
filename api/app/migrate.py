@@ -1,16 +1,19 @@
 """Databasemigraties met Alembic, automatisch bij het starten van de app."""
 
 import logging
+import sys
+from functools import partial
 from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
+from alembic.migration import MigrationContext
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.config import Settings
-from app.db import get_engine, sqlite_path, sqlite_pragmas, wal_truncate_retry
+from app.db import get_engine, sqlite_path, sqlite_pragmas, unlimited, wal_truncate_retry
 
 MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
 # Zo lang hooguit probeert checkpoint() de WAL leeg te maken (bij het starten is er geen lezer)
@@ -48,15 +51,29 @@ async def upgrade(settings: Settings) -> None:
             # tweede wacht tot de eerste klaar is en vindt dan niets meer te doen, in plaats van
             # te stoppen op alembic_version (bugaudit M5). Los bij de commit.
             connection.exec_driver_sql(f"SELECT pg_advisory_xact_lock({UPGRADE_LOCK})")
-        command.upgrade(cfg, "head")
+        now = MigrationContext.configure(connection).get_current_revision()
+        if now == (head := head_revision()):
+            return command.upgrade(cfg, "head")
+        # Deze twee regels leest infra/single/install.sh (migrating): zolang wacht hij.
+        # print: tijdens het starten heeft de log van de app nog geen uitvoer voor info
+        # stderr: de uitvoer van een opdracht (app.cli, zoekbench) blijft schoon
+        say = partial(print, file=sys.stderr, flush=True)
+        say(f"Database bijwerken: begin ({now or 'leeg'} -> {head})")
+        try:
+            command.upgrade(cfg, "head")
+        finally:
+            say("Database bijwerken: klaar")
 
-    if sqlite_path(settings.db_url) is None:
-        # PostgreSQL (al transactioneel), of SQLite in het geheugen: daar moet het de verbinding
-        # van de app zijn, anders migreert een tweede engine een andere database
+    if settings.db_url.startswith("sqlite") and sqlite_path(settings.db_url) is None:
+        # SQLite in het geheugen: dat moet de verbinding van de app zijn, anders migreert een
+        # tweede engine een andere database
         async with get_engine(settings).begin() as conn:
             await conn.run_sync(_run)
     else:
-        engine = _sqlite_migration_engine(settings.db_url)
+        if sqlite_path(settings.db_url) is None:  # PostgreSQL, al transactioneel
+            engine = get_engine(unlimited(settings))  # een index op een grote tabel mag lang duren
+        else:
+            engine = _sqlite_migration_engine(settings.db_url)
         try:
             async with engine.begin() as conn:
                 await conn.run_sync(_run)

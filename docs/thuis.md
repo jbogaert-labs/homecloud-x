@@ -7,7 +7,7 @@ need the base plugin `thuis`.
 | Plugin | Page | Replaces | What |
 | --- | --- | --- | --- |
 | `thuis` | `/thuis` | – | Overview, reminders, calendar "Thuis", task `app.thuis.herinneringen:loop` |
-| `thuis-voertuigen` | `/thuis/voertuigen` | LubeLogger | Fuel, maintenance, repairs, inspection, insurance, consumption l/100 km, costs per year |
+| `thuis-voertuigen` | `/thuis/voertuigen` | LubeLogger | Fuel and charging, maintenance, repairs, inspection, insurance, consumption, costs per year, planning, parts, report, sharing |
 | `thuis-planten` | `/thuis/planten` | Plant-it | Diary (12 kinds + measurement), status, care, plant guide, winter rest, photos, tabs Diary and Overview, CSV export |
 | `thuis-inventaris` | `/thuis/inventaris` | Homebox | Things with location, serial number, receipt and warranty |
 | `thuis-onderhoud` | `/thuis/onderhoud` | – | Recurring chores (every N days/weeks/months/years) |
@@ -40,8 +40,9 @@ first upload), so they count towards quota, backups, sharing and search.
 ## Importing
 
 - **LubeLogger**: directly via the API (address + user/password or API key; admin only):
-  vehicles, fuel-ups, maintenance, repairs, upgrades, taxes, odometer readings and reminders. Or a
-  CSV export per vehicle. Importing again creates no duplicates.
+  vehicles, fuel-ups (charging for an electric vehicle), maintenance, repairs, upgrades, taxes,
+  odometer readings, attachments, reminders, the planner and supplies. A reminder on the odometer
+  becomes a planned job. Or a CSV export per vehicle. Importing again creates no duplicates.
 - **Plant-it** (server 0.x): directly via the API (address + API key; admin only): plants with
   status and end date (dead/gifted → archive), botanical info and care, the whole diary (all 12
   kinds), reminders (water/fertilise/mist/repot → the plant's fixed rhythm, the rest own
@@ -61,6 +62,37 @@ first upload), so they count towards quota, backups, sharing and search.
 - **Exporting back**: `GET /api/v1/thuis/recepten/export` gives a zip in Cookbook's shape
   (`<name>/recipe.json` + `full.jpg`), which Cookbook, Mealie and Tandoor can read; one recipe:
   `GET /api/v1/thuis/recepten/{id}/recipe.json`.
+
+## Vehicles
+
+- **Service by odometer** (`app/thuis/voertuig.py`): with "Service every (km)" the next service is
+  the last one plus that distance. A reminder needs a day, so it is estimated from what was driven
+  in the last year (at least two readings, a week apart). Every new reading moves the estimate;
+  that alone does not notify again, passing the mark does. It works next to "every (months)".
+- **Planning** (`/thuis/voertuigen/planning`): jobs per vehicle in the columns planned, in progress
+  and testing. A date or an odometer reading gives a reminder, whichever comes first. *Done* puts
+  the job in the log of the vehicle and takes it off the board.
+- **Parts** (`/thuis/voertuigen/onderdelen`): what is in stock, for one vehicle or for any, with a
+  warning when it runs low. *Use a part* on a log entry takes it out of stock and adds its price to
+  the cost. Deleting that entry does not put the part back.
+- **Charging**: a log of kWh. Consumption (kWh/100 km) is worked out between two charges to the
+  same level, the way litres are between two full tanks. Fuel-ups of an electric vehicle count as
+  kWh too.
+- **Attachments**: files from the folder of the vehicle, linked to a log entry.
+- **Report**: the maintenance record, to print or save as PDF, with or without costs, and the whole
+  log as CSV.
+
+Routes: `app/routers/thuis_voertuigen.py` and `app/routers/thuis_voertuigplan.py`. Jobs and parts
+are `home_item` rows of the kinds `vehicle_task` and `vehicle_part`.
+
+## Sharing
+
+The owner shares a vehicle or plant with a person or a group (table `home_share`, migration 0077,
+`app/thuis/delen.py`), to look at or to keep up together (fields, log, planning, parts, files).
+Archiving, deleting and sharing stay with the owner. The folder in Files is shared along with the
+same permission and that ends with the sharing. Whoever has *Reminders* on also gets the
+notifications; the calendar "Thuis" stays that of the owner. Parts that belong to no vehicle are
+only visible to their owner.
 
 ## Plants (Plant-it replacement)
 

@@ -15,6 +15,7 @@ import { toast } from "../../ui/toast";
 import { appendPage, nextTurn, orderToSpec, PageThumbs } from "./PageThumbs";
 import { type RedactBox, RedactBoxes } from "./RedactBoxes";
 import { SignaturePad } from "./SignaturePad";
+import { AddStep } from "./PdfSequence";
 import { whenFree } from "../busy";
 import { Check, downloadBlob, FileButton, FilePicker, NumberInput, Pick, Row, TextBox } from "../parts";
 
@@ -60,6 +61,9 @@ export type PdfOp =
   | "remove_images"
   | "javascript"
   | "inspect";
+
+/** What can be a step of a sequence (PdfSequence.tsx): one PDF in, and no password to store. */
+const NO_STEP: ReadonlySet<PdfOp> = new Set(["merge", "images", "insert", "overlay", "attach", "add_image", "sign", "protect", "unlock", "inspect"]);
 
 /** De volgorde van de knoppen bovenaan; het id van de tool is pdf-<op>. */
 export const PDF_OPS: readonly PdfOp[] = [
@@ -388,7 +392,7 @@ export function defaults(op: PdfOp): Opts {
   };
 }
 
-function fileName(res: Response, fallback: string): string {
+export function fileName(res: Response, fallback: string): string {
   const cd = res.headers.get("Content-Disposition") ?? "";
   const star = /filename\*=UTF-8''([^;]+)/i.exec(cd);
   if (star) return decodeURIComponent(star[1]);
@@ -396,12 +400,30 @@ function fileName(res: Response, fallback: string): string {
   return plain ? plain[1] : fallback;
 }
 
-async function errorOf(res: Response): Promise<string> {
+export async function errorOf(res: Response): Promise<string> {
   try {
     return errorText(errorFromBody(res.status, await res.json()));
   } catch {
     return t("tools.pdf.failed");
   }
+}
+
+/** The links to every PDF tool, with the chosen files. */
+export function PdfNav({ current, ids }: { current: PdfOp | "sequence"; ids: string }): JSX.Element {
+  return (
+    <nav className="tools-pdf-ops" aria-label={t("tools.cats.pdf")}>
+      {([...PDF_OPS, "sequence"] as const).map((x) => (
+        <Link
+          key={x}
+          to={`/tools/pdf-${x}${ids ? `?ids=${encodeURIComponent(ids)}` : ""}`}
+          aria-current={x === current ? "page" : undefined}
+          className={x === current ? "current" : undefined}
+        >
+          {t(`tools.items.pdf-${x}.name` as MessageKey)}
+        </Link>
+      ))}
+    </nav>
+  );
 }
 
 export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
@@ -588,23 +610,21 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
     !((op === "add_image" || op === "sign") && !image) &&
     !(op === "crop" && !(o.top || o.right || o.bottom || o.left)) &&
     !(op === "redact" && !terms(o.text).length && !o.boxes.length);
+  // A step needs its own settings, not a file
+  const stepReady =
+    !needsText &&
+    !(op === "bookmarks" && !parseToc(o.tocText)?.length) &&
+    !(op === "sanitize" && !(o.js || o.files || o.links || o.xmp)) &&
+    !(op === "split" && o.mode === "ranges" && !o.spec.trim()) &&
+    !((op === "pages" || op === "remove") && !o.spec.trim()) &&
+    !(op === "crop" && !(o.top || o.right || o.bottom || o.left)) &&
+    !(op === "redact" && !terms(o.text).length && !o.boxes.length);
   // Het aantal pagina's staat al bij het bestand; hier blijft de uitleg van het bereik staan
   const rangeHint = t("tools.pdf.specHint");
 
   return (
     <>
-      <nav className="tools-pdf-ops" aria-label={t("tools.cats.pdf")}>
-        {PDF_OPS.map((x) => (
-          <Link
-            key={x}
-            to={`/tools/pdf-${x}${ids ? `?ids=${encodeURIComponent(ids)}` : ""}`}
-            aria-current={x === op ? "page" : undefined}
-            className={x === op ? "current" : undefined}
-          >
-            {t(`tools.items.pdf-${x}.name` as MessageKey)}
-          </Link>
-        ))}
-      </nav>
+      <PdfNav current={op} ids={ids} />
 
       <section className="tools-pdf-sources" aria-labelledby="pdf-sources">
         <h3 id="pdf-sources">{op === "insert" ? t("tools.pdf.insertSources") : op === "overlay" ? t("tools.pdf.overlaySources") : op === "attach" ? t("tools.pdf.attachSources") : multi ? t("tools.pdf.sourcesMany") : t("tools.pdf.sourceOne")}</h3>
@@ -1157,6 +1177,7 @@ export function PdfTool({ op }: { op: PdfOp }): JSX.Element {
             {t("tools.pdf.save")}
           </Button>
         )}
+        {!NO_STEP.has(op) && <AddStep step={() => ({ tool: op, ...request(op, o) })} disabled={!stepReady} />}
       </Row>
       {busy && <p className="muted">{t("tools.pdf.busy")}</p>}
       {error && <p role="alert">{error}</p>}

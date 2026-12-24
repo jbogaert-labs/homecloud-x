@@ -62,17 +62,25 @@ def matches(user: User, login: str) -> bool:
 
 async def app_password_user(request: Request, session: Session) -> User:
     """De gebruiker achter Basic-auth met een app-wachtwoord, of 401 met WWW-Authenticate."""
-    ip = client_ip(request)
-    dav_limiter.refuse(ip)
+    dav_limiter.refuse(client_ip(request))
     creds = basic_credentials(request)
     if creds is None:
         raise unauthorized()
-    login, password = creds
+    return await user_of_secret(request, session, creds[1], creds[0])
+
+
+async def user_of_secret(
+    request: Request, session: Session, password: str, login: str | None = None
+) -> User:
+    """The user of this app password, or 401. Without `login` for clients that only send a key."""
+    ip = client_ip(request)
+    dav_limiter.refuse(ip)
     row = await session.scalar(
         select(AppPassword).where(AppPassword.token_hash == hash_token(password.strip()))
     )
     user = await session.get(User, row.user_id) if row is not None else None
-    if row is None or user is None or not matches(user, login) or user.disabled_at is not None:
+    known = user is not None and user.disabled_at is None
+    if not known or (login is not None and not matches(user, login)):
         dav_limiter.add(ip)
         raise unauthorized()
     now = datetime.now(UTC)

@@ -20,6 +20,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
+from typing import Any
 
 SKIP = {"script", "style", "noscript", "template", "svg", "head", "iframe", "object", "canvas"}
 VOID = {
@@ -201,7 +202,7 @@ def _css_compound(text: str) -> Test:
 def _css(text: str) -> Selector:
     out: Selector = []
     for alt in text.split(","):
-        tokens = re.sub(r"\s*>\s*", " > ", alt.strip()).split()
+        tokens = alt.replace(">", " > ").split()
         if not tokens:
             raise FilterError(text)
         chain: list[Step] = []
@@ -220,8 +221,8 @@ def _css(text: str) -> Selector:
     return out
 
 
-_XSTEP = re.compile(r"(//|/)(\*|[a-zA-Z][\w-]*)((?:\[[^\]]+\])*)")
-_XPRED = re.compile(r"\[([^\]]+)\]")
+_XSTEP = re.compile(r"(//|/)(\*|[a-zA-Z][\w-]*)((?:\[[^\[\]]+\])*)")
+_XPRED = re.compile(r"\[([^\[\]]+)\]")
 _XATTR = re.compile(r"^@([\w-]+)\s*=\s*(\"[^\"]*\"|'[^']*')$")
 _XCONTAINS = re.compile(r"^contains\(\s*@([\w-]+)\s*,\s*(\"[^\"]*\"|'[^']*')\s*\)$")
 _XHAS = re.compile(r"^@([\w-]+)$")
@@ -357,6 +358,13 @@ def drop_ignored(text: str, ignore: str) -> str:
     return "\n".join(
         line for line in text.split("\n") if not any(n in line.lower() for n in needles)
     )
+
+
+def read(body: str, content_type: str, flt: str, ignore: str) -> dict[str, Any]:
+    """Voor app/apart.py: to_text en drop_ignored in een keer, als gewone gegevens."""
+    page = to_text(body, content_type, flt)
+    text = drop_ignored(page.text, ignore)
+    return {"text": text, "title": page.title, "matched": page.matched}
 
 
 # --- verschillen ---------------------------------------------------------------------------------

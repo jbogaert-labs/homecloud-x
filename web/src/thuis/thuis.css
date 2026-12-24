@@ -1,7 +1,7 @@
 /* Thuis (plugins thuis-*): het overzicht, de onderdelen en verbruik. */
 .thuis-page { display: flex; flex-direction: column; gap: 1rem; }
-.thuis-box { display: grid; grid-template-columns: minmax(14rem, 20rem) 1fr; gap: 1rem; align-items: start; }
-@media (max-width: 800px) { .thuis-box { grid-template-columns: 1fr; } }
+.thuis-box { display: grid; grid-template-columns: minmax(14rem, 20rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 800px) { .thuis-box { grid-template-columns: minmax(0, 1fr); } }
 .thuis-side { display: flex; flex-direction: column; gap: 0.5rem; }
 .thuis-side ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 70vh; overflow: auto; }
 .thuis-side a { display: flex; flex-direction: column; padding: 0.4rem 0.6rem; border-radius: 6px; text-decoration: none; color: inherit; }
@@ -78,3 +78,25 @@
 .thuis-guide { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,0.08)); }
 .thuis-care { display: flex; flex-direction: column; gap: 0.5rem; }
 .thuis-chart-small { height: 5rem; max-width: 30rem; }
+/* Een veld is nooit breder dan zijn vak */
+.thuis-grid > *, .thuis-grid .field { min-width: 0; }
+.thuis-grid input:not([type="checkbox"]), .thuis-grid select, .thuis-grid textarea { width: 100%; box-sizing: border-box; }
+.thuis-grid input[type="checkbox"] { justify-self: start; }
+/* Voertuigen: planning, onderdelen, rapport */
+.thuis-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem; align-items: start; }
+.thuis-board section { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem; min-height: 6rem; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,0.08)); }
+.thuis-board section.over { outline: 2px dashed var(--accent, #1e88e5); }
+.thuis-board h2 { margin: 0; font-size: 1em; }
+.thuis-task { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.6rem 0.75rem; border-radius: 6px; border: 1px solid var(--border, rgba(127,127,127,0.3)); border-left-width: 4px; background: var(--surface, transparent); overflow-wrap: anywhere; }
+.thuis-task.hoog { border-left-color: var(--danger, #c62828); }
+.thuis-task[draggable="true"] { cursor: grab; }
+.thuis-notes { white-space: pre-wrap; font-size: 0.9em; }
+.thuis-only { max-width: 20rem; }
+.thuis-dialogform { display: flex; flex-direction: column; gap: 0.75rem; }
+.thuis-picks { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; max-height: 18rem; overflow: auto; }
+.thuis-attachment { display: inline-block; margin-left: 0.5rem; }
+.thuis-rowactions { min-width: 9rem; text-align: right; }
+@media print {
+  .thuis-page > .tabs { display: none !important; }
+  .thuis-report { font-size: 10pt; }
+}

@@ -15,11 +15,11 @@ from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app import camera
 from app.main import app
-from app.models import Job, Notification
+from app.models import Job, Notification, RefreshToken
 from app.plugins import catalog, runtime
 from tests.factories import maker
 from tests.test_shares import person
@@ -45,7 +45,9 @@ def test_manifest():
     p = catalog.by_id()["camera"]
     assert p.builtin and not p.default_on and p.off_by_default
     assert p.tasks == ("app.camera:watch",) and not p.migrations
-    assert {o.key for o in p.options} == {"recorder_url", "token"}
+    assert {o.key for o in p.options} == {
+        "recorder_url", "token", "webhook_url", "webhook_token"
+    }  # fmt: skip
 
 
 def test_camera_instellingen():
@@ -96,6 +98,24 @@ def test_ffmpeg_opdrachten():
     det = op.detect_cmd("http://x/mjpeg", Path("/d/live/a.jpg"), 2)
     assert "-rw_timeout" in det and "pipe:1" in det and det[-1] == "/d/live/a.jpg"
     assert "fps=2" in det[det.index("-filter_complex") + 1]
+
+
+def test_adressen_van_de_camera_zelf(tmp_path):
+    """Een camera kiest niet waarheen de opnemer gaat: enkel bekende schema's, altijd zijn host."""
+    o = op.Onvif("10.0.0.6", 80, "u", "p")
+    assert o.own("rtsp://192.168.9.9:554/s1?a=1") == "rtsp://10.0.0.6:554/s1?a=1"
+    assert o.own("rtsp://10.0.0.6/s1") == "rtsp://10.0.0.6/s1"
+    assert op.Onvif("fe80::1", 80, "", "").own("http://x/a") == "http://[fe80::1]/a"
+    for bad in ("file:///etc/passwd", "concat:/a|/b", "", "rtsp://[x", "http:///x"):
+        assert o.own(bad) == ""
+    assert o.own("rtsp://10.0.0.6/s1", ("http", "https")) == ""
+    for bad in ("concat:/a", "/etc/passwd", "gopher://x/"):
+        with pytest.raises(ValueError):
+            op._input(bad)
+    for url in ("rtsp://x/1", "http://x/1"):
+        cmd = op._input(url)
+        allowed = cmd[cmd.index("-protocol_whitelist") + 1].split(",")
+        assert cmd.index("-protocol_whitelist") < cmd.index("-i") and "file" not in allowed
 
 
 def test_beweging():
@@ -307,6 +327,31 @@ def test_opnemer_logt_de_fout_van_ffmpeg(data, monkeypatch, tmp_path, capsys):
 
 
 # --- de opnemer: opslag en opruimen ------------------------------------------------------------
+
+
+def test_namen_zonder_regeleinde():
+    for pattern in (op.CAMERA_ID, op.DAY, op.SEGMENT):
+        good = {op.CAMERA_ID: "tuin", op.DAY: "2026-12-23", op.SEGMENT: "120000.mp4"}[pattern]
+        assert pattern.match(good) and not pattern.match(good + "\n")
+        assert not pattern.match("../" + good)
+
+
+def test_opnemer_instellingen_alleen_voor_de_eigenaar(tmp_path, monkeypatch):
+    path = tmp_path / "config.json"
+    # Een achtergebleven tijdelijk bestand met ruimere rechten telt niet mee
+    path.with_suffix(".tmp").write_text("oud")
+    path.with_suffix(".tmp").chmod(0o644)
+    modes = []
+    dump = op.json.dumps
+
+    def dumps(*args, **kw):
+        modes.append(path.with_suffix(".tmp").stat().st_mode & 0o777)
+        return dump(*args, **kw)
+
+    monkeypatch.setattr(op.json, "dumps", dumps)
+    op.Store(path).save({"cameras": [{"id": "tuin", "url": "rtsp://a:geheim@192.168.0.9/"}]})
+    assert modes == [0o600] and path.stat().st_mode & 0o777 == 0o600
+    assert op.Store(path).camera("tuin")["url"].startswith("rtsp://a:geheim@")
 
 
 def _segment(data: Path, cam: str, start: float, seconds: float = 60, size: int = 1000) -> Path:
@@ -687,6 +732,17 @@ async def test_camera_beheer_tijdlijn_en_beelden(client, admin, settings, rt, re
     r = await client.get(f"{API}/media/{bas_key}/voordeur/segments/{name}")
     assert r.status_code == 404
     assert seg.exists()
+    # Bij elk verzoek opnieuw bekeken: na uitloggen werkt de sleutel niet meer
+    clip = f"{API}/media/{key}/voordeur/segments/{name}"
+    assert (await client.get(f"{API}/cameras", headers=headers)).json()["key"] == key
+    assert (await client.get(clip)).status_code == 200
+    async with maker(settings)() as session:
+        await session.execute(update(RefreshToken).values(revoked_at=datetime.now(UTC)))
+        await session.commit()
+    assert (await client.get(clip)).status_code == 403
+    async with maker(settings)() as session:
+        await session.execute(update(RefreshToken).values(revoked_at=None))
+        await session.commit()
 
     # Stand en beheer: alleen de beheerder
     assert (await client.get(f"{ADMIN_API}/status", headers=bas)).status_code == 403
@@ -982,8 +1038,9 @@ async def test_opnames_beheren(client, admin, settings, rt, recorder):
     assert r.status_code == 404 and r.json()["detail"]["code"] == "camera_pin_not_found"
     r = await client.post(f"{ADMIN_API}/cameras/voordeur/delete", json=period, headers=headers)
     assert r.json()["deleted"] == 1 and not one.exists()
-    r = await client.post(f"{ADMIN_API}/cameras/x!/delete", json=period, headers=headers)
-    assert r.status_code == 404
+    for wrong in ("x!", "voordeur%0A"):
+        r = await client.post(f"{ADMIN_API}/cameras/{wrong}/delete", json=period, headers=headers)
+        assert r.status_code == 404
 
     # Intussen opgeruimd: de taak mislukt met een reden, en de laatste poging geeft een melding
     me = (await client.get("/api/v1/auth/me", headers=headers)).json()["id"]

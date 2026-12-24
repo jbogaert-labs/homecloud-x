@@ -54,6 +54,9 @@ ACTIONS = (
     "dataset_create",
     "dataset_set",
     "arc_max",
+    # Phase D: moving off TrueNAS
+    "pool_import",
+    "ct_bind_mount",
 )
 
 

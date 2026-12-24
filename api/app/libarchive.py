@@ -7,7 +7,7 @@ Bewust smal:
   formaat mtree leest bijvoorbeeld bestanden van de schijf van de server, en sommige filters
   starten een extern programma als ze niet ingebouwd zijn.
 - Een naam uit het archief komt hier alleen als tekst terug; wie leest, schrijft de inhoud naar
-  een eigen tijdelijke naam (archive_tools.unpack).
+  een eigen tijdelijke naam (archive_work.unpack).
 - Schrijven: alleen 7z, met gewone mappen en bestanden.
 
 Zonder libarchive op de server geeft available() False; dan zegt archive_tools dat het archief
@@ -30,6 +30,10 @@ BLOCK = 1024 * 1024
 
 class ArchiveError(Exception):
     """Het archief is kapot, versleuteld of in een formaat dat hier niet mag."""
+
+
+class Encrypted(ArchiveError):
+    """Versleuteld, en zonder (het juiste) wachtwoord niet te lezen."""
 
 
 @functools.cache
@@ -62,6 +66,7 @@ def _declare(lib: ctypes.CDLL) -> None:
         "archive_read_open_filename": (i, [p, s, ctypes.c_size_t]),
         "archive_read_open_filenames": (i, [p, ctypes.POINTER(s), ctypes.c_size_t]),
         "archive_read_support_format_zip": (i, [p]),
+        "archive_read_add_passphrase": (i, [p, s]),
         "archive_read_next_header": (i, [p, ctypes.POINTER(p)]),
         "archive_read_data": (ctypes.c_ssize_t, [p, p, ctypes.c_size_t]),
         "archive_read_data_skip": (i, [p]),
@@ -97,7 +102,10 @@ def _declare(lib: ctypes.CDLL) -> None:
 
 def _error(lib, a, fallback: str) -> ArchiveError:
     msg = lib.archive_error_string(a)
-    return ArchiveError(msg.decode("utf-8", "replace") if msg else fallback)
+    text = msg.decode("utf-8", "replace") if msg else fallback
+    # "encrypted", "encryption", "Incorrect passphrase", "Crypto codec not supported"
+    low = text.lower()
+    return (Encrypted if "crypt" in low or "passphrase" in low else ArchiveError)(text)
 
 
 @dataclass
@@ -130,12 +138,16 @@ class _Data:
 
 
 def read(
-    path: Path | list[Path], on_entry: Callable[[Entry, _Data], None], zip_too: bool = False
+    path: Path | list[Path],
+    on_entry: Callable[[Entry, _Data], None],
+    zip_too: bool = False,
+    passwords: list[str] | None = None,
 ) -> None:
     """Loopt de items van een 7z, rar of tar.zst af; on_entry krijgt elk item en een lezer voor
     zijn inhoud (alleen geldig tijdens die aanroep). ArchiveError als het niet lukt. Een lijst
     paden is één archief in delen (rar in volumes: .part1.rar, .part2.rar of .rar, .r00, ...),
-    in volgorde. zip_too: ook zip (de downloads van torrents, bug 7 van 6/12)."""
+    in volgorde. zip_too: ook zip (de downloads van torrents, bug 7 van 6/12). passwords: om te
+    proberen (alleen zip; 7z en rar met een wachtwoord kan libarchive niet, zie archive_work)."""
     lib = _lib()
     if lib is None:
         raise ArchiveError("libarchive ontbreekt")
@@ -153,6 +165,8 @@ def read(
             fn(a)  # een formaat dat niet ingebouwd is, geeft WARN of FAILED: dan niet
         if zip_too:
             lib.archive_read_support_format_zip(a)
+        for word in passwords or []:
+            lib.archive_read_add_passphrase(a, word.encode())
         if isinstance(path, list):
             names = (ctypes.c_char_p * (len(path) + 1))(*[str(x).encode() for x in path], None)
             opened = lib.archive_read_open_filenames(a, names, 64 * 1024)
@@ -170,8 +184,8 @@ def read(
             e = entry.value
             raw = lib.archive_entry_pathname_utf8(e) or lib.archive_entry_pathname(e) or b""
             kind = lib.archive_entry_filetype(e) & 0o170000
-            if lib.archive_entry_is_encrypted(e):
-                raise ArchiveError("versleuteld")
+            if lib.archive_entry_is_encrypted(e) and not passwords:
+                raise Encrypted("versleuteld")
             item = Entry(
                 name=raw.decode("utf-8", "replace"),
                 is_dir=kind == AE_IFDIR,

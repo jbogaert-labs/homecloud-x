@@ -139,6 +139,12 @@ export function noticeText(n: Notice): string {
       const vars = { name: str(p.name), new: Number(p.new) || 0, changed: Number(p.changed) || 0 };
       return t(vars.changed ? "notify.scrape.changed" : "notify.scrape.new", vars);
     }
+    case "playback":
+      return t(str(p.state) === "stop" ? "notify.playback.stop" : "notify.playback.start", {
+        who: str(p.who),
+        title: str(p.title),
+        client: str(p.client) || "?",
+      });
     case "transfer":
       return t(
         str(p.event) === "upload"
@@ -170,6 +176,12 @@ export function noticeText(n: Notice): string {
       const en = locale() === "en" && Boolean(p.title_en ?? p.text_en);
       const vars = { title: str(en ? p.title_en : p.title), text: str(en ? p.text_en : p.text) };
       return t(str(p.state) === "resolved" ? "notify.weer.resolved" : "notify.weer.open", vars);
+    }
+    case "systeem": {
+      // Systeemwacht (api/app/systeemwacht.py): een probleem van /beheer, of weer in orde
+      const vars = { text: str(locale() === "en" && p.text_en ? p.text_en : p.text) };
+      if (str(p.state) === "resolved") return t("notify.systeem.resolved", vars);
+      return t(str(p.level) === "down" ? "notify.systeem.down" : "notify.systeem.open", vars);
     }
     case "thuis": {
       const stage = str(p.stage);
@@ -214,7 +226,7 @@ function deviceText(p: Record<string, unknown>): string {
   return browser || os || device;
 }
 
-const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "camera_offline", "disk_health", "media_damaged", "meldingen_stil", "upscaler_gpu", "website", "scrape", "book", "insight", "disk", "quota", "new_device", "test"]);
+const SYSTEM = new Set(["download", "task", "virus", "backup", "camera", "camera_offline", "disk_health", "media_damaged", "meldingen_stil", "upscaler_gpu", "website", "scrape", "book", "insight", "systeem", "disk", "quota", "new_device", "test"]);
 export function groupOf(kind: string): NoticeGroup {
   return SYSTEM.has(kind) ? "system" : "people";
 }

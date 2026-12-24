@@ -36,6 +36,8 @@ export interface Package {
   folder_name: string | null;
   scan: boolean;
   extract: boolean;
+  /** Wacht niet op de downloaduren */
+  start_now: boolean;
   created_at: string;
   items: Item[];
 }
@@ -46,6 +48,9 @@ export interface Caps {
   torrent: boolean;
   extract: boolean;
   keep_days: number;
+  /** De downloaduren (HH:MM, tijdzone van het platform), en of er nu gestart mag worden */
+  hours: [string, string] | null;
+  open: boolean;
 }
 
 export interface Overview {
@@ -86,6 +91,7 @@ const ERRORS = new Set([
   "folder",
   "place",
   "unpack",
+  "unpack_password",
   "expired",
   "error",
 ]);
@@ -102,6 +108,43 @@ export function errorKey(
   if (status) return { key: "downloader.error.status", vars: { code: status[1] }, detail };
   if (ERRORS.has(base)) return { key: `downloader.error.${base}` as MessageKey, detail };
   return { text: code };
+}
+
+/** Wat het Click'n'Load-script (app/downloader/clicknload.py) achter #cnl= in het adres zet. */
+export interface ClickNLoad {
+  crypted?: string;
+  jk?: string;
+  urls?: string;
+  passwords?: string;
+  package?: string;
+}
+
+export function clickNLoad(hash: string): ClickNLoad | null {
+  const m = /^#cnl=(.+)$/.exec(hash);
+  if (!m) return null;
+  try {
+    const bytes = Uint8Array.from(atob(decodeURIComponent(m[1]!)), (c) => c.charCodeAt(0));
+    const raw: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (typeof raw !== "object" || raw === null) return null;
+    const out: ClickNLoad = {};
+    for (const key of ["crypted", "jk", "urls", "passwords", "package"] as const) {
+      const v = (raw as Record<string, unknown>)[key];
+      if (typeof v === "string") out[key] = v;
+    }
+    return out.urls || (out.crypted && out.jk) ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Eén wachtwoord per regel; hoogstens 20, zonder dubbele. */
+export function passwordList(text: string): string[] {
+  return [...new Set(text.split(/\r?\n/).filter((x) => x.trim() !== ""))].slice(0, 20);
+}
+
+/** Wacht dit pakket op de downloaduren? */
+export function waits(pkg: Package, caps: Caps): boolean {
+  return !caps.open && !pkg.start_now && pkg.items.some((i) => i.state === "queued" && i.kind !== "torrent");
 }
 
 /** Is er nog iets bezig (dan vaker verversen)? */

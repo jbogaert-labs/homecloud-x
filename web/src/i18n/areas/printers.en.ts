@@ -71,7 +71,7 @@ const en: Translation<typeof nl> = {
     applied: "Everything goes to CUPS again.",
     settings: "Ports, address and devices without login: Admin → Plugins → Print server",
     cupsOk: "CUPS is running",
-    cupsDown: "CUPS is not running",
+    cupsDown: "CUPS is not running (container printserver)",
     listening: "Listening on: {ports}",
     tls: "ipps (TLS) on",
     edit: "Edit",

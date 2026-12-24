@@ -6,6 +6,7 @@ import { locale, t } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { markdown } from "../../viewer/markdown";
 import { markdownToHtml } from "../lib/markdown";
+import { printPage } from "../lib/print";
 import { downloadBlob, OutBox, Pick, Row, TextBox } from "../parts";
 
 const SAMPLE = "# Titel\n\nEen alinea met **vet**, *schuin* en `code`.\n\n- een\n- twee\n\n| Wat | Hoeveel |\n|-----|--------:|\n| appels | 3 |\n\n[Een link](https://example.be)";
@@ -24,8 +25,8 @@ export function Markdown(): JSX.Element {
   const [view, setView] = useState<"preview" | "html">("preview");
   const html = useMemo(() => (view === "html" ? markdownToHtml(input) : ""), [input, view]);
 
-  function page(): string {
-    return `<!doctype html>\n<html><head><meta charset="utf-8"><title>Markdown</title><style>${PRINT_CSS}</style></head><body>\n${markdownToHtml(input)}\n</body></html>\n`;
+  function page(style = `<style>${PRINT_CSS}</style>`): string {
+    return `<!doctype html>\n<html><head><meta charset="utf-8"><title>Markdown</title>${style}</head><body>\n${markdownToHtml(input)}\n</body></html>\n`;
   }
 
   function download(): void {
@@ -34,13 +35,7 @@ export function Markdown(): JSX.Element {
 
   // Naar PDF: de pagina in een eigen venster, met het afdrukvenster van de browser ("Opslaan als PDF")
   function print(): void {
-    const w = window.open("", "_blank");
-    if (!w) return;
-    w.document.open();
-    w.document.write(page());
-    w.document.close();
-    w.focus();
-    w.print();
+    printPage(page(""), PRINT_CSS);
   }
 
   return (

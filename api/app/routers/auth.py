@@ -347,6 +347,7 @@ async def issue_tokens(
     # vorige token niet verbruikt en werkt het gewoon nog (testronde 8/12)
     out = await user_out(session, user, await security_config(request, session))
     await session.commit()
+    response.headers["Cache-Control"] = "no-store"  # the tokens are in the body
     response.set_cookie(
         REFRESH_COOKIE,
         refresh,

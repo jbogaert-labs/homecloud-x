@@ -426,10 +426,10 @@ async def test_fout_na_adopt_laat_niets_achter(client, admin, settings, monkeypa
     real_adopt, real_commit = BlobStore.adopt, AsyncSession.commit
     armed = False
 
-    async def adopt(self, path, sha):
+    async def adopt(self, path, sha, **kw):
         nonlocal armed
         armed = True
-        return await real_adopt(self, path, sha)
+        return await real_adopt(self, path, sha, **kw)
 
     async def commit(self):
         nonlocal armed
@@ -482,8 +482,8 @@ async def test_head_tijdens_afronden_wacht_op_uitkomst(client, admin, monkeypatc
     real = BlobStore.adopt
     moved, release = asyncio.Event(), asyncio.Event()
 
-    async def adopt(self, path, sha):
-        result = await real(self, path, sha)
+    async def adopt(self, path, sha, **kw):
+        result = await real(self, path, sha, **kw)
         moved.set()  # verplaatst naar de blob-opslag, nog niet vastgelegd
         await release.wait()
         return result

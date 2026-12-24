@@ -61,6 +61,13 @@ uvicorn_log = logging.getLogger("uvicorn.error")  # heeft een handler, ook voor 
 # limit_concurrency, want uvicorn telt daarin ook stille verbindingen en geeft dan
 # iedereen 503, ook /health en Let's Encrypt.
 HEADER_TIMEOUT = 10.0
+# Bytes of a request line and headers that are not complete yet; browsers and proxies stay far
+# below this. The parser itself has no limit (httptools).
+MAX_HEAD = 64 * 1024
+TOO_LARGE = (
+    b"HTTP/1.1 431 Request Header Fields Too Large\r\n"
+    b"content-length: 0\r\nconnection: close\r\n\r\n"
+)
 KEEP_ALIVE = 5  # seconden dat een stille keep-alive-verbinding open blijft
 LISTENER_RETRY = 60.0  # https-poort ging niet open: zo vaak opnieuw proberen
 # F3 (fase 5): zo lang mogen lopende antwoorden bij het stoppen nog duren, voor https en http
@@ -88,6 +95,7 @@ class HeaderDeadline:
     # HEADER_TIMEOUT (M1): on_message_complete zette _in_body terug, terwijl de deadline op
     # het gedeelde transport doorliep.
     _upgraded = False
+    _head = 0  # bytes of the unfinished headers so far
 
     def _waiting_for_headers(self) -> bool:
         raise NotImplementedError
@@ -125,7 +133,16 @@ class HeaderDeadline:
         self._update_deadline()
 
     def data_received(self, data: bytes) -> None:
+        waiting = not self._upgraded and self._waiting_for_headers()
         super().data_received(data)
+        # Still waiting after a block that started in the headers: they are not complete
+        if waiting and not self._upgraded and self._waiting_for_headers():
+            self._head += len(data)
+            if self._head > MAX_HEAD and not self.transport.is_closing():
+                self.transport.write(TOO_LARGE)
+                self.transport.close()
+        else:
+            self._head = 0
         self._update_deadline()
 
     def on_response_complete(self) -> None:

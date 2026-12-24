@@ -465,3 +465,34 @@ async def test_started_komt_na_de_lifespan(tmp_path, monkeypatch):
     )) as c:  # fmt: skip
         assert (await c.get("/health")).status_code == 200
         assert seen == [True]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("head", [b"X-Big: ", b"GET /"])
+async def test_endless_headers_get_431(listener, head):
+    """One header (or address) that never ends, faster than the deadline."""
+    reader, writer = await asyncio.open_connection("127.0.0.1", listener.port)
+    start = b"" if head.startswith(b"GET") else b"GET / HTTP/1.1\r\nHost: x\r\n"
+    writer.write(start + head)
+    with contextlib.suppress(ConnectionError):
+        for _ in range(100):
+            writer.write(b"a" * 64 * 1024)
+            await writer.drain()
+            await asyncio.sleep(0)
+    with contextlib.suppress(ConnectionError):
+        got = await asyncio.wait_for(reader.read(), 3)
+        assert got == b"" or got.split(b" ", 2)[1] in (b"400", b"431")
+    assert reader.at_eof() or reader.exception() is not None
+    writer.close()
+
+
+@pytest.mark.anyio
+async def test_ordinary_large_headers_pass(listener):
+    reader, writer = await asyncio.open_connection("127.0.0.1", listener.port)
+    for _ in range(3):  # the count starts again for every request
+        writer.write(b"GET / HTTP/1.1\r\nHost: x\r\nCookie: " + b"a" * 12_000)
+        await writer.drain()
+        await asyncio.sleep(0.05)
+        writer.write(b"\r\n\r\n")
+        assert await response(reader) == (200, b"0")
+    writer.close()

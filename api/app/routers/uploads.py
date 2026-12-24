@@ -40,7 +40,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.requests import ClientDisconnect
 
-from app import access, diskguard, errors, photodate
+from app import access, diskguard, errors, photodate, uploadlease
 from app.config import Settings, get_settings
 from app.db import Session, get_engine
 from app.models import Node, Share, Upload, User
@@ -82,6 +82,8 @@ CLEANUP_WAIT = 2 * CHUNK_TIMEOUT
 # toe, zodat het bestand aan het eind niet opnieuw gelezen hoeft te worden. Na een herstart
 # wordt er gewoon opnieuw gehasht. Wie het slot krijgt, leest de upload opnieuw: hij kan
 # intussen af of weg zijn. Een slot verdwijnt pas met de rij.
+# With several active nodes the lock in memory is not enough: whoever has it also takes the lease
+# in the database (app/uploadlease.py).
 _locks: dict[uuid.UUID, asyncio.Lock] = {}
 _hashers: dict[uuid.UUID, tuple["hashlib._Hash", int]] = {}
 # Per eigenaar: quotum controleren en ruimte reserveren in één keer (hetzelfde slot als
@@ -303,6 +305,7 @@ async def start(
     de lastModified bij de client (metadata lastmodified), voor de opnamedatum."""
     await session.commit()  # niet met een databaseverbinding op het slot wachten
     async with user_lock(owner.id):
+        await uploadlease.hold_owner(session, owner.id)
         if guard is not None:
             await guard(session)
         room = await room_left(session, owner)
@@ -401,20 +404,32 @@ async def status(
     """HEAD: hoeveel er binnen is."""
     upload = await get_upload(session, who, upload_id)
     lock = _lock(upload.id)
-    if lock.locked() and upload.node_id is None and not upload_path(settings, upload.id).exists():
+    await session.commit()  # niet met een databaseverbinding op een slot wachten
+    if (
+        upload.node_id is None
+        and (lock.locked() or uploadlease.shared(settings))
+        and not upload_path(settings, upload_id).exists()
+    ):
         # Wie het slot heeft, verplaatst het bestand net (afronden of afbreken): wacht op de
-        # uitkomst, anders lijkt de upload ten onrechte verlopen
-        await session.commit()
-        async with lock:
+        # uitkomst, anders lijkt de upload ten onrechte verlopen. Another node may have it too.
+        async with lock, uploadlease.lease(settings, upload_id, wait=CLEANUP_WAIT) as mine:
             upload = await get_upload(session, who, upload_id)
+            if mine is None:
+                raise errors.fail(409, **BUSY, headers=_headers())
     offset = _offset(settings, upload)
     if upload.node_id is None and offset == upload.size and not lock.locked():
         # Alle bytes binnen maar nog geen bestand: het afronden mislukte of de server stopte
         # halverwege. Een gewone tus-client vraagt dan niets meer, dus nu afronden.
-        async with lock:
+        # Is another node busy with it, then that one finishes it.
+        await session.commit()
+        async with lock, uploadlease.lease(settings, upload_id) as mine:
             upload = await get_upload(session, who, upload_id)
-            if upload.node_id is None and _offset(settings, upload) == upload.size:
-                await finish(session, settings, blobs, who, upload)
+            if (
+                mine is not None
+                and upload.node_id is None
+                and _offset(settings, upload) == upload.size
+            ):
+                await finish(session, settings, blobs, who, upload, mine)
     headers = _headers(upload, **{"Upload-Offset": str(offset), "Upload-Length": str(upload.size)})
     if upload.node_id is not None and who.link is None:
         headers["Platform-Node-Id"] = str(upload.node_id)
@@ -455,11 +470,14 @@ async def receive(
             415, "bad_content_type", "Content-Type moet application/offset+octet-stream zijn"
         )
     upload = await get_upload(session, who, upload_id)
+    await session.commit()  # the lease uses a connection of its own
     lock = _lock(upload.id)
     if lock.locked():
         raise errors.fail(409, **BUSY, headers=_headers())
-    async with lock:
+    async with lock, uploadlease.lease(settings, upload_id) as mine:
         upload = await get_upload(session, who, upload_id)
+        if mine is None:
+            raise errors.fail(409, **BUSY, headers=_headers())
         offset = _offset(settings, upload)
         if upload.node_id is not None and upload_offset == offset:
             # Al klaar; de client miste waarschijnlijk het vorige antwoord
@@ -487,6 +505,8 @@ async def receive(
             async with await anyio.open_file(upload_path(settings, upload.id), "r+b") as f:
                 await f.seek(0, os.SEEK_END)
                 async for chunk in with_timeout(request.stream()):
+                    if mine.lost:
+                        break  # another node may write from here on
                     if received + len(chunk) > remaining:
                         too_much = True
                         break
@@ -505,7 +525,10 @@ async def receive(
             # en de client gaat later verder
             gone = True
         offset += received
-        if hasher is not None:
+        lost = mine.lost
+        if lost:
+            _hashers.pop(upload.id, None)
+        elif hasher is not None:
             _hashers[upload.id] = (hasher, offset)
         expires = datetime.now(UTC) + timedelta(hours=settings.upload_expiry_hours)
         result = await session.execute(
@@ -517,6 +540,9 @@ async def receive(
             # of deling is ingetrokken)
             await _drop(session, settings, upload.id)
             raise errors.fail(404, "upload_not_found", "Upload niet gevonden", headers=_headers())
+        if lost:
+            # The client asks for the offset again (HEAD) and continues from there
+            raise errors.fail(409, **BUSY, headers=_headers())
         if too_much:
             raise errors.fail(
                 413,
@@ -528,7 +554,7 @@ async def receive(
             raise disk_full(_headers(upload, **{"Upload-Offset": str(offset)}))
         headers = _headers(upload, **{"Upload-Offset": str(offset)})
         if offset == upload.size and not gone:
-            node = await finish(session, settings, blobs, who, upload)
+            node = await finish(session, settings, blobs, who, upload, mine)
             if who.link is None:
                 headers["Platform-Node-Id"] = str(node.id)
         return Response(status_code=204, headers=headers)
@@ -552,7 +578,7 @@ async def cancel(
     upload = await get_upload(session, who, upload_id)
     await session.commit()  # niet met een databaseverbinding op het slot wachten
     # Een lopende PATCH of afronding gaat eerst door (een stilgevallen PATCH stopt vanzelf)
-    async with _lock(upload.id):
+    async with _lock(upload.id), uploadlease.lease(settings, upload.id, wait=None):
         # Een afgeronde upload verwijderen laat het bestand zelf staan
         await _drop(session, settings, upload.id)
     return Response(status_code=204, headers=_headers())
@@ -585,12 +611,18 @@ def link_open(share_id: uuid.UUID, folder_id: uuid.UUID):
 
 
 async def finish(
-    session: AsyncSession, settings: Settings, blobs: BlobStore, who: Uploader, upload: Upload
+    session: AsyncSession,
+    settings: Settings,
+    blobs: BlobStore,
+    who: Uploader,
+    upload: Upload,
+    lease: uploadlease.Lease | None = None,
 ) -> Node:
     """Alle bytes zijn binnen: inhoud naar de blob-opslag en het bestand in de map. Draait
     onder het slot van de upload (of voor een lege upload die nog niemand kent). Mislukt het,
     dan blijft de upload zoals hij was en kan het opnieuw, behalve als dat geen zin heeft
-    (quotum op, naam bezet, upload weg, map weg)."""
+    (quotum op, naam bezet, upload weg, map weg). lease: the lease of whoever calls this; without it
+    (an empty upload) nobody else knows the upload yet."""
     upload_id, path = upload.id, upload_path(settings, upload.id)
     # In je eigen bestanden; anders in een gedeelde map of via een link
     own = upload.share_id is None and upload.created_by == upload.owner_id
@@ -629,6 +661,14 @@ async def finish(
         # Nooit uitwijken naar de hoofdmap van een ander: is de map weg of in de prullenbak,
         # of de deling ingetrokken, dan gaat de upload weg
         guard = writable(who.user.id, parent.id)
+    allowed = guard
+
+    async def still_ours(session: AsyncSession) -> None:
+        if lease is not None and not await lease.confirm(session):
+            raise errors.fail(409, **BUSY, headers=_headers())
+        if allowed is not None:
+            await allowed(session)
+
     try:
         node = await place_file(
             session,
@@ -642,7 +682,7 @@ async def finish(
             path,
             upload,
             actor=who.user,
-            guard=guard,
+            guard=still_ours,
             client_mtime=upload.client_mtime,
             tz=settings.timezone,
         )
@@ -679,6 +719,7 @@ async def release(
         return 0
     await session.commit()  # niet met een databaseverbinding op het slot wachten
     async with user_lock(owner_id):
+        await uploadlease.hold_owner(session, owner_id)
         return await _release(session, owner_id, users)
 
 
@@ -714,6 +755,7 @@ async def release_link(session: AsyncSession, owner_id: uuid.UUID, share_id: uui
     weghalen van de link). Commit zelf; onder het slot van de eigenaar, zie release()."""
     await session.commit()  # niet met een databaseverbinding op het slot wachten
     async with user_lock(owner_id):
+        await uploadlease.hold_owner(session, owner_id)
         await session.execute(
             delete(Upload).where(Upload.share_id == share_id, Upload.node_id.is_(None))
         )
@@ -739,12 +781,15 @@ async def remove_expired(settings: Settings) -> int:
             if not acquired:
                 continue
             try:
-                upload = await session.get(Upload, upload_id, populate_existing=True)
-                if upload is not None and _expires(upload) < now:
-                    await _drop(session, settings, upload_id)
-                    removed += 1
-                else:
-                    await session.commit()
+                async with uploadlease.lease(settings, upload_id) as mine:
+                    if mine is None:
+                        continue  # busy on another node, or already gone
+                    upload = await session.get(Upload, upload_id, populate_existing=True)
+                    if upload is not None and _expires(upload) < now:
+                        await _drop(session, settings, upload_id)
+                        removed += 1
+                    else:
+                        await session.commit()
             finally:
                 lock.release()
         known = {u.hex for u in (await session.scalars(select(Upload.id))).all()}

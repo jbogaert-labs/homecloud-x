@@ -215,6 +215,7 @@
 "insights_split_needs_time": "A second breakdown only works over time",
 "insights_timeout": "This question took too long",
 "insights_too_many": "Too many dashboards",
+"internal_error": "Something went wrong on the server",
 "into_itself": "A folder cannot be placed inside itself",
 "invalid_cursor": "Invalid position in the list; reload the folder",
 "invalid_input": "Invalid input",

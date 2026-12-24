@@ -367,7 +367,7 @@ export default {
     removeHint: "Blokkeer het account eerst; daarna kun je het verwijderen.",
     setPassword: "Wachtwoord instellen…",
     setPasswordTitle: "Nieuw wachtwoord voor {name}",
-    setPasswordText: "Daarna is {name} op alle apparaten uitgelogd. Ook app-wachtwoorden en koppelingen met telefoons, agenda's en feeds werken dan niet meer.",
+    setPasswordText: "Daarna is {name} op alle apparaten uitgelogd. Ook passkeys, app-wachtwoorden en koppelingen met telefoons, agenda's en feeds werken dan niet meer.",
     newPassword: "Nieuw wachtwoord",
     repeatPassword: "Nog een keer",
     passwordMismatch: "De twee wachtwoorden zijn niet gelijk.",

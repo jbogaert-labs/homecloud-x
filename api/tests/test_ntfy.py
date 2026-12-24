@@ -110,8 +110,10 @@ async def test_uit_is_weg(client, admin, rt):
 async def test_stroom_open_en_nieuwe_melding(client, admin, settings, monkeypatch):
     monkeypatch.setattr(ntfy_router, "POLL", 0.05)
     me = await _me(settings)
+    async with maker(settings)() as session:
+        topic = await ntfy.topic_of(session, me.id)
     gen = ntfy_router._stream(
-        settings, me.id, "pabc", "nl", "https://x", "sse", datetime.now(UTC), False
+        settings, me.id, topic, "nl", "https://x", "sse", datetime.now(UTC), False
     )
     first = await anext(gen)
     assert first.startswith("event: open\ndata: ")
@@ -127,6 +129,29 @@ async def test_stroom_open_en_nieuwe_melding(client, admin, settings, monkeypatc
     await gen.aclose()
     data = json.loads(line.removeprefix("data: "))
     assert data["message"] == "Reservekopie mislukt" and data["priority"] == 4
+
+
+@pytest.mark.parametrize("change", ["renew", "off", "blocked"])
+async def test_stream_and_topic(client, admin, settings, monkeypatch, change):
+    monkeypatch.setattr(ntfy_router, "POLL", 0.05)
+    me = await _me(settings)
+    async with maker(settings)() as session:
+        topic = await ntfy.topic_of(session, me.id)
+    gen = ntfy_router._stream(
+        settings, me.id, topic, "nl", "https://x", "json", datetime.now(UTC), False
+    )
+    assert json.loads(await anext(gen))["event"] == "open"
+    async with maker(settings)() as session:
+        if change == "renew":
+            await ntfy.topic_of(session, me.id, renew=True)
+        elif change == "off":
+            await ntfy.forget(session, me.id)
+        else:
+            (await session.get(User, me.id)).disabled_at = datetime.now(UTC)
+            await session.commit()
+        await notify.add(session, [me.id], "backup", {"state": "failed"})
+    with pytest.raises(StopAsyncIteration):
+        await asyncio.wait_for(anext(gen), 5)
 
 
 async def test_ook_naar_eigen_ntfy_server(client, admin, settings, rt, monkeypatch):

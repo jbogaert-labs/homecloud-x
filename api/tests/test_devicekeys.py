@@ -6,11 +6,13 @@ import pytest
 from sqlalchemy import select
 
 from app import models, ntfy, websites
+from app.boeken import FEED_SETTING
 from app.models import (
     AppPassword,
     DavCollection,
     FindDevice,
     NcLoginFlow,
+    Passkey,
     PhoneLink,
     ScrapeJob,
     Setting,
@@ -59,11 +61,17 @@ async def fill(settings, user_id) -> None:
                 DavCollection(owner_id=user_id, kind="calendar", slug="x", name="x", feed_key="k1"),
                 FindDevice(user_id=user_id, install_id="i", name="t", token_hash="h1"),
                 PhoneLink(user_id=user_id, install_id="i", name="t", token_hash="h2"),
+                Passkey(
+                    user_id=user_id, credential_id=b"c", public_key=b"p", alg=-7, name="Telefoon"
+                ),
             ]
         )
         await s.flush()
         other = str(uuid.uuid4())
         s.add(Setting(key=smb.KEY, value={"hashes": {str(row.id): {"a": 1}, other: {"a": 2}}}))
+        s.add(
+            Setting(key=FEED_SETTING, value={str(user_id): {"hash": "h3"}, other: {"hash": "h4"}})
+        )
         await s.commit()
         await ntfy.topic_of(s, user_id)
         await websites.api_key(s, settings, user_id)
@@ -84,16 +92,31 @@ async def left(settings, user_id) -> set[str]:
         ):
             if await s.scalar(select(c).where(c.is_not(None)).limit(1)):
                 out.add(m.__tablename__)
+        if await s.scalar(select(Passkey.id).where(Passkey.user_id == user_id)):
+            out.add("passkey")
         if await ntfy.has_topic(s, user_id):
             out.add("ntfy")
         if str(user_id) in (await s.get(Setting, websites.KEYS)).value:
             out.add("websites")
         if len((await s.get(Setting, smb.KEY)).value["hashes"]) != 1:
             out.add("smb")
+        if len((await s.get(Setting, FEED_SETTING)).value) != 1:
+            out.add("books")
     return out
 
 
-ALL = {"app", "flow", "dav_collection", "find_device", "phone_link", "ntfy", "websites", "smb"}
+ALL = {
+    "app",
+    "flow",
+    "dav_collection",
+    "find_device",
+    "phone_link",
+    "ntfy",
+    "websites",
+    "smb",
+    "books",
+    "passkey",
+}
 
 
 async def test_zelf_wijzigen(client, admin, settings):
@@ -109,7 +132,8 @@ async def test_zelf_wijzigen(client, admin, settings):
     body = {"current_password": NEW, "new_password": NEW + "x"}
     r = await client.post("/api/v1/auth/password", json=body, headers=headers)
     assert r.status_code == 204, r.text
-    assert await left(settings, me) == set()
+    # Een passkey is een eigen manier van inloggen: die haal je zelf weg op je accountpagina
+    assert await left(settings, me) == {"passkey"}
 
 
 async def test_door_de_beheerder(client, admin, settings):
@@ -122,3 +146,14 @@ async def test_door_de_beheerder(client, admin, settings):
     )
     assert r.status_code == 204, r.text
     assert await left(settings, an) == set()
+
+
+async def test_vanaf_de_commandoregel(client, admin, settings):
+    from app import cli
+
+    async with maker(settings)() as s:
+        me, email = (await s.execute(select(User.id, User.email))).one()
+    await fill(settings, me)
+    done = await cli.reset_account(settings, email)
+    assert done is not None and done.email == email
+    assert await left(settings, me) == set()

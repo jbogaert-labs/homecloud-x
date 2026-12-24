@@ -366,7 +366,7 @@ const en: Translation<typeof nl> = {
     removeHint: "Block the account first; then you can delete it.",
     setPassword: "Set password…",
     setPasswordTitle: "New password for {name}",
-    setPasswordText: "{name} is then signed out on all devices. App passwords and links with phones, calendars and feeds stop working too.",
+    setPasswordText: "{name} is then signed out on all devices. Passkeys, app passwords and links with phones, calendars and feeds stop working too.",
     newPassword: "New password",
     repeatPassword: "Once more",
     passwordMismatch: "The two passwords are not the same.",

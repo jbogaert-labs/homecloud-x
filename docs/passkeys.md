@@ -11,6 +11,8 @@ without an extra library.
 2. The sign-in page then shows **Sign in with a passkey**. You do not type a name or password;
    the passkey says who you are.
 3. You can remove a passkey under **Account → Passkeys**. Your password (and 2FA) keeps working.
+4. When an admin sets a new password for you or resets your account, your passkeys are removed too.
+   Add them again after signing in.
 
 A passkey replaces the password and the 2FA code: the browser always requires your fingerprint,
 face or PIN (user verification), so it already is a second factor.

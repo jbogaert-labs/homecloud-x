@@ -179,6 +179,16 @@ async def _newer(settings: Settings, user_id: uuid.UUID, after: datetime) -> lis
         return list(reversed(list(rows)))
 
 
+async def _current(settings: Settings, topic: str, user_id: uuid.UUID) -> bool:
+    """Is this still the topic of this user, and is the account active? Its own short session: the
+    stream does not hold a database connection."""
+    async with async_sessionmaker(get_engine(settings), expire_on_commit=False)() as session:
+        if await ntfy.user_of(session, topic) != user_id:
+            return False
+        user = await session.get(User, user_id)
+        return user is not None and user.disabled_at is None
+
+
 def _aware(at: datetime) -> datetime:
     return at if at.tzinfo else at.replace(tzinfo=UTC)
 
@@ -242,12 +252,15 @@ async def _stream(
                     if event.get("type") != "notification":
                         continue
                 rows = await _newer(settings, user_id, last)
+                idle = time.monotonic() >= keepalive
+                if (rows or idle) and not await _current(settings, topic, user_id):
+                    return  # the app connects again with the topic it has
                 if rows:
                     last = _aware(rows[-1].at)
                     for line in send(rows):
                         yield line
                     keepalive = time.monotonic() + KEEPALIVE
-                elif time.monotonic() >= keepalive:
+                elif idle:
                     yield _line(fmt, _control("keepalive", topic))
                     keepalive = time.monotonic() + KEEPALIVE
         finally:

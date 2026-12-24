@@ -31,6 +31,7 @@ def _recipe(page: str) -> None:
 CASES = {
     "artist with spaces": lambda: music.lead_key("a" + " " * MB + "b"),
     "artist with guests": lambda: music.without_guests("feat " * (MB // 5) + "\nx"),
+    "playlist values": lambda: m3u._attributes('a="' * (MB // 3) + '="' * (MB // 2)),
     "playlist header": lambda: m3u.parse(
         "#EXTM3U " + "a" * MB + "\n#EXTINF:-1,x\nhttp://tv.example/1"
     ),

@@ -15,12 +15,11 @@ volgorde of de adressen verandert.
 from __future__ import annotations
 
 import hashlib
-import re
+import string
 from dataclasses import dataclass, field
 
 MAX_CHANNELS = 20_000
-# Only from the start of a word
-_ATTR = re.compile(r'(?<![A-Za-z0-9_-])([A-Za-z0-9_-]+)="([^"]*)"')
+_KEY = string.ascii_letters + string.digits + "_-"
 
 
 @dataclass(frozen=True)
@@ -54,6 +53,25 @@ def _clean(value: str | None, limit: int) -> str | None:
     return value[:limit] or None
 
 
+def _attributes(text: str) -> dict[str, str]:
+    """Every key="value" in the text, with the key in lower case."""
+    out: dict[str, str] = {}
+    done = 0
+    at = text.find('="')
+    while at >= 0:
+        before = text[done:at]
+        key = before[len(before.rstrip(_KEY)) :]
+        done = at + 1
+        if key:
+            end = text.find('"', at + 2)
+            if end < 0:
+                break
+            out[key.lower()] = text[at + 2 : end]
+            done = end + 1
+        at = text.find('="', done)
+    return out
+
+
 def _split_extinf(rest: str) -> tuple[dict[str, str], str]:
     """De attributen en de naam (na de eerste komma buiten aanhalingstekens)."""
     quoted = False
@@ -65,8 +83,7 @@ def _split_extinf(rest: str) -> tuple[dict[str, str], str]:
             break
     else:
         head, name = rest, ""
-    attrs = {k.lower(): v for k, v in _ATTR.findall(head)}
-    return attrs, name.strip()
+    return _attributes(head), name.strip()
 
 
 def channel_key(tvg_id: str | None, name: str) -> str:
@@ -85,7 +102,7 @@ def parse(text: str) -> Playlist:
     if not lines or not lines[0].strip().upper().startswith("#EXTM3U"):
         raise M3UError("dit is geen m3u (de eerste regel is niet #EXTM3U)")
     out = Playlist()
-    head = dict((k.lower(), v) for k, v in _ATTR.findall(lines[0]))
+    head = _attributes(lines[0])
     guide = head.get("url-tvg") or head.get("x-tvg-url")
     if guide:
         first = guide.split(",")[0].strip()

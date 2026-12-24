@@ -60,6 +60,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Changed
 
+- **Fixed image name and install folder**: release images are always published as `ghcr.io/<owner>/media`, and the one-line installers always use `/opt/media` (Windows: `%USERPROFILE%\media`), whatever the repository is called. Existing installs and their data volumes stay where they are.
 - **The app is called HomeCloud-X everywhere**: the web app, notifications and mail, passkeys and
   the authenticator app, DLNA on the TV, and the Android, Windows, Linux, macOS, LG and Samsung
   apps. App ids, folders, image and service names stay the same, so updates and saved passkeys keep
@@ -132,6 +133,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
+- **About & updates keeps finding new releases if the repository is renamed on GitHub**: the release check now follows GitHub's redirect, but only on the same API host.
 - **About & updates in English:** the ClusterForge update steps named the buttons in Dutch.
 - **Folder picker:** on pages outside Files (Downloader, Signing, Home, OPNsense and others) it
   showed keys such as `browser.picker.mine` after a reload; it now loads its own texts. While a

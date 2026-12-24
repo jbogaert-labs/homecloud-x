@@ -22,7 +22,7 @@ function Install-Platform {
     $org = 'jbogaert-labs'
     $docs = "https://docs.jbogaert.be/media/"
     $raw = if ($env:PLATFORM_RAW) { $env:PLATFORM_RAW } else { "https://raw.githubusercontent.com/$org/$repo/main" }
-    $dir = if ($env:PLATFORM_DIR) { $env:PLATFORM_DIR } else { Join-Path $env:USERPROFILE $repo }
+    $dir = if ($env:PLATFORM_DIR) { $env:PLATFORM_DIR } else { Join-Path $env:USERPROFILE 'media' }
     # Language of the messages: INSTALL_LANG, else the language of Windows
     $lang = if ($env:INSTALL_LANG) { $env:INSTALL_LANG } else { (Get-Culture).TwoLetterISOLanguageName }
     $nl = $lang -match '^nl'

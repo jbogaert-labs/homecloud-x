@@ -42,7 +42,12 @@ SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
 # owner/repo zoals GitHub ze toelaat
 REPO_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$")
 
+# Redirects followed in fetch_json (a renamed repo on GitHub needs one)
+MAX_REDIRECTS = 3
+
 _cache: dict[str, tuple[float, list[dict[str, Any]]]] = {}
+# Tests put an httpx.MockTransport here
+_transport: httpx.AsyncBaseTransport | None = None
 
 
 class BronFout(Exception):
@@ -203,15 +208,32 @@ def overview(settings: Settings, state: dict[str, dict[str, Any]] | None = None)
     }
 
 
+def _origin(url: str) -> tuple[str, str]:
+    u = urlparse(url)
+    return (u.scheme.lower(), u.netloc.lower())
+
+
 async def fetch_json(url: str, params: dict[str, Any] | None = None) -> Any:
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": f"alles-in-1-platform/{__version__} (updates)",
         "X-GitHub-Api-Version": "2022-11-28",
     }
+    origin = _origin(url)
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT_S, headers=headers) as client:
+        async with httpx.AsyncClient(
+            timeout=TIMEOUT_S, headers=headers, follow_redirects=False, transport=_transport
+        ) as client:
             r = await client.get(url, params=params)
+            # A renamed repo answers 301 with the new address (repositories/<id>/...). Follow it,
+            # but only on the same API host: a redirect elsewhere stays an error.
+            for _ in range(MAX_REDIRECTS):
+                if r.status_code not in (301, 302, 307, 308) or "location" not in r.headers:
+                    break
+                nxt = str(r.url.join(r.headers["location"]))
+                if _origin(nxt) != origin:
+                    raise BronFout(f"HTTP {r.status_code}")
+                r = await client.get(nxt)
     except httpx.HTTPError as exc:
         raise BronFout(type(exc).__name__) from exc
     if r.status_code != 200:

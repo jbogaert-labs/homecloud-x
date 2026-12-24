@@ -43,6 +43,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 
 from app import errors, vertaal
+from app.bounds import Moment
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import Node, Setting, SportActivity, SportActivityGear
@@ -175,7 +176,7 @@ class ActivityPatch(BaseModel):
     # De uitrusting (vervangt wat er was; alleen eigen stukken)
     gear: list[uuid.UUID] | None = Field(default=None, max_length=20)
     # Alleen voor een activiteit zonder kaart (de cijfers komen niet uit punten)
-    start_at: datetime | None = None
+    start_at: Moment | None = None
     elapsed: float | None = Field(default=None, gt=0, le=30 * 86400)
     moving: float | None = Field(default=None, ge=0, le=30 * 86400)
     distance: float | None = Field(default=None, ge=0, le=10_000_000)
@@ -194,7 +195,7 @@ class ManualIn(BaseModel):
     """Een activiteit zonder bestand (een binnenrit zonder bestand, een zwembeurt, een match)."""
 
     sport: Sport
-    start_at: datetime
+    start_at: Moment
     elapsed: float = Field(gt=0, le=30 * 86400)
     distance: float = Field(default=0.0, ge=0, le=10_000_000)
     moving: float | None = Field(default=None, ge=0, le=30 * 86400)

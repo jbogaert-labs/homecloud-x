@@ -208,6 +208,47 @@ async def test_na_een_crash_terug_in_de_rij(settings, maker, kind):
 
 
 @pytest.mark.anyio
+async def test_taak_van_een_levend_ander_proces_blijft_lopen(settings, maker, kind):
+    """Bugaudit M5: recover zette bij het starten elke taak op running terug, ook een die op een
+    ander, levend proces liep (overlap bij een overschakeling). Nu alleen die van een vorig
+    proces op deze node, of zonder recente hartslag; dat laatste ook tijdens het draaien."""
+    from datetime import timedelta
+
+    async def run(_settings, _payload):
+        pass
+
+    name = kind("test-eigenaar", run)
+    levend, dood, vorig = [await put(maker, name, {"n": i}) for i in range(3)]
+    at = jobs.now()
+    async with maker() as session:
+        for job, owner, beat in (
+            (levend, "andere-node:1:aa", at),
+            (dood, "andere-node:2:bb", at - timedelta(seconds=jobs.STALE_S + 10)),
+            (vorig, f"{settings.node_name}:999999:cc", at),
+        ):
+            await session.execute(
+                update(Job)
+                .where(Job.id == job.id)
+                .values(status="running", attempts=1, owner=owner, beat_at=beat)
+            )
+        await session.commit()
+    assert await jobs.recover(settings) == 2
+    assert (await get(maker, levend.id)).status == "running"
+    assert (await get(maker, dood.id)).status == "queued"
+    assert (await get(maker, vorig.id)).status == "queued"
+    # Het andere proces valt weg: na STALE_S zonder hartslag zet de hartslag van hier hem terug
+    async with maker() as session:
+        await session.execute(
+            update(Job)
+            .where(Job.id == levend.id)
+            .values(beat_at=at - timedelta(seconds=jobs.STALE_S + 10))
+        )
+        await session.commit()
+    await jobs.heartbeat(settings)
+    assert (await get(maker, levend.id)).status == "queued"
+
+
+@pytest.mark.anyio
 async def test_oude_afgeronde_taken_weg(settings, maker, kind):
     async def run(_settings, _payload):
         pass

@@ -189,6 +189,7 @@ export default {
     cleared: "Als afgepunt",
     run: "Overnemen",
     done: "{added} nieuw, {skipped} waren er al",
+    doneUnreadable: "{added} nieuw, {skipped} waren er al, {unreadable} regels niet te lezen (datum of bedrag)",
   },
   reconcile: {
     button: "Afstemmen",

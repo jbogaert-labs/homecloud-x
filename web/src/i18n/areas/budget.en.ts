@@ -190,6 +190,7 @@ const en: Translation<typeof nl> = {
     cleared: "As cleared",
     run: "Import",
     done: "{added} new, {skipped} already there",
+    doneUnreadable: "{added} new, {skipped} already there, {unreadable} lines could not be read (date or amount)",
   },
   reconcile: {
     button: "Reconcile",

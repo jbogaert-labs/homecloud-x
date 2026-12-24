@@ -89,6 +89,8 @@ class Bridge:
         self.received = 0
         self.dropped = 0
         self._tasks: list[asyncio.Task] = []
+        # Na een verloren batch: iedereen op de andere nodes laadt opnieuw
+        self._reset_all = json.dumps({"o": self.origin, "r": 1}, separators=(",", ":"))
 
     # -- versturen
 
@@ -107,25 +109,35 @@ class Bridge:
             self.dropped += 1
 
     async def _sender(self) -> None:
-        import asyncpg
 
         wait = RETRY_FIRST_S
         conn = None
+        lost = False
         try:
             while True:
                 payload = await self.queue.get()
                 batch = [payload]
                 while len(batch) < BATCH and not self.queue.empty():
                     batch.append(self.queue.get_nowait())
+                if lost:
+                    # Er viel eerder een batch weg: de andere nodes laden eerst alles opnieuw
+                    batch.insert(0, self._reset_all)
                 try:
                     if conn is None or conn.is_closed():
                         conn = await self._connect()
                     async with conn.transaction():
                         for item in batch:
                             await conn.execute("SELECT pg_notify($1, $2)", CHANNEL, item)
-                    self.sent += len(batch)
+                    self.sent += len(batch) - lost
+                    lost = False
                     wait = RETRY_FIRST_S
-                except (TimeoutError, OSError, asyncpg.PostgresError) as exc:
+                # Alles behalve stoppen (CancelledError): ook asyncpg.InterfaceError en
+                # InternalClientError, die vallen buiten PostgresError als de verbinding midden in
+                # een verzending wegvalt. Anders stopte deze taak voorgoed (bugaudit M4).
+                except Exception as exc:  # noqa: BLE001
+                    lost = True
+                    if batch[0] is self._reset_all:
+                        batch = batch[1:]
                     self.dropped += len(batch)
                     log.warning(
                         "%d event(s) not sent to the other nodes: %s: %s",
@@ -162,7 +174,6 @@ class Bridge:
             log.exception("Event from another node not processed")
 
     async def _listener(self) -> None:
-        import asyncpg
 
         wait = RETRY_FIRST_S
         was_listening = False
@@ -185,7 +196,9 @@ class Bridge:
                         await asyncio.wait_for(conn.fetchval("SELECT 1"), PING_S)
                         since_ping = 0.0
                 raise ConnectionError("verbinding gesloten")
-            except (TimeoutError, OSError, asyncpg.PostgresError, ConnectionError) as exc:
+            # Ook asyncpg.InterfaceError e.d. (verbinding weg tijdens de ping): opnieuw verbinden
+            # in plaats van de taak te laten stoppen (bugaudit M4)
+            except Exception as exc:  # noqa: BLE001
                 if self.listening.is_set() or wait == RETRY_FIRST_S:
                     log.warning(
                         "Listening to the other nodes interrupted: %s: %s",
@@ -211,10 +224,25 @@ class Bridge:
 
     def start(self) -> None:
         self._tasks = [
-            asyncio.create_task(self._listener(), name="live luisteren"),
-            asyncio.create_task(self._sender(), name="live versturen"),
+            self._spawn(self._listener, "live luisteren"),
+            self._spawn(self._sender, "live versturen"),
         ]
         events.outbox = self.send
+
+    def _spawn(self, fn, name: str) -> asyncio.Task:
+        """Een taak die, als ze toch onverwacht stopt, in de log komt en opnieuw start."""
+        task = asyncio.create_task(fn(), name=name)
+
+        def done(t: asyncio.Task) -> None:
+            if t.cancelled() or t not in self._tasks:
+                return
+            exc = t.exception()
+            log.error("%s stopped (%r); restarted", name, exc)
+            self.listening.clear()
+            self._tasks[self._tasks.index(t)] = self._spawn(fn, name)
+
+        task.add_done_callback(done)
+        return task
 
     async def stop(self) -> None:
         if events.outbox == self.send:

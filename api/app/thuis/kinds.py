@@ -382,7 +382,8 @@ def parse_date(value: Any, order: str = "dmy") -> date | None:
     s = str(value).strip()
     if not s:
         return None
-    m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})", s)
+    # JJJJ-MM-DD, of JJJJMMDD zonder scheidingsteken (de CSV van ING Nederland, bugaudit M11)
+    m = re.match(r"^(\d{4})-(\d{1,2})-(\d{1,2})", s) or re.fullmatch(r"(\d{4})(\d{2})(\d{2})", s)
     if m:
         y, mo, d = (int(x) for x in m.groups())
     else:
@@ -419,7 +420,10 @@ def guess_order(values: list[str]) -> str:
     return "dmy"
 
 
-def add_period(d: date, every: int, unit: str) -> date:
+def add_period(d: date, every: int, unit: str, day: int | None = None) -> date:
+    """d plus `every` dagen, weken, maanden of jaren. Bij maanden en jaren valt de datum op `day`
+    (de dag van de maand waarop de reeks begon; standaard die van d), of op de laatste dag van
+    een kortere maand: zo blijft een reeks op de 31e na februari niet op de 28e hangen."""
     if unit == "day":
         return d + timedelta(days=every)
     if unit == "week":
@@ -427,7 +431,7 @@ def add_period(d: date, every: int, unit: str) -> date:
     months = every * (12 if unit == "year" else 1)
     y, m = divmod(d.month - 1 + months, 12)
     year, month = d.year + y, m + 1
-    return date(year, month, min(d.day, calendar.monthrange(year, month)[1]))
+    return date(year, month, min(day or d.day, calendar.monthrange(year, month)[1]))
 
 
 PERIODS = {
@@ -441,11 +445,13 @@ PER_MONTH = {"week": 52 / 12, "maand": 1.0, "kwartaal": 1 / 3, "halfjaar": 1 / 6
 
 
 def next_on_or_after(start: date, every: int, unit: str, today: date) -> date:
+    """De eerste keer op of na today. Elke keer vanaf start gerekend (k perioden), niet vanaf de
+    vorige keer: anders schoof een reeks op de 31e na februari blijvend naar de 28e."""
     d = start
-    for _ in range(5000):
+    for k in range(1, 5001):
         if d >= today:
             return d
-        d = add_period(d, every, unit)
+        d = add_period(start, every * k, unit)
     return d
 
 

@@ -135,6 +135,21 @@ check "back-up: .env en commit in de map van root, niet in data" \
 check "de bron is de git-remote van de server" grep -q "repo=$origin" "$work/installs.log"
 check "logboek geschreven" grep -q "Gelukt" "$work/data/updates/laatste.log"
 
+echo "== onverwachte fout (cp faalt bij de back-up): mislukt, niet voor altijd bezig"
+setup ok v2.0.0
+mkdir -p "$work/kapot"
+printf '#!/bin/sh\nexit 1\n' >"$work/kapot/cp"
+chmod +x "$work/kapot/cp"
+set +e
+PATH="$work/kapot:$bin:$PATH" ZELFUPDATE_HEALTH_TRIES=2 ZELFUPDATE_HEALTH_SLEEP=0 bash "$script"
+code=$?
+set -e
+rm -rf "$work/kapot"
+check "exit niet 0" test "$code" != 0
+check "status mislukt" test "$(state)" = mislukt
+check "stap backup" grep -q '"stap":"backup"' "$work/data/updates/status.json"
+check "code onveranderd" head_is "$OUD"
+
 echo "== app gestopt na een crash: de -wal gaat mee, heen en terug"
 setup nieuw-faalt v2.0.0
 echo laatste >"$work/data/platform.db-wal"

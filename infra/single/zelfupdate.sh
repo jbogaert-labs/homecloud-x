@@ -58,7 +58,8 @@ now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 # status <state> <stap>: alles wat erin komt is nagekeken (tag met TAG_RE, commits hex)
 status() {
   local einde=""
-  case "$1" in bezig) ;; *) einde=$(now) ;; esac
+  STAP=$2
+  case "$1" in bezig) ;; *) einde=$(now) KLAAR=1 ;; esac
   printf '{"state":"%s","stap":"%s","van":"%s","naar":"%s","begin":"%s","einde":"%s"}\n' \
     "$1" "$2" "${OLD:-}" "${TAG:-}" "$BEGIN" "$einde" | publish "$U/status.json"
   [ -f "$LOG" ] && publish "$U/laatste.log" <"$LOG"
@@ -176,9 +177,14 @@ main() {
   as_app test -f "$req" || exit 0
   TAG=$(as_app cat "$req" | sed -n 's/.*"tag"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
   as_app rm -f -- "$req"
-  BEGIN=$(now) OLD=""
+  BEGIN=$(now) OLD="" STAP=voorbereiden KLAAR=""
   # Het log in de map van root; status() zet een kopie in <data>/updates (als de app-gebruiker)
   exec >"$LOG" 2>&1
+  # Stopt het script zonder eindstatus (een fout die set -e afbreekt, systemd die stopt), dan
+  # "mislukt" bij de stap van dat moment: anders bleef de status op "bezig" staan en weigerde de
+  # app elke nieuwe update. Een signaal wordt een exit, zodat ook dan deze trap loopt.
+  trap 'rc=$?; rm -f "${tmp_new:-}" "${tmp_old:-}"; [ -n "$KLAAR" ] || status mislukt "$STAP"; exit $rc' EXIT
+  trap 'exit 143' TERM INT HUP
   if ! [[ $TAG =~ $TAG_RE ]]; then
     TAG=""
     zeg "Ongeldige tag in de aanvraag." "Invalid tag in the request."
@@ -213,7 +219,6 @@ main() {
     exit 1
   fi
   tmp_new=$(mktemp) tmp_old=$(mktemp)
-  trap 'rm -f "$tmp_new" "$tmp_old"' EXIT
   git -C "$SRC" show "$new:infra/single/install.sh" >"$tmp_new"
   git -C "$SRC" show "$OLD:infra/single/install.sh" >"$tmp_old"
 

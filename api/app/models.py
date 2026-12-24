@@ -723,6 +723,10 @@ class Job(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Welk app-proces hem draait (node:pid:token) en wanneer dat het laatst liet weten dat het
+    # nog leeft (jobs.recover, bugaudit M5): een tweede proces zet zo geen levende taak terug
+    owner: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    beat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Album(Base):
@@ -2337,7 +2341,13 @@ class InsightDashboard(Base):
 class VirusResult(Base):
     """De laatste virusscan van een inhoud (plugin virusscan, migratie 0044): van de ronde op de
     achtergrond of op aanvraag (rechtsklik). Blob = inhoud: alle bestanden met die inhoud delen
-    hem. status: schoon, besmet, te_groot of fout."""
+    hem. status: schoon, besmet, te_groot of fout.
+
+    signature: bij besmet wat clamd vond; bij fout de reden (het antwoord van clamd, of
+    "missing": het bestand ontbreekt op schijf); bij te_groot "clamd" als de grens van clamd
+    zelf (StreamMaxLength) en niet de optie max_mb de reden was. Een fout wordt later vanzelf
+    opnieuw geprobeerd (retry_at, oplopende wachttijd, migratie 0084); na MAX_ATTEMPTS pogingen
+    blijft retry_at leeg en geeft de scan het op."""
 
     __tablename__ = "virus_result"
 
@@ -2347,6 +2357,10 @@ class VirusResult(Base):
     status: Mapped[str] = mapped_column(String(12))
     signature: Mapped[str | None] = mapped_column(String(200), nullable=True)
     scanned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    retry_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
 
 
 class NtfyMessage(Base):
@@ -2920,6 +2934,9 @@ class BudgetSchedule(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     notes: Mapped[str] = mapped_column(Text, default="", server_default="")
     source: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    # De dag van de maand waarop de reeks valt (bugaudit M1): na een kortere maand (31 januari →
+    # 28 februari) gaat ze daarna weer naar de 31e. None: nog niet gezet (die van next_date)
+    day_of_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class ShopList(Base):

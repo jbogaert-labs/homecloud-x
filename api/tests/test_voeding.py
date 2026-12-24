@@ -233,3 +233,14 @@ async def test_overnemen_uit_wger(client, admin, rt, monkeypatch):
     assert len(d["entries"]) == 1
     assert len((await client.get(f"{API}/plans", headers=headers)).json()) == 1
     assert date.fromisoformat(plans[0]["start"]) == date(2026, 11, 1)
+
+
+async def test_randwaarden_geven_een_422(client, admin, rt):
+    """Bugaudit L5 en L16: een sleutel buiten ASCII en een naam van alleen spaties gaven een 500
+    of een plan dat niet meer te bewaren was."""
+    headers, _ = admin
+    body = {"url": "https://wger.example.be", "key": "géheim"}
+    r = await client.post(f"{API}/overnemen/wger", json=body, headers=headers)
+    assert r.status_code == 422
+    r = await client.post(f"{API}/plans", json={"name": "   "}, headers=headers)
+    assert r.status_code == 422

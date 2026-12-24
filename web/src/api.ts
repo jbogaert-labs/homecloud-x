@@ -445,10 +445,17 @@ export function watchJson(fn: typeof watcher): SeenJson[] {
  * that the server already rejects (a harmless but noisy 401 in the browser's network log). */
 const REFRESH_MARGIN_MS = 60_000;
 
+/** The margin for a token that lives `lifetimeMs`: at most a quarter of its life, so a short
+ * token (PLATFORM_ACCESS_TOKEN_MINUTES=2) is not refreshed before every request. */
+export function refreshMargin(lifetimeMs: number): number {
+  return Math.min(REFRESH_MARGIN_MS, Math.floor(lifetimeMs / 4));
+}
+
 export class Api {
   private token: string | null = null;
   /** When the access token expires (ms since epoch); null = unknown (token from the Android app). */
   private expiresAt: number | null = null;
+  private margin = REFRESH_MARGIN_MS;
   private refreshing: Promise<User | null> | null = null;
   /** Hoe de laatste refresh afliep. */
   lastRefresh: LastRefresh = { setupRequired: null, error: null };
@@ -486,7 +493,7 @@ export class Api {
   }
 
   private async raw(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
-    if (retry && this.token && this.expiresAt !== null && Date.now() > this.expiresAt - REFRESH_MARGIN_MS) {
+    if (retry && this.token && this.expiresAt !== null && Date.now() > this.expiresAt - this.margin) {
       // Almost expired: refresh first (webcheck 20/12: a 401 every 15 minutes on the busiest
       // request). If it fails, the request goes out anyway and the 401 path below takes over.
       await this.refresh().catch(() => null);
@@ -544,6 +551,7 @@ export class Api {
   private accept(tokens: Tokens): User {
     this.token = tokens.access_token;
     this.expiresAt = tokens.expires_in > 0 ? Date.now() + tokens.expires_in * 1000 : null;
+    this.margin = refreshMargin(tokens.expires_in * 1000);
     return tokens.user;
   }
 

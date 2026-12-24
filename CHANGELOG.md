@@ -11,6 +11,20 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
+- **Recurring budget transactions keep their day (migration 0084).** A monthly transaction on the 29th, 30th or 31st moved to the 28th after February and stayed there. The series now remembers its day and falls on the last day of shorter months.
+- **A deleted user leaves no settings behind.** Per-user settings, the user's website keys and NAS share accounts are removed, and notifications and weather alerts are no longer sent to users that no longer exist or are disabled.
+- **Self-update never stays "running" forever.** An update that is stopped or fails at any step now records which step failed, and a request or status older than 4 hours no longer blocks the next update.
+- **The cluster live bridge keeps running after a dropped connection.** A lost batch makes open apps reload their state, and a stopped sender or listener restarts.
+- **Jobs of another live process are not taken over (migration 0084).** Each job records the process that runs it and a heartbeat; a starting process only puts back its own jobs, jobs from before this change, or jobs without a recent heartbeat. On PostgreSQL, two processes that start at once take turns on the database upgrade.
+- **NAS sync skips names that differ only in case**, and reports them, instead of overwriting one with the other. A file that changed on the NAS during a round is no longer overwritten.
+- **Time zone and cluster settings are checked at start.** An invalid time zone, a cluster node without `name=ip` or an access token shorter than 2 minutes stops the start with a clear message. The web app refreshes its token in time for short token lifetimes too.
+- **Copying a SQLite database to PostgreSQL** stores times without a zone as UTC and drops NUL characters instead of failing.
+- **Bank file import**: ING dates (YYYYMMDD) and amounts like "1.500" are read correctly, lines that cannot be read are counted and shown instead of skipped silently, and a column set to "none" stays unused.
+- **Calendar**: yearly events with months in any order (`BYMONTH=8,4,1`) show every month, and reminders for all-day events use local midnight.
+- **Workouts**: weight files with mixed delimiters are read line by line, and weights under 20 kg are skipped as invalid.
+- **Out-of-range input gives 422 instead of 500**: dates outside 1900-2200, amounts over 10^15 cents, place ids over 64 bits, transfer sizes, wger keys with spaces and scraper columns without a name.
+- **Virus scan: failed scans are retried (migration 0084).** A file that could not be scanned while the scanner was running (for example during a restart) was never tried again. Failed scans are now retried after 5 minutes, then twice as long each time (at most a day apart), and given up after 8 attempts. A file over the scanner's own size limit is marked too large and not retried. *Files* shows the reason and the time of the next attempt. Files that failed before the update are retried right away.
+- **Photo timeline**: archived photos are checked with one lookup instead of one per photo; the month list over 50,000 photos is about a third faster on PostgreSQL.
 - **Photos:** searching by what is in a photo no longer misses a photo whose thumbnail was finished at the same moment it was looked at.
 
 ## [0.11.0] - 2026-12-24

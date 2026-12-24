@@ -158,3 +158,12 @@ def test_maandelijks_jaren_geleden_begonnen_blijft_zichtbaar():
     # Jaarlijks sinds 1990: elk jaar telt, ook schrikkeljaren
     data = cal("DTSTART:19901215T090000Z", "DTEND:19901215T100000Z", "RRULE:FREQ=YEARLY")
     assert starts(data, u(2026, 12, 1), u(2027, 1, 1)) == [u(2026, 12, 15, 9)]
+
+
+def test_jaarlijks_met_maanden_in_willekeurige_volgorde():
+    """Bugaudit L4: BYMONTH=8,4,1 miste januari en april."""
+    data = cal("DTSTART:20250810T090000Z", "DTEND:20250810T100000Z",
+               "RRULE:FREQ=YEARLY;BYMONTH=8,4,1")  # fmt: skip
+    assert starts(data, u(2026, 1, 1), u(2027, 1, 1)) == [
+        u(2026, 1, 10, 9), u(2026, 4, 10, 9), u(2026, 8, 10, 9)
+    ]  # fmt: skip

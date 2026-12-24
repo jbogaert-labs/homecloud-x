@@ -36,6 +36,13 @@ installation** (for people who did not choose yet, and on the sign-in page) is s
 (`DEFAULT_LOCALE` in the quick start `.env`). Without either, the browser's language is used,
 otherwise English.
 
+## Time zone
+
+The server works out "today", day boundaries, due dates of tasks, recurring budget transactions
+and calendar times without a zone in one time zone: `PLATFORM_TIMEZONE` (`TIMEZONE` in the quick
+start `.env`), an IANA name such as `Europe/London` or `America/New_York`. Without it,
+`Europe/Amsterdam` is used. An unknown name stops the app at start with a clear message.
+
 ## Plugins
 
 *Admin → Plugins* lists every plugin with its settings. On a new installation the

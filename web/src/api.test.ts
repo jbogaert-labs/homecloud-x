@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { Api, ApiError, errorFromBody, formatBytes, tusMetadata } from "./api";
+import { Api, ApiError, errorFromBody, formatBytes, refreshMargin, tusMetadata } from "./api";
 import { type SendChunk, uploadFile } from "./upload";
 
 const user = { id: "u", email: "j@x.nl", display_name: "J", role: "admin", quota_bytes: 0, used_bytes: 0, root_id: "r" };
@@ -315,5 +315,13 @@ describe("geen verbinding", () => {
 
   it("een fout zonder tekst van de server heeft code http_error met de status", () => {
     expect(errorFromBody(500, null)).toMatchObject({ message: "Fout 500", code: "http_error", params: { status: 500 } });
+  });
+});
+
+describe("refreshMargin", () => {
+  it("is at most a quarter of the token's life", () => {
+    expect(refreshMargin(15 * 60_000)).toBe(60_000);
+    expect(refreshMargin(2 * 60_000)).toBe(30_000);
+    expect(refreshMargin(0)).toBe(0);
   });
 });

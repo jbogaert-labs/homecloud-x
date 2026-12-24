@@ -291,8 +291,14 @@ export async function openFile(task: Task, file: TaskFile): Promise<void> {
   const inline = !!file.mime && /^(image\/|application\/pdf$|text\/plain$)/.test(file.mime);
   if (!inline) return download(path, file.name);
   const win = window.open("", "_blank");
-  const res = await api.rawRequest(`${path}?inline=true`);
-  const url = URL.createObjectURL(await res.blob());
+  let url: string;
+  try {
+    const res = await api.rawRequest(`${path}?inline=true`);
+    url = URL.createObjectURL(await res.blob());
+  } catch (e) {
+    win?.close(); // no empty tab left behind; the caller shows the error
+    throw e;
+  }
   if (win) win.location.href = url;
   else window.location.href = url;
   setTimeout(() => URL.revokeObjectURL(url), 60_000);

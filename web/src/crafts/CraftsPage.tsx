@@ -70,7 +70,9 @@ function useAdminStates(): {
   const installing = states?.some((s) => s.state === "installing") ?? false;
   useEffect(() => {
     if (!installing) return;
-    const id = setInterval(() => void reload(), 2000);
+    const id = setInterval(() => {
+      if (!document.hidden) void reload();
+    }, 2000);
     return () => clearInterval(id);
   }, [installing, reload]);
   return { states, reload };

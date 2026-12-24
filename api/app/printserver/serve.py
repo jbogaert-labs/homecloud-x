@@ -411,11 +411,7 @@ async def serve(settings: Settings) -> None:
                 last_reconcile = time.monotonic()
                 try:
                     STATUS.cups = await run.cups.alive()
-                    STATUS.cups_error = (
-                        ""
-                        if STATUS.cups
-                        else (f"Geen CUPS op {run.cups.socket}: draait de container printserver?")
-                    )
+                    STATUS.cups_error = ""  # the page itself says that CUPS is down
                     if STATUS.cups:
                         await reconciler.once(run.config)
                         await reconciler.announce(run.config, opts, ipp_front.tls is not None)

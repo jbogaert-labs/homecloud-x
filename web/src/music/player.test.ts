@@ -308,6 +308,73 @@ describe("<audio src> loses its connection", () => {
     expect(p.snapshot().status).toBe("error");
   });
 
+  /** One track that lost its connection at 100 s and goes on from there. */
+  const recoveredAt100 = async () => {
+    const p = new MusicPlayer();
+    p.playItems(items.slice(0, 1), 0);
+    await settle();
+    audio.tick(100);
+    drop();
+    await settle();
+    return p;
+  };
+
+  it("rewinding makes the next lost connection a new one", async () => {
+    const p = await recoveredAt100();
+    audio.dispatchEvent(new Event("loadedmetadata"));
+    audio.tick(100);
+    p.seek(30);
+    audio.tick(40);
+    drop();
+    await settle();
+    audio.dispatchEvent(new Event("loadedmetadata"));
+    expect(p.snapshot()).toMatchObject({ status: "playing", error: null });
+    expect(audio.currentTime).toBe(40);
+  });
+
+  it("goes on from where the user seeked to, also when that seek is what failed", async () => {
+    const p = new MusicPlayer();
+    p.playItems(items.slice(0, 1), 0);
+    await settle();
+    audio.tick(100);
+    p.seek(30); // no timeupdate: the bytes for this place never came
+    drop();
+    await settle();
+    audio.dispatchEvent(new Event("loadedmetadata"));
+    expect(audio.currentTime).toBe(30);
+  });
+
+  it("a seek while it reconnects is where it goes on", async () => {
+    const p = new MusicPlayer();
+    p.playItems(items.slice(0, 1), 0);
+    await settle();
+    audio.tick(100);
+    const next = later<PlayOut>();
+    api.play.mockReturnValueOnce(next.promise);
+    drop();
+    await settle();
+    p.seek(30);
+    next.ok(out("again"));
+    await settle();
+    p.seek(35); // the new source has no metadata yet
+    expect(p.snapshot().position).toBe(35);
+    audio.dispatchEvent(new Event("loadedmetadata"));
+    expect(audio.currentTime).toBe(35);
+  });
+
+  it("keeps the position when the new source fails before its metadata", async () => {
+    const p = await recoveredAt100();
+    audio.dispatchEvent(new Event("timeupdate")); // a new src resets the element to 0
+    drop();
+    await settle();
+    expect(p.snapshot()).toMatchObject({ status: "error", position: 100 });
+    // Another track does not start at the place of this one
+    p.playItems(items.slice(1, 2), 0);
+    await settle();
+    audio.dispatchEvent(new Event("loadedmetadata"));
+    expect(audio.currentTime).toBe(0);
+  });
+
   it("keeps trying while the server cannot be reached, and stays paused if it was", async () => {
     vi.useFakeTimers();
     try {

@@ -560,6 +560,10 @@ class Upload(Base):
     )
     # lastModified van het bestand bij de client (tus-metadata lastmodified), als die er was
     client_mtime: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Which request on which node is busy with it, and until when that counts; only on PostgreSQL
+    # (app/uploadlease.py, 0083)
+    lease: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 @event.listens_for(Node.name, "set")

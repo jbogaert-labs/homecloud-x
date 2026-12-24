@@ -216,7 +216,9 @@ function Torrents(): JSX.Element {
   const running = downloads.some((d) => d.state === "downloading" || d.state === "importing");
   useEffect(() => {
     if (!running) return;
-    const id = window.setInterval(() => void reload().catch(() => {}), POLL_MS);
+    const id = window.setInterval(() => {
+      if (!document.hidden) void reload().catch(() => {});
+    }, POLL_MS);
     return () => window.clearInterval(id);
   }, [running, reload]);
 

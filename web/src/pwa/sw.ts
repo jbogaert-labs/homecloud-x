@@ -9,6 +9,7 @@
 // - Een nieuwe versie wacht tot de pagina "skip-waiting" stuurt (de knop "Vernieuwen").
 // - VITE_SW=off bouwt de noodknop: die ruimt alles op en schrijft zichzelf uit.
 
+import { withPatience } from "./patience";
 import { classify } from "./routing";
 
 declare const __PRECACHE__: string[];
@@ -24,6 +25,8 @@ const SHELL_CACHE = `${PREFIX}shell-${__BUILD__}`;
  * niet meer in de build zit. */
 const ASSET_CACHE = `${PREFIX}assets-1`;
 const INDEX = "/index.html";
+/** A server that accepts the connection but stays silent this long (ms): show the kept shell. */
+const PATIENCE_MS = 5000;
 
 async function precache(): Promise<void> {
   const cache = await caches.open(SHELL_CACHE);
@@ -101,14 +104,15 @@ function unavailable(res: Response): boolean {
 }
 
 async function navigation(event: FetchEvent): Promise<Response> {
+  const shell = () => caches.match(INDEX, { cacheName: SHELL_CACHE });
+  const network = async () => ((await event.preloadResponse) as Response | undefined) ?? (await fetch(event.request));
   try {
-    const preloaded = (await event.preloadResponse) as Response | undefined;
-    const res = preloaded ?? (await fetch(event.request));
+    const res = await withPatience(network(), PATIENCE_MS, shell);
     if (!unavailable(res)) return res;
-    const cached = await caches.match(INDEX, { cacheName: SHELL_CACHE });
+    const cached = await shell();
     return cached ?? res;
   } catch (e) {
-    const cached = await caches.match(INDEX, { cacheName: SHELL_CACHE });
+    const cached = await shell();
     if (cached) return cached;
     throw e;
   }

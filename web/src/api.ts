@@ -221,6 +221,10 @@ const RACE_RETRIES = [500, 1500, 4000];
  * verbruikt, dus even later opnieuw (testronde 8/12: "Fout 500" en daarna uitgelogd). */
 const SERVER_RETRIES = [400, 1500];
 
+/** A refresh that gets no answer at all: give up after this long (ms). It holds the lock below,
+ * so without an end one stuck tab would keep every other tab waiting too. */
+const REFRESH_TIMEOUT_MS = 15_000;
+
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Eén refresh tegelijk over alle tabbladen van deze browser (Web Locks): een tweede tabblad
@@ -572,8 +576,21 @@ export class Api {
   }
 
   private async renewWithCookie(wasLoggedIn: boolean): Promise<User | null> {
-    const post = () =>
-      fetchOrNetworkError(this.fetchFn, "/api/v1/auth/refresh", { method: "POST", credentials: "same-origin" });
+    const post = async () => {
+      const signal = AbortSignal.timeout(REFRESH_TIMEOUT_MS);
+      try {
+        const res = await fetchOrNetworkError(this.fetchFn, "/api/v1/auth/refresh", {
+          method: "POST",
+          credentials: "same-origin",
+          signal,
+        });
+        // The body as well, within the same time
+        const body = res.status === 204 ? null : await res.text();
+        return new Response(body, { status: res.status, headers: res.headers });
+      } catch (e) {
+        throw signal.aborted ? new ApiError(0, NETWORK_MESSAGE, "network") : networkError(e);
+      }
+    };
     let res = await post();
     for (const wait of SERVER_RETRIES) {
       if (res.status < 500) break;
@@ -587,7 +604,7 @@ export class Api {
       await pause(wait);
       res = await post();
     }
-    if (res.status >= 500) {
+    if (res.status >= 500 || res.status === 429) {
       // Geen uitloggen: de login bestaat nog. Wie ververste krijgt de fout (bij het opstarten
       // het scherm Geen verbinding, dat het vanzelf opnieuw probeert)
       const error = errorFromBody(res.status, await res.json().catch(() => null));

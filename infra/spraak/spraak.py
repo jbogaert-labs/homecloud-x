@@ -388,6 +388,7 @@ def prepare() -> None:
             for name in [*dirs, *files]:
                 os.chown(os.path.join(root, name), UID, UID)
         os.chown(MODELS, UID, UID)
+        os.setgroups([])
         os.setgid(UID)
         os.setuid(UID)
 

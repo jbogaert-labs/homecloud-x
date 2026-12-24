@@ -11,6 +11,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
+- Playlists, podcast feeds, recipe pages, documents and task imports with very long texts are read faster.
 - **Recurring budget transactions keep their day (migration 0084).** A monthly transaction on the 29th, 30th or 31st moved to the 28th after February and stayed there. The series now remembers its day and falls on the last day of shorter months.
 - **A deleted user leaves no settings behind.** Per-user settings, the user's website keys and NAS share accounts are removed, and notifications and weather alerts are no longer sent to users that no longer exist or are disabled.
 - **Self-update never stays "running" forever.** An update that is stopped or fails at any step now records which step failed, and a request or status older than 4 hours no longer blocks the next update.

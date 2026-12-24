@@ -15,6 +15,8 @@ from email.utils import parsedate_to_datetime
 from html import unescape
 from xml.parsers import expat
 
+from app.striptags import strip_tags
+
 ITUNES = "{http://www.itunes.com/dtds/podcast-1.0.dtd}"
 ATOM = "{http://www.w3.org/2005/Atom}"
 CONTENT = "{http://purl.org/rss/1.0/modules/content/}"
@@ -83,7 +85,6 @@ def parse_xml(data: str | bytes) -> ET.Element:
         raise FeedError("Dit adres geeft geen geldige feed") from exc
 
 
-_TAGS = re.compile(r"<[^>]+>")
 _SPACE = re.compile(r"[ \t]+")
 
 
@@ -92,7 +93,7 @@ def plain(html: str | None, limit: int = MAX_TEXT) -> str:
     if not html:
         return ""
     text = re.sub(r"(?i)<br\s*/?>|</p>", "\n", html)
-    text = unescape(_TAGS.sub("", text))
+    text = unescape(strip_tags(text))
     lines = [_SPACE.sub(" ", line).strip() for line in text.splitlines()]
     out = "\n".join(line for line in lines if line)
     return out[:limit]

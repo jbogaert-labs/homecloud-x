@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import re
 
+from app.striptags import strip_tags
+
 KINDS = ("txt", "md", "srt", "vtt")
 # Kantoordocumenten: in hun eigen vorm terug
 DOCS = ("docx", "odt")
@@ -104,8 +106,8 @@ _PARA = {
     "docx": re.compile(rb"<w:p[ >](?:(?!<w:p[ >]).)*?</w:p>", re.S),
     "odt": re.compile(rb"<text:([ph])[ >](?:(?!<text:[ph][ >]).)*?</text:\1>", re.S),
 }
-_W_T = re.compile(rb"(<w:t(?: [^>]*)?>)(.*?)(</w:t>)", re.S)
-_TAG = re.compile(rb"<[^>]+>")
+# In XML a "<" never stands inside a tag, and texts are never nested.
+_W_T = re.compile(rb"(<w:t(?: [^<>]*)?>)((?:(?!<w:t[ >]).)*?)(</w:t>)", re.S)
 # Een onderdeel uitgepakt: hooguit zoveel (een zip-bom stopt hier)
 MAX_PART = 50 * 1024 * 1024
 
@@ -127,10 +129,12 @@ def _escape(text: str) -> bytes:
 
 
 def _odt_text(inner: bytes) -> str:
-    inner = re.sub(rb"<text:s(?: [^>]*)?/>", b" ", inner)
-    inner = re.sub(rb"<text:tab(?: [^>]*)?/>", b"\t", inner)
-    inner = re.sub(rb"<text:line-break(?: [^>]*)?/>", b"\n", inner)
-    return _unescape(_TAG.sub(b"", inner))
+    import html
+
+    inner = re.sub(rb"<text:s(?: [^<>]*)?/>", b" ", inner)
+    inner = re.sub(rb"<text:tab(?: [^<>]*)?/>", b"\t", inner)
+    inner = re.sub(rb"<text:line-break(?: [^<>]*)?/>", b"\n", inner)
+    return html.unescape(strip_tags(inner.decode("utf-8", "replace")))
 
 
 class Document:

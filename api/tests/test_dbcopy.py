@@ -15,24 +15,14 @@ from app.config import Settings
 from app.dbcopy import CopyError, db_copy
 from app.migrate import upgrade
 from app.models import Blob, Node, User
+from tests.conftest import _pg_drop, _pg_exec
 
 PG = os.environ.get("PLATFORM_TEST_DATABASE_URL", "")
 pytestmark = [pytest.mark.anyio, pytest.mark.pg]
 
 
-async def _database(name: str, drop: bool = False) -> str:
-    import asyncpg
-
-    conn = await asyncpg.connect(PG.replace("postgresql+asyncpg://", "postgresql://"))
-    try:
-        sql = (
-            f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'
-            if drop
-            else f'CREATE DATABASE "{name}"'
-        )
-        await conn.execute(sql)
-    finally:
-        await conn.close()
+async def _database(name: str) -> str:
+    await _pg_exec(f'CREATE DATABASE "{name}"')
     return PG.rsplit("/", 1)[0] + "/" + name
 
 
@@ -131,7 +121,7 @@ async def test_copy_to_postgres(sqlite_with_data):
         await db.get_engine(pg).dispose()
     finally:
         db._engine.cache_clear()
-        await _database(name, drop=True)
+        await _pg_drop(name)
 
 
 async def test_copy_without_superuser(sqlite_with_data):
@@ -175,7 +165,7 @@ async def test_copy_without_superuser(sqlite_with_data):
             await conn.close()
         assert deferrable == 0
     finally:
-        await admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+        await _pg_drop(name)
         if not given:
             await admin.execute(f"DROP ROLE IF EXISTS {role}")
         await admin.close()
@@ -269,4 +259,4 @@ async def test_copy_de_boom_en_de_gezichten(sqlite_with_data):
     finally:
         await db.get_engine(pg).dispose()
         db._engine.cache_clear()
-        await _database(name, drop=True)
+        await _pg_drop(name)

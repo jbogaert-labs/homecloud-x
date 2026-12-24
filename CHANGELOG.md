@@ -124,6 +124,19 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
+- **Several active nodes: cleaning up no longer races with an upload.** On PostgreSQL, a node that
+  removed content nobody used any more could also remove the copy another node had just received.
+  Cleaning up and uploading now take a lock on that content in the database
+  (`app/bloblock.py`). Nothing changes on a single server with SQLite.
+- **Several active nodes: an upload can continue on another node.** The lock on a running upload
+  lived in the memory of one process, so two nodes could write or finish the same upload at once.
+  On PostgreSQL the node that is busy with it now holds a lease in the database
+  (`app/uploadlease.py`, migration 0083), and reserving room in a quota is done by one node at a
+  time.
+- **No more endless waiting on a silent connection.** An upload resumes by itself, open tabs no longer wait for each other, and the app opens from its kept copy when the server does not answer.
+- **Printing from the Markdown and e-book tools** keeps its layout, and too many requests no longer lead to the login screen.
+- **Steadier server**: bounded request sizes, and an unexpected error is a readable message in your language.
+- **Small things**: better contrast in the light theme, fewer requests from pages in the background, and three texts that stayed Dutch in the English app.
 - **"Degraded" on every one-line install.** The note that the media worker runs inside the app is
   still shown under Admin, but no longer counts as a problem. The dashboard shows such notes in your
   own language instead of always in Dutch.
@@ -165,6 +178,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   missing byte, instead of starting the download over and stopping with "network error". What is
   already buffered keeps playing. While the server is unreachable it tries again for about a
   minute, and an expired session is renewed on the way.
+- **Seeking and a lost connection no longer get in each other's way in the music player.** For
+  tracks the browser plays directly (such as FLAC without gapless data), a connection lost right
+  after a seek sent the player back to the old position, and one lost after rewinding could stop
+  it with an error. It now continues from the place that was chosen, also when that happened
+  while it was reconnecting.
 - **Moving imports on SeaweedFS keep the source until the copy is proven.** Files moved in from a
   folder on a SeaweedFS mount got a hard link in the store before the source was removed, and
   some of them later turned out to have lost their content. The exact cause is not established, so

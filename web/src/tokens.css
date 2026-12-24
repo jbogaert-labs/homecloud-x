@@ -18,9 +18,13 @@
   --line-strong: #858585;
   --accent: var(--brand-accent-l, #1d5fd1);
   --accent-fg: var(--brand-accent-l-fg, #ffffff);
-  --ok: #1f7a3a;
-  --warn: #9a6200;
+  --ok: #1b7035;
+  --warn: #875500;
   --bad: #b3261e;
+  /* Other names for the same colours, used by several plugins */
+  --warning: var(--warn);
+  --danger: var(--bad);
+  --success: var(--ok);
   --hover: rgb(0 0 0 / 0.05);
   --selected: var(--brand-selected-l, #dce8fb);
   --selected-fg: var(--brand-selected-l-fg, #0b3a8c);

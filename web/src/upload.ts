@@ -65,6 +65,13 @@ export interface UploadOptions {
   cancelled?: () => boolean;
 }
 
+/** This long (ms) without any progress while sending and the connection counts as gone. */
+export const SEND_STALL_MS = 60_000;
+
+/** How long the server may take to answer once everything is sent. After the last chunk it may
+ * read the whole file again (hash_file), so a large upload gets longer: 1 s per 100 MB. */
+export const answerWait = (sent: number): number => SEND_STALL_MS + sent / 100_000;
+
 /** XMLHttpRequest, want fetch meldt geen voortgang tijdens het versturen. */
 export const xhrSend: SendChunk = (url, offset, chunk, token, onProgress, signal) =>
   new Promise((resolve, reject) => {
@@ -75,7 +82,19 @@ export const xhrSend: SendChunk = (url, offset, chunk, token, onProgress, signal
     }
     const xhr = new XMLHttpRequest();
     const onAbort = () => xhr.abort();
+    // A connection that went silent gives no error for a long time: stop waiting ourselves, so
+    // that uploadFile asks the server where it was and goes on from there
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stalled = false;
+    const watch = (ms: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        stalled = true;
+        xhr.abort();
+      }, ms);
+    };
     const settle = (fn: () => void) => {
+      clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
       fn();
     };
@@ -84,7 +103,10 @@ export const xhrSend: SendChunk = (url, offset, chunk, token, onProgress, signal
     xhr.setRequestHeader("Upload-Offset", String(offset));
     xhr.setRequestHeader("Content-Type", "application/offset+octet-stream");
     if (token) xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-    xhr.upload.onprogress = (e) => onProgress(e.loaded);
+    xhr.upload.onprogress = (e) => {
+      watch(e.loaded >= chunk.size ? answerWait(offset + chunk.size) : SEND_STALL_MS);
+      onProgress(e.loaded);
+    };
     xhr.onload = () =>
       settle(() => {
         if (xhr.status === 204) {
@@ -104,9 +126,13 @@ export const xhrSend: SendChunk = (url, offset, chunk, token, onProgress, signal
       });
     xhr.onerror = () => settle(() => reject(new ApiError(0, "Netwerkfout", "network")));
     xhr.ontimeout = xhr.onerror;
-    xhr.onabort = () => settle(() => reject(new ApiError(0, "Geannuleerd", "aborted")));
+    xhr.onabort = () =>
+      settle(() =>
+        reject(stalled ? new ApiError(0, "Netwerkfout", "network") : new ApiError(0, "Geannuleerd", "aborted")),
+      );
     signal?.addEventListener("abort", onAbort, { once: true });
     xhr.send(chunk);
+    watch(chunk.size === 0 ? answerWait(offset) : SEND_STALL_MS);
   });
 
 function safeStorage(): UploadStorage | undefined {

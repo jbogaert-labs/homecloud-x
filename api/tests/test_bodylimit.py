@@ -80,3 +80,69 @@ def test_sandbox_laat_een_eigen_csp_staan():
         "headers": [(b"content-security-policy", b"x")],
     }
     assert bodylimit._sandboxed(start) is start
+
+
+JSON = {"content-type": "application/json"}
+
+
+async def _chunks(size: int):
+    for _ in range(size // MB):
+        yield b" " * MB
+
+
+async def _again(parts):
+    for part in parts:
+        yield part
+
+
+@pytest.mark.parametrize(
+    ("path", "kind"),
+    [
+        ("/api/v1/auth/refresh", "application/json"),
+        ("/api/v1/auth/setup", "application/json"),
+        ("/api/v1/auth/setup", "text/plain"),  # FastAPI reads the body whatever the type says
+        ("/api/v1/files/lookup", "application/json"),
+        ("/index.php/login/v2/poll", "application/x-www-form-urlencoded"),
+    ],
+)
+@pytest.mark.parametrize("chunked", [False, True])
+async def test_a_large_body_needs_a_login(client, admin, path, kind, chunked):
+    size = 6 * MB
+    if "urlencoded" in kind:  # many fields: one large field is refused by the parser itself
+        body = b"&".join([b"a=" + b"x" * (MB // 2)] * 12)
+        if chunked:
+            body = [body[i : i + MB] for i in range(0, len(body), MB)]
+            body = _again(body)
+    else:
+        body = _chunks(size) if chunked else b" " * size
+    r = await client.post(path, content=body, headers={"content-type": kind})
+    assert r.status_code == 413 and r.json()["detail"]["code"] == "too_large"
+
+
+async def test_a_made_up_token_is_not_a_login(client, admin):
+    headers = {**JSON, "authorization": "Bearer abc.def.ghi"}
+    r = await client.post("/api/v1/files/lookup", content=b" " * (6 * MB), headers=headers)
+    assert r.status_code == 413
+
+
+async def test_logged_in_may_send_more(client, admin, monkeypatch):
+    jonas, _ = admin
+    r = await client.post(
+        "/api/v1/files/lookup", content=b" " * (6 * MB) + b"[", headers={**jonas, **JSON}
+    )
+    assert r.status_code == 422  # read and judged, not refused on its size
+    monkeypatch.setattr(bodylimit, "LOGGED_IN", 5 * MB)
+    r = await client.post(
+        "/api/v1/files/lookup", content=_chunks(6 * MB), headers={**jonas, **JSON}
+    )
+    assert r.status_code == 413
+
+
+async def test_a_large_multipart_form_needs_a_login(client, admin):
+    """The files of a form go to disk before the route can say 401."""
+    jonas, _ = admin
+    files = {"files": ("a.pdf", b"%PDF-" + b"\0" * (6 * MB), "application/pdf")}
+    r = await client.post("/api/v1/tools/pdf/merge", files=files)
+    assert r.status_code == 413
+    r = await client.post("/api/v1/tools/pdf/merge", files=files, headers=jonas)
+    assert r.status_code not in (401, 413)

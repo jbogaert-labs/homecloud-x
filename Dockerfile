@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Het hele platform als één image: de API serveert ook de gebouwde web-app.
-FROM node:22-alpine AS web
+FROM node:26-alpine AS web
 WORKDIR /src
 COPY web/package.json web/package-lock.json ./
 RUN npm ci

@@ -296,17 +296,17 @@ async def run(settings: Settings, plugin: catalog.Plugin, source: Path | Fetcher
         if old and old != asset.version:
             stale = plugins.plugins_dir(settings) / plugin.id / old
             await asyncio.to_thread(shutil.rmtree, stale, True)
-        log.info("Plugin %s %s geïnstalleerd", plugin.id, asset.version)
+        log.info("Plugin %s %s installed", plugin.id, asset.version)
     except Exception as e:  # noqa: BLE001 - alles naar /beheer, de app blijft draaien
         message = str(e) if isinstance(e, InstallError) else f"Installeren mislukt: {e}"
         english = e.en if isinstance(e, InstallError) else f"Installing failed: {e}"
-        log.warning("Plugin %s installeren mislukt: %s", plugin.id, message)
+        log.warning("Installing plugin %s failed: %s", plugin.id, message)
         try:
             await _finish(
                 settings, plugin.id, state="error", error=message[:500], error_en=english[:500]
             )
         except Exception:  # noqa: BLE001
-            log.exception("Plugin %s: stand niet bewaard", plugin.id)
+            log.exception("Plugin %s: state not saved", plugin.id)
     finally:
         progress.pop(plugin.id, None)
         if zip_path is not None:

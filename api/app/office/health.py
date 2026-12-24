@@ -70,7 +70,7 @@ def _came_back() -> None:
         try:
             hook()
         except Exception:  # noqa: BLE001 - een haak mag de lus nooit stoppen
-            log.exception("office: haak bij weer gezond mislukt")
+            log.exception("office: hook on healthy again failed")
 
 
 def _not_ok(state: OfficeState, now: datetime, was: str) -> None:
@@ -85,7 +85,7 @@ def _not_ok(state: OfficeState, now: datetime, was: str) -> None:
         state.down_since = now
     state.deep_checked_at = None  # bij terugkomst altijd opnieuw controleren
     if was == "ok":
-        log.warning("office: de document server is niet bereikbaar")
+        log.warning("office: the document server is not reachable")
 
 
 def _settling(state: OfficeState, settling: bool, now: datetime, was: str) -> bool:
@@ -98,8 +98,8 @@ def _settling(state: OfficeState, settling: bool, now: datetime, was: str) -> bo
     if state.settling_since is None:
         state.settling_since = now
         log.info(
-            "office: de document server leeft, maar herstart zich nog voor de fonts; "
-            "bewerken wacht daarop"
+            "office: the document server is alive, but still restarts for the fonts; editing "
+            "waits for that"
         )
     if now - state.settling_since < timedelta(seconds=SETTLING_SECONDS):
         state.health = "starting"
@@ -108,8 +108,8 @@ def _settling(state: OfficeState, settling: bool, now: datetime, was: str) -> bo
         return True
     if was != "ok":
         log.warning(
-            "office: de font-herstart van de document server is na %d minuten nog niet "
-            "gezien; bewerken staat toch aan",
+            "office: the font restart of the document server not seen after %d minutes; editing "
+            "is on anyway",
             SETTLING_SECONDS // 60,
         )
     return False
@@ -125,7 +125,10 @@ def _wrong_secret(state: OfficeState, was: str, problem: str | None) -> None:
     """DS leeft, maar weigert ons token: een fout in de instellingen (Keuze 10 en 28).
     problem is de reden van de vorige ronde: alleen bij een overgang een regel in het log."""
     if was != "misconfigured" or problem != SECRET_PROBLEM:
-        log.error("office: %s; bewerken en conversie staan uit", SECRET_PROBLEM)
+        log.error(
+            "office: PLATFORM_OFFICE_SECRET does not match JWT_SECRET of the document server, "
+            "which refuses our signed commands (error 6); editing and conversion are off"
+        )
     state.health = "misconfigured"
     state.problem = SECRET_PROBLEM
     state.down_since = None
@@ -168,7 +171,7 @@ async def check_once(app, now: datetime | None = None) -> None:
             _wrong_secret(state, was, previous_problem)
             return
         except Exception:  # noqa: BLE001 - de volgende keer opnieuw
-            log.warning("office: versie, licentie of tokencontrole mislukt", exc_info=True)
+            log.warning("office: version, license or token check failed", exc_info=True)
             deep = None
             if was != "ok":
                 ok = False  # pas gezond na een geslaagde controle
@@ -185,8 +188,8 @@ async def check_once(app, now: datetime | None = None) -> None:
         if enforced is False:
             if was != "misconfigured":
                 log.error(
-                    "office: de document server eist geen tokens (JWT_SECRET of image "
-                    "verkeerd); bewerken en conversie staan uit"
+                    "office: the document server requires no tokens (JWT_SECRET or image wrong); "
+                    "editing and conversion are off"
                 )
             state.health = "misconfigured"
             state.down_since = None
@@ -200,7 +203,7 @@ async def check_once(app, now: datetime | None = None) -> None:
     state.down_since = None
     state.ever_ok = True
     if was != "ok":
-        log.info("office: de document server is gezond (versie %s)", state.version)
+        log.info("office: the document server is healthy (version %s)", state.version)
         _came_back()
 
 
@@ -209,7 +212,7 @@ async def _loop(app) -> None:
         try:
             await check_once(app)
         except Exception:  # noqa: BLE001 - de lus blijft draaien
-            log.exception("office: gezondheidscontrole mislukt")
+            log.exception("office: health check failed")
         await asyncio.sleep(pause(office_state(app)))
 
 

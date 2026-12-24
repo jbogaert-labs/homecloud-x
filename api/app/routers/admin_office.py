@@ -140,7 +140,7 @@ async def save_office_admin(
     await policy.save(session, config)
     state = office_state(request.app)
     if config.enabled and not before.enabled:
-        log.info("office: weer aangezet op /beheer")
+        log.info("office: turned on again from Admin")
         if state.healthy and engine.current() is not None:
             # De inhaalronde van O3: wat tijdens "uit" binnenkwam, krijgt alsnog een PDF.
             # start_backfill wacht op het slot van de overdracht: niet met een
@@ -149,9 +149,9 @@ async def save_office_admin(
             try:
                 await convert.start_backfill(settings)
             except Exception:  # noqa: BLE001 - de instelling staat; de volgende "weer gezond"
-                log.exception("office: de inhaalronde starten mislukte")
+                log.exception("office: starting the catch-up round failed")
     elif before.enabled and not config.enabled:
-        log.info("office: uitgezet op /beheer")
+        log.info("office: turned off from Admin")
     return await _overview(session, settings, state, config)
 
 

@@ -312,7 +312,7 @@ async def _source_names(session, settings: Settings) -> list[str]:
         try:
             names += [src.name for src in hook(plugins.options_of(state, plugin_id))]
         except Exception:  # noqa: BLE001
-            log.exception("arr: de ondertitelbronnen van plugin %s laden niet", plugin_id)
+            log.exception("arr: the subtitle sources of plugin %s do not load", plugin_id)
     return names
 
 
@@ -347,7 +347,7 @@ async def _round(settings: Settings) -> None:
         if plugins.on("whisper"):
             await whisper.tick(settings, force=True)
     except Exception:  # noqa: BLE001
-        log.exception("arr: een ronde ondertitels (knop) mislukte")
+        log.exception("arr: a subtitle round (button) failed")
     finally:
         subfill.forget_coverage()
 

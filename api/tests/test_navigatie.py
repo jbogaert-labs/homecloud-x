@@ -479,6 +479,11 @@ async def test_route_met_verkeer_en_afsluitingen(client, admin, rt):
         assert req["costing"] == "auto" and req["directions_options"]["language"] == "nl-NL"
         assert req["exclude_locations"] == [{"lon": 4.52, "lat": 50.96}]
 
+        # An English app gets English instructions
+        en = {**headers, "Accept-Language": "en"}
+        r = await client.post(f"{API}/route", json=body, headers=en)
+        assert r.status_code == 200 and seen[-1]["directions_options"]["language"] == "en-US"
+
         # Fiets: geen afsluitingen vermijden, geen verkeer
         r = await client.post(f"{API}/route", json={**body, "profiel": "fiets"}, headers=headers)
         assert r.status_code == 200 and seen[-1]["costing"] == "bicycle"

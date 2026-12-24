@@ -32,11 +32,11 @@ async def test_een_stilstaande_loop_komt_met_zijn_stack_in_de_log(
     finally:
         watch.stop()
     lines = [r.getMessage() for r in caplog.records if r.name == "platform.loop"]
-    stalls = [line for line in lines if "staat al" in line]
+    stalls = [line for line in lines if "stalled for" in line]
     # Eén keer bij het stilvallen en één keer na `again`: allebei met de plek die blokkeert
     assert len(stalls) == 2, lines
     assert all("blocking_call_in_the_loop" in line for line in stalls)
-    assert any("loopt weer" in line for line in lines)
+    assert any("running again" in line for line in lines)
     assert watch.stalls == 1
 
 

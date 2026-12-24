@@ -359,7 +359,7 @@ async def send(maker: async_sessionmaker[AsyncSession], settings: Settings, user
         if status == 401:
             link.ok, link.error = False, "token"
             await session.commit()
-            log.info("listenbrainz: token geweigerd")
+            log.info("listenbrainz: token refused")
             return False
         if ids:
             await _mark(session, ids, "sent" if status == 200 else "fail")
@@ -369,7 +369,7 @@ async def send(maker: async_sessionmaker[AsyncSession], settings: Settings, user
             link.error = None
         elif status != 200:
             link.error = "rejected"
-            log.info("listenbrainz: %d luisterbeurten geweigerd (400)", len(ids))
+            log.info("listenbrainz: %d listens refused (400)", len(ids))
         await session.commit()
     return len(batch) >= BATCH
 

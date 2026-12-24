@@ -134,7 +134,7 @@ async def cleanup(admin: AdminUser, session: Session) -> dict[str, int]:
     await session.commit()
     if gone:
         # Zonder adressen of namen: een adres kan een sleutel bevatten
-        log.info("Agenda: %d mislukte abonnementen opgeruimd door een beheerder", len(gone))
+        log.info("Calendar: %d failed subscriptions cleaned up by an administrator", len(gone))
     return {"removed": len(gone)}
 
 

@@ -602,7 +602,7 @@ NEP_BOOT = (
 )
 # Wat pid 1 van de analyse in zijn log zet als een kind niet zelf stopte: de wachter van het
 # geheugen (guard.Watch, SIGKILL boven de grens) of een crash (child.Kid._report)
-GESTOPT = (" gestopt: ", " stopte met code ")
+GESTOPT = (" stopped: ", " exited with code ")
 
 
 @dataclass

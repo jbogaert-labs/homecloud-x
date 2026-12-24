@@ -150,14 +150,12 @@ async def run(settings: Settings) -> AdminCheck | None:
         await db.commit()
     if result.bad:
         log.warning(
-            "Zoeken: wekelijkse controle, %d node(s) vergeleken, %d verschil(len) met de bron",
+            "Search: weekly check, %d node(s) compared, %d difference(s) with the source",
             result.sampled,
             result.bad,
         )
     else:
-        log.info(
-            "Zoeken: wekelijkse controle, %d node(s) vergeleken, geen verschil", result.sampled
-        )
+        log.info("Search: weekly check, %d node(s) compared, no difference", result.sampled)
     return result
 
 
@@ -212,13 +210,13 @@ async def _run_postgres(settings: Settings) -> AdminCheck | None:
         await db.commit()
     if bad:
         log.warning(
-            "Zoeken: wekelijkse controle (PostgreSQL), %d node(s), %d verschil(len) met de bron, "
-            "hersteld",
+            "Search: weekly check (PostgreSQL), %d node(s), %d difference(s) with the source, "
+            "repaired",
             nodes,
             bad,
         )
     else:
-        log.info("Zoeken: wekelijkse controle (PostgreSQL), %d node(s), geen verschil", nodes)
+        log.info("Search: weekly check (PostgreSQL), %d node(s), no difference", nodes)
     return result
 
 

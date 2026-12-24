@@ -253,7 +253,7 @@ async def sweep_derived(settings, cache_gb: float) -> list[Made]:
         return []
     for m in drop:
         await asyncio.to_thread(_drop, m)
-    log.info("cache: %d mappen onder subs/ en trick/ weg (het langst niet gebruikt)", len(drop))
+    log.info("cache: %d folders under subs/ and trick/ removed (least recently used)", len(drop))
     tricks = sorted({m.sha for m in drop if m.kind == "trick"})
     if tricks:
         await _trick_none(settings, tricks)
@@ -292,7 +292,7 @@ async def sweep(settings) -> None:
             if st.quiet_s() < QUIET_S:
                 continue
             freed = st.bytes
-            log.info("cache vol: stille mediasessie %s dicht", st.session.id)
+            log.info("cache full: idle media session %s closed", st.session.id)
             sessions.close(st.session)
             closed.add(st.session.id)  # haar stroom gaat op de achtergrond dicht
             total -= freed
@@ -311,5 +311,5 @@ async def sweep(settings) -> None:
     free = await asyncio.to_thread(admission.disk_free, settings.data_dir)
     low = free < admission.DISK_MIN
     if low and not disk_low:
-        log.warning("minder dan 10 GB vrij op data_dir: geen nieuwe transcode of remux")
+        log.warning("less than 10 GB free on data_dir: no new transcode or remux")
     disk_low = low

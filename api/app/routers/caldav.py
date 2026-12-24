@@ -44,7 +44,7 @@ from app.db import Session
 from app.models import DavCollection, DavObject, DavShare, GroupMember, User
 from app.nc.auth import app_password_user, matches
 
-router = APIRouter(include_in_schema=False)
+router = APIRouter(include_in_schema=False, dependencies=[Depends(vertaal.taal)])
 Settings_ = Annotated[Settings, Depends(get_settings)]
 
 D, C, CARD, CS, IC = (

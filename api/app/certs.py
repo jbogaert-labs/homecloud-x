@@ -251,7 +251,7 @@ class CertManager:
         try:
             self.load_files()
         except (OSError, ValueError, ssl.SSLError) as e:
-            log.warning("Bestaand certificaat niet geladen: %s", e)
+            log.warning("Existing certificate not loaded: %s", e)
         self._task = asyncio.create_task(self._run(), name="certificaten")
 
     async def stop(self) -> None:
@@ -328,7 +328,7 @@ class CertManager:
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001 - elke fout wordt getoond op /beheer
-            log.warning("Certificaat voor %s niet gekregen: %s", config.domain, e)
+            log.warning("Certificate for %s not obtained: %s", config.domain, e)
             if self.config is not config:
                 # Tijdens de poging een nieuwe instelling: telt niet mee, meteen opnieuw
                 return 0
@@ -346,7 +346,7 @@ class CertManager:
         self._retry_not_before = None
         self.error, self.error_code, self.error_params = None, None, {}
         self.state = "actief"
-        log.info("Certificaat voor %s binnen, geldig tot %s", self.cert_domain, self.not_after)
+        log.info("Certificate for %s received, valid until %s", self.cert_domain, self.not_after)
         return CHECK_INTERVAL
 
     def _account_key(self):

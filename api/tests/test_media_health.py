@@ -71,7 +71,7 @@ async def test_down_zonder_worker(tmp_path, caplog):
             assert await health.check(app) == "down"
         assert "geen verbinding" in media_state(app).reason
         # één regel in het log per overgang, niet per keer
-        assert caplog.text.count("mediaworker niet bereikbaar") == 1
+        assert caplog.text.count("media worker not reachable") == 1
     finally:
         client.bind(None)
 

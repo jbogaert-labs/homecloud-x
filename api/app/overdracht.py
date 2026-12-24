@@ -108,9 +108,9 @@ async def loop(settings: Settings) -> None:
                 closed = await close_ended(session)
                 await remind(session)
                 if closed:
-                    log.info("overdracht: %d dichtgezet", closed)
+                    log.info("transfer: %d closed", closed)
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - de volgende ronde opnieuw
-            log.exception("overdracht: opruimen mislukt")
+            log.exception("transfer: cleaning up failed")
         await asyncio.sleep(EVERY_S)

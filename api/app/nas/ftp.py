@@ -348,19 +348,19 @@ class _Session:
             async with maker() as session:
                 t = await overdracht_nas.login(session, self.login, arg, self.peer)
             if t is None:
-                log.info("ftp: overdracht %s geweigerd vanaf %s", self.login, self.peer)
+                log.info("ftp: transfer %s refused from %s", self.login, self.peer)
                 self.failed += 1
                 await asyncio.sleep(1)
                 await self.reply(530, "Inloggen mislukt")
                 return
             self.vfs = overdracht_nas.TransferVfs(self.server.settings, t, self.peer, "ftp")
-            log.info("ftp: overdracht %s ingelogd vanaf %s", self.login, self.peer)
+            log.info("ftp: transfer %s signed in from %s", self.login, self.peer)
             await self.reply(230, "Ingelogd")
             return
         async with maker() as session:
             got = await access.login(session, self.login, arg, self.peer, "ftp")
         if got is None:
-            log.info("ftp: inloggen geweigerd voor %s vanaf %s", self.login, self.peer)
+            log.info("ftp: sign-in refused for %s from %s", self.login, self.peer)
             self.failed += 1
             await asyncio.sleep(1)
             await self.reply(530, "Inloggen mislukt")
@@ -369,7 +369,7 @@ class _Session:
         if user.locale in ("nl", "en"):
             self.en = user.locale == "en"
         self.vfs = Vfs(self.server.settings, user.id, lease.level == "write", lease)
-        log.info("ftp: %s ingelogd vanaf %s (%s)", user.email, self.peer, lease.level)
+        log.info("ftp: %s signed in from %s (%s)", user.email, self.peer, lease.level)
         await self.reply(230, "Ingelogd")
 
     async def cmd_QUIT(self, arg: str) -> bool:
@@ -683,7 +683,7 @@ class _Server:
         try:
             with access.slot("ftp", session.peer) as ok:
                 if not ok:
-                    log.info("ftp: te veel verbindingen vanaf %s", session.peer)
+                    log.info("ftp: too many connections from %s", session.peer)
                     writer.close()
                     return
                 async with access.watched(session.alive, lambda: task and task.cancel()):
@@ -719,7 +719,7 @@ async def serve(settings: Settings) -> None:
                     listener.close()
                 listener, server = await start(settings, wanted)
                 current = wanted
-                log.info("ftp: luistert op poort %s", wanted.port)
+                log.info("ftp: listening on port %s", wanted.port)
             await asyncio.sleep(CHECK_S)
     finally:
         if listener is not None:

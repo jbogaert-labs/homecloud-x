@@ -365,7 +365,7 @@ async def sources(
         try:
             out.extend(hook(plugins.options_of(state, plugin_id)))
         except Exception:  # noqa: BLE001
-            log.exception("arr: de ondertitelbronnen van plugin %s laden niet", plugin_id)
+            log.exception("arr: the subtitle sources of plugin %s do not load", plugin_id)
     return out
 
 
@@ -444,7 +444,7 @@ async def _ask(
         return await src.search(client, video, langs)
     except SourceQuota as exc:
         _pause(src.name, exc.reset or now + timedelta(days=1), str(exc))
-        log.info("arr: %s: de grens van vandaag is op", src.name)
+        log.info("arr: %s: today's limit is used up", src.name)
     except SourceAuth as exc:
         _pause(src.name, now + AUTH_PAUSE, str(exc))
         log.warning("arr: %s: %s", src.name, exc)
@@ -462,7 +462,7 @@ async def _get(
         sub = await src.download(client, cand, video)
     except SourceQuota as exc:
         _pause(src.name, exc.reset or now + timedelta(days=1), str(exc))
-        log.info("arr: %s: de downloads van vandaag zijn op", src.name)
+        log.info("arr: %s: today's downloads are used up", src.name)
         return False
     except SourceAuth as exc:
         _pause(src.name, now + AUTH_PAUSE, str(exc))
@@ -521,7 +521,7 @@ async def fetch(
             if sub_node is not None:
                 chosen = cand
                 STATE.found[cand.source] = STATE.found.get(cand.source, 0) + 1
-                log.info("arr: ondertitel %s voor %s (%s)", lang, t.node.name, cand.source)
+                log.info("arr: subtitle %s for %s (%s)", lang, t.node.name, cand.source)
                 break
         if sub_node is None and blocked:
             continue  # er was een treffer die nu niet binnen kon: later opnieuw
@@ -537,7 +537,7 @@ async def _close(srcs: list[Source]) -> None:
             try:
                 await close()
             except Exception:  # noqa: BLE001
-                log.debug("arr: %s sluit niet netjes", src.name)
+                log.debug("arr: %s does not close cleanly", src.name)
 
 
 async def tick(settings: Settings, *, force: bool = False) -> None:

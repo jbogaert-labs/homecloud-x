@@ -28,7 +28,7 @@ from typing import Literal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import errors, security
+from app import errors, security, vertaal
 from app.config import Settings
 from app.models import MediaLibrary, Node, User
 
@@ -174,7 +174,7 @@ _UNSAFE = re.compile(r"[\\/:*?\"<>|\x00-\x1f]")
 
 def safe_name(name: str) -> str:
     name = _UNSAFE.sub(" ", name).strip(" .")
-    return name[:120] or "Zonder naam"
+    return name[:120] or vertaal.pick("Zonder naam", "Untitled")
 
 
 def player_folder(user: User) -> str:

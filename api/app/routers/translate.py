@@ -80,7 +80,7 @@ async def _pdf_text(path: Path) -> str:
     try:
         ran = await batch.via_worker([fd], ["pdf"], max_chars=MAX_PDF_CHARS)
     except Exception:  # noqa: BLE001 - worker weg of druk: dan de tekst van het zoeken
-        log.warning("vertalen: de tekst van een PDF lezen via de worker mislukte", exc_info=True)
+        log.warning("translate: reading the text of a PDF via the worker failed", exc_info=True)
         return ""
     finally:
         os.close(fd)

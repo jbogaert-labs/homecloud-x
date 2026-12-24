@@ -7,6 +7,8 @@ desktop: "About this app") and on `/apps`.
 
 ## Android
 
+- **next** — Counts read correctly in both languages ("1 movie", "1 episode", "1 day" instead
+  of "1 movies").
 - **0.11.1** — The app is called *HomeCloud-X* on the home screen and in its texts.
 - **0.11.1** — The app is in English on every device language other than Dutch (before: Dutch for
   everything but English). English texts use American spelling and "movies".

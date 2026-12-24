@@ -304,7 +304,7 @@ async def _install(settings: Settings, r: R.Regio, job: Job, opts: dict[str, Any
         job.error = "afgebroken"
         raise
     except Exception as exc:  # noqa: BLE001 - de fout komt in Beheer
-        log.exception("navigatie: installeren van %s mislukt", r.id)
+        log.exception("navigation: installing %s failed", r.id)
         job.error = str(exc)[:300] or type(exc).__name__
         job.fase = "fout"
 
@@ -402,7 +402,7 @@ def archives(settings: Settings) -> list[P.Archive]:
             try:
                 a = P.Archive(path)
             except (OSError, P.PMTilesFout):
-                log.warning("navigatie: %s is geen geldig kaartbestand", path)
+                log.warning("navigation: %s is not a valid map file", path)
                 continue
             _archives[path] = a
         out.append(a)

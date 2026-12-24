@@ -81,7 +81,7 @@ class LoopWatch:
             beat = self.beat
             quiet = time.monotonic() - beat
             if stuck_at is not None and beat != stuck_at:
-                log.warning("Event loop loopt weer, na %.1f s stil", beat - stuck_at)
+                log.warning("Event loop running again, after %.1f s stalled", beat - stuck_at)
                 stuck_at, reported = None, 0
                 continue
             if quiet < self.stall:
@@ -92,7 +92,7 @@ class LoopWatch:
             if reported == 0 or (reported == 1 and quiet >= self.again):
                 reported += 1
                 log.warning(
-                    "Event loop staat al %.1f s stil (de app antwoordt niemand). Bezig met:\n%s",
+                    "Event loop stalled for %.1f s (the app answers nobody). Busy with:\n%s",
                     quiet,
                     stack_of(self.thread_id) or "(stack onbekend)",
                 )

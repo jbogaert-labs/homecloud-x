@@ -659,7 +659,7 @@ class Connection:
         except VfsError as e:
             status, body, sign_with = _VFS_STATUS.get(e.kind, ACCESS_DENIED), _error_body(), sess
         except Exception:
-            log.exception("smb: fout in commando %s", m.command)
+            log.exception("smb: error in command %s", m.command)
             status, body, sign_with = 0xC0000001, _error_body(), sess  # UNSUCCESSFUL
         prev["status"] = status
         if body is None:  # al apart verstuurd (CHANGE_NOTIFY)
@@ -771,7 +771,7 @@ class Connection:
                 mic = ntlm.Signer(key, auth.flags).mic(sess.token.mech_types)
             out = ntlm.neg_token_resp(0, None, mic)
         sess.challenge = None
-        log.info("smb: %s ingelogd vanaf %s (%s)", auth.user, self.peer, level)
+        log.info("smb: %s signed in from %s (%s)", auth.user, self.peer, level)
         return OK, struct.pack("<HHHH", 9, 0, 72, len(out)) + out, sess
 
     async def refresh(self, sess: SmbSession) -> None:
@@ -1050,7 +1050,7 @@ class Connection:
         try:
             h.entry = await vfs.replace(h.entry.id, p.tmp)
         except VfsError as e:
-            log.warning("smb: neerzetten van %s mislukt: %s", h.entry.name, e)
+            log.warning("smb: storing %s failed: %s", h.entry.name, e)
             raise
         for other in self.handles.values():
             if other.entry.id == h.entry.id:
@@ -1439,7 +1439,7 @@ class Server:
             key = ntlm.verify(auth, server_challenge, nt) if nt is not None else None
             if t is None or key is None or owner is None or owner.disabled_at is not None:
                 dav_limiter.add(ip)
-                log.info("smb: overdracht %r vanaf %s mislukt", auth.user, ip)
+                log.info("smb: transfer %r from %s failed", auth.user, ip)
                 return None
             if not overdracht_nas.usable(t, ip):
                 return None
@@ -1455,7 +1455,7 @@ class Server:
                         break
             if user is None or key is None:
                 dav_limiter.add(ip)
-                log.info("smb: inloggen als %r vanaf %s mislukt", auth.user, ip)
+                log.info("smb: sign-in as %r from %s failed", auth.user, ip)
                 return None
             if user.role == "guest" or user.root_id is None:
                 return None
@@ -1596,7 +1596,7 @@ async def serve(settings: Settings) -> None:
                     await stop(listener, server)
                 listener, server = await start(settings, wanted)
                 port = wanted
-                log.info("smb: luistert op poort %s", port)
+                log.info("smb: listening on port %s", port)
             await asyncio.sleep(CHECK_S)
     finally:
         if listener is not None and server is not None:

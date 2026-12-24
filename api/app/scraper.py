@@ -775,7 +775,7 @@ async def execute(
         outcome = Outcome("failed", "stopped")
         raise
     except Exception:  # noqa: BLE001 - een rare pagina breekt de taak niet
-        log.exception("webscraper: run van %s mislukt", job_id)
+        log.exception("webscraper: run of %s failed", job_id)
         outcome = Outcome("failed", "internal")
     finally:
         beat.cancel()
@@ -799,7 +799,7 @@ async def _heartbeat(maker: async_sessionmaker, job_id: uuid.UUID) -> None:
                 )
                 await session.commit()
         except Exception:  # noqa: BLE001 - de volgende keer opnieuw
-            log.warning("webscraper: slot van %s niet ververst", job_id, exc_info=True)
+            log.warning("webscraper: lock of %s not refreshed", job_id, exc_info=True)
 
 
 async def _announce(maker: async_sessionmaker, cfg: Cfg, outcome: Outcome, only: bool) -> None:
@@ -941,7 +941,7 @@ async def loop(settings: Settings) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - de volgende ronde opnieuw
-            log.exception("webscraper: ronde mislukt")
+            log.exception("webscraper: round failed")
         await asyncio.sleep(ROUND_S)
 
 

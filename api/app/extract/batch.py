@@ -189,7 +189,7 @@ async def via_worker(
     ran.clean = ran.rc == 0 and not ran.error
     ran.too_slow = _too_slow(ran.rc)
     log.debug(
-        "text: %d van %d blobs, rc %s, cpu %s s", len(ran.found), len(kinds), ran.rc,
+        "text: %d of %d blobs, rc %s, cpu %s s", len(ran.found), len(kinds), ran.rc,
         data.get("cpu_s"),
     )  # fmt: skip
     return ran

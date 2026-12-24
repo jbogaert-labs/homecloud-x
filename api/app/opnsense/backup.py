@@ -250,7 +250,7 @@ async def run_due(settings: Settings) -> bool:
             try:
                 await take(session, settings, opts, "auto")
             except client.OpnError as e:
-                log.warning("opnsense: back-up mislukt (%s)", e.code)
+                log.warning("opnsense: backup failed (%s)", e.code)
     return True
 
 
@@ -263,5 +263,5 @@ async def loop(settings: Settings) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - de volgende ronde opnieuw
-            log.exception("opnsense: ronde mislukt")
+            log.exception("opnsense: round failed")
         await asyncio.sleep(ROUND_S)

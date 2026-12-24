@@ -283,7 +283,7 @@ async def send_webhooks(state: dict[str, dict[str, Any]], bodies: list[dict[str,
     failed = [e for e in done if isinstance(e, Exception)]
     if failed:
         why = _code(failed[0]) if isinstance(failed[0], HTTPException) else type(failed[0]).__name__
-        log.warning("camera: %s van %s webhooks niet afgeleverd (%s)", len(failed), len(done), why)
+        log.warning("camera: %s of %s webhooks not delivered (%s)", len(failed), len(done), why)
 
 
 # --- onbereikbaar ------------------------------------------------------------------------------
@@ -444,6 +444,6 @@ async def watch(settings: Settings) -> None:
             raise
         except Exception as e:  # noqa: BLE001
             if time.monotonic() > quiet_until:
-                log.warning("camera: bewegingen niet opgehaald: %s", e)
+                log.warning("camera: motion events not fetched: %s", e)
                 quiet_until = time.monotonic() + 600
         await asyncio.sleep(POLL_S)

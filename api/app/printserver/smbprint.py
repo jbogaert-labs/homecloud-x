@@ -67,7 +67,7 @@ async def submit(
     try:
         run = serve.RUNNING
         if run is None:
-            log.warning("printserver: SMB-opdracht voor %s, maar de printserver draait niet", name)
+            log.warning("printserver: SMB job for %s, but the print server is not running", name)
             return
         who = await _who(session, user_id)
         p = run.config.by_name(name)
@@ -82,9 +82,9 @@ async def submit(
         job = await run.cups.print_job(
             p.name, data(), user=who.ident, title=title or f"SMB van {ip}"
         )
-        log.info("printserver: SMB-opdracht %s op %s van %s (%s)", job, p.name, who.ident, ip)
+        log.info("printserver: SMB job %s on %s from %s (%s)", job, p.name, who.ident, ip)
     except CupsError as e:
-        log.warning("printserver: SMB-opdracht op %s mislukt: %s", name, e)
+        log.warning("printserver: SMB job on %s failed: %s", name, e)
     finally:
         with contextlib.suppress(OSError):
             os.unlink(path)

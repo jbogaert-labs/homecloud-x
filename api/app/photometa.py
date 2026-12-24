@@ -254,7 +254,7 @@ async def _places(settings: Settings, found: dict[str, Any]) -> list[tuple[str, 
                     # Een kapotte places.sqlite vangt Places zelf (review golf 3, veilig F1);
                     # dit is wat het niet kent. Nooit het stuk laten mislukken: dan zette
                     # mark_dead gps op NULL en de hash op "none". In het log alleen de soort
-                    log.warning("photometa: plaats niet opgezocht (%s)", type(e).__name__)
+                    log.warning("photometa: place not looked up (%s)", type(e).__name__)
                     db = None
             out.append((sha, spot, place))
         return out

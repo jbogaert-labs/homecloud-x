@@ -815,7 +815,7 @@ async def cleanup_loop(settings: Settings) -> None:
     while True:
         try:
             if removed := await remove_expired(settings):
-                log.info("%s verlopen uploads opgeruimd", removed)
+                log.info("%s expired uploads cleaned up", removed)
         except Exception:  # noqa: BLE001 - opruimen mag de app nooit stoppen
-            log.exception("Opruimen van uploads mislukt")
+            log.exception("Cleaning up uploads failed")
         await asyncio.sleep(3600)

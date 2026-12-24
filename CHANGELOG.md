@@ -86,6 +86,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   curl, an app) gets errors in the language chosen in Admin → Branding, then
   `PLATFORM_DEFAULT_LOCALE`, and English when neither is set. Before, it always got Dutch.
 - **Tools can be found by English synonyms** ("resize", "merge", "redact"), not only by Dutch ones.
+- **The server log is in English.** Log messages of the API and its background jobs were Dutch;
+  they are now English, so logs can be read and shared in issue reports. Texts shown to users are
+  unchanged.
+- **Files on a phone: one plus button.** Upload, Upload folder and the New items (folder, text
+  file, note) sit behind one *Add* button instead of five buttons in the header.
 - **A new installation starts with fewer plugins on.** The download and IPTV plugins (The Pirate
   Bay, Movie and series downloads, Lidarr, Downloader, YouTube, Live TV) and every experimental
   plugin except About & updates are now off by default; an admin turns them on in *Admin →
@@ -124,6 +129,16 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
+- **About & updates in English:** the ClusterForge update steps named the buttons in Dutch.
+- **Folder picker:** on pages outside Files (Downloader, Signing, Home, OPNsense and others) it
+  showed keys such as `browser.picker.mine` after a reload; it now loads its own texts. While a
+  folder is loading, its confirm button waits, so a quick click no longer copies, moves or
+  extracts into the previous folder.
+- **Printers:** the paper sizes Letter and Legal show their names instead of a key.
+- **Navigation in English:** route instructions, place names and the spoken voice follow the app's
+  language instead of always Dutch.
+- **Server texts in English:** Jarvis, the FitTrackee import, sync folders and default names
+  (Personal calendar, Tasks list, "Morning run") follow the interface language.
 - **Several active nodes: cleaning up no longer races with an upload.** On PostgreSQL, a node that
   removed content nobody used any more could also remove the copy another node had just received.
   Cleaning up and uploading now take a lock on that content in the database

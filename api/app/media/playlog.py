@@ -118,7 +118,7 @@ def write(
         log.info("%s", text)
         _keep(text)
     except Exception:  # noqa: BLE001 - alleen diagnose
-        log.debug("afspeellog mislukt", exc_info=True)
+        log.debug("playback log failed", exc_info=True)
 
 
 # --- de melding van de speler (POST …/play-report) ----------------------------------------------
@@ -186,4 +186,4 @@ def write_report(node_id: object, client: str, r: PlayReport) -> None:
         log.info("%s", text)
         _keep(text)
     except Exception:  # noqa: BLE001 - alleen diagnose
-        log.debug("afspeelmelding mislukt", exc_info=True)
+        log.debug("playback report failed", exc_info=True)

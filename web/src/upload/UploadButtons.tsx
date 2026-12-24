@@ -38,10 +38,10 @@ export function UploadButtons({ folderId, canUpload }: { folderId: string; canUp
 
   return (
     <span className="upload-buttons">
-      <Button icon="upload" aria-keyshortcuts="U" onClick={() => files.current?.click()}>
+      <Button icon="upload" data-upload="files" aria-keyshortcuts="U" onClick={() => files.current?.click()}>
         {t("upload.upload")}
       </Button>
-      <Button icon="folder-upload" aria-keyshortcuts="Shift+U" onClick={() => folder.current?.click()}>
+      <Button icon="folder-upload" data-upload="folder" aria-keyshortcuts="Shift+U" onClick={() => folder.current?.click()}>
         {t("upload.uploadFolder")}
       </Button>
       <input ref={files} type="file" multiple hidden onChange={(e) => picked(e.currentTarget)} />

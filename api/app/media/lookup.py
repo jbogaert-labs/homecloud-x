@@ -233,7 +233,7 @@ async def publish_item(session: AsyncSession, library_id: uuid.UUID, node_ids: l
             data = ItemEvent(node_id=node_id, library_id=library_id).model_dump(mode="json")
             events.publish(users, EVENT_ITEM, data)
     except Exception:  # noqa: BLE001 - een event mag het opzoeken niet laten mislukken
-        log.exception("media.item na het opzoeken")
+        log.exception("media.item after the lookup")
 
 
 async def publish_library(session: AsyncSession, library_id: uuid.UUID) -> None:
@@ -252,7 +252,7 @@ async def publish_library(session: AsyncSession, library_id: uuid.UUID) -> None:
         ).model_dump(mode="json")
         events.publish(users, EVENT_LIBRARY, data)
     except Exception:  # noqa: BLE001
-        log.exception("media.library na het opzoeken")
+        log.exception("media.library after the lookup")
 
 
 def art_ref(target: str, row: MediaItem | MediaShow | MediaAlbum) -> str | None:
@@ -690,7 +690,7 @@ async def _unit_failed(settings: Settings, library_id: uuid.UUID, unit: Unit) ->
         return False
     _failures.pop(key, None)
     log.warning(
-        "media.lookup: %s %s faalt steeds bij de provider; naar Nakijken", unit.kind, unit.id
+        "media.lookup: %s %s keeps failing at the provider; moved to Review", unit.kind, unit.id
     )
     await _give_up(settings, library_id, unit)
     return True
@@ -740,7 +740,7 @@ async def run(settings: Settings, payload: dict[str, Any]) -> None:
         if isinstance(provider, tmdb.Tmdb):
             async with maker() as session:
                 await secrets.mark_tmdb(session, settings, False, used=provider.used_key)
-        log.warning("%s: de sleutel werkt niet (meer); alleen lokale metadata", provider.name)
+        log.warning("%s: the key does not work (any more); local metadata only", provider.name)
         return
     # Meer werk: een volle ronde, een serie die nu gekoppeld is (haar seizoenen), of een scan
     # die nog loopt (dan even wachten). Faalde er een ding (de provider werkt wel): de volgende
@@ -836,7 +836,7 @@ async def run_art(settings: Settings, payload: dict[str, Any]) -> None:
     except art.Refused:
         sha = None
     if sha is None:
-        log.info("media.art: plaatje geweigerd (%s %s)", payload.get("provider"), role)
+        log.info("media.art: image refused (%s %s)", payload.get("provider"), role)
         return
     value = art.entry(art.url_key(settings), sha, role)
     async with maker() as session:
@@ -904,7 +904,7 @@ async def clean(settings: Settings) -> None:
         return
     gone = await art.cleanup(settings)
     if any(gone.values()):
-        log.info("art opgeruimd: %s", gone)
+        log.info("art cleaned up: %s", gone)
 
 
 async def scanned(settings: Settings, library_id: uuid.UUID) -> None:

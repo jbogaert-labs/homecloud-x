@@ -109,7 +109,7 @@ async def test_stoppen_met_gepauzeerde_streams_binnen_de_deadline(tmp_path, monk
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
 
-    stopped = [at for at, line in keep.lines if line.startswith("Platform ") and "gestopt" in line]
+    stopped = [at for at, line in keep.lines if line.startswith("Platform ") and "stopped" in line]
     cancels = [at for at, line in keep.lines if "timeout graceful shutdown exceeded" in line]
     assert stopped, keep.lines
     # Binnen één deadline voor https en http samen (na elkaar was het 2 × GRACEFUL, of nooit)

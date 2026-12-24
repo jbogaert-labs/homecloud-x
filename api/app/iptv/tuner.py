@@ -141,7 +141,7 @@ class Tuner:
     def _abandon(self) -> None:
         self._idle = None
         if self.viewers <= 0 and not self.task.done():
-            log.info("live tv: tuner gestopt, niemand kijkt nog")
+            log.info("live TV: tuner stopped, nobody is watching")
             self.task.cancel()
 
     def stop(self) -> None:
@@ -159,7 +159,7 @@ class Tuner:
             try:
                 await self._play(self.mode == "transcode")
             except _NeedTranscode:
-                log.info("live tv: beeld is geen H.264, opnieuw met omzetten")
+                log.info("live TV: picture is not H.264, again with transcoding")
                 self.mode = "transcode"
                 await self._play(True)
             if self.error is None:
@@ -175,11 +175,11 @@ class Tuner:
             self.error = "de mediaworker is niet bereikbaar"
         except client.WorkerFailed as exc:
             self.error = "de stroom kon niet worden omgezet"
-            log.warning("live tv: worker: %s", exc.code)
+            log.warning("live TV: worker: %s", exc.code)
         except TuneError as exc:
             self.error = str(exc)
         except Exception:
-            log.exception("live tv: tuner")
+            log.exception("live TV: tuner")
             self.error = "interne fout"
         finally:
             self.ended = True

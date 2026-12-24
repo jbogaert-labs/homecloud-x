@@ -60,7 +60,11 @@ from app.security import CurrentUser
 from app.taken import overnemen, store, vtodo
 from app.taken.store import Board, Item
 
-router = APIRouter(prefix="/api/v1/taken", tags=["taken"], dependencies=[Depends(vertaal.taal), Depends(vertaal.asked)])
+router = APIRouter(
+    prefix="/api/v1/taken",
+    tags=["taken"],
+    dependencies=[Depends(vertaal.taal), Depends(vertaal.asked)],
+)
 Config = Annotated[Settings, Depends(get_settings)]
 VIEWS = ("myday", "important", "planned", "assigned", "all", "completed", "list")
 MAX_COMPLETED = 500

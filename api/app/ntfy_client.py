@@ -512,5 +512,5 @@ async def loop(settings: Settings) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - de volgende ronde opnieuw
-            log.exception("ntfy-client: ophalen mislukt")
+            log.exception("ntfy client: fetching failed")
         await asyncio.sleep(POLL_S)

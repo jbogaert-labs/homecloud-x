@@ -1203,7 +1203,7 @@ async def loop(settings: Settings) -> None:
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - de volgende ronde opnieuw
-                log.exception("nas-sync: ronde mislukt")
+                log.exception("nas-sync: round failed")
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(_wake.wait(), every * 60)
     finally:

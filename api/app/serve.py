@@ -330,10 +330,10 @@ async def run(
             https = server
             certs.serving = True
             if certs.listener_error is not None:
-                log.warning("De https-poort %s is weer open; https werkt weer.", port)
+                log.warning("The https port %s is open again; https works again.", port)
             certs.listener_error = None
             # Met eigen sockets meldt uvicorn zelf niet dat hij draait
-            uvicorn_log.info("Https draait op poort %s voor %s", port, certs.cert_domain)
+            uvicorn_log.info("Https runs on port %s for %s", port, certs.cert_domain)
 
         while True:
             try:
@@ -365,7 +365,7 @@ async def run(
                     https = None
                     certs.serving = False
             if error != certs.listener_error:
-                log.error("%s Http werkt gewoon door.", error)
+                log.error("%s Http keeps working.", error)
             certs.listener_error = error
             certs.listener_error_code, certs.listener_error_params = code
             await asyncio.sleep(LISTENER_RETRY)
@@ -385,7 +385,7 @@ async def run(
         except OSError as e:
             reason = BIND_ERRORS.get(e.errno, e.strerror or str(e))
             log.error(
-                "De interne poort %s voor office gaat niet open: %s. Office werkt dan niet.",
+                "The internal port %s for office does not open: %s. Office will not work.",
                 internal_config.port,
                 reason,
             )
@@ -423,7 +423,7 @@ async def run(
         try:
             await sweep.checkpoint_all(wait=5)
         except Exception:  # noqa: BLE001 - stoppen gaat altijd door
-            log.exception("Tussentijds opslaan van office bij het stoppen mislukt")
+            log.exception("Intermediate office save on shutdown failed")
     tunnel.close_all()
     events.hub.close()
     stop_task.cancel()
@@ -452,7 +452,7 @@ def _raise_fd_limit() -> None:
     try:
         resource.setrlimit(resource.RLIMIT_NOFILE, (hard, hard))
     except (ValueError, OSError) as e:
-        log.warning("Limiet op open bestanden blijft %s: %s", soft, e)
+        log.warning("Limit on open files stays %s: %s", soft, e)
 
 
 def _stack_dump_on_signal() -> None:

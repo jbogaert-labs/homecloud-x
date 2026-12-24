@@ -8,7 +8,7 @@ import { Dialog } from "../ui/Dialog";
 import { Field } from "../ui/Field";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
-import { COLOR, getPrinters, MEDIA, pagesOk, type PrinterView, printFile, SIDES } from "./api";
+import { COLOR, getPrinters, MEDIA, mediaKey, pagesOk, type PrinterView, printFile, SIDES } from "./api";
 
 function PrintDialog({ node, onClose }: { node: { id: string; name: string }; onClose(): void }): JSX.Element {
   const [printers, setPrinters] = useState<PrinterView[] | null>(null);
@@ -123,7 +123,7 @@ function PrintDialog({ node, onClose }: { node: { id: string; name: string }; on
                 <option value="">{t("printers.print.asPrinter")}</option>
                 {MEDIA.map((m) => (
                   <option key={m} value={m}>
-                    {t(`printers.media.${m}`)}
+                    {t(mediaKey(m))}
                   </option>
                 ))}
               </select>

@@ -207,7 +207,7 @@ async def refresh_location(
         try:
             data = await call(loc["lat"], loc["lon"])
         except B.BronFout as exc:
-            log.warning("weer: %s voor %s mislukt (%s)", kind, key, exc)
+            log.warning("weather: %s for %s failed (%s)", kind, key, exc)
             entry[kind] = {**(block or {}), "tried": now.isoformat(), "error": str(exc)[:200]}
             await _status(session, f"{src.id}:{kind}", str(exc))
         else:
@@ -256,7 +256,7 @@ async def refresh_alarm(session: AsyncSession, *, force: bool = False) -> None:
     try:
         items = B.parse_meteoalarm(await B.fetch_json(B.METEOALARM))
     except B.BronFout as exc:
-        log.warning("weer: MeteoAlarm mislukt (%s)", exc)
+        log.warning("weather: MeteoAlarm failed (%s)", exc)
         await cache.put(
             session, "weer:alarm", {**(block or {}), "tried": now, "error": str(exc)[:200]}
         )
@@ -274,7 +274,7 @@ async def refresh_radar(session: AsyncSession, *, force: bool = False) -> Any:
     try:
         data = B.parse_radar(await B.fetch_json(B.RAINVIEWER))
     except B.BronFout as exc:
-        log.warning("weer: RainViewer mislukt (%s)", exc)
+        log.warning("weather: RainViewer failed (%s)", exc)
         block = {**(block or {}), "tried": now, "error": str(exc)[:200]}
         await cache.put(session, "weer:radar", block)
         await _status(session, "rainviewer", str(exc))
@@ -367,7 +367,7 @@ async def loop(settings: Settings) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - de volgende ronde opnieuw
-            log.exception("weer: ronde mislukt")
+            log.exception("weather: round failed")
         await asyncio.sleep(ROUND_S)
 
 

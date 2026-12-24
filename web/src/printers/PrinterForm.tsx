@@ -17,6 +17,7 @@ import {
   findDrivers,
   freeRawPorts,
   MEDIA,
+  mediaKey,
   type Printer,
   type Probe,
   probe,
@@ -358,7 +359,7 @@ export function PrinterForm({
                 >
                   {MEDIA.map((m) => (
                     <option key={m} value={m}>
-                      {t(`printers.media.${m}`)}
+                      {t(mediaKey(m))}
                     </option>
                   ))}
                 </select>

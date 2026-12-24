@@ -222,7 +222,7 @@ def tls_context(settings: Settings) -> ssl.SSLContext | None:
         context.load_cert_chain(cert, key)
         return context
     except (OSError, ssl.SSLError, ValueError) as e:
-        log.warning("printserver: geen TLS voor ipps (%s)", e)
+        log.warning("printserver: no TLS for ipps (%s)", e)
         return None
 
 
@@ -379,7 +379,7 @@ class Front:
         if msg.code in _REWRITE:
             raw = self.rewrite(raw, host, secure, who, msg.code, want)
         if msg.code in ipp.SUBMIT:
-            log.info("printserver: opdracht van %s (%s) via IPP", who.ident, ip)
+            log.info("printserver: job from %s (%s) via IPP", who.ident, ip)
         writer.write(_reply("200 OK", {"Content-Type": "application/ipp"}, raw, not body.done))
         await writer.drain()
         return body.done

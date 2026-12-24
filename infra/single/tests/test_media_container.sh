@@ -1152,7 +1152,7 @@ compose stop media > /dev/null 2>&1
 stopped="$(date +%s)"
 seen=""
 while [ $(($(date +%s) - stopped)) -le $((DOWN_LIMIT + 5)) ]; do
-  if grep -q "mediaworker niet bereikbaar" < <(compose logs --no-color --since "$since" platform 2>&1); then
+  if grep -q "media worker not reachable" < <(compose logs --no-color --since "$since" platform 2>&1); then
     seen="$(($(date +%s) - stopped))"
     break
   fi

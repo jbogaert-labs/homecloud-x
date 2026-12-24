@@ -112,5 +112,5 @@ async def loop(settings: Settings) -> None:
         try:
             await run_once(settings)
         except Exception:  # noqa: BLE001
-            log.exception("Herinneringen bij taken sturen mislukt")
+            log.exception("Sending task reminders failed")
         await asyncio.sleep(CHECK_EVERY_S)

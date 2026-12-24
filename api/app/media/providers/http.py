@@ -389,7 +389,7 @@ class Outbound:
             try:
                 await client.aclose()
             except Exception:  # noqa: BLE001 - sluiten mag niet falen
-                log.debug("client sluiten", exc_info=True)
+                log.debug("closing the client", exc_info=True)
 
     # --- diensten en adressen ---
 

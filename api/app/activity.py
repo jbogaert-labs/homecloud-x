@@ -128,7 +128,7 @@ async def record_nodes(
                 _last_purge = time.monotonic()
                 await purge(own, now - KEEP)
     except Exception:  # noqa: BLE001 - de activiteit breekt het verzoek nooit
-        log.exception("activiteit: %s niet bewaard", action)
+        log.exception("activity: %s not saved", action)
 
 
 async def purge(session: AsyncSession, before: datetime) -> int:

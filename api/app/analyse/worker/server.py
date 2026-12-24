@@ -172,9 +172,9 @@ class Worker:
                 conn, _ = await loop.sock_accept(self._listener)
             except OSError as exc:
                 if exc.errno not in SCARCE:
-                    log.exception("verbindingen aannemen faalt; de worker stopt")
+                    log.exception("accepting connections fails; the worker stops")
                     raise
-                log.warning("geen verbinding aangenomen; over %.1f s opnieuw", pause)
+                log.warning("no connection accepted; retrying in %.1f s", pause)
                 await asyncio.sleep(pause)
                 pause = min(pause * 2, ACCEPT_PAUSE_MAX)
                 continue
@@ -201,7 +201,7 @@ class Worker:
         except asyncio.CancelledError:
             pass
         except Exception:
-            log.exception("verbinding")
+            log.exception("connection")
         finally:
             sock.close()
 
@@ -265,7 +265,7 @@ class Worker:
             if self.running.get(child) is running:
                 self.running.pop(child, None)
             log.info(
-                "opdracht %d (%s, %s): %s in %.0f ms",
+                "job %d (%s, %s): %s in %.0f ms",
                 running.n, req.op.value, child.value, code.value,
                 (time.monotonic() - started) * 1000,
             )  # fmt: skip

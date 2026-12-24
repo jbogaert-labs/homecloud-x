@@ -58,6 +58,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -420,7 +421,7 @@ private fun RoutePanel(
                 if (trip.vertraging_s >= 60) {
                     Text(stringResource(R.string.nav_delay, NavLogic.duration(trip.vertraging_s)), color = MaterialTheme.colorScheme.error)
                 }
-                if (trip.verkeer.isNotEmpty()) Text(stringResource(R.string.nav_traffic, trip.verkeer.size))
+                if (trip.verkeer.isNotEmpty()) Text(pluralStringResource(R.plurals.nav_traffic, trip.verkeer.size, trip.verkeer.size))
                 if (state.trips.size > 1) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         state.trips.forEachIndexed { i, t ->

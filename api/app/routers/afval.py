@@ -124,7 +124,7 @@ async def add(
             raise
         # Iets onverwachts (8-12 kreeg "Fout 500"): in het log met traceback, en de
         # reden in de web-app in plaats van een kale 500; er blijft niets half staan
-        log.exception("Afvalkalender toevoegen mislukt (%s)", c.source_url)
+        log.exception("Adding the waste calendar failed (%s)", c.source_url)
         await _forget(session, c)
         reason = f"{type(exc).__name__}: {exc}"[:200]
         raise fail(

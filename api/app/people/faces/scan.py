@@ -691,7 +691,7 @@ async def scan_job(settings: Settings, payload: dict[str, Any]) -> None:
                     raise deferral from None
                 # alleen de code, nooit het detail van het kind (K1-16)
                 code = getattr(exc, "code", "down")
-                log.warning("faces.scan: opdracht mislukt (%s), %d foto's", code, len(sent))
+                log.warning("faces.scan: job failed (%s), %d photos", code, len(sent))
                 await _restore(settings, sent, tries=True)
                 await _write(settings, [i for i in items if i.fd is None])
                 await _again(settings)

@@ -148,7 +148,7 @@ async def serve(config: Config, caps: dict, refuse: str | None = None) -> int:
         raise
     watch = guard.start(caps)
     log.info(
-        "mediaworker luistert (ffmpeg %s, %s, max %d processen)",
+        "media worker listening (ffmpeg %s, %s, at most %d processes)",
         caps.get("ffmpeg"),
         "lokaal" if config.local else "container",
         config.max_procs,
@@ -162,7 +162,7 @@ async def serve(config: Config, caps: dict, refuse: str | None = None) -> int:
         _drop_handlers(loop)
         failed = worker.accepting.done() and not worker.accepting.cancelled()
         await worker.stop()
-        log.info("mediaworker gestopt%s", " (aannemen faalde)" if failed else "")
+        log.info("media worker stopped%s", " (aannemen faalde)" if failed else "")
     return 1 if failed else 0
 
 
@@ -202,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
             caps["sandbox"] = "on"
         else:
             refuse = "zelftest: " + "; ".join(shield["problems"])
-            log.error("de afscherming faalt; de worker neemt niets aan: %s", refuse)
+            log.error("the sandbox fails; the worker accepts nothing: %s", refuse)
     config = Config(
         socket=Path(args.socket),
         max_procs=args.max_procs,

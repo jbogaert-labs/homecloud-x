@@ -328,7 +328,7 @@ async def run_once(settings: Settings) -> bool:
             removed = await prune(session, days)
             await session.commit()
         if removed:
-            log.info("toestel zoeken: %d oude plekken opgeruimd", removed)
+            log.info("find device: %d old locations cleaned up", removed)
     return True
 
 
@@ -341,5 +341,5 @@ async def loop(settings: Settings) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - de volgende ronde opnieuw
-            log.exception("toestel zoeken: opruimen mislukt")
+            log.exception("find device: cleaning up failed")
         await asyncio.sleep(ROUND_S)

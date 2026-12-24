@@ -128,7 +128,7 @@ async def tick(settings: Settings, *, force: bool = False) -> int:
             except http.NotFound:
                 facts = tmdb.Facts()  # bestaat niet (meer) bij TMDB: niet elke ronde opnieuw
             except (ProviderAuth, ProviderRate) as exc:
-                log.info("arr: TMDB stopt deze ronde: %s", exc)
+                log.info("arr: TMDB stops this round: %s", exc)
                 break
             except Exception as exc:  # noqa: BLE001 - de volgende ronde opnieuw
                 log.info("arr: TMDB %s/%s: %s", kind, number, exc)

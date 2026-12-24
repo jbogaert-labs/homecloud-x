@@ -147,7 +147,7 @@ async def finish(engine: AsyncEngine, call: Call, reason: str = "hangup") -> Non
                     f"/gesprekken/{room.id}",
                 )
     except Exception:  # noqa: BLE001 - een oproep afsluiten mag niets breken
-        log.exception("oproep %s niet afgesloten in de database", call.id)
+        log.exception("call %s not closed in the database", call.id)
 
 
 async def caller_name(session: AsyncSession, user_id: uuid.UUID) -> str:
@@ -189,7 +189,7 @@ async def loop(settings: Settings) -> None:
             try:
                 await sweep(engine)
             except Exception:  # noqa: BLE001
-                log.exception("opruimen van de oproepen mislukt")
+                log.exception("cleaning up the calls failed")
     finally:
         # Plugin uit of server stopt: lopende oproepen eindigen
         for call in list(calls.values()):

@@ -80,10 +80,10 @@ async def watch(alive: Callable[[], Awaitable[bool]], close: Callable[[], Any]) 
         try:
             ok = await alive()
         except Exception:  # noqa: BLE001
-            log.debug("nas: login niet nagekeken", exc_info=True)
+            log.debug("nas: sign-in not checked", exc_info=True)
             continue
         if not ok:
-            log.info("nas: verbinding gesloten, de login geldt niet meer")
+            log.info("nas: connection closed, the sign-in is no longer valid")
             close()
             return
 

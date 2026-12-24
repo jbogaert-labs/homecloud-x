@@ -83,7 +83,7 @@ def _sweep(folder: Path, before: float | None) -> int:
         except FileNotFoundError:
             continue
         except OSError:
-            log.warning("Tijdelijk item niet weg te halen: %s", p.name)
+            log.warning("Temporary item cannot be removed: %s", p.name)
     return gone
 
 
@@ -102,6 +102,6 @@ async def loop(settings: Settings) -> None:
         await asyncio.sleep(EVERY_S)
         try:
             if gone := await sweep(settings):
-                log.info("%s oude tijdelijke bestanden opgeruimd", gone)
+                log.info("%s old temporary files cleaned up", gone)
         except Exception:  # noqa: BLE001 - opruimen mag de app nooit stoppen
-            log.exception("Tijdelijke bestanden opruimen mislukt")
+            log.exception("Cleaning up temporary files failed")

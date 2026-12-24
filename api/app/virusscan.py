@@ -166,7 +166,7 @@ async def _found(
             try:
                 await files_router.notify(session, n, "node.deleted")
             except Exception:  # noqa: BLE001 - de boom bijwerken is een extraatje
-                log.exception("virusscan: melding aan open apps mislukt")
+                log.exception("virus scan: notifying open apps failed")
     admins = (
         await session.scalars(
             select(User.id).where(User.role == "admin", User.disabled_at.is_(None))
@@ -255,7 +255,7 @@ async def scan_now(session: AsyncSession, settings: Settings, sha: str, size: in
             await failed(session, sha, _reason(exc, opts))
         else:
             if signature:
-                log.warning("virusscan (op aanvraag): %s in blob %s", signature, sha)
+                log.warning("virus scan (on request): %s in blob %s", signature, sha)
                 await record(session, sha, "besmet", signature[:200])
                 await _found(session, sha, signature, opts["quarantine"])
             elif path.exists():
@@ -300,18 +300,18 @@ async def _scan_blob(
         if not await ping(opts["host"], opts["port"]):
             st["clamd"] = "onbereikbaar"
             st["error"] = str(exc)[:300]
-            log.warning("virusscan: %s", exc)
+            log.warning("virus scan: %s", exc)
             return False
         # clamd leeft maar scant deze inhoud niet: de reden bewaren (te groot voor clamd is
         # blijvend, de rest komt later opnieuw) en verder, anders blijft de cursor hier staan
-        log.warning("virusscan: blob %s niet gescand: %s", sha, exc)
+        log.warning("virus scan: blob %s not scanned: %s", sha, exc)
         st["errors"] = int(st.get("errors", 0)) + 1
         await failed(session, sha, _reason(exc, opts))
         return True
     st["scanned"] = int(st.get("scanned", 0)) + 1
     await record(session, sha, "besmet" if signature else "schoon", (signature or "")[:200] or None)
     if signature:
-        log.warning("virusscan: %s in blob %s", signature, sha)
+        log.warning("virus scan: %s in blob %s", signature, sha)
         files = await _found(session, sha, signature, opts["quarantine"])
         found = list(st.get("found", []))
         found.insert(
@@ -403,7 +403,7 @@ async def loop(settings: Settings) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - één ronde mislukt: de volgende probeert opnieuw
-            log.exception("virusscan: ronde mislukt")
+            log.exception("virus scan: round failed")
             n = 0
         # Een volle ronde: meteen door; anders even wachten
         await asyncio.sleep(0.5 if n >= BATCH else EVERY_S)

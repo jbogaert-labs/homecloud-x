@@ -206,7 +206,7 @@ async def test_sweep_sluit_eerst_de_stille_sessies(case: Case, monkeypatch, capl
     assert (await case.get(quiet, "map.json")).status_code == 410
     # de actieve: alleen achter de speler weg, niets van wat hij nu speelt
     assert b.bytes <= limit and 4 in b.segments
-    assert "stille mediasessie" in caplog.text
+    assert "idle media session" in caplog.text
 
 
 @needs_fixtures
@@ -242,7 +242,7 @@ async def test_de_schijfcheck_ook_bij_remux(case: Case, monkeypatch, caplog):  #
     monkeypatch.setattr(admission, "disk_free", lambda path=None: admission.DISK_MIN - 1)
     with caplog.at_level(logging.WARNING, "platform.media"):
         await cache.sweep(case.settings)
-    assert cache.disk_low and "minder dan 10 GB" in caplog.text
+    assert cache.disk_low and "less than 10 GB" in caplog.text
     for node in (case.nodes[1], remux):
         r = await case.client.post(
             f"/api/v1/media/{node}/play", json={"profile": profile("h264")}, headers=case.headers

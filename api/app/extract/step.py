@@ -195,7 +195,7 @@ async def run_batch(settings: Settings, shas: list[str]) -> dict[str, Outcome]:
     except (client.WorkerBusy, client.WorkerDown, jobs.JobError) as exc:
         if not any(item.sha in out for item in items):
             raise jobs.Defer(_defer_s(exc)) from exc
-        log.info("text: %s; de rest van de batch later", type(exc).__name__)
+        log.info("text: %s; the rest of the batch later", type(exc).__name__)
     await announce(settings, [sha for sha, o in out.items() if o.state == "done"])
     return out
 
@@ -248,10 +248,10 @@ async def _run_group(
             out[sha] = Outcome("failed", "too_slow", retry=False)
         else:
             out[sha] = Outcome("failed")
-        log.warning("text: het kind stopte bij %s (rc %s)", sha[:12], ran.rc)
+        log.warning("text: the child stopped at %s (rc %s)", sha[:12], ran.rc)
         return
     half = len(rest) // 2
-    log.info("text: het kind stopte (rc %s); de rest van %d in twee helften", ran.rc, len(rest))
+    log.info("text: the child stopped (rc %s); the rest of %d in two halves", ran.rc, len(rest))
     await _run_group(settings, rest[:half], out, run, settle=True)
     await _run_group(settings, rest[half:], out, run, settle=True)
 
@@ -287,7 +287,7 @@ async def _via_worker_group(
             try:
                 fds.append(batch.open_blob(item.path))
             except OSError:
-                log.warning("text: de inhoud %s is niet te openen", item.sha[:12])
+                log.warning("text: the content %s cannot be opened", item.sha[:12])
                 out[item.sha] = Outcome("failed")
                 continue
             ready.append(item)
@@ -408,7 +408,7 @@ async def announce(settings: Settings, shas: Sequence[str]) -> None:
             rows = (await db.execute(select(Node.owner_id, Node.id).where(mine))).all()
             shared = await access.viewers_of(db, mine)
     except Exception:  # noqa: BLE001 - de melding is bijzaak
-        log.warning("text: search.ready niet verstuurd", exc_info=True)
+        log.warning("text: search.ready not sent", exc_info=True)
         return
     by_user: dict[uuid.UUID, dict[uuid.UUID, None]] = {}
     for owner_id, node_id in rows:

@@ -47,11 +47,11 @@ def _set(state, worker: str, reason: str = "") -> None:
     if state.set_worker(worker, reason):
         if worker == "ok":
             ffmpeg = state.caps.ffmpeg if state.caps else None
-            log.info("mediaworker bereikbaar (%s, was %s)", ffmpeg or "?", before)
+            log.info("media worker reachable (%s, was %s)", ffmpeg or "?", before)
         elif worker == "down":
-            log.warning("mediaworker niet bereikbaar: %s", reason)
+            log.warning("media worker not reachable: %s", reason)
         else:
-            log.warning("mediaworker zonder %s", reason)
+            log.warning("media worker without %s", reason)
 
 
 async def check(app) -> str:
@@ -86,7 +86,7 @@ async def _back(settings: Settings) -> None:
     try:
         await previews.worker_back(settings)
     except Exception:  # noqa: BLE001 - dan komen ze na hun wachttijd
-        log.exception("previews van video's opnieuw klaarzetten")
+        log.exception("queueing video previews again")
 
 
 async def _loop(app, settings: Settings) -> None:
@@ -98,7 +98,7 @@ async def _loop(app, settings: Settings) -> None:
         try:
             worker = await check(app)
         except Exception as exc:  # de lus mag nooit stoppen
-            log.exception("gezondheid van de mediaworker")
+            log.exception("health of the media worker")
             # een fout telt als down, ook in MediaState: anders zegt play nog ok met de oude
             # caps (review golf 1, C3; bijv. caps van een nieuwere worker die niet valideert)
             with contextlib.suppress(Exception):

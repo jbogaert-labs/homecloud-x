@@ -172,7 +172,7 @@ async def handle(event: CallbackEvent) -> str:
             if row is None:
                 # Een onbekende key: status 1 en 4 zijn goed, een opslag niet (Keuze 15)
                 if event.kind in SAVES:
-                    log.warning("office: opslag voor een onbekende key")
+                    log.warning("office: save for an unknown key")
                     return "refused"
                 return "ignored"
             if event.kind == "presence":
@@ -182,10 +182,10 @@ async def handle(event: CallbackEvent) -> str:
             if event.kind in SAVES:
                 return await _save(session, row, event)
             if event.kind == "checkpoint_failed":
-                log.warning("office: tussentijds opslaan mislukt in de editor (status 7)")
+                log.warning("office: intermediate save failed in the editor (status 7)")
             return "ignored"
     except DBAPIError:
-        log.exception("office: database bij een callback")
+        log.exception("office: database during a callback")
         return "retry"
 
 
@@ -211,7 +211,7 @@ async def _presence(session: AsyncSession, row: OfficeSession, event: CallbackEv
             return "ignored"
         unknown = [uid for uid in event.connected if uid not in (row.members or {})]
         if unknown:
-            log.info("office: %d onbekende gebruiker(s) in de editor", len(unknown))
+            log.info("office: %d unknown user(s) in the editor", len(unknown))
         row.connected = list(event.connected)
         if row.state == "pending" or (row.state == "saving" and event.connected):
             row.state = "open"
@@ -237,7 +237,7 @@ def _drop_stale(row: OfficeSession, connected: list[str]) -> None:
         try:
             await eng.drop(row.key, list(connected))
         except Exception:  # noqa: BLE001 - de editor weg: de ronde probeert het later
-            log.warning("office: drop op een dichte key mislukt")
+            log.warning("office: drop on a closed key failed")
 
     task = asyncio.ensure_future(go())
     _background.add(task)
@@ -305,12 +305,12 @@ async def _save(session: AsyncSession, row: OfficeSession, event: CallbackEvent)
         try:
             tmp, sha, size = await download(settings, row.key, event.url, limit)
         except ValueError:
-            log.warning("office: adres in een callback hoort niet bij de key; niet opgehaald")
+            log.warning("office: address in a callback does not belong to the key; not fetched")
             return "refused"
         except DownloadTooLarge:
             return await refuse(session, row.key, event, "no_room" if by_room else "too_large")
         except DownloadError as exc:
-            log.warning("office: ophalen van de opslag mislukt (%s); DS probeert opnieuw", exc)
+            log.warning("office: fetching the save failed (%s); DS retries", exc)
             return "retry"
         try:
             return await store(row, tmp, sha, size, event)
@@ -382,7 +382,7 @@ async def store(row: OfficeSession, tmp: Path, sha: str, size: int, event: Callb
         if where == "copy":
             if not final:
                 # Een tussenstand zonder schrijver: geen kopie (anders elke 5 minuten één)
-                log.info("office: tussenstand zonder iemand met schrijfrecht; niet opgeslagen")
+                log.info("office: intermediate state without anyone with write access; not saved")
                 return "refused"
             return await save_copy(
                 session, settings, row, node, owner, tmp, sha, size, event, "no_writer"
@@ -556,7 +556,7 @@ async def place_copy(
     if folder is None:
         folder = await session.get(Node, owner.root_id) if owner.root_id else None
     if folder is None:
-        log.error("office: geen hoofdmap voor een herstelkopie")
+        log.error("office: no root folder for a recovery copy")
         return "refused"
     when = _local(sessions.now(), settings.timezone)
     name = policy.recovery_name(node.name if node else row.name, when, owner.locale)

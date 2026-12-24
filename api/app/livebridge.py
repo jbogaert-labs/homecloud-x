@@ -75,7 +75,7 @@ def reset(user_ids: set[uuid.UUID] | None = None) -> None:
         try:
             tap(events.RESET, {})
         except Exception:  # noqa: BLE001 - één tap mag de rest niet tegenhouden
-            log.exception("Tap bij opnieuw laden mislukt")
+            log.exception("Tap failed while reloading")
     events.hub.drop(user_ids)
 
 
@@ -99,13 +99,13 @@ class Bridge:
         try:
             payload = encode(self.origin, user_ids, type, data)
         except (TypeError, ValueError):
-            log.exception("Gebeurtenis %s niet naar de andere nodes (niet als JSON)", type)
+            log.exception("Event %s not sent to the other nodes (not JSON)", type)
             return
         try:
             self.queue.put_nowait(payload)
         except asyncio.QueueFull:
             if not self.dropped:
-                log.warning("Wachtrij naar de andere nodes vol; gebeurtenissen vallen weg")
+                log.warning("Queue to the other nodes full; events are dropped")
             self.dropped += 1
 
     async def _sender(self) -> None:
@@ -140,7 +140,7 @@ class Bridge:
                         batch = batch[1:]
                     self.dropped += len(batch)
                     log.warning(
-                        "%d gebeurtenis(sen) niet naar de andere nodes: %s: %s",
+                        "%d event(s) not sent to the other nodes: %s: %s",
                         len(batch),
                         type(exc).__name__,
                         exc,
@@ -171,7 +171,7 @@ class Bridge:
             else:
                 events.deliver(ids or set(), str(msg["t"]), msg.get("d") or {})
         except Exception:  # noqa: BLE001 - een kapotte melding mag de luisteraar niet stoppen
-            log.exception("Gebeurtenis van een andere node niet verwerkt")
+            log.exception("Event from another node not processed")
 
     async def _listener(self) -> None:
 
@@ -183,7 +183,7 @@ class Bridge:
                 conn = await self._connect()
                 await conn.add_listener(CHANNEL, self._on_notify)
                 if was_listening:
-                    log.warning("Weer verbonden met de andere nodes; iedereen laadt opnieuw")
+                    log.warning("Connected to the other nodes again; everyone reloads")
                     reset()
                 was_listening = True
                 wait = RETRY_FIRST_S
@@ -201,7 +201,7 @@ class Bridge:
             except Exception as exc:  # noqa: BLE001
                 if self.listening.is_set() or wait == RETRY_FIRST_S:
                     log.warning(
-                        "Luisteren naar de andere nodes onderbroken: %s: %s",
+                        "Listening to the other nodes interrupted: %s: %s",
                         type(exc).__name__,
                         exc,
                     )
@@ -237,7 +237,7 @@ class Bridge:
             if t.cancelled() or t not in self._tasks:
                 return
             exc = t.exception()
-            log.error("%s gestopt (%r); opnieuw gestart", name, exc)
+            log.error("%s stopped (%r); restarted", name, exc)
             self.listening.clear()
             self._tasks[self._tasks.index(t)] = self._spawn(fn, name)
 
@@ -268,5 +268,5 @@ def maybe_start(settings: Settings) -> Bridge | None:
         return None
     bridge = Bridge(dsn_of(settings.db_url))
     bridge.start()
-    log.info("Live gebeurtenissen gaan ook naar de andere nodes (LISTEN %s)", CHANNEL)
+    log.info("Live events also go to the other nodes (LISTEN %s)", CHANNEL)
     return bridge

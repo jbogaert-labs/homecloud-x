@@ -20,11 +20,11 @@ import uuid
 from datetime import timedelta
 from typing import Any, Literal
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from app import plugins
+from app import plugins, vertaal
 from app.bounds import Day
 from app.db import Session
 from app.models import HomeItem, HomeReminder
@@ -33,7 +33,7 @@ from app.thuis import herinneringen as H
 from app.thuis import kinds as K
 from app.thuis.crud import Cfg, Me, forbidden, invalid, not_found
 
-router = APIRouter(prefix="/api/v1/thuis", tags=["thuis"])
+router = APIRouter(prefix="/api/v1/thuis", tags=["thuis"], dependencies=[Depends(vertaal.taal)])
 
 Unit = Literal["day", "week", "month", "year"]
 

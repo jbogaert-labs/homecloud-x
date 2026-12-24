@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -165,7 +166,7 @@ fun PodcastsScreen(app: PlatformApp, open: (String) -> Unit) {
                 ListItem(
                     leadingContent = { PodCover(app, f.cover, 56) },
                     headlineContent = { Text(f.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = { Text(stringResource(R.string.podcasts_count, f.episodes, f.unplayed), style = MaterialTheme.typography.bodySmall) },
+                    supportingContent = { Text(pluralStringResource(R.plurals.podcasts_count, f.episodes, f.episodes, f.unplayed), style = MaterialTheme.typography.bodySmall) },
                     modifier = Modifier.clickable { open("podcasts/${f.id}") },
                 )
             }

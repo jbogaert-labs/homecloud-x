@@ -328,7 +328,7 @@ async def database_down(request: Request, exc: Exception) -> JSONResponse:
     if not db.unavailable(exc):
         raise exc
     db.log.warning(
-        "%s %s: database niet bereikbaar (%s: %s)",
+        "%s %s: database not reachable (%s: %s)",
         request.method,
         request.url.path,
         type(exc).__name__,

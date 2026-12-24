@@ -301,7 +301,7 @@ def refused(kind: str, method: str, path: str) -> None:
         _refused_log.popleft()
     if len(_refused_log) < REFUSED_LOG_PER_MINUTE:
         _refused_log.append(now)
-        log.warning("office: pad geweigerd %s %s %s", kind, method, path[:200])
+        log.warning("office: path refused %s %s %s", kind, method, path[:200])
 
 
 def _response(exc: HTTPException) -> JSONResponse:
@@ -380,7 +380,7 @@ class OfficeProxy:
                     try:
                         passed = eng.action_authorization(path, query, headers.get("authorization"))
                     except TokenError:
-                        log.info("office: editoractie over een andere key geweigerd")
+                        log.info("office: editor action about another key refused")
                         return await _no_gate()(scope, receive, send)
                     if passed:
                         extra.append(("Authorization", passed))
@@ -395,7 +395,7 @@ class OfficeProxy:
         except HTTPException as exc:  # de grens per gebruiker (429)
             return await _response(exc)(scope, receive, send)
         except Exception:  # noqa: BLE001 - de database: liever dicht dan open
-            log.exception("office: de toegangscontrole mislukte")
+            log.exception("office: the access check failed")
             return await _busy()(scope, receive, send)
         own = eng.own_file(path) if kind == PathClass.STATIC else None
         if own is not None:
@@ -448,7 +448,7 @@ class OfficeProxy:
             assert budget is not None
             return await _over(budget)(scope, receive, send)
         except httpx.HTTPError as exc:
-            log.warning("office: de document server antwoordt niet (%r)", exc)
+            log.warning("office: the document server does not answer (%r)", exc)
             return await _unavailable()(scope, receive, send)
         try:
             await send(
@@ -465,7 +465,7 @@ class OfficeProxy:
                     await send({"type": "http.response.body", "body": chunk, "more_body": True})
             await send({"type": "http.response.body", "body": b""})
         except httpx.HTTPError:
-            log.warning("office: antwoord van de document server brak af")
+            log.warning("office: answer of the document server cut off")
             # De kop is al weg; de browser ziet een afgebroken antwoord
             await send({"type": "http.response.body", "body": b""})
         finally:

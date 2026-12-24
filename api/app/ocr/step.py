@@ -254,7 +254,7 @@ async def run_batch(settings: Settings, shas: list[str]) -> dict[str, Outcome]:
         except (client.WorkerBusy, client.WorkerDown, TimeoutError) as exc:
             # De worker is weg of druk: later verder, zonder poging (de pagina's die klaar zijn,
             # blijven in ocr_page)
-            log.info("ocr van %s: %s; later verder", sha[:12], type(exc).__name__)
+            log.info("ocr of %s: %s; continuing later", sha[:12], type(exc).__name__)
             raise jobs.Defer(WORKER_DEFER_S) from exc
         if found is not None:
             out[sha] = found
@@ -322,14 +322,14 @@ async def _survey(settings: Settings, sha: str, path: Path) -> Survey | Outcome:
     try:
         fd = batch.open_blob(path)
     except OSError:
-        log.warning("ocr: de inhoud %s is niet te openen", sha[:12])
+        log.warning("ocr: the content %s cannot be opened", sha[:12])
         return Outcome("failed")
     try:
         _index_first()
         with batch.ocr_call():
             ran = await batch.via_worker([fd], ["pdf"], max_chars=HAS_TEXT)
     except client.WorkerFailed as exc:
-        log.warning("ocr: de tekst van %s lezen mislukte (%s)", sha[:12], exc.args[0])
+        log.warning("ocr: reading the text of %s failed (%s)", sha[:12], exc.args[0])
         return Outcome("failed")
     finally:
         os.close(fd)
@@ -375,9 +375,7 @@ async def _run_pdf(settings: Settings, sha: str, path: Path) -> Outcome | None:
             _set_installed(False)
             return Outcome("none", "ocr_missing")
         if state == "failed" and found_code not in FINAL_CODES:
-            log.warning(
-                "ocr van %s, pagina %d mislukt (%s)", sha[:12], n, summary.get("error") or "?"
-            )
+            log.warning("ocr of %s, page %d failed (%s)", sha[:12], n, summary.get("error") or "?")
             return Outcome("failed")
         if state == "failed":
             code = code or found_code
@@ -408,7 +406,7 @@ async def _run_photo(settings: Settings, sha: str, path: Path) -> Outcome | None
     if state == "failed":
         if code in FINAL_CODES:
             return Outcome("failed", code, retry=False)
-        log.warning("ocr van foto %s mislukt (%s)", sha[:12], summary.get("error") or "?")
+        log.warning("ocr of photo %s failed (%s)", sha[:12], summary.get("error") or "?")
         return Outcome("failed")
     placed = store.placed(words, summary)
     text = store.text_of(words)
@@ -438,7 +436,7 @@ async def announce_pdf(settings: Settings, sha: str) -> None:
             rows = (await db.execute(select(Node.owner_id, Node.id).where(mine))).all()
             shared = await access.viewers_of(db, mine)
     except Exception:  # noqa: BLE001 - de melding is bijzaak
-        log.warning("ocr: search.ready niet verstuurd", exc_info=True)
+        log.warning("ocr: search.ready not sent", exc_info=True)
         return
     by_user: dict[uuid.UUID, dict[uuid.UUID, None]] = {}
     for owner_id, node_id in rows:
@@ -584,7 +582,7 @@ async def _new_photo(
                     if attempt == 2:
                         raise
     except Exception:  # noqa: BLE001 - dan bij het starten (on_start)
-        log.exception("ocr van foto %s klaarzetten mislukt", sha[:12])
+        log.exception("queueing ocr of photo %s failed", sha[:12])
 
 
 async def on_photo_copy(db: AsyncSession, pairs: Sequence[tuple[uuid.UUID, uuid.UUID]]) -> None:

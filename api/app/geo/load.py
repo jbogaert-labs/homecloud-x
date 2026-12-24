@@ -413,7 +413,9 @@ def _opzij(pad: Path) -> None:
     try:
         os.replace(pad, pad.with_name(pad.name + ".kapot"))
     except OSError as e:
-        log.warning("Plaatsnamen: de kapotte places.sqlite kon niet opzij (%s)", type(e).__name__)
+        log.warning(
+            "Place names: the broken places.sqlite could not be moved aside (%s)", type(e).__name__
+        )
 
 
 def ensure(settings: Settings, *, force: bool = False) -> str:
@@ -429,22 +431,22 @@ def ensure(settings: Settings, *, force: bool = False) -> str:
         if not force and current(pad):
             if heel(pad):
                 return "klaar"
-            log.warning("Plaatsnamen: places.sqlite is kapot (quick_check); opnieuw bouwen")
+            log.warning("Place names: places.sqlite is broken (quick_check); rebuilding")
             kapot = True
         if not (src / LANDEN.naam).exists() or not (src / PLAATSEN.naam).exists():
-            log.info("Plaatsnamen: niet geladen (de bronnen staan niet in geo_src)")
+            log.info("Place names: not loaded (the sources are not in geo_src)")
             if kapot:
                 _opzij(pad)
             return "geen_bron"
         try:
             n = build(src, pad)
         except BronFout as e:
-            log.warning("Plaatsnamen: niet geladen (%s)", e)
+            log.warning("Place names: not loaded (%s)", e)
             if kapot:
                 _opzij(pad)
             return "fout"
         except (OSError, sqlite3.Error, MemoryError) as e:
-            log.warning("Plaatsnamen: niet geladen (%s)", type(e).__name__)
+            log.warning("Place names: not loaded (%s)", type(e).__name__)
             if kapot:
                 _opzij(pad)
             return "fout"
@@ -452,7 +454,7 @@ def ensure(settings: Settings, *, force: bool = False) -> str:
 
     places.forget()
     log.info(
-        "Plaatsnamen geladen: %d plaatsen, %d landen (%d vlakken)",
+        "Place names loaded: %d places, %d countries (%d areas)",
         n["plaatsen"],
         n["landen"],
         n["vlakken"],
@@ -471,7 +473,7 @@ async def start(settings: Settings) -> None:
         try:
             uitkomst = await to_thread.run_sync(ensure, settings)
         except Exception:  # noqa: BLE001 - zonder plaatsnamen werkt de rest gewoon
-            log.exception("Plaatsnamen: bouwen mislukt")
+            log.exception("Place names: building failed")
             return
         if uitkomst in ("gebouwd", "klaar"):
             # Ook bij "klaar": mislukte het klaarzetten na de vorige bouw, dan nu
@@ -479,8 +481,7 @@ async def start(settings: Settings) -> None:
                 await _na_de_bouw(settings)
             except Exception as e:  # noqa: BLE001 - de plaatsnamen zelf zijn er wel
                 log.warning(
-                    "Plaatsnamen: geo.places niet klaargezet (%s); de volgende start probeert "
-                    "het opnieuw",
+                    "Place names: geo.places not prepared (%s); the next start tries again",
                     type(e).__name__,
                 )
 
@@ -497,7 +498,7 @@ async def start(settings: Settings) -> None:
         try:
             await photo_rows.places_off(settings)
         except Exception as e:  # noqa: BLE001 - zie hierboven
-            log.warning("Plaatsnamen: Setting geo.places niet gewist (%s)", type(e).__name__)
+            log.warning("Place names: setting geo.places not cleared (%s)", type(e).__name__)
         return
     # Ook als de meta klopt: ensure() kijkt in de thread met quick_check of hij heel is (±0,15 s
     # bij de echte bronnen), niet in de lus
@@ -538,7 +539,7 @@ def _na_de_bouw_cli(settings: Settings) -> bool:
     try:
         asyncio.run(zet())
     except Exception as e:  # noqa: BLE001 - places.sqlite zelf is wel gebouwd
-        log.warning("Plaatsnamen: geo.places niet klaargezet (%s)", type(e).__name__)
+        log.warning("Place names: geo.places not prepared (%s)", type(e).__name__)
         return False
     return True
 

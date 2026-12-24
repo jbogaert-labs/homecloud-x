@@ -319,7 +319,7 @@ async def _queue_new(settings: Settings, sha: str, owner: uuid.UUID | None) -> N
             await queue(db, sha, list(_steps), owner=owner)
             await db.commit()
     except Exception:  # noqa: BLE001 - de backfill vindt hem later
-        log.exception("analyse van %s klaarzetten mislukt", sha[:12])
+        log.exception("queueing the analysis of %s failed", sha[:12])
 
 
 async def start_backfill(settings: Settings) -> None:
@@ -382,7 +382,7 @@ async def backfill_job(settings: Settings, payload: dict[str, Any]) -> None:
             # files.add_ref zette er intussen een klaar (queue): nog één keer, zonder die
             if attempt == 2:
                 raise
-            log.info("backfill: een inhoud kwam er tussendoor bij; opnieuw")
+            log.info("backfill: a content was added meanwhile; again")
     jobs.kick(["index"])
 
 
@@ -584,7 +584,7 @@ async def _run(settings: Settings, reg: Registered, shas: list[str]) -> dict[str
         except jobs.Defer:
             raise
         except Exception:  # noqa: BLE001 - de batch is mislukt: elke inhoud een poging
-            log.exception("analyse %s: batch van %d mislukt", reg.step.value, len(shas))
+            log.exception("analysis %s: batch of %d failed", reg.step.value, len(shas))
             return {sha: Outcome("failed") for sha in shas}
     outcomes: dict[str, Outcome] = {}
     for sha in shas:
@@ -593,7 +593,7 @@ async def _run(settings: Settings, reg: Registered, shas: list[str]) -> dict[str
         except jobs.Defer:
             raise
         except Exception:  # noqa: BLE001 - één inhoud stopt de rest niet
-            log.exception("analyse %s van %s mislukt", reg.step.value, sha[:12])
+            log.exception("analysis %s of %s failed", reg.step.value, sha[:12])
             outcomes[sha] = Outcome("failed")
     return outcomes
 
@@ -712,7 +712,7 @@ async def record(
                 else:
                     values["state"] = "failed"
                     log.warning(
-                        "analyse %s van %s mislukt (%s), poging %d",
+                        "analysis %s of %s failed (%s), attempt %d",
                         step.value, sha[:12], out.code or "geen code", n,
                     )  # fmt: skip
             await db.execute(
@@ -849,4 +849,4 @@ async def write_text(
             await db.rollback()
             if attempt == 2:
                 raise
-            log.info("blob_text voor %s kwam er tussendoor bij; opnieuw", sha[:12])
+            log.info("blob_text for %s was added meanwhile; again", sha[:12])

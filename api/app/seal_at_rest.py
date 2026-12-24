@@ -58,8 +58,8 @@ async def run(settings: Settings) -> None:
     if sealed or options or hashes:
         # Only counts, never a value
         log.warning(
-            "Geheimen versleuteld in de database: %d 2FA-geheim(en), %d plugin-geheim(en), "
-            "%d SMB-hash(es) of ntfy-onderwerp(en)",
+            "Secrets encrypted in the database: %d 2FA secret(s), %d plugin secret(s), "
+            "%d SMB hash(es) or ntfy topic(s)",
             sealed,
             options,
             hashes,

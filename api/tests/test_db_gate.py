@@ -687,7 +687,7 @@ async def test_wie_de_poort_lang_heeft_komt_in_de_log(settings, monkeypatch, cap
         for r in caplog.records
         if r.name == "platform.dbgate" and "langzaam" in r.getMessage()
     ]
-    assert "UPDATE kladblok" in line and "had de poort" in line
+    assert "UPDATE kladblok" in line and "held the gate" in line
     assert "SET" not in line and "n + 1" not in line
 
 

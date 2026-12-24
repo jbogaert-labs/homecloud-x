@@ -1198,7 +1198,7 @@ def test_de_wachter_houdt_de_hoogste_vmhwm_per_proces_bij(
     monkeypatch.setattr(zs, "kind_naam", lambda pid: namen.get(pid, "kind"))
     monkeypatch.setattr(zs, "oom_kills", lambda: 7)
     log = tmp_path / "worker.log"
-    log.write_text("analyse-worker luistert\nkind werk (pid 4194502) gestart (pid 4194502)\n")
+    log.write_text("analysis worker listening\nchild werk (pid 4194502) started (pid 4194502)\n")
     w = zs.Wachter(pid1, log)
     w.peil({pid1: (1, 70, "S"), werk: (pid1, 75, "S"), zoeken: (pid1, 80, "S"), 1: (0, 1, "S")})
     hwm[werk] = 650_000  # het werk groeit nog
@@ -1215,8 +1215,8 @@ def test_de_wachter_houdt_de_hoogste_vmhwm_per_proces_bij(
     # pid 1 met een andere starttijd: een ander proces (de container herstartte)
     w.peil({pid1: (1, 99, "S")})
     assert w.stand()["pid1_weg"] is True
-    log.write_text(log.read_text() + "kind werk (pid 4194504) stopte met code 1\n")
-    assert w.gestopt() == ["kind werk (pid 4194504) stopte met code 1"]
+    log.write_text(log.read_text() + "child werk (pid 4194504) exited with code 1\n")
+    assert w.gestopt() == ["child werk (pid 4194504) exited with code 1"]
 
 
 def test_vmhwm_en_oom_uit_proc() -> None:

@@ -446,7 +446,7 @@ async def _store(settings: Settings, sha: str, name: str, vtt: bytes) -> None:
 
 
 async def _fail(settings: Settings, sha: str, name: str, why: str) -> None:
-    log.info("ondertitel %s van %s… mislukt: %s", name, sha[:12], why[:200])
+    log.info("subtitle %s of %s… failed: %s", name, sha[:12], why[:200])
     path = subs_dir(settings, sha) / f"{name}.failed"
     await asyncio.to_thread(_write_file, path, why[:200].encode())
 
@@ -645,7 +645,7 @@ def _task(key: tuple[str, str], work: Callable[[], Awaitable[Any]]) -> asyncio.T
             if _running.get(key) is done:
                 _running.pop(key, None)
             if not done.cancelled() and done.exception() is not None:
-                log.info("ondertitels uitpakken: %s", done.exception().__class__.__name__)
+                log.info("extracting subtitles: %s", done.exception().__class__.__name__)
 
         task.add_done_callback(forget)
     return task

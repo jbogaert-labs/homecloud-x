@@ -362,7 +362,7 @@ async def fetch(cfg: Config, topic: str, since: str) -> list[Incoming]:
         )
     if r.status_code >= 400:
         detail = error_detail(r)
-        log.warning("meldingen: ophalen van %s geweigerd: %s", topic, detail)
+        log.warning("notifications: fetching %s refused: %s", topic, detail)
         raise PollError("auth" if r.status_code in (401, 403) else "server", detail)
     return parse_lines(r.text)
 
@@ -407,7 +407,7 @@ async def _store_safe(session: AsyncSession, kanaal: str, m: Incoming) -> Meldin
         raise
     except Exception:  # noqa: BLE001
         await session.rollback()
-        log.exception("meldingen: bericht %s op %s overgeslagen", m.ntfy_id, kanaal)
+        log.exception("notifications: message %s on %s skipped", m.ntfy_id, kanaal)
         return None
 
 
@@ -540,7 +540,7 @@ async def _warn_silent(
             await notify.add(session, admins, "meldingen_stil", params, "/meldingen")
         except Exception:  # noqa: BLE001 - een waarschuwing mag het ophalen niet stoppen
             await session.rollback()
-            log.exception("meldingen: waarschuwing stil kanaal mislukt")
+            log.exception("notifications: quiet-channel warning failed")
 
 
 async def _save_status(session: AsyncSession, status: dict[str, dict[str, Any]]) -> None:
@@ -736,9 +736,9 @@ async def loop(settings: Settings) -> None:
         except TimeoutError:
             # Testronde 13/12: na een herstart of failover bleef een ronde hangen en kwam er
             # nooit meer iets binnen. Nu: afbreken, de verbindingen van deze ronde weg, opnieuw.
-            log.warning("meldingen: ronde hing langer dan %ss; opnieuw", ROUND_TIMEOUT)
+            log.warning("notifications: round hung longer than %ss; again", ROUND_TIMEOUT)
         except Exception:  # noqa: BLE001 - de volgende ronde opnieuw
-            log.exception("meldingen: ophalen mislukt")
+            log.exception("notifications: fetching failed")
         await asyncio.sleep(POLL_S)
 
 

@@ -20,6 +20,7 @@ from app import (
     errors,
     jobs,
     loginguard,
+    logtext,
     notify,
     plugins,
     resetcode,
@@ -78,13 +79,13 @@ async def password_verified(session, user: User, password: str) -> None:
     try:
         hooks = plugins.hooks(await plugins.read(session), "password_verified")
     except Exception:
-        log.exception("plugins: haak password_verified niet te lezen")
+        log.exception("plugins: hook password_verified cannot be read")
         return
     for plugin_id, hook in hooks:
         try:
             await hook(session, user, password)
         except Exception:
-            log.exception("plugin %s: haak password_verified faalt", plugin_id)
+            log.exception("plugin %s: hook password_verified fails", plugin_id)
 
 
 router = APIRouter(prefix="/api/v1", tags=["login"])
@@ -441,7 +442,7 @@ async def end_attempt(
     request: Request,
     ok: bool,
     failures: int,
-    label: str = "Foute 2FA-poging",
+    label: str = "Failed 2FA attempt",
 ) -> None:
     """Bij succes de teller op nul. Een fout telde al mee; die wordt alleen gelogd."""
     if ok:
@@ -453,11 +454,11 @@ async def end_attempt(
         )
     else:
         ip = client_ip(request)
-        log.warning("%s van gebruiker %s vanaf %s (%d op rij)", label, user.id, ip, failures)
+        log.warning("%s of user %s from %s (%d in a row)", label, user.id, ip, failures)
         if failures >= FREE_ATTEMPTS:
             log.error(
-                "2FA van gebruiker %s geblokkeerd voor %d min na %d foute pogingen op rij "
-                "(de laatste vanaf %s)",
+                "2FA of user %s blocked for %d min after %d failed attempts in a row (the last "
+                "from %s)",
                 user.id,
                 lock_time(failures) // timedelta(minutes=1),
                 failures,
@@ -561,7 +562,7 @@ def _close_office(session: OrmSession) -> None:
             close()
         except Exception:  # noqa: BLE001 - de controle van de tunnel (15 s) vangt het nog
             # (en bij media de guard, per verzoek)
-            log.exception("office: de editors van een ingetrokken login sluiten mislukte")
+            log.exception("office: closing the editors of a revoked sign-in failed")
 
 
 @event.listens_for(OrmSession, "after_rollback")
@@ -638,7 +639,7 @@ async def setup(
     if await session.scalar(select(func.count()).select_from(User)):
         raise errors.fail(409, "setup_done", "Er is al een beheerder")
     if not await setupcode.check(session, settings, body.setup_code):
-        log.warning("Eerste beheerder: verkeerde setup-code van %s", client_ip(request))
+        log.warning("First administrator: wrong setup code from %s", client_ip(request))
         raise errors.fail(
             403,
             "setup_code_wrong",
@@ -757,7 +758,7 @@ async def reset_request(body: ResetAsk, request: Request, session: Session) -> R
         )
     )
     await session.commit()
-    log.info("reset-verzoek aangemaakt vanaf %s (geldig tot %s)", ip, expires_at.isoformat())
+    log.info("reset request created from %s (valid until %s)", ip, expires_at.isoformat())
     return ResetCode(code=code, expires_at=expires_at)
 
 
@@ -854,7 +855,7 @@ async def grace_tokens(
         await revoke_family(session, row.family, datetime.now(UTC))
         await session.commit()
         raise errors.fail(403, "account_disabled", ACCOUNT_DISABLED)
-    log.info("refresh: hetzelfde cookie binnen de marge nog eens; nieuw token in dezelfde login")
+    log.info("refresh: the same cookie again within the margin; new token in the same session")
     return await issue_tokens(session, settings, request, response, user, row.device, row.family)
 
 
@@ -885,7 +886,7 @@ async def temp_password_used(session: AsyncSession, user: User) -> None:
         .execution_options(synchronize_session=False)
     )
     if result.rowcount:
-        log.warning("Gebruiker %s meldde zich aan met een tijdelijk wachtwoord", user.id)
+        log.warning("User %s signed in with a temporary password", user.id)
     await session.commit()
 
 
@@ -1087,7 +1088,7 @@ async def change_user(
             await session.rollback()
             raise email_taken() from None
     if blocked:
-        log.warning("Beheerder %s heeft gebruiker %s geblokkeerd", admin_id, user_id)
+        log.warning("Administrator %s blocked user %s", admin_id, logtext.clean(user_id))
     changed = ", ".join(sorted(body.model_dump(exclude_unset=True)))
     kind = "user_blocked" if blocked else "user_changed"
     if body.disabled is False:
@@ -1121,7 +1122,7 @@ async def remove_user(user_id: uuid.UUID, admin: AdminUser, session: Session) ->
             raise last_admin()
         job_id = await userdelete.start(session, user.id)
         await session.commit()
-    log.warning("Beheerder %s verwijdert gebruiker %s (taak %s)", admin_id, user_id, job_id)
+    log.warning("Administrator %s deletes user %s (job %s)", admin_id, user_id, job_id)
     await securitylog.record(session, "user_deleted", user_id=user_id, actor_id=admin_id)
     return DeleteStarted(job_id=job_id)
 
@@ -1402,7 +1403,7 @@ async def confirm_identity(
         return
     failures = await start_attempt(session, user, "pogingen")
     ok = await check_password(user.password_hash, password)
-    await end_attempt(session, user, request, ok, failures, "Fout wachtwoord bij bevestigen")
+    await end_attempt(session, user, request, ok, failures, "Wrong password on confirm")
     if not ok:
         raise errors.fail(400, "wrong_current_password", "Je huidige wachtwoord klopt niet")
 
@@ -1456,8 +1457,8 @@ async def change_password(
     ok = not own or await check_password(old_hash, body.current_password)
     if ok and totp_on:
         ok = await use_code(session, user, body.code or "")
-    wrong = "Fout wachtwoord of foute code" if totp_on else "Fout wachtwoord"
-    await end_attempt(session, user, request, ok, failures, f"{wrong} bij wachtwoord wijzigen")
+    wrong = "Wrong password or code" if totp_on else "Wrong password"
+    await end_attempt(session, user, request, ok, failures, f"{wrong} on password change")
     if not ok:
         if totp_on:
             raise errors.fail(400, "bad_password_or_code", "Wachtwoord of code klopt niet")
@@ -1494,7 +1495,7 @@ async def change_password(
     if body.revoke_keys:
         await devicekeys.revoke_all(session, user.id, user.email)
     await session.commit()
-    log.info("Gebruiker %s heeft het wachtwoord gewijzigd vanaf %s", user.id, client_ip(request))
+    log.info("User %s changed the password from %s", user.id, client_ip(request))
     await securitylog.record(session, "password_changed", user_id=user.id, ip=client_ip(request))
 
 
@@ -1536,7 +1537,7 @@ async def admin_set_password(
     await devicekeys.revoke_all(session, user_id, email, passkeys=True)
     await session.commit()
     log.warning(
-        "Beheerder %s heeft een nieuw wachtwoord ingesteld voor gebruiker %s (vanaf %s)",
+        "Administrator %s set a new password for user %s (from %s)",
         admin_id,
         user_id,
         client_ip(request),

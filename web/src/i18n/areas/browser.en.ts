@@ -4,6 +4,8 @@ import type nl from "./browser.nl";
 const en: Translation<typeof nl> = {
   title: "Files",
   recent: "Recent",
+  // The plus button of Files on a phone: upload and new in one menu
+  add: "Add",
   favorites: "Favorites",
   activity: "Activity",
   dupes: "Duplicate files",

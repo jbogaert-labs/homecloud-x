@@ -58,7 +58,7 @@ Extra for our cloud:
 
 ## Setup
 
-1. **Admin → Plugins → Sync**: turn it on. Settings: *Port* (22000), *Device name* (Platform),
+1. **Admin → Plugins → Sync**: turn it on. Settings: *Port* (22000), *Device name* (HomeCloud-X),
    *Address for your devices* and *Local discovery*. The tab shows the address to the users.
    Empty = automatic `tcp://<VIP>:<port>` (grey in the field), with as VIP the first one known:
    `PLATFORM_LAN_ADDRESS` (ClusterForge sets it to the platform's VIP), the *External address* of

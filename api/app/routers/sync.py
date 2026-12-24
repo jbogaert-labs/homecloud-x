@@ -179,7 +179,7 @@ async def overview(user: Me, session: Session, settings: Cfg, request: Request) 
         "running": running,
         "node": status.get("node"),
         "device_id": identity.device_id,
-        "name": status.get("name") or "Platform",
+        "name": status.get("name") or "HomeCloud-X",
         "port": status.get("port") or 0,
         "listen_error": status.get("listen_error") or "",
         "addresses": addresses,

@@ -584,8 +584,8 @@ def test_message() -> Message:
     return Message(
         _t("Media: testmelding", "Media: test notification"),
         _t(
-            "Dit is een testmelding van het media-platform. Komt ze aan, dan werkt ntfy.",
-            "This is a test notification from the media platform. If it arrives, ntfy works.",
+            "Dit is een testmelding van HomeCloud-X. Komt ze aan, dan werkt ntfy.",
+            "This is a test notification from HomeCloud-X. If it arrives, ntfy works.",
         ),
         3,
         ["white_check_mark"],

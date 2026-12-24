@@ -42,6 +42,7 @@ services:
       # HSTS door de app zelf: alleen zonder reverse proxy, met het eigen certificaat (HSTS=true)
       PLATFORM_HSTS: ${HSTS:-false}
       # Passkeys: vaste domeinnaam (leeg = de hostnaam van het verzoek)
+      PLATFORM_TIMEZONE: ${TIMEZONE:-Europe/Amsterdam}
       PLATFORM_PASSKEY_RP_ID: ${PASSKEY_RP_ID:-}
       # De grootste upload in bytes (fase 5, M10): standaard 50 GiB, voor een film
       PLATFORM_MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-53687091200}

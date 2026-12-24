@@ -116,7 +116,9 @@ def expire():
 
 def test_manifest():
     p = catalog.by_id()["statusadres"]
-    assert p.builtin and p.default_on and not p.off_by_default
+    assert p.builtin and not p.off_by_default
+    # Off on a new installation (an address without a login); an update keeps it as it was
+    assert not p.default_on and p.old_default_on
     assert p.routers == ("app.routers.statusadres:router",)
     assert not p.migrations and not p.tasks and not p.hooks and not p.options
     assert p.permissions == ("netwerk",) and p.menu == "media"

@@ -165,6 +165,8 @@ async def keep_old_defaults(settings: Settings) -> list[str]:
             for plugin in catalog.PLUGINS:
                 if not plugin.old_default_on or plugin.default_on:
                     continue
+                if plugin.id in catalog.NEW_SINCE_0_10_1:
+                    continue  # it was not there before the update, so it was not on either
                 current = value.get(plugin.id)
                 current = current if isinstance(current, dict) else {}
                 if "enabled" not in current:  # still on the default: keep it on

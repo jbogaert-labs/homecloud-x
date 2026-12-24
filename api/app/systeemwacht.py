@@ -259,11 +259,11 @@ def mail_of(settings: Settings, events: list[Event], base: str = "") -> EmailMes
     worst = "down" if any(e.level == "down" and e.state == "open" for e in events) else ""
     opened = [e for e in events if e.state == "open"]
     if opened:
-        subject = f"Platform: {opened[0].problem.text}"
+        subject = f"HomeCloud-X: {opened[0].problem.text}"
         if len(opened) > 1:
             subject += f" (+{len(opened) - 1})"
     else:
-        subject = f"Platform: opgelost: {events[0].problem.text}"
+        subject = f"HomeCloud-X: opgelost: {events[0].problem.text}"
     lines = [f"Node {settings.node_name}, {datetime.now(UTC):%Y-%m-%d %H:%M} UTC", ""]
     for e in events:
         mark = (

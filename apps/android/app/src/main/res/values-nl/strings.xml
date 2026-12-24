@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="lock_title">Platform ontgrendelen</string>
+    <string name="lock_title">HomeCloud-X ontgrendelen</string>
     <string name="lock_unlock">Ontgrendelen</string>
     <string name="lock_section">Beveiliging</string>
     <string name="lock_setting">App vergrendelen</string>
     <string name="lock_hint">Bij het openen en na een minuut weg: vingerafdruk, gezicht of de pincode van dit toestel. "Recente apps" toont dan geen inhoud.</string>
     <string name="lock_unavailable">Vergrendelen kan pas als dit toestel een schermvergrendeling heeft.</string>
     <string name="widget_description">De films en afleveringen die je aan het kijken bent</string>
-    <string name="widget_login">Log in in de Platform-app.</string>
+    <string name="widget_login">Log in in de HomeCloud-X-app.</string>
     <string name="widget_offline">Geen verbinding met het platform.</string>
     <string name="widget_empty">Niets om verder te kijken.</string>
     <string name="upload_busy">%1$d%% van %2$s</string>
@@ -93,7 +93,7 @@
     <string name="files_actions">Hernoemen of weggooien</string>
     <string name="music_search">Album of artiest zoeken</string>
     <string name="share_label">Naar het platform</string>
-    <string name="share_login_first">Log eerst in in de Platform-app.</string>
+    <string name="share_login_first">Log eerst in in de HomeCloud-X-app.</string>
     <plurals name="share_busy">
         <item quantity="one">%d bestand gaat naar het platform…</item>
         <item quantity="other">%d bestanden gaan naar het platform…</item>
@@ -506,7 +506,7 @@
     <string name="phone_video_text">Een video van het platform</string>
     <string name="phone_file_from">Van het platform</string>
     <string name="phone_player_name">App op %1$s</string>
-    <string name="phone_listener_label">Platform: meldingen naar de browser</string>
+    <string name="phone_listener_label">HomeCloud-X: meldingen naar de browser</string>
     <!-- Media zoals Plex (0.11.0) -->
     <string name="sort_rating">Waardering</string>
     <string name="sort_random">Willekeurig</string>

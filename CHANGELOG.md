@@ -60,6 +60,14 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Changed
 
+- **The app is called HomeCloud-X everywhere**: the web app, notifications and mail, passkeys and
+  the authenticator app, DLNA on the TV, and the Android, Windows, Linux, macOS, LG and Samsung
+  apps. App ids, folders, image and service names stay the same, so updates and saved passkeys keep
+  working. An authenticator entry that already exists keeps its old label.
+- **A plugin that is new in an update starts off.** *Watch statistics* and *Disk usage* no longer
+  turn themselves on when an existing installation updates.
+- **The status address on the LAN** (plugin `statusadres`, an address without a login) is off on a
+  new installation.
 - **About & updates** shows the commit a build was made from, instead of only the tag.
 - **Heavy or unknown input is read in a separate process** with limits on time and memory: web scraper pages, website changes, Actual Budget imports and archives (zip, 7z, rar, tar). A slow page or a large file no longer slows down the rest of the platform.
 - **Outgoing connections** of mail, notifications, live TV, wger, downloads and remote storage all use one shared path. Live TV channels on your own network need a playlist that is a file or comes from your own network.
@@ -130,6 +138,20 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   language instead of always Dutch.
 - **Server texts in English:** Jarvis, the FitTrackee import, sync folders and default names
   (Personal calendar, Tasks list, "Morning run") follow the interface language.
+- **"Degraded" on every one-line install.** The note that the media worker runs inside the app is
+  still shown under Admin, but no longer counts as a problem. The dashboard shows such notes in your
+  own language instead of always in Dutch.
+- **Settings in `.env` of the one-line install** that had no effect: `ALERT_WATCH` and the other
+  `ALERT_` keys, `HEALTH_TOKEN`, `PASSKEY_RP_ID` and `MAX_UPLOAD_BYTES`. New: `TIMEZONE`; a new
+  installation takes the time zone of the machine.
+- **The installer after an update** no longer asks to create the admin account.
+- **`deploy/quickstart.sh`** stopped on a file that does not exist.
+- **The first calendar, address book and task list** of a user who uses English are called *Personal*,
+  *Contacts* and *Tasks*. Existing ones keep their name.
+- **Texts about one particular graphics card and server** in AI upscaling and Whisper are gone, and
+  *Search by image* under Account says so when the server does not have it.
+- **Docs**: HTTPS is under *Admin → Security*, where the logs of a one-line install are, which
+  subtitle sites are asked by default, and which plugins start on.
 - Sync: the port in the address for your devices no longer has a thousands separator.
 - **Text fields** no longer stick out of the page on a phone.
 - **Home:** fixed reminders are shown in the language of the app, and pages with a wide log no longer run off the screen on a phone.

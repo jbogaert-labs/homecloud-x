@@ -21,7 +21,7 @@ van het systeem (WebView2 op Windows, WebKitGTK op Linux). Dezelfde functies als
 - **Starten bij aanmelden (0.2.2):** vinkje in het menu van het systeemvak. De app start dan
   zonder venster (`--verborgen`) en synchroniseert. Windows: register (Run), Linux:
   `~/.config/autostart/platform.desktop`, macOS: `~/Library/LaunchAgents/org.platform.desktop.plist`.
-- **Systeemvak:** het venster sluiten laat de app doorlopen; het menu daar heeft Platform openen,
+- **Systeemvak:** het venster sluiten laat de app doorlopen; het menu daar heeft HomeCloud-X openen,
   Instellingen, Nu synchroniseren en Afsluiten.
 
 De instellingen (adres, het refresh-token, de map) staan in `%APPDATA%\org.platform.desktop`
@@ -31,7 +31,7 @@ De instellingen (adres, het refresh-token, de map) staan in `%APPDATA%\org.platf
 
 Met de plugin *Telefoon koppelen* (Communicatie → Telefoon) komen de meldingen van je gekoppelde
 Android-telefoon ook als melding van de computer, zolang het venster niet vooraan staat (anders
-toont de web-app ze rechtsonder). Toont het venster het platform (*Platform openen*), dan is het
+toont de web-app ze rechtsonder). Toont het venster het platform (*HomeCloud-X openen*), dan is het
 ook een speler voor de afstandsbediening: je telefoon of een ander tabblad bedient wat er hier
 speelt. Uit met *Meldingen tonen*.
 
@@ -86,7 +86,7 @@ GitHub bouwt bij elke push naar `apps/desktop` (workflow **Desktop-app**):
 - `platform-linux-arm64.deb` (stap 12): dezelfde app voor arm64, gebouwd op een arm-runner van
   GitHub. Voor telefoons met Droidian of postmarketOS (Phosh, Plasma Mobile) en bv. een
   Raspberry Pi. Op een telefoon (herkend aan `XDG_CURRENT_DESKTOP`, of met `PLATFORM_MOBIEL=1`)
-  is er geen systeemvak: sluiten stopt de app, en de snelkoppeling **Platform-instellingen**
+  is er geen systeemvak: sluiten stopt de app, en de snelkoppeling **HomeCloud-X instellingen**
   (`platform-desktop --instellingen`) opent de instellingen. Het venster past vanaf 320 px
   breed; de web-app van het platform is zelf al geschikt voor een telefoon.
 - `platform-macos.dmg` (stap 12): voor macOS 11+, Intel en Apple-chip in één app. Alleen

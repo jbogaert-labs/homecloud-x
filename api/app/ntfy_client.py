@@ -165,7 +165,7 @@ async def ensure_builtin(
         sub["topic"] = topic
     if not mine:
         subs.insert(0, {"id": uuid.uuid4().hex, "server_id": server["id"], "topic": topic,
-                        "name": "Platform"})  # fmt: skip
+                        "name": "HomeCloud-X"})  # fmt: skip
     me["servers"] = servers
     me["subs"] = subs
     await _write(session, row, everyone)

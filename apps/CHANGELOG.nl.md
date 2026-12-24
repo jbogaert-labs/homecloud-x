@@ -7,9 +7,11 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
-- **volgende** — De app is Engels op elke toesteltaal behalve Nederlands (eerst: Nederlands voor
-  alles behalve Engels). De Engelse teksten gebruiken Amerikaanse spelling en "movies". Aantallen
-  kloppen in beide talen ("1 film", "1 aflevering", "1 dag" in plaats van "1 films").
+- **volgende** — Aantallen kloppen in beide talen ("1 film", "1 aflevering", "1 dag" in plaats
+  van "1 films").
+- **0.11.1** — De app heet *HomeCloud-X* op het beginscherm en in de teksten.
+- **0.11.1** — De app is Engels op elke toesteltaal behalve Nederlands (eerst: Nederlands voor
+  alles behalve Engels). De Engelse teksten gebruiken Amerikaanse spelling en "movies".
 - **0.11.0** — *Media zoals Plex*: een filmpagina (afspelen of verder kijken, score, genres, regie
   en cast, *Op mijn lijst*, gezien markeren, *Meer zoals dit*); filters in de bibliotheek (gezien,
   genre, decennium, een persoon na een tik) en sorteren op score of willekeurig; *Willekeurige
@@ -248,6 +250,9 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.7.1** — De app heet *HomeCloud-X* in de vensters, het systeemvak, de meldingen en het menu
+  van Linux. Het geïnstalleerde programma en de mappen houden de naam Platform (het menu Start van
+  Windows, `Platform.app` op macOS), zodat deze versie de vorige bijwerkt.
 - **0.7.0** — Vensters die de web-app opent (zoals Netflix of Spotify op de pagina *Streaming*)
   openen in je gewone browser, waar DRM en je logins werken.
 - **0.6.0** — *Telefoon koppelen* (plugin telefoon): de meldingen van je gekoppelde Android-telefoon
@@ -322,12 +327,14 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Tizen (Samsung-tv)
 
+- **1.0.1** — De app heet *HomeCloud-X* op de tv.
 - **1.0.0** — Nieuw: de tv-app voor Samsung-tv's. Zoals de webOS-app opent ze de tv-stand van het
   platform, met de media-, kleur- en kanaaltoetsen van de afstandsbediening. Het `.wgt`
   onderteken je zelf met een Samsung-certificaat (`apps/tizen/README.nl.md`).
 
 ## webOS (LG-tv)
 
+- **1.0.3** — De app heet *HomeCloud-X* op de tv.
 - **1.0.2** — Het instelscherm en de updatemelding ook in het Engels, als de tv in het Engels
   staat.
 - **1.0.1** — Zegt het één keer als er op het platform een nieuwere tv-app (.ipk) staat. Het

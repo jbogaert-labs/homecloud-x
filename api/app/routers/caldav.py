@@ -217,7 +217,8 @@ async def collections(session: AsyncSession, user: User, kind: str) -> list[DavC
     if rows:
         return rows
     slug, name, color = DEFAULTS[kind]
-    name = vertaal.pick(name, DEFAULT_NAMES_EN[kind])
+    if vertaal.english_for(user.locale):
+        name = DEFAULT_NAMES_EN[kind]
     row = DavCollection(
         owner_id=user.id,
         kind=kind,

@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Default (English): every language without its own folder gets these. Dutch: values-nl -->
-    <string name="app_name" translatable="false">Platform</string>
-    <string name="lock_title">Unlock Platform</string>
+    <string name="app_name" translatable="false">HomeCloud-X</string>
+    <string name="lock_title">Unlock HomeCloud-X</string>
     <string name="lock_unlock">Unlock</string>
     <string name="lock_section">Security</string>
     <string name="lock_setting">Lock the app</string>
     <string name="lock_hint">When opening and after a minute away: fingerprint, face or this device\'s PIN. "Recent apps" then shows no content.</string>
     <string name="lock_unavailable">Locking needs a screen lock on this device.</string>
     <string name="widget_description">The movies and episodes you are watching</string>
-    <string name="widget_login">Sign in to the Platform app.</string>
+    <string name="widget_login">Sign in to the HomeCloud-X app.</string>
     <string name="widget_offline">No connection to the platform.</string>
     <string name="widget_empty">Nothing to continue.</string>
     <string name="upload_busy">%1$d%% of %2$s</string>
@@ -95,7 +95,7 @@
     <string name="files_actions">Rename or delete</string>
     <string name="music_search">Search albums or artists</string>
     <string name="share_label">To the platform</string>
-    <string name="share_login_first">Sign in to the Platform app first.</string>
+    <string name="share_login_first">Sign in to the HomeCloud-X app first.</string>
     <plurals name="share_busy">
         <item quantity="one">Sending %d file to the platform…</item>
         <item quantity="other">Sending %d files to the platform…</item>
@@ -430,7 +430,7 @@
     <string name="notify_delete">Delete</string>
     <string name="notify_fallback">New notification on the platform</string>
     <string name="notify_mark_read">Mark read</string>
-    <string name="notify_group">Platform notifications</string>
+    <string name="notify_group">HomeCloud-X notifications</string>
     <string name="notify_ch_chat">Messages</string>
     <string name="notify_ch_call">Calls</string>
     <string name="notify_ch_social">Shares and comments</string>
@@ -503,7 +503,7 @@
     <string name="phone_video_text">A video from the platform</string>
     <string name="phone_file_from">From the platform</string>
     <string name="phone_player_name">App on %1$s</string>
-    <string name="phone_listener_label">Platform: notifications to the browser</string>
+    <string name="phone_listener_label">HomeCloud-X: notifications to the browser</string>
     <!-- Media zoals Plex (0.11.0) -->
     <string name="sort_rating">Rating</string>
     <string name="sort_random">Random</string>

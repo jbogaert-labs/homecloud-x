@@ -2,9 +2,9 @@ import type { Translation } from "../types";
 import type nl from "./shell.nl";
 
 const en: Translation<typeof nl> = {
-  brand: "Platform",
+  brand: "HomeCloud-X",
   skip: "Skip to content",
-  pageTitle: "{title} · Platform",
+  pageTitle: "{title} · HomeCloud-X",
   explain: "How does this work?",
   navigated: "{title}",
   nav: {

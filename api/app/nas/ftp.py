@@ -148,7 +148,7 @@ def _facts(e: Entry, writable: bool) -> str:
 # platform Engels is, of na het inloggen als de gebruiker Engels koos. Een tekst zonder regel
 # hier (bv. een fout van de API zonder code) blijft zoals hij is.
 _EN: dict[str, str] = {
-    "Platform FTP klaar": "Platform FTP ready",
+    "HomeCloud-X FTP klaar": "HomeCloud-X FTP ready",
     "Te lang niets gedaan": "Idle too long",
     "Te lang": "Too long",
     "Niet ondersteund": "Not supported",
@@ -267,7 +267,7 @@ class _Session:
         return posixpath.normpath(joined) if joined != "/" else "/"
 
     async def run(self) -> None:
-        await self.reply(220, "Platform FTP klaar")
+        await self.reply(220, "HomeCloud-X FTP klaar")
         try:
             while True:
                 try:

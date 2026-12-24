@@ -20,6 +20,8 @@ DEMO_GIF=uit tools/demo/demo.sh    # screenshots only
   *Projects*, …);
 - takes screenshots in English and Dutch (1440×900 at 2× scale) into
   `docs/assets/screenshots/`;
+- then turns on the calendar, tasks, media and home plugins with made-up films and items, for the
+  five screenshots at the top of `README.md`;
 - with `--video`, records a short tour that `demo.sh` turns into `docs/assets/demo.gif`
   with ffmpeg (8 fps, 960 px wide).
 

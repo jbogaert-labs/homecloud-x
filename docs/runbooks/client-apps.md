@@ -114,7 +114,7 @@ that fails, press play again in the album.
 
 **Android TV: the app is not in the launcher.** From 0.2.10 the app has a banner and the TV category.
 Install the APK with an app like "Downloader" or `adb install platform-android.apk` (Developer options
-→ USB or network debugging on). Still not there: Settings → Apps → open Platform. The remote's arrows
+→ USB or network debugging on). Still not there: Settings → Apps → open HomeCloud-X. The remote's arrows
 pick a poster (border around it); in the player OK or the arrows show the buttons. Long-pressing OK
 (offline download) does not work on every remote.
 
@@ -125,7 +125,7 @@ draws them into the picture.
 
 **Posters load slowly or are outdated.** From 0.2.11 the app keeps posters up to 250 MB in its cache,
 separate from the signed address. A poster that changed on the platform has a new address and comes by
-itself. Clearing the cache: Settings → Apps → Platform → Storage → Clear cache (the login stays).
+itself. Clearing the cache: Settings → Apps → HomeCloud-X → Storage → Clear cache (the login stays).
 
 **After a new phone (backup restored) you have to log in again.** That is intended from 0.2.12: the
 login does not go along in the Google backup, because its key stays on the old device. Older versions
@@ -147,7 +147,7 @@ The apps use the same API as the website; there is nothing separate to switch on
 **An upload on Android stops or you see no notification.** From 0.2.48 an upload runs in a service of
 its own (`UploadService`, foreground of type dataSync) with a notification "Uploading to the platform".
 Without notification permission (Android 13+, the app asks once at the first upload) it just runs, but
-without a notification: Settings → Apps → Platform → Notifications. Android 15 limits dataSync to 6
+without a notification: Settings → Apps → HomeCloud-X → Notifications. Android 15 limits dataSync to 6
 hours per day; very large uploads (tens of GB) preferably via the website or the desktop app. A stopped
 upload (cross) is not an error and leaves nothing half behind.
 
@@ -206,7 +206,7 @@ devices) is as with a normal login.
 **After logging in the browser hangs or says "cannot open page" (Android).** The return is
 `platform://auth?…`. Causes:
 - The app is older than 0.2.26 (no intent filter): update the app.
-- Another app also claims `platform://`: Android then asks which app; choose Platform.
+- Another app also claims `platform://`: Android then asks which app; choose HomeCloud-X.
 - Some browsers (e.g. in a work profile) do not open custom schemes: make Chrome or Firefox the default
   browser and try again.
 

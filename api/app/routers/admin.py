@@ -237,7 +237,8 @@ async def admin_status(
     if extra:
         base.notices = [*base.notices, *extra]
         base.messages = [*base.messages, *(n.text for n in extra)]
-        if base.status == "ok":
+        # Alleen een melding over hoe het is ingericht (INFO) is geen storing
+        if base.status == "ok" and any(n.code not in media_monitor.INFO for n in extra):
             base.status = "degraded"
     users = await session.scalar(select(func.count()).select_from(User))
     files = await session.scalar(select(func.count()).select_from(Node).where(Node.kind == "file"))

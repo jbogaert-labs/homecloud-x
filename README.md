@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" alt="Media platform" width="96">
+  <img src="docs/assets/logo.svg" alt="HomeCloud-X" width="96">
 </p>
 
-<h1 align="center">Media platform</h1>
+<h1 align="center">HomeCloud-X</h1>
 
 <p align="center">
   <b>A fast self-hosted cloud for your files, photos, films and music, with plugins for your home, studio and more.</b><br>
@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/screenshots/dashboard.png" alt="Media platform dashboard" width="900">
+  <img src="docs/assets/screenshots/dashboard.png" alt="HomeCloud-X dashboard" width="900">
 </p>
 
 <details>
@@ -67,7 +67,7 @@ On a minimal Debian: `apt install curl` first; as root, leave out sudo.
 irm https://docs.jbogaert.be/media/install.ps1 | iex
 ```
 
-The script checks your system, offers to install Docker, creates a `.env` with random secrets and starts Media platform.
+The script checks your system, offers to install Docker, creates a `.env` with random secrets and starts HomeCloud-X.
 Running the same command again updates it; your `.env` is never overwritten.
 Then open the URL it prints and create the first admin account with the one-time setup code it shows.
 
@@ -107,7 +107,7 @@ Found a vulnerability? Please **do not** open a public issue. Report it privatel
 
 ## Support the project
 
-Media platform is free. If it helps you, you can [💖 sponsor me on GitHub](https://github.com/sponsors/Jonasz1996) or [☕ buy me a coffee](https://buymeacoffee.com/jbogaertlabs). It keeps the updates coming.
+HomeCloud-X is free. If it helps you, you can [💖 sponsor me on GitHub](https://github.com/sponsors/Jonasz1996) or [☕ buy me a coffee](https://buymeacoffee.com/jbogaertlabs). It keeps the updates coming.
 
 ## About this project
 

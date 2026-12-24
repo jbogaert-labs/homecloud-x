@@ -2,7 +2,7 @@
 export default {
   title: "Gedeelde link",
   pageTitle: "{name} · gedeeld",
-  brand: "Platform",
+  brand: "HomeCloud-X",
   gone: "Deze link bestaat niet (meer)",
   expired: "Deze link is verlopen",
   askNew: "Vraag wie de link stuurde om een nieuwe.",

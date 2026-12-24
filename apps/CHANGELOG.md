@@ -7,9 +7,11 @@ desktop: "About this app") and on `/apps`.
 
 ## Android
 
-- **next** — The app is in English on every device language other than Dutch (before: Dutch for
-  everything but English). English texts use American spelling and "movies". Counts read
-  correctly in both languages ("1 movie", "1 episode", "1 day" instead of "1 movies").
+- **next** — Counts read correctly in both languages ("1 movie", "1 episode", "1 day" instead
+  of "1 movies").
+- **0.11.1** — The app is called *HomeCloud-X* on the home screen and in its texts.
+- **0.11.1** — The app is in English on every device language other than Dutch (before: Dutch for
+  everything but English). English texts use American spelling and "movies".
 - **0.11.0** — *Media like Plex*: a movie page (play or resume, score, genres, director and cast,
   *On my list*, mark watched, *More like this*); library filters (watched, genre, decade, a
   person from a tap) and sorting by rating or random; *Random episode* and watched buttons per
@@ -239,6 +241,9 @@ desktop: "About this app") and on `/apps`.
 
 ## Desktop (Windows, Linux, macOS)
 
+- **0.7.1** — The app is called *HomeCloud-X* in its windows, the system tray, notifications and the
+  Linux menu. The installed program and its folders keep the name Platform (the Start menu on
+  Windows, `Platform.app` on macOS), so this version updates the one you have.
 - **0.7.0** — Windows the web app opens (such as Netflix or Spotify on the *Streaming* page) open
   in your normal browser, where DRM and your logins work.
 - **0.6.0** — *Phone link* (telefoon plugin): the notifications of your linked Android phone also
@@ -308,12 +313,14 @@ desktop: "About this app") and on `/apps`.
 
 ## Tizen (Samsung TV)
 
+- **1.0.1** — The app is called *HomeCloud-X* on the TV.
 - **1.0.0** — New: the TV app for Samsung TVs. Like the webOS app it opens the platform's TV mode,
   with the remote's media, colour and channel keys. You sign the `.wgt` yourself with a Samsung
   certificate (`apps/tizen/README.md`).
 
 ## webOS (LG TV)
 
+- **1.0.3** — The app is called *HomeCloud-X* on the TV.
 - **1.0.2** — The setup screen and the update message also in English, when the TV is set to
   English.
 - **1.0.1** — Says once when there is a newer TV app (.ipk) on the platform. The setup screen no

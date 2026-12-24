@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Tauri merges this file into the Info.plist of the bundle. The name in the menu bar and in
+     dialogs; the bundle itself stays Platform.app (productName), so an update replaces it. -->
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>HomeCloud-X</string>
+  <key>CFBundleDisplayName</key>
+  <string>HomeCloud-X</string>
+</dict>
+</plist>

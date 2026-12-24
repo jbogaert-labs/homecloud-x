@@ -7,7 +7,7 @@ wijziging het installatiescript opnieuw draaien, of `docker compose up -d`.
 ## HTTPS
 
 **Rechtstreeks vanaf internet**: laat je domein (A-record) naar je publieke IP wijzen en stuur
-poort **80 en 443** door naar de server. Vul het domein in bij *Beheer → Overzicht → HTTPS*. Het
+poort **80 en 443** door naar de server. Vul het domein in bij *Beheer → Beveiliging → HTTPS*. Het
 platform vraagt zelf een certificaat aan bij Let's Encrypt en vernieuwt het op tijd. *Testmodus*
 probeert eerst de testomgeving van Let's Encrypt.
 
@@ -38,8 +38,8 @@ van de snelle start). Zonder allebei: de taal van de browser, anders Engels.
 
 ## Plugins
 
-*Beheer → Plugins* toont elke plugin met zijn instellingen. Ingebouwde plugins staan standaard
-aan; plugins met een download (bv. de editors) installeer je met één klik. Uitzetten wist nooit
+*Beheer → Plugins* toont elke plugin met zijn instellingen. Op een nieuwe installatie
+staan de stabiele plugins aan en de experimentele uit (zie [Installatie](install.nl.md)); plugins met een download (bv. de editors) installeer je met één klik. Uitzetten wist nooit
 gegevens. ROMs spelen uit een bibliotheek Games: zie [Emulators](emulators.nl.md).
 
 ### DLNA-mediaserver
@@ -81,6 +81,7 @@ doet de wacht niets.
 | `TRUSTED_PROXIES` | leeg | adressen van de reverse proxy |
 | `SECURE_COOKIES` | `false` | `true` als het via https gaat |
 | `PASSKEY_RP_ID` | leeg | het domein van de passkeys (bv. `media.example.com`); leeg = de hostnaam van het verzoek |
+| `TIMEZONE` | `Europe/Amsterdam` | tijdzone van de agenda, de meldingen en foto's zonder zone (bv. `Europe/Brussels`); de installatie met één regel vult de zone van de machine in |
 | `MAX_UPLOAD_BYTES` | 50 GiB | grootste upload |
 | `HEALTH_TOKEN` | leeg | token voor `/health/details` en `/metrics` (monitoring) |
 | `ALERT_WATCH` | `false` | meldingen bij serverproblemen (zie hierboven) |

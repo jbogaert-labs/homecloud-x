@@ -11,6 +11,7 @@ const en: Translation<typeof nl> = {
   never: "not updated yet",
   updated: "last updated at {time}",
   warningsUpdated: "warnings at {time}",
+  dataBy: "Weather data",
   warningsBy: "Warnings: MeteoAlarm",
   today: "Today",
   tomorrow: "Tomorrow",

@@ -27,7 +27,7 @@ pub fn desktop_entry(exe: &Path) -> String {
         quoted.push(c);
     }
     format!(
-        "[Desktop Entry]\nType=Application\nName=Platform\nComment=Synchroniseren met het platform\n\
+        "[Desktop Entry]\nType=Application\nName=HomeCloud-X\nComment=Synchroniseren met het platform\n\
          Exec=\"{quoted}\" {HIDDEN}\nX-GNOME-Autostart-enabled=true\nTerminal=false\n"
     )
 }

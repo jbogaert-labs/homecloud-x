@@ -833,7 +833,7 @@ def api_docs_on(settings: Settings | None = None) -> bool:
 
 _DOCS = api_docs_on()
 app = FastAPI(
-    title="Platform API",
+    title="HomeCloud-X API",
     version=__version__,
     openapi_url="/api/openapi.json" if _DOCS else None,
     docs_url="/api/docs" if _DOCS else None,

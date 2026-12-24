@@ -322,7 +322,7 @@ async def test_wachtende_apparaten_en_mappen(client, admin, settings, mounted):
     now = 1_765_000_000.0
     async with maker(settings)() as session:
         await write_setting(session, STATUS_KEY, {
-            "at": 9e12, "node": "local", "name": "Platform", "port": 22000,
+            "at": 9e12, "node": "local", "name": "HomeCloud-X", "port": 22000,
             "connections": {}, "folders": {},
             "pending_devices": {FORMATTED: {"name": "laptop", "address": "tcp://1.2.3.4:5",
                                             "client": "syncthing v2.0", "time": now}},

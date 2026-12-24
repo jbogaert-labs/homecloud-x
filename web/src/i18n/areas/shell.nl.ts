@@ -1,8 +1,8 @@
 // De schil: balk bovenaan, accountmenu, sneltoetsen, en de pagina's van P0. Altijd geladen.
 export default {
-  brand: "Platform",
+  brand: "HomeCloud-X",
   skip: "Naar inhoud",
-  pageTitle: "{title} · Platform",
+  pageTitle: "{title} · HomeCloud-X",
   explain: "Hoe werkt dit?",
   navigated: "{title}",
   nav: {

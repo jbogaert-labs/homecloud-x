@@ -46,6 +46,10 @@ NOTICES: dict[str, str] = {
     "media_provider_failing": "Online metadata opzoeken mislukt al een tijd.",
 }
 
+# Zegt hoe de installatie is ingericht (de installatie met één regel draait de worker altijd in de
+# app zelf), niet dat er iets stuk is: wel een melding, maar de systeemstatus blijft "ok"
+INFO = frozenset({"media_sandbox_off"})
+
 # Pas na zoveel fouten aan één stuk een melding (Keuze 39)
 PROVIDER_FAILING = timedelta(hours=24)
 

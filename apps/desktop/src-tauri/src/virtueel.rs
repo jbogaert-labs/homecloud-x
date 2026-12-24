@@ -251,7 +251,7 @@ mod win {
                 .map(|p| format!("{},0", p.display()))
                 .unwrap_or_default();
             let info = SyncRootInfo::default()
-                .with_display_name("Platform")
+                .with_display_name("HomeCloud-X")
                 .with_hydration_type(HydrationType::Full)
                 .with_population_type(PopulationType::Full)
                 .with_allow_pinning(true)

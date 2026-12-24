@@ -44,7 +44,7 @@ JOB = "media.listenbrainz"
 LANE = "media_net"
 BATCH = 100  # ListenBrainz neemt hooguit 1000 per keer; 100 houdt een verzoek klein
 TIMEOUT = httpx.Timeout(20.0, connect=10.0)
-CLIENT = "Platform"
+CLIENT = "HomeCloud-X"
 # Een token van ListenBrainz is een UUID; alles daarbuiten gaat nooit naar buiten
 TOKEN_FORMAT = re.compile(r"^[A-Za-z0-9-]{8,100}$")
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")

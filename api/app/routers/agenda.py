@@ -65,7 +65,7 @@ from app.models import DavCollection, DavObject, DavShare, Group, GroupMember, U
 from app.routers import caldav
 from app.security import CurrentUser
 
-router = APIRouter(prefix="/api/v1/agenda", tags=["agenda"], dependencies=[Depends(vertaal.taal)])
+router = APIRouter(prefix="/api/v1/agenda", tags=["agenda"], dependencies=[Depends(vertaal.taal), Depends(vertaal.asked)])
 Config = Annotated[Settings, Depends(get_settings)]
 MAX_SPAN = timedelta(days=62)
 MAX_EVENTS = 1000

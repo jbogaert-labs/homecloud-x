@@ -1071,8 +1071,8 @@ const en: Translation<typeof nl> = {
       noGuide: "no guide",
     },
     upscale: {
-      title: "AI upscaling (RTX 3060 Ti)",
-      intro: "The upscaler on the GPU node enlarges photos and videos with AI and puts the result next to the original (video: AI 4K, photo: AI 2x or 4x). It only uses the card inside the window below, so your AI report and the security analysis go first. Choose a video with the AI upscaling button on its page, or a photo or video with AI enlarge in Files; regular users can do that too.",
+      title: "AI upscaling",
+      intro: "The upscaler, a container on a machine with an NVIDIA card, enlarges photos and videos with AI and puts the result next to the original (video: AI 4K, photo: AI 2x or 4x). It only uses the card inside the window below, so the card is free for other work the rest of the time. Choose a video with the AI upscaling button on its page, or a photo or video with AI enlarge in Files; regular users can do that too.",
       kind: { image: "photo", video: "video" },
       preset: { natuurlijk: "natural", animatie: "animation" },
       enabled: "On",
@@ -1101,8 +1101,8 @@ const en: Translation<typeof nl> = {
       },
     },
     whisper: {
-      title: "Automatic subtitles (Whisper, RTX 3060 Ti)",
-      intro: "The subtitler on the GPU node listens to movies and episodes and puts a subtitle next to the video as <name>.<language>.whisper.srt. Everything runs locally on the card, only inside the window below, and never at the same time as the upscaler. Choose a video with the Make subtitles button on its page, or turn on Automatic.",
+      title: "Automatic subtitles (Whisper)",
+      intro: "The subtitler, a container on a machine with an NVIDIA card, listens to movies and episodes and puts a subtitle next to the video as <name>.<language>.whisper.srt. Everything runs locally on the card, only inside the window below, and never at the same time as the upscaler. Choose a video with the Make subtitles button on its page, or turn on Automatic.",
       enabled: "On",
       auto: "Automatic: movies and episodes without a subtitle in the target language (when the sources found nothing)",
       target: "Target language",
@@ -1540,7 +1540,7 @@ const en: Translation<typeof nl> = {
       title: "Place names",
       loaded: "Loaded: {source}, built on {date}.",
       notLoaded:
-        "Not loaded. install.sh fetches them (PLAATSEN in .env); without place names, photos are only on the map. See docs/runbooks/zoeken.md.",
+        "Not loaded: the full install fetches them (PLAATSEN=on), the one-line install does not have them. Without place names, photos are only on the map.",
     },
     bench: {
       title: "Search bench",

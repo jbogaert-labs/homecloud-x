@@ -89,7 +89,7 @@ def options(state: dict) -> dict[str, Any]:
     addresses = [a.strip() for a in str(raw.get("addresses") or "").split(",") if a.strip()]
     return {
         "port": port,
-        "name": str(raw.get("device_name") or "").strip() or "Platform",
+        "name": str(raw.get("device_name") or "").strip() or "HomeCloud-X",
         "addresses": addresses,
         "local_discovery": raw.get("local_discovery", True) not in (False, "false", "0", 0),
         "send_kib": _kib(raw.get("send_kib")),

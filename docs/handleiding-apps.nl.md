@@ -49,7 +49,7 @@ iemand met je deelde. Je ziet van wie, en of je er ook iets in mag zetten.
 
 **Snel openen.** Lang drukken op het icoon van de app: meteen naar muziek, offline of live tv. Op
 het beginscherm kun je de widget *Verder kijken* zetten (lang drukken op een lege plek → Widgets →
-Platform): tik op een film en hij speelt verder.
+HomeCloud-X): tik op een film en hij speelt verder.
 
 **Vergrendelen.** In *Synchroniseren* → *Beveiliging* → *App vergrendelen*. Bij het openen, en als
 de app langer dan een minuut weg was, vraagt ze je vingerafdruk, gezicht of de pincode van je
@@ -64,7 +64,7 @@ de pijltjes, OK opent; in de speler toont OK de knoppen.
 ## LG-tv (webOS)
 
 De beheerder installeert de tv-app (dat vraagt een ontwikkelaarsaccount van LG). Daarna: app
-*Platform* openen; de eerste keer het adres invullen. Zegt de app dat er een nieuwe versie is, vraag
+*HomeCloud-X* openen; de eerste keer het adres invullen. Zegt de app dat er een nieuwe versie is, vraag
 de beheerder om ze te installeren; je kunt gewoon verder kijken.
 
 ## Computer (Windows, Linux, macOS)

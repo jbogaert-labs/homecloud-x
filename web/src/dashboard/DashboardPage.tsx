@@ -6,7 +6,7 @@ import { type JSX, lazy, type ReactNode, Suspense, useEffect, useState } from "r
 import { api, type SystemStatus } from "../api";
 import { type AgendaEvent, tasks } from "../agenda/api";
 import { isGuest, useCurrentUser } from "../currentUser";
-import { errorText, fmt, loadAreas, t } from "../i18n";
+import { errorText, fmt, lazyWithAreas, loadAreas, t } from "../i18n";
 import { Link } from "../links";
 import { getHome } from "../media/api";
 import { cardHref } from "../media/grid";
@@ -37,6 +37,9 @@ import {
   type Widget,
 } from "./layout";
 import "./dashboard.css";
+
+/** The notices of the tile System, with the texts of Admin (only an admin has this tile). */
+const SystemNotices = lazyWithAreas(() => import("../admin/SystemNotices"), ["admin"]);
 
 const API = "/api/v1/dashboard";
 // De tegel Weer (plugin weer): een eigen chunk, alleen als hij op je Start staat
@@ -247,11 +250,11 @@ function System(): JSX.Element {
             {t("dashboard.nodes", { n: s.nodes.length })} · {t("dashboard.users", { n: s.users })} ·{" "}
             {fmt.bytes(s.stored_bytes)}
           </p>
-          {s.messages.slice(0, 4).map((m) => (
-            <p key={m} className="muted">
-              {m}
-            </p>
-          ))}
+          {s.messages.length > 0 && (
+            <Suspense fallback={null}>
+              <SystemNotices status={s} />
+            </Suspense>
+          )}
           <Link to="/beheer">{t("dashboard.toAdmin")}</Link>
         </div>
       )}

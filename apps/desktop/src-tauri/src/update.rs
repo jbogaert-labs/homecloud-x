@@ -103,7 +103,7 @@ pub async fn ask(handle: AppHandle, app: Shared, quiet: bool) {
                     } else {
                         format!("Kon niet nakijken of er een update is: {e}")
                     })
-                    .title("Platform")
+                    .title("HomeCloud-X")
                     .kind(MessageDialogKind::Warning)
                     .show(|_| {});
             }
@@ -121,7 +121,7 @@ pub async fn ask(handle: AppHandle, app: Shared, quiet: bool) {
                     } else {
                         format!("Je hebt de nieuwste versie ({CURRENT}).")
                     })
-                    .title("Platform")
+                    .title("HomeCloud-X")
                     .kind(MessageDialogKind::Info)
                     .show(|_| {});
             }
@@ -139,9 +139,9 @@ pub async fn ask(handle: AppHandle, app: Shared, quiet: bool) {
     handle
         .dialog()
         .message(if crate::taal::en() {
-            format!("Version {latest} of Platform is available (you have {CURRENT}). Update now?")
+            format!("Version {latest} of HomeCloud-X is available (you have {CURRENT}). Update now?")
         } else {
-            format!("Versie {latest} van Platform is er (je hebt {CURRENT}). Nu bijwerken?")
+            format!("Versie {latest} van HomeCloud-X is er (je hebt {CURRENT}). Nu bijwerken?")
         })
         .title("Update")
         .kind(MessageDialogKind::Info)

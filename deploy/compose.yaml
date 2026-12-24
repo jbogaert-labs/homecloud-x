@@ -27,9 +27,17 @@ services:
       PLATFORM_SECURE_COOKIES: ${SECURE_COOKIES:-false}
       PLATFORM_TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       PLATFORM_DEFAULT_LOCALE: ${DEFAULT_LOCALE:-}
-      # Time zone for "today", day boundaries, due dates and times without a zone; empty =
-      # Europe/Amsterdam. An IANA name, e.g. Europe/London or America/New_York
-      PLATFORM_TIMEZONE: ${TIMEZONE:-}
+      # Times in notifications, the calendar and photos without a zone of their own
+      PLATFORM_TIMEZONE: ${TIMEZONE:-Europe/Amsterdam}
+      # The other keys of docs: Configuration
+      PLATFORM_PASSKEY_RP_ID: ${PASSKEY_RP_ID:-}
+      PLATFORM_MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-53687091200}
+      PLATFORM_HEALTH_TOKEN: ${HEALTH_TOKEN:-}
+      PLATFORM_ALERT_WATCH: ${ALERT_WATCH:-false}
+      PLATFORM_ALERT_MAIL: ${ALERT_MAIL:-}
+      PLATFORM_ALERT_SMTP: ${ALERT_SMTP:-}
+      PLATFORM_ALERT_MAIL_FROM: ${ALERT_MAIL_FROM:-}
+      PLATFORM_ALERT_HEARTBEAT_URL: ${ALERT_HEARTBEAT_URL:-}
       # Media (movies, series, music, live transcoding) and text recognition of scans run in a
       # local worker inside this container. MEDIA_ENABLED=false in .env turns them off
       PLATFORM_MEDIA_ENABLED: ${MEDIA_ENABLED:-true}

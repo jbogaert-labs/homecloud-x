@@ -528,7 +528,7 @@ export default function WeerPage(_: RouteProps): JSX.Element {
         />
       </details>
       <footer className="weer-foot muted weer-small">
-        {shown?.attribution || "Weerdata: Open-Meteo.com (CC BY 4.0)"} · {t("weer.warningsBy")} · {updatedText(shown?.updated)}
+        {(shown?.attribution || "Weerdata: Open-Meteo.com (CC BY 4.0)").replace(/^Weerdata:/, `${t("weer.dataBy")}:`)} · {t("weer.warningsBy")} · {updatedText(shown?.updated)}
         {shown?.updated_warnings ? ` · ${t("weer.warningsUpdated", { time: fmt.time(shown.updated_warnings) })}` : ""}
       </footer>
     </main>

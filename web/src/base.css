@@ -283,6 +283,19 @@ h1[data-page-title]:focus-visible {
   }
 }
 
+/* Een smalle telefoon: iets minder lucht en een korter zoekveld, zodat de naam, het zoekveld en
+   de knoppen op twee regels passen */
+@media (max-width: 26rem) {
+  .topbar {
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+
+  .topbar .appbar-search input {
+    width: min(9rem, 35vw);
+  }
+}
+
 /* Breder dan een telefoon: de balk blijft één regel. Het menu kreeg links bij (Studio, en wat
    pas na het laden komt: Media, Muziek, Inzichten); liep het over op een tweede regel, dan schoof
    de hele pagina omlaag (layout shift 0,8 op /fotos bij 1280 px). Wat niet past, scrolt opzij. */

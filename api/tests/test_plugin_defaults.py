@@ -13,7 +13,7 @@ from app.plugins import catalog
 
 pytestmark = pytest.mark.anyio
 
-OPT_IN = {"tpb", "mediabeheer", "lidarr", "youtube", "iptv", "downloader"}
+OPT_IN = {"tpb", "mediabeheer", "lidarr", "youtube", "iptv", "downloader", "statusadres"}
 
 
 @pytest.fixture
@@ -63,10 +63,13 @@ async def test_update_keeps_what_was_on(client, admin, new_defaults):
     assert "tpb" not in pinned  # their own choice stays
     assert {"mediabeheer", "lidarr", "youtube", "iptv", "downloader", "weer"} <= set(pinned)
     assert "agenda" not in pinned  # default on both before and now
+    # Not there before the update: watch statistics must not start recording on their own
+    assert not catalog.NEW_SINCE_0_10_1 & set(pinned)
     stored = await _stored(new_defaults)
     assert stored["tpb"]["enabled"] is False
     assert stored["weer"]["enabled"] is True
     state = plugins.effective(stored)
     assert state["youtube"]["enabled"] and state["weer"]["enabled"]
+    assert not any(state[p]["enabled"] for p in catalog.NEW_SINCE_0_10_1)
     # The second start does nothing more
     assert await plugins.keep_old_defaults(new_defaults) == []

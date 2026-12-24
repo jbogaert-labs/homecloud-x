@@ -69,7 +69,7 @@ De kern en de stabiele plugins. Uit tot een beheerder ze aanzet in *Beheer → P
 - elke plugin met het label **Experimenteel** (behalve *Over & updates*).
 
 Een update zet nooit een plugin uit: een installatie die al in gebruik was, houdt elke plugin aan
-die aan stond.
+die aan stond. Een plugin die nieuw is in de update, begint uit.
 
 Voor de plugin *Virusscan* komt ClamAV erbij (ongeveer 1 GB RAM extra): `curl … | VIRUSSCAN=aan bash`
 (Windows: `$env:VIRUSSCAN = "aan"` vóór het commando), of zet `VIRUSSCAN=aan` in `.env` en voer

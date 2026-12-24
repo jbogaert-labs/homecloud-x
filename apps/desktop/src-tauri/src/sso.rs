@@ -86,18 +86,18 @@ fn open_browser(url: &str) -> Result<()> {
     Ok(())
 }
 
-const PAGE_OK: &str = "<!doctype html><meta charset=utf-8><title>Platform</title>\
+const PAGE_OK: &str = "<!doctype html><meta charset=utf-8><title>HomeCloud-X</title>\
 <body style=\"font-family:sans-serif;padding:2em\"><h2>Ingelogd</h2>\
 <p>Je kunt dit venster sluiten en teruggaan naar de app.</p>";
-const PAGE_FAIL: &str = "<!doctype html><meta charset=utf-8><title>Platform</title>\
+const PAGE_FAIL: &str = "<!doctype html><meta charset=utf-8><title>HomeCloud-X</title>\
 <body style=\"font-family:sans-serif;padding:2em\"><h2>Inloggen lukte niet</h2>\
 <p>Ga terug naar de app en probeer opnieuw.</p>";
 // Dezelfde pagina's in het Engels (tweetaligheid, volgens de taal van het systeem)
-const PAGE_OK_EN: &str = "<!doctype html><html lang=en><meta charset=utf-8><title>Platform</title>\
+const PAGE_OK_EN: &str = "<!doctype html><html lang=en><meta charset=utf-8><title>HomeCloud-X</title>\
 <body style=\"font-family:sans-serif;padding:2em\"><h2>Signed in</h2>\
 <p>You can close this window and go back to the app.</p>";
 const PAGE_FAIL_EN: &str =
-    "<!doctype html><html lang=en><meta charset=utf-8><title>Platform</title>\
+    "<!doctype html><html lang=en><meta charset=utf-8><title>HomeCloud-X</title>\
 <body style=\"font-family:sans-serif;padding:2em\"><h2>Sign-in failed</h2>\
 <p>Go back to the app and try again.</p>";
 

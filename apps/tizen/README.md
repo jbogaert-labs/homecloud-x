@@ -32,10 +32,10 @@ it builds the webOS `.ipk`. You sign it once with your own (free) Samsung certif
    ```sh
    tizen package -t wgt -s <your-profile> -- apps/tizen
    sdb connect <tv-ip>
-   tizen install -n apps/tizen/Platform.wgt -t <tv-name>
+   tizen install -n apps/tizen/HomeCloud-X.wgt -t <tv-name>
    ```
    (`sdb devices` shows the TV's name.)
-4. Start **Platform** on the TV. The first time: enter the address and sign in as in the browser.
+4. Start **HomeCloud-X** on the TV. The first time: enter the address and sign in as in the browser.
 
 Choosing another address: press the **red button** while the app starts.
 

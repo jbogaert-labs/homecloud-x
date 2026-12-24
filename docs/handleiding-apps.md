@@ -47,7 +47,7 @@ shared with you. You see from whom, and whether you may put something in it too.
 keep a folder of your phone in sync with a folder on the platform.
 
 **Quick open.** Long-press the app icon: straight to music, offline or live TV. On the home screen
-you can place the widget *Continue watching* (long-press an empty spot → Widgets → Platform): tap
+you can place the widget *Continue watching* (long-press an empty spot → Widgets → HomeCloud-X): tap
 a movie and it continues playing.
 
 **Locking.** In *Sync* → *Security* → *Lock app*. On opening, and when the app was away for more
@@ -62,7 +62,7 @@ Choose with the arrows, OK opens; in the player OK shows the buttons.
 ## LG TV (webOS)
 
 The admin installs the TV app (that requires an LG developer account). Then: open the app
-*Platform*; the first time fill in the address. If the app says there is a new version, ask the
+*HomeCloud-X*; the first time fill in the address. If the app says there is a new version, ask the
 admin to install it; you can just keep watching.
 
 ## Computer (Windows, Linux, macOS)

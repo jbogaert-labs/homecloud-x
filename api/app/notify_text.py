@@ -13,7 +13,7 @@ from app.vertaal import english
 
 _TEXT: dict[str, dict[str, str]] = {
     "nl": {
-        "title": "Platform",
+        "title": "HomeCloud-X",
         "share": "{by} deelde “{name}” met je",
         "new_device": "Nieuwe aanmelding op je account vanaf {device}. Was jij dat niet? "
         "Wijzig je wachtwoord.",
@@ -86,14 +86,14 @@ _TEXT: dict[str, dict[str, str]] = {
         "weer.open": "{title}: {text}",
         "weer.resolved": "Voorbij: {title}",
         "systeem.open": "Systeem: {text}",
-        "systeem.down": "Platform plat: {text}",
+        "systeem.down": "HomeCloud-X ligt plat: {text}",
         "systeem.resolved": "Systeem weer in orde: {text}",
         "device.on": "{browser} op {os}",
         "device.unknown": "een onbekend apparaat",
         "unknown": "Melding",
     },
     "en": {
-        "title": "Platform",
+        "title": "HomeCloud-X",
         "share": "{by} shared “{name}” with you",
         "new_device": "New sign-in to your account from {device}. Wasn't you? Change your "
         "password.",
@@ -166,7 +166,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "weer.open": "{title}: {text}",
         "weer.resolved": "Over: {title}",
         "systeem.open": "System: {text}",
-        "systeem.down": "Platform down: {text}",
+        "systeem.down": "HomeCloud-X is down: {text}",
         "systeem.resolved": "System back to normal: {text}",
         "device.on": "{browser} on {os}",
         "device.unknown": "an unknown device",

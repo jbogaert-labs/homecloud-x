@@ -125,8 +125,19 @@ random_secret() {
   fi
 }
 
+# The IANA name of this machine's time zone, empty when it is UTC or unknown
+host_timezone() {
+  local zone=""
+  zone=$(readlink -f /etc/localtime 2>/dev/null | sed -n 's|.*/zoneinfo/||p')
+  [ -n "$zone" ] || zone=$(head -n 1 /etc/timezone 2>/dev/null || true)
+  case $zone in
+    "" | UTC | Etc/* | UCT | Universal | Zulu | GMT | localtime | posix* | right*) return 0 ;;
+  esac
+  printf '%s' "$zone"
+}
+
 setup_files() {
-  local tmp
+  local tmp zone
   zeg "== Files in $DIR" "== Bestanden in $DIR"
   $SUDO mkdir -p "$DIR"
   tmp=$(mktemp)
@@ -149,6 +160,9 @@ setup_files() {
       echo "# Behind a reverse proxy: its address(es), comma separated"
       echo "# TRUSTED_PROXIES="
       echo "# SECURE_COOKIES=true"
+      # The time zone of this machine; UTC is what a server without a choice has, so leave it out
+      zone=$(host_timezone)
+      if [ -n "$zone" ]; then echo "TIMEZONE=$zone"; else echo "# TIMEZONE=Europe/Amsterdam"; fi
       # The language of the installer becomes the default of the app (users can still choose)
       if [ "$TAAL" = nl ]; then echo "DEFAULT_LOCALE=nl"; else echo "# DEFAULT_LOCALE=en"; fi
     } >"$tmp"
@@ -221,13 +235,13 @@ start_platform() {
 
 show_result() {
   local ip port url
+  local code="" rc=0 i
   ip=$(hostname -I 2>/dev/null | awk '{ print $1 }')
   port=$($SUDO sed -n 's/^PORT=//p' "$DIR/.env" | tail -n 1)
   url="http://${ip:-localhost}"
   [ -z "$port" ] || [ "$port" = 80 ] || url="$url:$port"
   # The one-time setup code for the first admin account, once the app answers (up to 2
   # minutes). Exit code 3: no code needed, an admin already exists.
-  local code="" rc i
   for i in $(seq 1 60); do
     rc=0
     code=$(cd "$DIR" && $SUDO docker compose exec -T platform python -m app.cli setup-code 2>/dev/null </dev/null) || rc=$?
@@ -236,8 +250,13 @@ show_result() {
     [ "$i" = 60 ] || sleep 2
   done
   say
-  zeg "Done. Open $url and create the admin account (keep an authenticator app at hand)." \
-    "Klaar. Open $url en maak het beheerdersaccount (houd een authenticator-app bij de hand)."
+  if [ "$rc" = 3 ]; then
+    zeg "Done: HomeCloud-X is up to date. Open $url and sign in as before." \
+      "Klaar: HomeCloud-X is bijgewerkt. Open $url en log in zoals altijd."
+  else
+    zeg "Done. Open $url and create the admin account (keep an authenticator app at hand)." \
+      "Klaar. Open $url en maak het beheerdersaccount (houd een authenticator-app bij de hand)."
+  fi
   [ -z "$code" ] || zeg "Setup code (needed once, for the admin account): $code" \
     "Setupcode (één keer nodig, voor het beheerdersaccount): $code"
   [ -n "$code" ] || [ "$rc" = 3 ] || zeg "No setup code shown? It is in the log: cd $DIR && docker compose logs platform | grep -i setup" \

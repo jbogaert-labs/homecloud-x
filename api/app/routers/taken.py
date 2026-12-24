@@ -50,7 +50,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, R
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app import events, notify, recur, reminders
+from app import events, notify, recur, reminders, vertaal
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -60,7 +60,7 @@ from app.security import CurrentUser
 from app.taken import overnemen, store, vtodo
 from app.taken.store import Board, Item
 
-router = APIRouter(prefix="/api/v1/taken", tags=["taken"])
+router = APIRouter(prefix="/api/v1/taken", tags=["taken"], dependencies=[Depends(vertaal.asked)])
 Config = Annotated[Settings, Depends(get_settings)]
 VIEWS = ("myday", "important", "planned", "assigned", "all", "completed", "list")
 MAX_COMPLETED = 500

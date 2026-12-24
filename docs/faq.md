@@ -24,6 +24,7 @@ Either the installation is managed by ClusterForge (update there), the quick sta
 (run it once more).
 
 **Where are the logs?**
+One-line install: `cd /opt/media && docker compose logs platform`. Full install:
 `docker compose logs platform` in `/opt/platform/src/infra/single` (with
 `--env-file /opt/platform/.env`), *Admin → Jobs* for background jobs, and *Admin → Crash reporter*
 for errors of the server and the web app (with export to `.txt` or `.json`).

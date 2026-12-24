@@ -134,7 +134,7 @@ async def create_options(
         state=state,
         public_key={
             "challenge": challenge,
-            "rp": {"id": rp_id(request), "name": "Platform"},
+            "rp": {"id": rp_id(request), "name": "HomeCloud-X"},
             "user": {
                 "id": wa.b64url(user.id.bytes),
                 "name": user.email,

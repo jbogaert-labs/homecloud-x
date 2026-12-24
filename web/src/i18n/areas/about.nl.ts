@@ -54,7 +54,7 @@ export default {
       step1: "Maak een gratis account op webostv.developer.lge.com, installeer op de tv de app Developer Mode uit de LG Content Store, log daarin in en zet Dev Mode Status aan.",
       step2: "Download het .ipk hierboven op je computer.",
       step3: "Installeer het met webOS Dev Manager of met ares-install (zie apps/webos/README.nl.md), met het IP-adres en de Passphrase uit de Developer Mode-app.",
-      step4: "Start Platform op de tv en log in. Een ander adres kiezen: houd bij het starten de rode knop ingedrukt.",
+      step4: "Start HomeCloud-X op de tv en log in. Een ander adres kiezen: houd bij het starten de rode knop ingedrukt.",
     },
     android: {
       name: "Android",
@@ -72,8 +72,8 @@ export default {
       name: "Linux-telefoon (Droidian) en Linux op arm64",
       text: "Dezelfde app als voor Linux, voor toestellen met een arm64-chip: telefoons met Droidian of postmarketOS en bv. een Raspberry Pi.",
       step1: "Installeer het .deb op de telefoon: sudo apt install ./platform-linux-arm64.deb",
-      step2: "Open Platform-instellingen, vul het adres van het platform in en log in. Kies eventueel een map om te synchroniseren.",
-      step3: "Op een telefoon is er geen systeemvak: het synchroniseren loopt zolang de app open is. De instellingen open je met de snelkoppeling Platform-instellingen.",
+      step2: "Open HomeCloud-X instellingen, vul het adres van het platform in en log in. Kies eventueel een map om te synchroniseren.",
+      step3: "Op een telefoon is er geen systeemvak: het synchroniseren loopt zolang de app open is. De instellingen open je met de snelkoppeling HomeCloud-X instellingen.",
     },
     macos: {
       name: "macOS",
@@ -87,7 +87,7 @@ export default {
       text: "Geen app uit de App Store (een eigen app daar kost elk jaar geld), maar het platform zelf als app op je beginscherm: zonder adresbalk, met een eigen icoon.",
       step1: "Open het adres van dit platform in Safari.",
       step2: "Tik op de deelknop (vierkant met pijl) en kies Zet op beginscherm.",
-      step3: "Open Platform vanaf het beginscherm en log in. Bestanden en foto's opladen gaat met de uploadknop; synchroniseren op de achtergrond kan op iOS niet.",
+      step3: "Open HomeCloud-X vanaf het beginscherm en log in. Bestanden en foto's opladen gaat met de uploadknop; synchroniseren op de achtergrond kan op iOS niet.",
     },
   },
   // Op /account: de weg naar deze pagina, voor iedereen die is ingelogd

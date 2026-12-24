@@ -26,6 +26,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Out-of-range input gives 422 instead of 500**: dates outside 1900-2200, amounts over 10^15 cents, place ids over 64 bits, transfer sizes, wger keys with spaces and scraper columns without a name.
 - **Virus scan: failed scans are retried (migration 0084).** A file that could not be scanned while the scanner was running (for example during a restart) was never tried again. Failed scans are now retried after 5 minutes, then twice as long each time (at most a day apart), and given up after 8 attempts. A file over the scanner's own size limit is marked too large and not retried. *Files* shows the reason and the time of the next attempt. Files that failed before the update are retried right away.
 - **Photo timeline**: archived photos are checked with one lookup instead of one per photo; the month list over 50,000 photos is about a third faster on PostgreSQL.
+- **Photos:** searching by what is in a photo no longer misses a photo whose thumbnail was finished at the same moment it was looked at.
 
 ## [0.11.0] - 2026-12-24
 

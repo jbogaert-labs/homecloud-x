@@ -122,16 +122,27 @@ def _cell(r: list[str], idx: Any) -> str:
     return r[i].strip() if 0 <= i < len(r) else ""
 
 
+class Rows(list):
+    """De gelezen regels, met hoeveel regels er niet te lezen waren (datum of bedrag)."""
+
+    unreadable = 0
+
+
 def from_csv(text: str, mapping: dict[str, Any], order: str = "") -> list[dict[str, Any]]:
+    """De regels van een CSV. Een kolom op -1 staat uitdrukkelijk uit: dan vult de geraden
+    kolom hem niet weer in (bugaudit M11). Regels met een datum of bedrag dat niet te lezen is,
+    tellen in unreadable; is geen enkele regel te lezen, dan een fout."""
     headers, rows = read_csv(text)
     m = {**guess(headers), **{k: v for k, v in (mapping or {}).items() if v not in (None, "")}}
+    m = {k: (None if str(v).strip() == "-1" else v) for k, v in m.items()}
     if m.get("date") is None or (m.get("amount") is None and m.get("inflow") is None):
         raise ImportFailed("Kies minstens de kolommen datum en bedrag")
     order = order or guess_order([_cell(r, m["date"]) for r in rows[:200]])
-    out = []
+    out = Rows()
     for r in rows:
         day = parse_date(_cell(r, m["date"]), order)
         if day is None:
+            out.unreadable += 1
             continue
         try:
             if m.get("amount") is not None:
@@ -146,6 +157,7 @@ def from_csv(text: str, mapping: dict[str, Any], order: str = "") -> list[dict[s
                     abs(store.cents(outflow)) if outflow else 0
                 )
         except store.Invalid:
+            out.unreadable += 1
             continue
         out.append(
             {
@@ -155,6 +167,11 @@ def from_csv(text: str, mapping: dict[str, Any], order: str = "") -> list[dict[s
                 "notes": _cell(r, m.get("notes")) if m.get("notes") != m.get("payee") else "",
                 "category": _cell(r, m.get("category")),
             }
+        )
+    if rows and not out:
+        raise ImportFailed(
+            "Geen enkele regel was te lezen: kies de kolommen voor datum en bedrag, en de volgorde "
+            "van de datum"
         )
     return out
 

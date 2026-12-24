@@ -65,7 +65,7 @@ from typing import Annotated, Any, Literal
 from xml.sax.saxutils import escape as xml_escape
 
 from fastapi import APIRouter, Depends, Query, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, false, func, select
 
 from app import scraper as sc
@@ -309,6 +309,16 @@ class InstantIn(BaseModel):
     columns: list[dict[str, Any]] = Field(default_factory=list, max_length=sx.MAX_FIELDS)
     next: str = Field("", max_length=sx.MAX_SELECTOR)
     pick: int = Field(0, ge=0, le=si.MAX_TABLES - 1)
+
+    @field_validator("columns")
+    @classmethod
+    def _named(cls, columns: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Elke kolom heeft een naam: [{}] gaf een 500 (bugaudit L5)."""
+        for c in columns:
+            name = c.get("name")
+            if not isinstance(name, str) or not name.strip() or len(name) > 200:
+                raise ValueError("elke kolom heeft een naam")
+        return columns
 
 
 class XlsxIn(BaseModel):

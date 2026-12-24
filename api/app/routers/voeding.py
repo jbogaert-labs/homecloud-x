@@ -267,7 +267,8 @@ class MealIn(BaseModel):
 
 
 class PlanIn(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
+    # Niet alleen spaties: zo'n plan kon daarna niet meer bewaard worden zonder naam
+    name: str = Field(min_length=1, max_length=120, pattern=r"\S")
     goal_kcal: float | None = Field(None, ge=0, le=20000)
     goal_protein: float | None = Field(None, ge=0, le=2000)
     goal_carbs: float | None = Field(None, ge=0, le=2000)
@@ -617,7 +618,8 @@ async def overview(
 
 class WgerIn(BaseModel):
     url: str = Field(min_length=8, max_length=500)
-    key: str = Field(min_length=1, max_length=200)
+    # Een token van wger: alleen zichtbare ASCII (anders faalt de HTTP-kop met een 500, bugaudit L5)
+    key: str = Field(min_length=1, max_length=200, pattern=r"^[!-~]+$")
 
 
 @router.post("/overnemen/wger")

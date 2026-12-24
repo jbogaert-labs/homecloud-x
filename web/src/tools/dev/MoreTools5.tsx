@@ -57,7 +57,11 @@ export function ListConvert(): JSX.Element {
 }
 
 export function UrlParse(): JSX.Element {
-  const [input, setInput] = useState("https://gebruiker:wachtwoord@voorbeeld.be:8443/pad/pagina?zoek=foto&pagina=2#boven");
+  const [input, setInput] = useState(() =>
+    locale() === "nl"
+      ? "https://gebruiker:wachtwoord@voorbeeld.be:8443/pad/pagina?zoek=foto&pagina=2#boven"
+      : "https://user:password@example.com:8443/path/page?q=photo&page=2#top",
+  );
   const safelink = decodeSafelink(input);
   const r = useMemo(() => {
     try {

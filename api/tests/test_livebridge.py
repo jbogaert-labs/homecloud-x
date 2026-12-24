@@ -129,3 +129,63 @@ async def test_twee_nodes_zien_elkaars_gebeurtenissen(settings, monkeypatch):
         await node1.stop()
         await node2.stop()
     assert events.outbox is None
+
+
+class _FakeConn:
+    """Een verbinding van asyncpg die bij de eerste verzending wegvalt (InterfaceError)."""
+
+    def __init__(self, log: list, fail: bool) -> None:
+        self.log, self.fail, self.closed = log, fail, False
+
+    def is_closed(self) -> bool:
+        return self.closed
+
+    def transaction(self):
+        return _Tx()
+
+    async def execute(self, _sql, _channel, item):
+        if self.fail:
+            import asyncpg
+
+            raise asyncpg.InterfaceError("connection is closed")
+        self.log.append(json.loads(item))
+
+    async def close(self, **_kw):
+        self.closed = True
+
+
+class _Tx:
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+
+@pytest.mark.anyio
+async def test_versturen_overleeft_een_verbroken_verbinding(monkeypatch):
+    """Bugaudit M4: een InterfaceError (verbinding weg midden in een verzending) stopte de taak
+    voorgoed. Nu verbindt hij opnieuw, en de andere nodes laden eerst alles opnieuw (L16)."""
+    monkeypatch.setattr(livebridge, "RETRY_FIRST_S", 0.01)
+    sent: list = []
+    conns = iter([_FakeConn(sent, True), _FakeConn(sent, False)])
+    bridge = livebridge.Bridge("postgresql://niet-gebruikt", origin="hier")
+
+    async def connect():
+        return next(conns)
+
+    monkeypatch.setattr(bridge, "_connect", connect)
+    task = asyncio.create_task(bridge._sender())
+    try:
+        bridge.send({uuid.uuid4()}, "a", {})
+        await asyncio.sleep(0.05)
+        bridge.send({uuid.uuid4()}, "b", {})
+        for _ in range(100):
+            if len(sent) >= 2:
+                break
+            await asyncio.sleep(0.01)
+    finally:
+        task.cancel()
+    assert not task.done() or task.cancelled()
+    assert sent[0] == {"o": "hier", "r": 1} and sent[1]["t"] == "b"
+    assert bridge.dropped == 1 and bridge.sent == 1

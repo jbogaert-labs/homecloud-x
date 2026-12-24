@@ -91,7 +91,8 @@ def cents(value: Any) -> int:
                 s = s.replace(",", "")
         elif "," in s:
             s = s.replace(",", "") if s.count(",") > 1 else s.replace(",", ".")
-        elif s.count(".") > 1:
+        elif s.count(".") > 1 or re.fullmatch(r"\d{1,3}\.\d{3}", s):
+            # "1.234" en "1.234.567": duizendtallen, zoals het bedragveld van de web-app ze leest
             s = s.replace(".", "")
         try:
             d = Decimal(s)

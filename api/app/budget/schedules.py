@@ -43,7 +43,12 @@ COST_PERIODS = {
 
 
 def advance(s: BudgetSchedule) -> date:
-    return add_period(s.next_date, max(1, s.every), s.unit if s.unit in UNITS else "month")
+    """De keer na next_date. Maanden en jaren vallen op de dag van de maand waarop de reeks
+    begon (day_of_month), of de laatste dag van een kortere maand."""
+    if s.day_of_month is None:
+        s.day_of_month = s.next_date.day
+    unit = s.unit if s.unit in UNITS else "month"
+    return add_period(s.next_date, max(1, s.every), unit, s.day_of_month)
 
 
 async def schedule(session: AsyncSession, b: BudgetBook, sid: uuid.UUID) -> BudgetSchedule:
@@ -67,7 +72,7 @@ async def post(session: AsyncSession, b: BudgetBook, s: BudgetSchedule) -> bool:
     r = await session.execute(
         update(BudgetSchedule)
         .where(BudgetSchedule.id == s.id, BudgetSchedule.next_date == old)
-        .values(next_date=new)
+        .values(next_date=new, day_of_month=s.day_of_month)
     )
     if not r.rowcount:
         await session.rollback()

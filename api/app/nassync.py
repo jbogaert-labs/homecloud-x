@@ -71,6 +71,7 @@ import logging
 import os
 import shutil
 import stat
+import unicodedata
 import uuid
 from collections import Counter
 from dataclasses import dataclass, field
@@ -104,6 +105,8 @@ log = logging.getLogger("platform.nassync")
 KEY = "nas_sync"  # in de tabel setting: {"enabled": bool, "every_min": int}
 EVERY_MIN = 5
 TRASH = ".verwijderd"
+# Een tweede naam die op de NAS dezelfde zou zijn (alleen hoofdletters anders): niet gesynct
+CLASH = "dezelfde naam als een ander bestand in deze map, op de NAS (hoofdletters)"
 TMP_PREFIX = ".~nassync-"
 KEEP_DAYS = 30
 MIN_AGE_S = 60  # een bestand op de NAS moet zo lang stil staan
@@ -297,9 +300,14 @@ async def platform_side(
     owner_id: uuid.UUID,
     root_id: uuid.UUID,
     skip: frozenset[uuid.UUID] = frozenset(),
+    clashes: list[str] | None = None,
 ) -> dict[str, PItem]:
     """De levende bestanden en mappen onder root_id (van owner_id), per pad zoals op de NAS.
-    skip: mappen die niet meedoen, met alles eronder (de bibliotheken, bij de gewone sync)."""
+    skip: mappen die niet meedoen, met alles eronder (de bibliotheken, bij de gewone sync).
+
+    Twee namen in één map die alleen in hoofdletters of Unicode-vorm verschillen (Foto.jpg en
+    foto.jpg) zijn op een NAS die dat niet onderscheidt (SMB, macOS) één bestand: dan haalde de
+    sync ze door elkaar (bugaudit M6). De eerste doet mee, de tweede niet; die komt in clashes."""
     rows = (
         await session.execute(
             select(
@@ -320,6 +328,7 @@ async def platform_side(
     stack: list[tuple[uuid.UUID, str]] = [(root_id, "")]
     while stack:
         parent, prefix = stack.pop()
+        seen: set[str] = set()
         for r in sorted(children.get(parent, []), key=lambda r: r.name):
             name = to_nas(r.name)
             if not prefix and name == TRASH:
@@ -327,6 +336,12 @@ async def platform_side(
             path = _join(prefix, name)
             if path in out or r.id in skip:  # twee namen die op de NAS gelijk zouden zijn: de
                 continue  # eerste wint
+            folded = unicodedata.normalize("NFC", name).casefold()
+            if folded in seen:
+                if clashes is not None:
+                    clashes.append(path)
+                continue
+            seen.add(folded)
             out[path] = PItem(r.kind, r.id, r.blob_id, r.size, r.modified_at)
             if r.kind == "dir":
                 stack.append((r.id, path))
@@ -451,8 +466,24 @@ def _link(path: Path, tmp_dir: Path) -> tuple[Path, str, int, os.stat_result] | 
     return link, sha, size, st
 
 
-def _write(source: Path, target: Path, mtime: datetime | None) -> os.stat_result:
-    """Zet de inhoud van source als target op de NAS: eerst een tijdelijke naam, dan hernoemen."""
+class ChangedOnNas(Exception):
+    """Het doel op de NAS veranderde tijdens de ronde: niet overschrijven (de volgende ronde)."""
+
+    def __str__(self) -> str:
+        return "op de NAS gewijzigd tijdens de ronde; de volgende ronde opnieuw"
+
+
+def _write(
+    source: Path,
+    target: Path,
+    mtime: datetime | None,
+    seen: NItem | None = None,
+) -> os.stat_result:
+    """Zet de inhoud van source als target op de NAS: eerst een tijdelijke naam, dan hernoemen.
+
+    seen: het doel zoals de ronde het las (None: er was er geen). Is het vlak voor het
+    hernoemen anders (grootte of wijzigingstijd, of er kwam er een bij), dan veranderde iemand
+    het op de NAS tijdens de ronde: dan niet overschrijven (bugaudit L10)."""
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.parent / f"{TMP_PREFIX}{uuid.uuid4().hex}"
     try:
@@ -460,6 +491,16 @@ def _write(source: Path, target: Path, mtime: datetime | None) -> os.stat_result
         if mtime is not None:
             ns = int(mtime.timestamp() * 1e9)
             os.utime(tmp, ns=(ns, ns))
+        try:
+            now = os.stat(target, follow_symlinks=False)
+        except FileNotFoundError:
+            now = None
+        if (now is None) != (seen is None) or (
+            now is not None
+            and seen is not None
+            and (now.st_size, now.st_mtime_ns) != (seen.size, seen.mtime_ns)
+        ):
+            raise ChangedOnNas
         os.replace(tmp, target)
     except BaseException:
         with contextlib.suppress(OSError):
@@ -710,7 +751,8 @@ class Round:
     async def push(self, path: str) -> None:
         item = self.p[path]
         source = self.blobs.path(item.sha or "")
-        st = await anyio.to_thread.run_sync(_write, source, self.base / path, item.mtime)
+        seen = self.n.get(path)
+        st = await anyio.to_thread.run_sync(_write, source, self.base / path, item.mtime, seen)
         self.n[path] = NItem("file", st.st_size, st.st_mtime_ns)
         self.keep(path, SItem("file", item.sha, item.size, st.st_mtime_ns, item.node_id))
         self.stats["naar_nas"] += 1
@@ -822,7 +864,8 @@ async def _run(
         empty = not await anyio.to_thread.run_sync(lambda: any(os.scandir(base)))
         if empty and any(e.kind == "file" for e in s.values()):
             raise Held("de map op de NAS is leeg (is de share gemount?)")
-    p = await platform_side(session, scope.owner_id, scope.root_id, skip)
+    clashes: list[str] = []
+    p = await platform_side(session, scope.owner_id, scope.root_id, skip, clashes)
     n = await anyio.to_thread.run_sync(nas_side, base)
     await session.commit()  # de leestransactie dicht
     plan = decide(p, n, s)
@@ -838,6 +881,8 @@ async def _run(
         if need > free * FREE_SHARE:
             raise Held(f"te weinig plaats op de NAS: {need} bytes nodig, {free} vrij")
     r = Round(session, blobs, user, scope, base, p, n, s, now)
+    for path in clashes:
+        r.fail(path, CLASH)
     await _apply(r, plan)
     await r.save()
     if scope.mode == "map":

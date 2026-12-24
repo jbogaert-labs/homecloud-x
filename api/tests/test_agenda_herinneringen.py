@@ -165,3 +165,19 @@ def test_herinnering_in_de_tijdzone_van_het_platform():
         "reminder", {"title": "Tandarts", "at": "2026-12-10T17:00:00+00:00", "calendar": "Werk"}
     )
     assert text == "Herinnering: Tandarts, 10/12 18:00 (Werk)"
+
+
+def test_hele_dag_om_middernacht_lokale_tijd():
+    """Bugaudit L7: een hele dag met TRIGGER:-PT6H meldt om 18:00 lokale tijd de dag ervoor,
+    niet om 18:00 UTC."""
+    from datetime import UTC, datetime
+
+    data = (
+        "DTSTART;VALUE=DATE:20261210\r\n"
+        "BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT6H\r\nEND:VALARM\r\n"
+    )
+    o = DavObject(component="VEVENT", starts_at=datetime(2026, 12, 10, tzinfo=UTC), data=data)
+    got = reminders.remind_at(o, subscription=False, tz="Europe/Brussels")
+    assert got == datetime(2026, 12, 9, 17, tzinfo=UTC)  # 18:00 in Brussel (winter)
+    # Zonder zone: zoals vroeger
+    assert reminders.remind_at(o, subscription=False) == datetime(2026, 12, 9, 18, tzinfo=UTC)

@@ -46,9 +46,13 @@ def test_gewicht_csv():
         "Date,Weight\n2024-01-02,80.5\n03/01/2024;x\n04-01-2024,79\n"
     )
     assert rows == [(R.date(2024, 1, 2), 80.5), (R.date(2024, 1, 4), 79.0)]
-    assert skipped == 1  # de kopregel (een regel met één kolom telt niet)
+    assert skipped == 2  # de kopregel en de regel zonder gewicht
     rows, _ = R.parse_weight_csv("datum;gewicht\n05-01-2024;78,4\n")
     assert rows == [(R.date(2024, 1, 5), 78.4)]
+    # Bugaudit L12: zonder kopregel, met een decimale komma op elke regel
+    rows, skipped = R.parse_weight_csv("01-03-2024;82,5\n02-03-2024;82,3\n03-03-2024;5\n")
+    assert rows == [(R.date(2024, 3, 1), 82.5), (R.date(2024, 3, 2), 82.3)]
+    assert skipped == 1  # 5 kg is geen lichaamsgewicht
 
 
 def test_wger_eenheden():

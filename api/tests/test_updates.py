@@ -177,3 +177,25 @@ async def test_cluster_beheerd_door_clusterforge(client, admin, rt, nep, setting
 async def test_alleen_beheerder(client, rt):
     r = await client.get(API)
     assert r.status_code == 401
+
+
+@pytest.mark.anyio
+async def test_bezig_of_aanvraag_verloopt(settings):
+    """Bugaudit M3: een status "bezig" of een aanvraag die blijft liggen (herstart tijdens de
+    update, de systemd-eenheid draait niet) blokkeerde elke nieuwe update voor altijd."""
+    import os
+    import time
+
+    d = updates.updates_dir(settings)
+    d.mkdir(parents=True, exist_ok=True)
+    st = d / "status.json"
+    st.write_text(json.dumps({"state": "bezig", "stap": "backup"}))
+    assert updates.running(settings) is True
+    old = time.time() - updates.STALE_S - 60
+    os.utime(st, (old, old))
+    assert updates.running(settings) is False
+    req = d / "aanvraag.json"
+    req.write_text("{}")
+    assert updates.running(settings) is True
+    os.utime(req, (old, old))
+    assert updates.running(settings) is False

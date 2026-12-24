@@ -381,9 +381,9 @@ async def present(session: AsyncSession, ids: list[uuid.UUID]) -> set[uuid.UUID]
 
 async def _dead(session: AsyncSession, ids: Sequence[uuid.UUID]) -> set[uuid.UUID]:
     """Welke van deze ids dood zijn: hij of een map erboven ligt in de prullenbak. Uit de keten
-    van ouders (access.ancestry), niet uit node.dead: die kolom houden alleen de triggers van
-    0010 bij, en op PostgreSQL maakt 0010 geen triggers (§3.1), dus daar blijft hij 0
-    (nacontrole van de review van Z0, haalbaar F3)."""
+    van ouders (access.ancestry), niet uit node.dead: die kolom houden triggers bij (0010 op
+    SQLite, 0013 op PostgreSQL), en de keten werkt ook zonder die triggers (nacontrole van de
+    review van Z0, haalbaar F3)."""
     up = access.ancestry(Node.id.in_(ids))
     rows = await session.scalars(select(up.c.origin).where(up.c.deleted_at.is_not(None)).distinct())
     return set(rows.all())

@@ -1696,7 +1696,7 @@ async def curl_delete(
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> None:
     """De verwijder-URL van een curl-upload: overdracht weg, bestanden naar de prullenbak."""
-    if not hmac.compare_digest(key, delete_key(settings, transfer_id)):
+    if not hmac.compare_digest(key.encode(), delete_key(settings, transfer_id).encode()):
         raise errors.fail(404, **NOT_FOUND)
     t = await session.get(Transfer, transfer_id)
     if t is None:

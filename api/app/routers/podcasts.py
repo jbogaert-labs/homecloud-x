@@ -504,7 +504,7 @@ COVER_MAX_BYTES = 5_000_000
 @router.get("/covers/{feed_id}/{sig}", response_model=None)
 async def cover(feed_id: uuid.UUID, sig: str, session: Session, settings: Config) -> Response:
     """De hoes van een podcast, één keer opgehaald en daarna van de server."""
-    if not hmac.compare_digest(sig, cover_sig(settings, feed_id)):
+    if not hmac.compare_digest(sig.encode(), cover_sig(settings, feed_id).encode()):
         raise _missing()
     feed = await session.get(PodcastFeed, feed_id)
     if feed is None or not feed.image:

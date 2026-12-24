@@ -86,7 +86,7 @@ def _out() -> Path:
 def _refused(key: str | None) -> JSONResponse | None:
     """Een antwoord 401 als de sleutel niet klopt (de helper gebruikt geen app.errors)."""
     want = os.environ.get("YOUTUBE_KEY", "")
-    if want and not hmac.compare_digest(want, key or ""):
+    if want and not hmac.compare_digest(want.encode(), (key or "").encode()):
         return _error(401, "sleutel")
     return None
 

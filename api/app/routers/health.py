@@ -50,7 +50,8 @@ def _check_token(request: Request, settings: Settings) -> None:
         raise errors.fail(404, "not_found", "Niet gevonden")
     given = request.headers.get("authorization", "")
     scheme, _, value = given.partition(" ")
-    if scheme.lower() != "bearer" or not hmac.compare_digest(value.strip(), token):
+    same = hmac.compare_digest(value.strip().encode(), token.encode())
+    if scheme.lower() != "bearer" or not same:
         raise errors.fail(401, "not_logged_in", "Token ontbreekt of klopt niet")
 
 

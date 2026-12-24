@@ -210,7 +210,7 @@ def open_state(secret: str, state: str, purpose: str, user_id: str | None = None
     """De challenge uit een state die wij maakten, voor dit doel, nog geldig en ongebruikt."""
     raw, _, sig = state.partition(".")
     good = b64url(hmac.new(secret.encode(), raw.encode(), hashlib.sha256).digest())
-    if not sig or not hmac.compare_digest(sig, good):
+    if not sig or not hmac.compare_digest(sig.encode(), good.encode()):
         raise WebAuthnError("state niet van ons")
     try:
         body = json.loads(unb64url(raw))
@@ -240,7 +240,8 @@ def check_client_data(raw: bytes, kind: str, challenge: str, rp_id: str) -> None
         raise WebAuthnError("clientDataJSON ongeldig") from exc
     if data.get("type") != kind:
         raise WebAuthnError("verkeerd type")
-    if not hmac.compare_digest(str(data.get("challenge", "")), challenge):
+    given = str(data.get("challenge", "")).encode("utf-8", "replace")
+    if not hmac.compare_digest(given, challenge.encode()):
         raise WebAuthnError("challenge klopt niet")
     origin = urlparse(str(data.get("origin", "")))
     if origin.hostname != rp_id:

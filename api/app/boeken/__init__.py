@@ -15,3 +15,6 @@ bibliotheek, ook van hetzelfde boek.
 - `readarr`: overnemen uit Readarr (via zijn API);
 - `settings`: de instellingen (talen, formaten, …) in de tabel setting.
 """
+
+# Setting with the calendar address of each user (routers/boeken_meer.py, devicekeys.py)
+FEED_SETTING = "boeken_kalender"

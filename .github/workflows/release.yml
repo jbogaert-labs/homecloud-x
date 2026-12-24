@@ -55,7 +55,9 @@ jobs:
         env:
           PRE: ${{ github.event.release.prerelease }}
         run: |
-          name="ghcr.io/${GITHUB_REPOSITORY,,}"
+          # Fixed package name, not the repo name: installs and ClusterForge pull
+          # ghcr.io/<owner>/media, and a renamed repo must keep publishing there
+          name="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/media"
           v=${TAG#v}
           # Every tag with and without a "v" (0.10.2 and v0.10.2), as people copy it from the
           # release title or from the docs

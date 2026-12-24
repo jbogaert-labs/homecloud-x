@@ -10,7 +10,7 @@
 #
 # Options (put them before bash, e.g. `curl … | PORT=8080 bash`):
 #   PORT=80  HTTPS_PORT=443          ports on this machine (only used when .env is created)
-#   PLATFORM_DIR=/opt/<repo>         where compose.yaml and .env live
+#   PLATFORM_DIR=/opt/media          where compose.yaml and .env live
 #   NONINTERACTIVE=1                 install Docker without asking
 #   VIRUSSCAN=aan                    also run ClamAV for the plugin Virus scan (±1 GB RAM extra);
 #                                    kept in .env, VIRUSSCAN=uit turns it off again
@@ -23,7 +23,9 @@ REPO=media
 ORG=jbogaert-labs
 DOCS="https://docs.jbogaert.be/media/"
 RAW=${PLATFORM_RAW:-https://raw.githubusercontent.com/$ORG/$REPO/main}
-DIR=${PLATFORM_DIR:-/opt/$REPO}
+# Fixed folder, not the repo name: Docker Compose names the project (and so the data volumes)
+# after this folder, so an update must always land in the same place
+DIR=${PLATFORM_DIR:-/opt/media}
 
 # Minimum and recommended for this install (prebuilt image, without optional parts), the same
 # values as in the README and docs/install.md. Measured at rest: ±400 MB RAM, 2.5 GB disk.

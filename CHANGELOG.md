@@ -9,6 +9,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Changed
+
+- **New address of the project**: the source is now at `github.com/jbogaert-labs/homecloud-x` and the documentation at `docs.jbogaert.be/homecloud-x/`, including the one-line installers. The image stays `ghcr.io/jbogaert-labs/media` and the install folder stays `/opt/media`, so existing installs keep their data. Update with the command from the new address: `docs.jbogaert.be/media/` can stop working.
+
 ## [0.11.1] - 2026-12-24
 
 ### Changed
@@ -819,5 +823,5 @@ or a three-node cluster, in English and Dutch.
 ### Added
 - Files: folders, upload, sharing with people and links, versions, trash, WebDAV.
 
-[Unreleased]: https://github.com/jbogaert-labs/media/compare/v0.9.0...HEAD
-[0.9.0]: https://github.com/jbogaert-labs/media/releases/tag/v0.9.0
+[Unreleased]: https://github.com/jbogaert-labs/homecloud-x/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/jbogaert-labs/homecloud-x/releases/tag/v0.9.0

@@ -5,7 +5,7 @@ a tag by itself.
 
 ## How the repo is set up
 
-- **Source = `jbogaert-labs/media`** (20/12): all development happens in this public repo
+- **Source = `jbogaert-labs/homecloud-x`** (20/12): all development happens in this public repo
   (free CI, images built right away). The old private development repo is an archive: no export
   any more, no `publiceer.yml`, `.publicignore` or `.release-allow`.
 - **Leak scan** on every PR and push (CI job Lekscan, locally `tools/lekscan.sh`): gitleaks
@@ -34,9 +34,9 @@ a tag by itself.
 1. Publish the release in the web interface (tag `vx.y.z`, notes from `CHANGELOG.md`).
 2. `.github/workflows/release.yml` runs only on `release: types: [published]`: it builds the image
    `ghcr.io/jbogaert-labs/media` (tags `x.y.z`, `vx.y.z`, `x.y`, `vx.y` and `latest`) and the
-   docs to GitHub Pages (`docs.jbogaert.be/media/`).
+   docs to GitHub Pages (`docs.jbogaert.be/homecloud-x/`).
 3. The one-line installs (`docs/install.sh` for Linux and `docs/install.ps1` for Windows, via
-   `https://docs.jbogaert.be/media/install.sh` and `.../install.ps1`) fetch `deploy/compose.yaml`
+   `https://docs.jbogaert.be/homecloud-x/install.sh` and `.../install.ps1`) fetch `deploy/compose.yaml`
    from main and the image `ghcr.io/jbogaert-labs/media:latest`.
 
 ## Fixed rules
@@ -47,7 +47,7 @@ a tag by itself.
   cores, 4/8 GB, 30/50 GB.
 - Docs site EN + NL (14/12): `docs/<page>.md` (EN) and `docs/<page>.nl.md` (NL),
   `mkdocs.yml` in the root (material + mkdocs-static-i18n, suffix, no navigation.instant),
-  site_url `https://docs.jbogaert.be/media/`, repo_url `https://github.com/jbogaert-labs/media`.
+  site_url `https://docs.jbogaert.be/homecloud-x/`, repo_url `https://github.com/jbogaert-labs/homecloud-x`.
   `mkdocs build --strict` runs in CI (job Docs). Documentation link at the top of both READMEs.
 - README (14/12, design approved by the maintainer): `README.md` + `README.nl.md` follow the concept of the
   GitHub start page (logo, badges, links, screenshots, early-stage warning, features, quick start,
@@ -60,4 +60,4 @@ a tag by itself.
 - Security reviews (22/12): release notes and docs call them "a separate AI-assisted security
   review", never "external" or "independent". No human third party has audited the project yet
   (also in `SECURITY.md`).
-- Release source of the plugin `updates`: `jbogaert-labs/media` by default.
+- Release source of the plugin `updates`: `jbogaert-labs/homecloud-x` by default.

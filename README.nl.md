@@ -10,18 +10,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/jbogaert-labs/media/releases"><img src="https://img.shields.io/github/v/release/jbogaert-labs/media?include_prereleases" alt="Release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/jbogaert-labs/media" alt="License"></a>
+  <a href="https://github.com/jbogaert-labs/homecloud-x/releases"><img src="https://img.shields.io/github/v/release/jbogaert-labs/homecloud-x?include_prereleases" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/jbogaert-labs/homecloud-x" alt="License"></a>
   <!-- Aan na de securitytestronde:
-  <a href="https://scorecard.dev/viewer/?uri=github.com/jbogaert-labs/media"><img src="https://api.scorecard.dev/projects/github.com/jbogaert-labs/media/badge" alt="OpenSSF Scorecard"></a>
-  <a href="https://github.com/jbogaert-labs/media/actions/workflows/security.yml"><img src="https://github.com/jbogaert-labs/media/actions/workflows/security.yml/badge.svg" alt="CodeQL and Trivy"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/jbogaert-labs/homecloud-x"><img src="https://api.scorecard.dev/projects/github.com/jbogaert-labs/homecloud-x/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://github.com/jbogaert-labs/homecloud-x/actions/workflows/security.yml"><img src="https://github.com/jbogaert-labs/homecloud-x/actions/workflows/security.yml/badge.svg" alt="CodeQL and Trivy"></a>
   OpenSSF Best Practices: add its badge once the project is registered at bestpractices.dev
   -->
 </p>
 
 <p align="center">
-  <a href="https://docs.jbogaert.be/media/nl/"><b>📖 Documentatie</b></a> ·
-  <a href="https://github.com/jbogaert-labs/media/issues/new/choose">💬 Vragen &amp; ideeën</a> ·
+  <a href="https://docs.jbogaert.be/homecloud-x/nl/"><b>📖 Documentatie</b></a> ·
+  <a href="https://github.com/jbogaert-labs/homecloud-x/issues/new/choose">💬 Vragen &amp; ideeën</a> ·
   <a href="https://github.com/sponsors/Jonasz1996">💖 Sponsor</a> ·
   <a href="https://buymeacoffee.com/jbogaertlabs">☕ Buy me a coffee</a>
 </p>
@@ -58,13 +58,13 @@
 
 **Linux** (Debian, Ubuntu, Proxmox LXC, … met of zonder Docker):
 ```bash
-curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
+curl -fsSL https://docs.jbogaert.be/homecloud-x/install.sh | bash
 ```
 Op een minimale Debian: eerst `apt install curl`; als root laat je sudo weg.
 
 **Windows** (PowerShell, Docker Desktop):
 ```powershell
-irm https://docs.jbogaert.be/media/install.ps1 | iex
+irm https://docs.jbogaert.be/homecloud-x/install.ps1 | iex
 ```
 
 Het script controleert je systeem, biedt aan Docker te installeren, maakt een `.env` met willekeurige geheimen en start HomeCloud-X.
@@ -85,21 +85,21 @@ Open daarna het adres dat het toont en maak het eerste beheerdersaccount aan met
 *Zonder optionele onderdelen* is wat de installatie met één regel start (bestanden, foto's, agenda, media met direct afspelen, de stabiele plugins).
 Plugins om te downloaden, IPTV en experimentele plugins staan eerst uit: zet ze aan in *Beheer → Plugins*.
 *Met alles* voegt office, de mediaworker (omzetten) en gezichten / zoeken op beeld toe.
-Gemeten op verse installaties; details in [Installatie](https://docs.jbogaert.be/media/nl/install/).
+Gemeten op verse installaties; details in [Installatie](https://docs.jbogaert.be/homecloud-x/nl/install/).
 
 ## Andere manieren om te installeren
 
-- **Docker Compose met de hand**: download [`deploy/compose.yaml`](deploy/compose.yaml), zet `JWT_SECRET` op een willekeurige waarde in een `.env` ernaast, `docker compose up -d`. Zie [Installatie](https://docs.jbogaert.be/media/nl/install/).
+- **Docker Compose met de hand**: download [`deploy/compose.yaml`](deploy/compose.yaml), zet `JWT_SECRET` op een willekeurige waarde in een `.env` ernaast, `docker compose up -d`. Zie [Installatie](https://docs.jbogaert.be/homecloud-x/nl/install/).
 - **Hoge beschikbaarheid met ClusterForge**: installeer het platform als app op een ClusterForge-cluster met 3 nodes (failover van de database, gedeeld VIP, back-ups vóór elke update). Zie [ClusterForge](https://github.com/jbogaert-labs/clusterforge).
 
 ## Documentatie
 
-[Installatie](https://docs.jbogaert.be/media/nl/install/) ·
-[Configuratie](https://docs.jbogaert.be/media/nl/configuration/) ·
-[Back-up](https://docs.jbogaert.be/media/nl/backup/) ·
-[Bijwerken](https://docs.jbogaert.be/media/nl/updating/) ·
-[Beveiliging](https://docs.jbogaert.be/media/nl/security/) ·
-[FAQ](https://docs.jbogaert.be/media/nl/faq/)
+[Installatie](https://docs.jbogaert.be/homecloud-x/nl/install/) ·
+[Configuratie](https://docs.jbogaert.be/homecloud-x/nl/configuration/) ·
+[Back-up](https://docs.jbogaert.be/homecloud-x/nl/backup/) ·
+[Bijwerken](https://docs.jbogaert.be/homecloud-x/nl/updating/) ·
+[Beveiliging](https://docs.jbogaert.be/homecloud-x/nl/security/) ·
+[FAQ](https://docs.jbogaert.be/homecloud-x/nl/faq/)
 
 ## Beveiliging
 

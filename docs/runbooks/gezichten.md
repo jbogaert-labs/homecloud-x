@@ -123,7 +123,7 @@ the backups [not tested in the sandbox: there is no Proxmox there]:
    ```bash
    cp -a /opt/platform/sleutels.oud/gezichten /opt/platform/sleutels/
    ls -ln /opt/platform/sleutels/gezichten   # every file 0600 and owned by 10001
-   curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
+   curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
    rm -rf /opt/platform/sleutels.oud
    ```
 

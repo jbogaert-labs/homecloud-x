@@ -42,6 +42,10 @@ SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
 # owner/repo zoals GitHub ze toelaat
 REPO_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$")
 
+# This project's repo under its earlier name (lower case) and its name now: saved options and the
+# git remote of an older install may still have the earlier one
+FORMER_REPOS = {"jbogaert-labs/media": "jbogaert-labs/homecloud-x"}
+
 # Redirects followed in fetch_json (a renamed repo on GitHub needs one)
 MAX_REDIRECTS = 3
 
@@ -66,6 +70,7 @@ def repo_of(value: Any) -> str:
         parts = [p for p in urlparse(text).path.split("/") if p]
         text = "/".join(parts[:2]) if len(parts) >= 2 else ""
     text = text.removesuffix(".git")
+    text = FORMER_REPOS.get(text.lower(), text)
     return text if REPO_RE.match(text) else ""
 
 

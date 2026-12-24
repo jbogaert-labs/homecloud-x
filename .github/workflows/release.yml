@@ -1,7 +1,7 @@
-# Release van jbogaert-labs/media (sinds 20/12 de bron van alle ontwikkeling; de oude dev-repo
+# Release van jbogaert-labs/homecloud-x (sinds 20/12 de bron van alle ontwikkeling; de oude dev-repo
 # is archief en publiceert niets meer hierheen).
 #
-# Draait alleen als de eigenaar in de webinterface van jbogaert-labs/media een release publiceert
+# Draait alleen als de eigenaar in de webinterface van jbogaert-labs/homecloud-x een release publiceert
 # (Releases → Draft a new release → tag vX.Y.Z → Publish). Deze workflow maakt nooit zelf een
 # release. Twee eigen jobs (niet public-release.yml van de org):
 #   image: controleert CHANGELOG.md (## [X.Y.Z]) en bouwt de Dockerfile in de root naar
@@ -10,7 +10,7 @@
 #          architectuur (geen QEMU, dus even snel), per digest gepusht; `manifest` voegt ze samen
 #          tot één tag. Alle wheels in uv.lock en de apt-pakketten bestaan voor beide.
 #   docs:  bouwt docs/ met mkdocs.yml (vaste versies uit requirements-docs.txt) en zet de site op
-#          GitHub Pages: docs.jbogaert.be/media/ (Settings → Pages → Source: GitHub Actions).
+#          GitHub Pages: docs.jbogaert.be/homecloud-x/ (Settings → Pages → Source: GitHub Actions).
 name: Release
 
 on:

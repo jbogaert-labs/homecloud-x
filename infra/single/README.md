@@ -25,7 +25,7 @@ In Proxmox, open the **Console** of the container, log in as root and paste:
 
 ```bash
 apt update && apt install -y curl
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/main/infra/single/install.sh | bash
 ```
 
 The script installs Docker, builds the platform and starts it on port 80, with office (OnlyOffice
@@ -53,7 +53,7 @@ update with the same command as for 0.8.0 (the explanation of the address and `P
 is there, below):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
 ```
 
 What happens when updating from 0.8.0 to 0.8.1 (if you still run 0.7.1 or older, what 0.8.0
@@ -112,7 +112,7 @@ the branch `claude/stappenplan-uitwerken-lu4uv3`. Until they are on `main`, you 
 (and this applies to every other `curl … | bash` command below too):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
 ```
 
 The address picks the script and `PLATFORM_BRANCH` the code it fetches; leave neither out.
@@ -165,7 +165,7 @@ commit of 0.8.1 (`dc` from Handy commands below; the explanation per step is in
 ```bash
 git -C /opt/platform/src fetch -q origin
 git -C /opt/platform/src cat-file -e 'ae163ac69470343de7bc8d876db1a48e7da9331e^{commit}' && echo "ok: 0.8.1 is there"
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/ae163ac69470343de7bc8d876db1a48e7da9331e/infra/single/install.sh -o /root/platform-install-0.8.1.sh && echo "ok: the script is there"
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/ae163ac69470343de7bc8d876db1a48e7da9331e/infra/single/install.sh -o /root/platform-install-0.8.1.sh && echo "ok: the script is there"
 dc stop platform media
 dc run --rm --no-deps platform python -m app.cli db-backup
 dc run --rm --no-deps platform python -m app.cli db-downgrade 0012
@@ -188,7 +188,7 @@ per step is in `docs/runbooks/zoeken.md`, "Back to 0.8.0 from `59e0250`"):
 ```bash
 git -C /opt/platform/src fetch -q origin
 git -C /opt/platform/src cat-file -e '59e0250ba63d31c41b92f7ec8430446810db8a74^{commit}' && echo "ok: 0.8.0 is there"
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/59e0250ba63d31c41b92f7ec8430446810db8a74/infra/single/install.sh -o /root/platform-install-0.8.0.sh && echo "ok: the script is there"
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/59e0250ba63d31c41b92f7ec8430446810db8a74/infra/single/install.sh -o /root/platform-install-0.8.0.sh && echo "ok: the script is there"
 dc stop platform media
 dc run --rm --no-deps platform python -m app.cli db-backup
 dc run --rm --no-deps platform python -m app.cli db-downgrade 0010
@@ -219,7 +219,7 @@ with the full commit of 0.7.1 (`dc` from Handy commands below; the explanation p
 ```bash
 git -C /opt/platform/src fetch -q origin
 git -C /opt/platform/src cat-file -e '80d5bb8ce9cd937534f06a5bc5e4f54ec8509ad1^{commit}' && echo "ok: 0.7.1 is there"
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/80d5bb8ce9cd937534f06a5bc5e4f54ec8509ad1/infra/single/install.sh -o /root/platform-install-0.7.1.sh && echo "ok: the script is there"
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/80d5bb8ce9cd937534f06a5bc5e4f54ec8509ad1/infra/single/install.sh -o /root/platform-install-0.7.1.sh && echo "ok: the script is there"
 dc stop platform media
 dc run --rm --no-deps platform python -m app.cli db-backup
 dc run --rm --no-deps platform python -m app.cli db-downgrade 0009
@@ -237,7 +237,7 @@ hashes for duplicates, the people you named by hand and the rules of smart album
 0.8.0 (`docs/runbooks/zoeken.md`). Forward again: the branch command, without `PLATFORM_SRC_REF`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
 ```
 
 ## From 0.7.0 or 0.6.0: sharing, photos and media (0.7.1 and 0.7.0)
@@ -450,7 +450,7 @@ fonts for 2 to 5 minutes; it is busy for a while then.
 **On and off.** Office is on by default (`OFFICE=aan` in `/opt/platform/.env`). Switching it off:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | OFFICE=uit bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/main/infra/single/install.sh | OFFICE=uit bash
 ```
 
 The script first has open documents saved and then removes the DS container. The platform keeps
@@ -524,7 +524,7 @@ platform; nothing extra is fetched.
 an emergency exit that runs ffmpeg in the app itself, without isolation:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | MEDIA_SANDBOX=uit bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/main/infra/single/install.sh | MEDIA_SANDBOX=uit bash
 ```
 
 Only temporarily; back with `MEDIA_SANDBOX=aan`. If starting the worker fails, the script does not
@@ -562,7 +562,7 @@ full commit of 0.6.0 (`dc` from Handy commands above; the explanation per step i
 ```bash
 git -C /opt/platform/src fetch -q origin
 git -C /opt/platform/src cat-file -e '263abd74d914a9811901e7570ed410866364f4b5^{commit}' && echo "ok: 0.6.0 is there"
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh -o /root/platform-install.sh && echo "ok: the script is there"
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh -o /root/platform-install.sh && echo "ok: the script is there"
 dc stop platform media
 dc run --rm --no-deps platform python -m app.cli db-downgrade 0007
 PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 PLATFORM_SRC_REF=263abd74d914a9811901e7570ed410866364f4b5 bash < /root/platform-install.sh
@@ -600,7 +600,7 @@ licences next to them, creates `/opt/platform/sleutels/gezichten`, puts its own 
 (`ANALYSE=uit` in `.env`), this command switches it back on:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 ANALYSE=aan bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 ANALYSE=aan bash
 ```
 
 If there is less than 105 MB free in `/tank/platform`, the script says

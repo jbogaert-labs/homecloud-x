@@ -25,7 +25,7 @@ DATA_ROOT=$(sed -n 's/^DATA_ROOT=//p' /opt/platform/.env) && echo "$DATA_ROOT"
 The install script, as long as 0.8.0 and 0.8.1 are not on `main`, is on the branch:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
 ```
 
 Below this is simply "the script"; you put a setting before `bash`, like
@@ -440,7 +440,7 @@ with the full commit of 0.8.1 (`ae163ac`):
 ```bash
 git -C /opt/platform/src fetch -q origin
 git -C /opt/platform/src cat-file -e 'ae163ac69470343de7bc8d876db1a48e7da9331e^{commit}' && echo "ok: 0.8.1 is there"
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/ae163ac69470343de7bc8d876db1a48e7da9331e/infra/single/install.sh -o /root/platform-install-0.8.1.sh && echo "ok: the script is there"
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/ae163ac69470343de7bc8d876db1a48e7da9331e/infra/single/install.sh -o /root/platform-install-0.8.1.sh && echo "ok: the script is there"
 dc stop platform media
 dc run --rm --no-deps platform python -m app.cli db-backup
 dc run --rm --no-deps platform python -m app.cli db-downgrade 0012
@@ -508,7 +508,7 @@ last one before faces and image search):
 ```bash
 git -C /opt/platform/src fetch -q origin
 git -C /opt/platform/src cat-file -e '59e0250ba63d31c41b92f7ec8430446810db8a74^{commit}' && echo "ok: 0.8.0 is there"
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/59e0250ba63d31c41b92f7ec8430446810db8a74/infra/single/install.sh -o /root/platform-install-0.8.0.sh && echo "ok: the script is there"
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/59e0250ba63d31c41b92f7ec8430446810db8a74/infra/single/install.sh -o /root/platform-install-0.8.0.sh && echo "ok: the script is there"
 dc stop platform media
 dc run --rm --no-deps platform python -m app.cli db-backup
 dc run --rm --no-deps platform python -m app.cli db-downgrade 0010
@@ -583,7 +583,7 @@ last one before search and photos):
 ```bash
 git -C /opt/platform/src fetch -q origin
 git -C /opt/platform/src cat-file -e '80d5bb8ce9cd937534f06a5bc5e4f54ec8509ad1^{commit}' && echo "ok: 0.7.1 is there"
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/80d5bb8ce9cd937534f06a5bc5e4f54ec8509ad1/infra/single/install.sh -o /root/platform-install-0.7.1.sh && echo "ok: the script is there"
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/80d5bb8ce9cd937534f06a5bc5e4f54ec8509ad1/infra/single/install.sh -o /root/platform-install-0.7.1.sh && echo "ok: the script is there"
 dc stop platform media
 dc run --rm --no-deps platform python -m app.cli db-backup
 dc run --rm --no-deps platform python -m app.cli db-downgrade 0009
@@ -654,7 +654,7 @@ places on the map, duplicates, people and the rules of smart albums.
 **Forward again.** The script of the branch, without `PLATFORM_SRC_REF`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
 ```
 
 It first makes a new copy of `0009` (which replaces the previous one), migrates forward again,

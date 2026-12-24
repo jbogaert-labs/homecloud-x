@@ -32,7 +32,7 @@ from app.config import Settings
 
 API = "/api/vaultx-sync/v1"
 MAGIC = b"VXSNAP1\n"
-SNAP_ID = re.compile(r"^\d{8}T\d{6}Z$")
+SNAP_ID = re.compile(r"^\d{8}T\d{6}Z\Z")
 MAX_HEAD = 64 * 1024
 MAX_VIEWER = 20 * 1024 * 1024
 LINK_TTL = 600

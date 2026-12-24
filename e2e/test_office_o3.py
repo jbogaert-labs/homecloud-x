@@ -107,6 +107,15 @@ def fake_log(office: Office, since: float) -> list[dict]:
     return [e for e in office.fake.log() if e["t"] >= since]
 
 
+def editor_events(office: Office, since: float) -> list[dict]:
+    """Wat editors sinds since deden. Een sessie die eerder begon, is van een vorige test (dezelfde
+    server) en telt niet mee: de app vraagt er later nog naar, en dan komt er nog een callback."""
+    assert office.fake is not None
+    log = [e for e in office.fake.log() if e["kind"] in EDITOR_KINDS]
+    earlier = {e.get("key") for e in log if e["t"] < since}
+    return [e for e in log if e["t"] >= since and e.get("key") not in earlier]
+
+
 def converted(office: Office, since: float, sha: str) -> list[dict]:
     """De conversies van deze inhoud die de nep-DS zag (de key is p<v>-<sha>)."""
     return [
@@ -197,7 +206,7 @@ def test_voorbeeld_zonder_editor(office: Office, office_browsers) -> None:
     assert traffic == []
 
     # Geen enkele editorverbinding in de log van de nep-DS
-    assert [e for e in fake_log(office, t0) if e["kind"] in EDITOR_KINDS] == []
+    assert editor_events(office, t0) == []
 
 
 def _upload_link(server: Server, owner: Account, folder: str, name: str, data: bytes) -> None:
@@ -313,7 +322,7 @@ def test_publieke_link_en_uploadlink(office: Office, office_browsers) -> None:
     assert converted(office, t0, sha_of(data)), "de nep-DS zag geen conversie"
     assert detail(server, owner, uploaded)["meta"]["pdf_state"] == "ready"
     assert traffic == []
-    assert [e for e in fake_log(office, t0) if e["kind"] in EDITOR_KINDS] == []
+    assert editor_events(office, t0) == []
 
 
 def _with_extra(data: bytes, part: str = "docProps/extra.xml") -> bytes:

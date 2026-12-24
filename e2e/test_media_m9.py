@@ -757,10 +757,20 @@ def test_afspeellijsten_met_het_toetsenbord(media, media_browsers, ffmpeg_count,
 
     # Het hele album erbij via het menu in de kop (de lijst staat nu in het submenu)
     tab_to(page, 'button[aria-label="Meer voor Sinus (opus)"]', back=True)
-    page.keyboard.press("Enter")
-    expect(page.get_by_role("menu", name="Meer voor Sinus (opus)")).to_be_visible()
-    menu_to(page, "Aan afspeellijst toevoegen")
-    page.keyboard.press("Enter")
+    for _ in range(20):
+        page.keyboard.press("Enter")
+        expect(page.get_by_role("menu", name="Meer voor Sinus (opus)")).to_be_visible()
+        menu_to(page, "Aan afspeellijst toevoegen")
+        page.keyboard.press("Enter")
+        submenu = page.get_by_role("menu", name="Aan afspeellijst toevoegen")
+        expect(submenu).to_be_visible()
+        if submenu.get_by_role("menuitem", name="Avond", exact=True).count():
+            break
+        # De pagina laadt haar afspeellijsten na het toevoegen opnieuw: menu dicht en nog eens
+        page.keyboard.press("Escape")
+        page.keyboard.press("Escape")
+        expect(page.get_by_role("menu")).to_have_count(0)
+        page.wait_for_timeout(250)
     menu_to(page, "Avond")
     page.keyboard.press("Enter")
     toast(page, "3 nummers toegevoegd aan Avond")

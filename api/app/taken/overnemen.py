@@ -44,6 +44,7 @@ from app.db import get_engine
 from app.media.providers.secrets import seal, unseal
 from app.models import DavCollection, Setting, User
 from app.routers import caldav
+from app.striptags import strip_tags
 from app.taken import store, vtodo
 
 log = logging.getLogger("platform.taken")
@@ -355,7 +356,7 @@ def _text(body: Any) -> str:
     content = str(body.get("content") or "")
     if str(body.get("contentType") or "").lower() == "html":
         content = re.sub(r"(?i)<br\s*/?>|</p>|</div>|</li>", "\n", content)
-        content = html.unescape(re.sub(r"<[^>]+>", "", content))
+        content = html.unescape(strip_tags(content))
     return re.sub(r"\n{3,}", "\n\n", content.replace("\r\n", "\n")).strip()
 
 

@@ -458,7 +458,7 @@ async def test_een_database_met_lc_ctype_c_geeft_een_waarschuwing(tmp_path, capl
 
     from app.config import Settings
     from app.migrate import upgrade
-    from tests.conftest import PG_URL, _pg_url
+    from tests.conftest import PG_URL, _pg_drop, _pg_url
 
     naam = "ctype_c_" + uuid.uuid4().hex[:12]
     beheer = await asyncpg.connect(PG_URL.replace("postgresql+asyncpg://", "postgresql://"))
@@ -478,7 +478,7 @@ async def test_een_database_met_lc_ctype_c_geeft_een_waarschuwing(tmp_path, capl
         meldingen = [r.getMessage() for r in caplog.records if r.name == "platform.search"]
         assert any("LC_CTYPE" in m and "C.UTF-8" in m for m in meldingen), meldingen
     finally:
-        await beheer.execute(f'DROP DATABASE IF EXISTS "{naam}" WITH (FORCE)')
+        await _pg_drop(naam)
         await beheer.close()
 
 

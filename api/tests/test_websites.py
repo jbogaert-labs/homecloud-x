@@ -27,7 +27,7 @@ PAGE = """<!doctype html><html><head><title>Winkel</title><style>.x{}</style>
 
 def test_manifest():
     p = catalog.by_id()["websites"]
-    assert p.builtin and p.old_default_on and p.migrations == ("0046",)
+    assert p.builtin and p.old_default_on and p.migrations == ("0046", "0076")
     assert p.tasks == ("app.websites:loop",)
     assert "app.routers.websites:compat_router" in p.routers
 
@@ -244,10 +244,18 @@ async def test_chrome_extensie(client, admin, rt, web):
 
     r = await client.post(
         f"{COMPAT}/watch",
-        json={"url": "http://x.test", "processor": "restock_diff"},
+        json={"url": "http://x.test", "processor": "image_ssim_diff"},
         headers={"x-api-key": key},
     )
     assert r.status_code == 400
+    r = await client.post(
+        f"{COMPAT}/watch",
+        json={"url": "http://shop.test/product", "processor": "restock_diff"},
+        headers={"x-api-key": key},
+    )
+    assert r.status_code == 201
+    mine = (await client.get(API, headers=headers)).json()["items"]
+    assert [w["kind"] for w in mine] == ["text", "product"]
 
     # Nieuwe sleutel: de oude werkt niet meer
     new = (await client.post(f"{API}/key", headers=headers)).json()["key"]

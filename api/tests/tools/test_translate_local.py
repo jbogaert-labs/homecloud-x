@@ -127,3 +127,29 @@ async def test_wheel_met_verkeerde_sha(settings, monkeypatch):
     with pytest.raises(local_fetch.FetchError, match="sha256"):
         await local_fetch._download(settings, "https://x/y.whl", "0" * 64)
     assert not local.runtime_ok(settings)
+
+
+@pytest.mark.parametrize(
+    ("machine", "cpu", "suffix"),
+    [
+        ("x86_64", "x86_64", ""),
+        ("AMD64", "x86_64", ""),
+        ("aarch64", "aarch64", "-aarch64"),
+        ("arm64", "aarch64", "-aarch64"),
+    ],
+)
+async def test_wheels_per_processor(monkeypatch, settings, machine, cpu, suffix) -> None:
+    monkeypatch.setattr(local.platform, "machine", lambda: machine)
+    assert local.arch() == cpu
+    wheels = local.wheels()
+    assert wheels is not None and len(wheels) == 4
+    assert all(url.endswith(f"_{cpu}.whl") and len(sha) == 64 for url, sha in wheels)
+    # x86_64 keeps its old folder; arm64 gets its own (a shared data folder in a mixed cluster)
+    assert local.runtime_dir(settings).name == f"runtime-{local.py_tag()}{suffix}"
+
+
+async def test_unsupported_processor(monkeypatch, settings) -> None:
+    monkeypatch.setattr(local.platform, "machine", lambda: "armv7l")
+    assert local.arch() is None and local.wheels() is None
+    with pytest.raises(local_fetch.FetchError, match="x86_64 en arm64"):
+        await local_fetch.ensure_runtime(settings)

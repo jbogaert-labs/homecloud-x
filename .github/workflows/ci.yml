@@ -1245,6 +1245,10 @@ jobs:
           cp infra/upscaler/.env.example infra/upscaler/.env
           docker compose -f infra/upscaler/compose.yaml config -q
           rm infra/upscaler/.env
+          # The page browser of the plugin websites
+          cp infra/page-browser/.env.example infra/page-browser/.env
+          docker compose -f infra/page-browser/compose.yaml config -q
+          rm infra/page-browser/.env
           # De afscherming van DS zoals ontworpen: geen poort naar buiten, een intern netwerk,
           # cap_drop ALL met alleen deze capabilities, no-new-privileges en pids_limit
           "${single[@]}" -f infra/single/compose.office.yaml -f infra/single/compose.office-limits.yaml \

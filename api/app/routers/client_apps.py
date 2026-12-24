@@ -41,6 +41,7 @@ from pydantic import BaseModel
 
 from app import client_fetch
 from app.config import Settings, get_settings
+from app.db import Session
 from app.errors import fail
 from app.security import AdminUser, CurrentUser
 
@@ -310,6 +311,7 @@ async def refresh(admin: AdminUser, settings: Settings = Depends(get_settings)):
 async def built_file(
     name: str,
     user: CurrentUser,
+    session: Session,
     kanaal: Channel = "test",
     settings: Settings = Depends(get_settings),  # noqa: B008
 ):
@@ -317,6 +319,7 @@ async def built_file(
     hit = _pick(settings, kanaal, name) if name in allowed else None
     if hit is None:
         raise fail(404, "not_found", "Niet gevonden")
+    await session.close()  # F1: zie files.download
     return FileResponse(hit[0], filename=name, media_type="application/octet-stream")
 
 

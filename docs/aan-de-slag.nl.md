@@ -8,6 +8,8 @@ kennis nodig. Het adres is **https://media.example.com**.
 1. Open https://media.example.com in je browser.
 2. Log in met het e-mailadres en het wachtwoord dat je van de beheerder kreeg.
 3. Kies daarna meteen een eigen wachtwoord: **Account → Wachtwoord wijzigen**.
+   Wijzig je het later nog eens, dan worden ook je apps en gekoppelde apparaten losgekoppeld,
+   tenzij je dat vinkje uitzet.
 4. Extra veilig (aanrader): zet **tweestapsverificatie** aan bij **Account**. Je scant een
    QR-code met een app zoals Google Authenticator, Microsoft Authenticator of Aegis.
 

@@ -16,6 +16,7 @@ import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa, utils
+from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from PIL import Image, ImageDraw
 
@@ -544,3 +545,75 @@ def test_de_viewer_toont_de_handtekening(tmp_path):
     img = Image.open(out / "1.webp").convert("RGB")
     r, g, b = img.getpixel((int(0.7 * img.width), int(0.58 * img.height)))
     assert r + g + b < 300
+
+
+def p12(key, cert: bytes, password: bytes | None = b"geheim", others=None) -> str:
+    kind = (
+        serialization.BestAvailableEncryption(password)
+        if password
+        else serialization.NoEncryption()
+    )
+    chain = [x509.load_der_x509_certificate(c) for c in others or []]
+    data = pkcs12.serialize_key_and_certificates(
+        b"x", key, x509.load_der_x509_certificate(cert), chain or None, kind
+    )
+    return base64.b64encode(data).decode()
+
+
+@pytest.mark.parametrize("kind", ["ec", "rsa"])
+async def test_with_a_certificate_file(client, admin, settings, rt, kind):
+    headers, _ = admin
+    await tsa_off(client, headers)
+    key, cert = card(kind, cn="Voorbeeld BV")
+    _, stranger = card("ec", cn="Iemand anders")
+    pdf_id = await upload(client, headers, "contract.pdf", pdf_bytes())
+    r = await client.post(
+        f"{API}/certificaat",
+        json={
+            "file_id": pdf_id,
+            "p12": p12(key, cert, others=[stranger]),
+            "password": "geheim",
+            "place": {"page": 2, "x": 0.5, "y": 0.7, "w": 0.4, "h": 0.12},
+            "reason": "Akkoord",
+        },
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["signer"] == "Voorbeeld BV" and r.json()["timestamp"] is False
+    signed = await content(client, headers, r.json()["node"]["id"])
+    r = await client.post(
+        f"{API}/controleren", json={"file_id": r.json()["node"]["id"]}, headers=headers
+    )
+    (one,) = r.json()["signatures"]
+    assert one["state"] == "ok" and one["signer"] == "Voorbeeld BV" and one["whole_file"]
+    # Only the certificate itself is in the PDF, not one that has nothing to do with it
+    assert b"Iemand anders".hex().encode() not in signed.lower()
+    # Nothing of the certificate or its password stays behind
+    for path in settings.data_dir.rglob("*"):
+        if path.is_file() and path.stat().st_size < 10_000_000:
+            assert b"geheim" not in path.read_bytes(), path
+
+
+async def test_certificates_that_do_not_work(client, admin, settings, rt):
+    headers, _ = admin
+    await tsa_off(client, headers)
+    pdf_id = await upload(client, headers, "contract.pdf", pdf_bytes())
+    key, cert = card("ec")
+    old_key, old = card("ec", days=-1)
+    for body, code in (
+        ({"p12": p12(key, cert), "password": "fout"}, "sign_p12"),
+        ({"p12": p12(key, cert), "password": ""}, "sign_p12"),
+        ({"p12": base64.b64encode(b"x" * 200).decode()}, "sign_p12"),
+        ({"p12": "geen base64 " * 20}, "sign_p12"),
+        ({"p12": p12(old_key, old), "password": "geheim"}, "sign_p12_expired"),
+        ({"p12": p12(key, cert, None), "place": {"page": 9, "x": 0, "y": 0, "w": 1, "h": 1}},
+         "sign_invalid_page"),
+    ):  # fmt: skip
+        r = await client.post(
+            f"{API}/certificaat", json={"file_id": pdf_id, **body}, headers=headers
+        )
+        assert r.status_code == 422 and r.json()["detail"]["code"] == code, r.text
+    r = await client.post(
+        f"{API}/certificaat", json={"file_id": pdf_id, "p12": p12(key, cert, None)}, headers=headers
+    )
+    assert r.status_code == 201, r.text

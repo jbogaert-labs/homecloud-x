@@ -17,6 +17,8 @@ ingelogde gebruiker, niet voor een gast. `path` is altijd vanaf de startmap van 
     POST   /api/v1/extern/{id}/to-files              → {copied} (naar een map in Bestanden)
     POST   /api/v1/extern/{id}/from-files            → {copied} (uit Bestanden hierheen)
 
+The queue, comparing, permissions and FileZilla: routers/extern_transfers.py.
+
 Rechten: wat de server toestaat, en een verbinding met "alleen lezen" weigert elke wijziging
 (extern_readonly). Fouten van de server worden vaste codes (extern_auth, extern_unreachable, …):
 nooit de tekst van de server in een antwoord of log. Wel de naam van de NT-status van SMB en de
@@ -43,7 +45,7 @@ from app import extern, mime
 from app.config import Settings, get_settings
 from app.db import Session
 from app.disposition import attachment as disposition
-from app.errors import fail
+from app.errors import fail, secret_again
 from app.extern import Connection, ExternError, join
 from app.models import User
 from app.nas.vfs import IdVfs, VfsError
@@ -87,6 +89,7 @@ _STATUS = {
     "unsupported": (422, "De server ondersteunt dit niet"),
     "host_key": (409, HOST_KEY_TEXT),
     "too_many": (409, "Te veel verbindingen"),
+    "too_many_items": (409, "Te veel bestanden in een keer"),
     "server": (502, "Fout van de server"),
     "private": (403, "Een server in het eigen netwerk kan alleen een beheerder toevoegen"),
     "admin_only": (403, "Een NFS-verbinding kan alleen een beheerder toevoegen"),
@@ -112,7 +115,7 @@ Me = Annotated[User, Depends(_user)]
 
 class ConnectionIn(BaseModel):
     name: str = Field("", max_length=100)
-    kind: Literal["smb", "sftp", "ftp", "ftps", "nfs"]
+    kind: Literal["smb", "sftp", "ftp", "ftps", "nfs", "webdav", "webdavs"]
     host: str = Field(min_length=1, max_length=253, pattern=r"^[A-Za-z0-9.:\-\[\]_]+$")
     port: int = Field(0, ge=0, le=65535)
     share: str = Field("", max_length=500)
@@ -200,6 +203,16 @@ async def _allowed(data: dict[str, Any], user: User) -> None:
         raise _fail(e) from None
 
 
+def _password_again(old: Connection, new: Connection, body: ConnectionIn) -> None:
+    """Het bewaarde wachtwoord gaat niet mee naar een ander adres of een server met een andere
+    sleutel. (Een privesleutel gaat nooit naar de server, die mag blijven.)"""
+    if body.password or body.clear_password or not old.password:
+        return
+    moved = (old.host, old.port, old.kind) != (new.host, new.port, new.kind)
+    if moved or (body.forget_host_key and old.host_key):
+        raise secret_again("password")
+
+
 async def _try(c: Connection) -> tuple[list, str]:
     try:
         return await extern.test(c)
@@ -213,6 +226,7 @@ async def test_connection(body: TestIn, user: Me, session: Session, settings: Cf
     c = _probe(body.id or "test", data, user)
     if body.id:
         old = await _get(session, settings, user, body.id)
+        _password_again(old, c, body)
         if not c.password and not body.clear_password:
             c.password = old.password
         if not c.private_key and not body.clear_key:
@@ -234,20 +248,19 @@ async def list_shares(body: TestIn, user: Me, session: Session, settings: Cfg) -
     c = _probe(body.id or "shares", data, user)
     if body.id:
         old = await _get(session, settings, user, body.id)
+        _password_again(old, c, body)
         if not c.password and not body.clear_password:
             c.password = old.password
     try:
-        await extern.guard(c)
+        b = await extern.connect(c)
     except ExternError as e:
         raise _fail(e) from None
-    b = extern.backend(c)
     try:
-        await b.connect()
         shares = [e.name for e in await b.list("/")]
     except ExternError as e:
         raise _fail(e) from None
     finally:
-        await b.close()
+        await extern.close(b)
     return {"shares": shares}
 
 
@@ -275,6 +288,8 @@ async def update_connection(
 ) -> dict:
     data = _data(body)
     await _allowed(data, user)
+    old = await _get(session, settings, user, cid)
+    _password_again(old, _probe(cid, data, user), body)
     try:
         c = await extern.save(session, settings, user.id, data, cid)
     except ExternError as e:
@@ -304,6 +319,7 @@ async def list_dir(
         async with extern.pool.get(user.id, c) as b:
             await _remember(session, user, c, b)
             entries = await b.list(where)
+            can_chmod = b.can_chmod
     except ExternError as e:
         raise _fail(e) from None
     entries.sort(key=lambda e: (not e.is_dir, e.name.casefold()))
@@ -312,6 +328,7 @@ async def list_dir(
         "readonly": c.readonly,
         "entries": [e.public() for e in entries[:MAX_ITEMS]],
         "truncated": len(entries) > MAX_ITEMS,
+        "can_chmod": can_chmod,
     }
 
 
@@ -350,15 +367,17 @@ async def read_file(
     c = await _get(session, settings, user, cid)
     where = _path(c, path)
     await session.commit()
-    b = extern.backend(c)
     try:
-        await b.connect()
+        b = await extern.connect(c)
+    except ExternError as e:
+        raise _fail(e) from None
+    try:
         entry = await b.stat(where)
     except ExternError as e:
-        await extern._close(b)
+        await extern.close(b)
         raise _fail(e) from None
     if entry.is_dir:
-        await extern._close(b)
+        await extern.close(b)
         raise _fail(ExternError("is_dir"))
     start = 0
     rng = request.headers.get("range", "")
@@ -387,7 +406,7 @@ async def read_file(
             async for chunk in b.read(where, start):
                 yield chunk
         finally:
-            await extern._close(b)
+            await extern.close(b)
 
     return StreamingResponse(body(), status_code=status, media_type=kind, headers=headers)
 

@@ -33,7 +33,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import events, netguard
+from app import events, netguard, sealbox
 from app.config import Settings
 from app.db import get_engine
 from app.media.providers.secrets import seal, unseal
@@ -41,6 +41,7 @@ from app.models import NtfyMessage, Setting, User
 
 log = logging.getLogger("platform.ntfy_client")
 KEY = "ntfy_client"
+SEAL = "ntfy client topic"  # wie een onderwerp kent, leest het: versleuteld bewaard
 POLL_S = 60.0
 TIMEOUT = 15.0
 MAX_SERVERS = 10
@@ -64,14 +65,57 @@ async def _all(session: AsyncSession) -> tuple[Setting | None, dict[str, dict]]:
     # Een diepe kopie: een abonnement ter plekke wijzigen (dempen, minimumprioriteit, een nieuw
     # onderwerp) mag de geladen waarde niet raken, anders ziet SQLAlchemy geen verschil en
     # bewaart het niets (dempen bleef zo nooit bewaard)
-    return row, {k: copy.deepcopy(v) for k, v in value.items() if isinstance(v, dict)}
+    out = {k: copy.deepcopy(v) for k, v in value.items() if isinstance(v, dict)}
+    for user, mine in out.items():
+        subs = []
+        for sub in mine.get("subs") or []:
+            if "sealed" in sub:
+                raw = sealbox.unseal_text(SEAL, user, str(sub.pop("sealed")))
+                if raw is None:  # een ander app-geheim: niet meer te lezen
+                    continue
+                sub["topic"] = raw.decode()
+            subs.append(sub)
+        if "subs" in mine:
+            mine["subs"] = subs
+    return row, out
+
+
+def _stored(everyone: dict[str, dict]) -> dict[str, dict]:
+    """Zoals het in de database staat: de onderwerpen versleuteld."""
+    out = {}
+    for user, mine in everyone.items():
+        out[user] = dict(mine)
+        if "subs" in mine:
+            out[user]["subs"] = [
+                {k: v for k, v in sub.items() if k != "topic"}
+                | {"sealed": sealbox.seal_text(SEAL, user, str(sub["topic"]).encode())}
+                for sub in mine["subs"]
+            ]
+    return out
+
+
+async def convert_stored(session: AsyncSession, *, to_sealed: bool) -> int:
+    """Leesbare onderwerpen versleutelen, of alles weer leesbaar voor een downgrade."""
+    row, everyone = await _all(session)
+    if row is None or not isinstance(row.value, dict):
+        return 0
+    count = sum(
+        ("sealed" in sub) != to_sealed
+        for mine in row.value.values()
+        if isinstance(mine, dict)
+        for sub in mine.get("subs") or []
+    )
+    if count:
+        row.value = _stored(everyone) if to_sealed else everyone
+        await session.commit()
+    return count
 
 
 async def _write(session: AsyncSession, row: Setting | None, everyone: dict) -> None:
     if row is None:
-        session.add(Setting(key=KEY, value=everyone))
+        session.add(Setting(key=KEY, value=_stored(everyone)))
     else:
-        row.value = everyone
+        row.value = _stored(everyone)
     await session.commit()
 
 
@@ -295,7 +339,7 @@ async def fetch(
             raise ClientError("not_found") from e
     url = f"{server['url']}/{topic}/json"
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, event_hooks=netguard.hooks(allow_lan)) as c:
+        async with httpx.AsyncClient(timeout=TIMEOUT, **netguard.guarded(allow_lan)) as c:
             r = await c.get(
                 url, params={"poll": "1", "since": since}, headers=_headers(settings, server)
             )
@@ -313,7 +357,7 @@ async def fetch(
 async def check(server: dict, *, allow_lan: bool) -> None:
     """Is de server bereikbaar? (/v1/health; de login test pas het eerste topic.)"""
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, event_hooks=netguard.hooks(allow_lan)) as c:
+        async with httpx.AsyncClient(timeout=TIMEOUT, **netguard.guarded(allow_lan)) as c:
             r = await c.get(f"{server['url']}/v1/health")
     except netguard.Refused as e:
         raise ClientError("lan") from e
@@ -329,7 +373,7 @@ async def publish(
     if server.get("builtin"):
         raise ClientError("builtin")
     try:
-        async with httpx.AsyncClient(timeout=TIMEOUT, event_hooks=netguard.hooks(allow_lan)) as c:
+        async with httpx.AsyncClient(timeout=TIMEOUT, **netguard.guarded(allow_lan)) as c:
             r = await c.post(
                 server["url"], json={"topic": topic, **body}, headers=_headers(settings, server)
             )

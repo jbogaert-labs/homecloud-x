@@ -407,6 +407,11 @@ textarea {
   color: var(--fg);
 }
 
+textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
 /* On a touch screen: checkboxes and radio buttons of 20 px instead of 13 (review 22/12: too small
    to hit with a finger in search filters, Account, Weather and the plugin list) */
 @media (pointer: coarse) {

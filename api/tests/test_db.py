@@ -29,4 +29,4 @@ def test_alleen_sqlite_krijgt_de_schrijfpoort():
     assert not getattr(server.sync_engine.dialect.do_rollback, "_dbgate", False)
     assert len(server.sync_engine.dispatch.before_cursor_execute) == 0
     assert len(server.sync_engine.dispatch.after_cursor_execute) == 0
-    assert len(server.sync_engine.dialect.dispatch.handle_error) == 0
+    assert len(server.sync_engine.dialect.dispatch.handle_error) == 1  # _drop_dead_connection

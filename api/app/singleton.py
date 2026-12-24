@@ -5,8 +5,9 @@ In het cluster draait de app op elke node en heeft elke node dezelfde lussen. Vo
 job-rij regelt de rij dat (één node neemt de rij). Voor lussen zonder rij doet `once` het: op
 PostgreSQL een advisory lock (pg_try_advisory_lock) op een eigen verbinding, zolang de ronde
 duurt. Wie hem niet krijgt, slaat de ronde over; de volgende ronde probeert hij opnieuw. Valt de
-node met het slot weg, dan sluit PostgreSQL de verbinding en is het slot vrij. Op SQLite (één
-node, één proces) is elke ronde van jezelf.
+node met het slot weg, dan sluit PostgreSQL de verbinding en is het slot vrij. Valt alleen de
+verbinding weg, dan stopt de ronde met LockLost: een andere node kan hem dan al hebben. Op
+SQLite (één node, één proces) is elke ronde van jezelf.
 
     async with singleton.once(settings, "agenda-abonnementen") as mine:
         if not mine:
@@ -37,7 +38,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from app.config import Settings
 from app.db import get_engine
@@ -46,12 +47,21 @@ from app.models import Setting
 PREFIX = "achtergrond:"
 # An unchanged outcome is written at most this often (see the module docstring)
 RECORD_EVERY_S = 600.0
+# While a round runs, the connection that holds its lock is checked this often, and an answer
+# may take this long. When it is gone, another node can take the lock: the round stops
+WATCH_EVERY_S = 15.0
+WATCH_ANSWER_S = 10.0
 
 # Per (database, round): the latest outcome of this process, and when and what was last written
 _latest: dict[tuple[str, str], dict] = {}
 _written: dict[tuple[str, str], tuple[tuple, float]] = {}
 
 log = logging.getLogger("platform.singleton")
+
+
+class LockLost(RuntimeError):
+    """The database connection with the lock of this round dropped (a restart or failover of
+    PostgreSQL), so the round was stopped: another node may be running it now."""
 
 
 def key_of(name: str) -> int:
@@ -125,6 +135,42 @@ def latest(settings: Settings, name: str) -> dict | None:
 
 
 @asynccontextmanager
+async def _watched(conn: AsyncConnection, name: str) -> AsyncIterator[None]:
+    """Stops the block (LockLost) once the connection that holds the lock is gone. A long round,
+    such as the downloader queue, otherwise kept running next to the node that took over."""
+    lost = False
+    limit = asyncio.timeout(None)
+
+    async def watch() -> None:
+        nonlocal lost
+        while True:
+            await asyncio.sleep(WATCH_EVERY_S)
+            try:
+                async with asyncio.timeout(WATCH_ANSWER_S):
+                    await conn.execute(text("SELECT 1"))
+                    await conn.commit()
+            except Exception:  # noqa: BLE001 - whatever went wrong, the lock is no longer sure
+                lost = True
+                limit.reschedule(asyncio.get_running_loop().time())
+                return
+
+    watcher: asyncio.Task | None = None
+    try:
+        async with limit:
+            watcher = asyncio.create_task(watch(), name=f"singleton {name}")
+            yield
+    except TimeoutError:
+        if not lost:
+            raise
+        log.warning("%s: slot kwijt (de databaseverbinding viel weg); de ronde stopt", name)
+        raise LockLost(name) from None
+    finally:
+        if watcher is not None:
+            watcher.cancel()
+            await asyncio.gather(watcher, return_exceptions=True)
+
+
+@asynccontextmanager
 async def _lock(settings: Settings, name: str) -> AsyncIterator[bool]:
     engine = get_engine(settings)
     if engine.dialect.name != "postgresql":
@@ -137,9 +183,13 @@ async def _lock(settings: Settings, name: str) -> AsyncIterator[bool]:
         if not got:
             log.debug("%s: een andere node is bezig", name)
         try:
-            yield got
-        finally:
             if got:
+                async with _watched(conn, name):
+                    yield True
+            else:
+                yield False
+        finally:
+            if got and not conn.invalidated:
                 try:
                     await conn.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": key})
                     await conn.commit()

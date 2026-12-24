@@ -23,6 +23,7 @@ from tests.factories import maker
 pytestmark = pytest.mark.anyio
 V = "/api/v1/thuis/voertuigen"
 P = "/api/v1/thuis/planten"
+PLAN = "/api/v1/thuis/voertuigplan"
 
 
 # A fixed clock: 00:30 in Amsterdam on 23 December, when UTC (and a CI runner) is still on the
@@ -294,6 +295,11 @@ async def test_lubelogger_overnemen(client, admin, settings, rt, monkeypatch):
                     }
                 ],
             )
+        if path == "/documents/olie.pdf":
+            return httpx.Response(200, content=b"%PDF-1.4 factuur")
+        if q.get("vehicleId") == "0":
+            # De voorraad van niemand staat uit
+            return httpx.Response(400, json={"success": False})
         assert q.get("vehicleId") == "3"
         data = {
             "/api/vehicle/gasrecords": [
@@ -323,6 +329,10 @@ async def test_lubelogger_overnemen(client, admin, settings, rt, monkeypatch):
                     "description": "Olie",
                     "cost": "180",
                     "notes": "5W30",
+                    "files": [
+                        {"name": "Factuur.pdf", "location": "/documents/olie.pdf"},
+                        {"name": "Elders", "location": "https://example.com/x.pdf"},
+                    ],
                 }
             ],
             "/api/vehicle/repairrecords": [],
@@ -339,6 +349,34 @@ async def test_lubelogger_overnemen(client, admin, settings, rt, monkeypatch):
                     "notes": "",
                     "metric": "Both",
                     "urgency": "NotUrgent",
+                },
+                {
+                    "id": "8",
+                    "description": "Remmen nakijken",
+                    "dueDate": "1/1/0001",
+                    "dueOdometer": "110000",
+                    "metric": "Odometer",
+                },
+            ],
+            "/api/vehicle/planrecords": [
+                {
+                    "id": "1",
+                    "description": "Wissers",
+                    "type": "RepairRecord",
+                    "cost": "30",
+                    "priority": "Critical",
+                    "progress": "InProgress",
+                },
+                {"id": "2", "description": "Al gedaan", "progress": "Done"},
+            ],
+            "/api/vehicle/supplyrecords": [
+                {
+                    "id": "5",
+                    "description": "Oliefilter",
+                    "partNumber": "OF-1",
+                    "partSupplier": "Garage",
+                    "partQuantity": "4",
+                    "cost": "40",
                 }
             ],
         }
@@ -348,11 +386,27 @@ async def test_lubelogger_overnemen(client, admin, settings, rt, monkeypatch):
     body = {"url": "http://lube.lan:8080/", "username": "jonas", "password": "geheim"}
     r = await client.post(f"{V}/import/lubelogger", json=body, headers=headers)
     assert r.status_code == 200, r.text
-    assert r.json() == {"vehicles": 1, "logs": 4, "reminders": 1, "skipped": 0}
+    assert r.json() == {
+        "vehicles": 1,
+        "logs": 4,
+        "reminders": 1,
+        "skipped": 0,
+        "tasks": 2,
+        "parts": 1,
+        "files": 1,
+    }
     assert seen_auth[0].startswith("Basic ")
     # Nog eens: niets dubbel
     r = await client.post(f"{V}/import/lubelogger", json=body, headers=headers)
     assert r.json()["vehicles"] == 0 and r.json()["logs"] == 0 and r.json()["skipped"] == 4
+    assert r.json()["tasks"] == r.json()["parts"] == r.json()["files"] == 0
+    tasks = (await client.get(f"{PLAN}/klussen", headers=headers)).json()["items"]
+    assert {t["title"]: t["data"]["status"] for t in tasks} == {
+        "Remmen nakijken": "gepland",
+        "Wissers": "bezig",
+    }
+    [part] = (await client.get(f"{PLAN}/onderdelen", headers=headers)).json()["items"]
+    assert part["data"]["prijs"] == 10 and part["data"]["aantal"] == 4
     items = (await client.get(V, headers=headers)).json()["items"]
     assert len(items) == 1 and items[0]["title"] == "2018 Skoda Octavia"
     assert items[0]["data"]["brandstof"] == "diesel"
@@ -362,6 +416,9 @@ async def test_lubelogger_overnemen(client, admin, settings, rt, monkeypatch):
     tank = [x for x in one["logs"] if x["kind"] == "tank"]
     assert tank[0]["at"].startswith("2026-01-28")  # m/d herkend
     assert [x["title"] for x in one["reminders"]] == ["Distributieriem"]
+    [service] = [x for x in one["logs"] if x["kind"] == "onderhoud"]
+    assert service["data"]["bestanden"] == [f["id"] for f in one["files"]]
+    assert one["files"][0]["name"] == "Factuur.pdf"
 
     # CSV (export van LubeLogger): Brandstof met ; en komma's
     csv_text = (

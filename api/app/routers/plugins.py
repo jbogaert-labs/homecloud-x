@@ -27,7 +27,7 @@ from pydantic import BaseModel
 from app import plugins
 from app.config import Settings, get_settings
 from app.db import Session
-from app.errors import fail
+from app.errors import fail, secret_again
 from app.plugins import catalog, install, runtime
 from app.security import AdminUser, CurrentUser
 
@@ -353,10 +353,28 @@ async def set_options(
         saved[key] = _clean(option, value)
         if option.kind == "secret":
             saved[key] = plugins.seal_secret(plugin.id, key, saved[key])
+    _secrets_again(plugin, dict(state[plugin.id].get("options") or {}), saved, body.values)
     _own_host_free(plugin, saved, request)
     await plugins.store(session, plugin.id, options=saved)
     log.info("Plugin %s: instellingen bewaard door %s", plugin.id, admin.email)
     return await _one(request, session, plugin)
+
+
+def _secrets_again(
+    plugin: catalog.Plugin, old: dict[str, Any], new: dict[str, Any], given: dict[str, Any]
+) -> None:
+    """Een bewaard geheim gaat alleen naar de server waarvoor het ingevuld is (Option.goes_to)."""
+    options = {o.key: o for o in plugin.options}
+    for o in plugin.options:
+        if o.kind != "secret" or not old.get(o.key) or given.get(o.key):
+            continue
+        if any(key in given and not new.get(key) for key in o.goes_to):
+            new.pop(o.key, None)  # het adres is leeggemaakt: het geheim gaat mee weg
+            continue
+        for key in o.goes_to:
+            default = options[key].default
+            if new.get(key, default) != old.get(key, default):
+                raise secret_again(o.key)
 
 
 def _own_host_free(plugin: catalog.Plugin, saved: dict[str, Any], request: Request) -> None:

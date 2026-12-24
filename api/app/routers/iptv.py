@@ -237,12 +237,13 @@ async def live(
         raise fail(
             502, "iptv_upstream", "Het adres van dit kanaal is niet te lezen; werk de lijst bij"
         )
-    url, ua = stream
+    url, ua, lan = stream
     spec = tuner.Spec(
         channel_id=channel_id,
         name=name,
         url=url,
         user_agent=ua,
+        allow_lan=lan,
         video=conf.video,
         max_streams=conf.max_streams,
     )
@@ -279,13 +280,15 @@ async def logo(
 ):
     if not logos.valid(settings, logo_key, sig):
         raise fail(404, "not_found", "Niet gevonden")
-    source = await session.scalar(
-        select(IptvChannel.logo).where(IptvChannel.logo_key == logo_key).limit(1)
+    channel = await session.scalar(
+        select(IptvChannel).where(IptvChannel.logo_key == logo_key).limit(1)
     )
+    source = channel.logo if channel is not None else None
+    stream = refresh.unseal_stream(settings, channel.stream) if channel is not None else None
     await session.commit()
-    if not source:
+    if not source or stream is None:
         raise fail(404, "not_found", "Niet gevonden")
-    found = await logos.fetch(settings, logo_key, source)
+    found = await logos.fetch(settings, logo_key, source, allow_lan=stream[2])
     if found is None:
         raise fail(404, "not_found", "Niet gevonden")
     data, mime = found

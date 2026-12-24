@@ -179,7 +179,7 @@ from app.beeld import cli as beeld_cli
 from app.clitaal import english, yes
 from app.clitaal import t as _t
 from app.config import Settings, get_settings
-from app.db import get_engine
+from app.db import get_engine, sqlite_path, unlimited
 from app.geo import load as geo_load
 from app.migrate import alembic_config
 from app.migrate import checkpoint as wal_checkpoint
@@ -1112,6 +1112,45 @@ def _backup_notice(settings: Settings, state: str, where: str, reason: str) -> i
     return 0
 
 
+def _blobs_check(settings: Settings, move: bool) -> int:
+    """blobs-check: 1 als er inhoud ontbreekt of niet klopt, anders 0."""
+    from app import blobcheck
+
+    if (path := sqlite_path(settings.db_url)) and not path.exists():
+        print(_t(f"Geen database: {path}", f"No database: {path}"), file=sys.stderr)
+        return 2
+
+    async def run() -> blobcheck.Report:
+        try:
+            return await blobcheck.check(settings, move)
+        finally:
+            await get_engine(settings).dispose()
+
+    found = asyncio.run(run())
+    for sha in found.missing:
+        print(_t(f"ontbreekt: {sha}", f"missing: {sha}"))
+    for sha in found.wrong_size:
+        print(_t(f"andere grootte: {sha}", f"different size: {sha}"))
+    loose = f"{len(found.loose)} ({found.loose_bytes / 1024**2:.1f} MiB)"
+    print(
+        _t(
+            f"Nagekeken: {found.checked}. Ontbreekt: {len(found.missing)}. Andere grootte: "
+            f"{len(found.wrong_size)}. Op schijf zonder verwijzing: {loose}.",
+            f"Checked: {found.checked}. Missing: {len(found.missing)}. Different size: "
+            f"{len(found.wrong_size)}. On disk without a reference: {loose}.",
+        )
+    )
+    if move:
+        folder = settings.data_dir / blobcheck.ASIDE
+        print(
+            _t(
+                f"Naar {folder} verplaatst: {found.moved}. Er is niets gewist.",
+                f"Moved to {folder}: {found.moved}. Nothing was deleted.",
+            )
+        )
+    return 0 if found.ok else 1
+
+
 def _backup(settings: Settings) -> int:
     code = _backup_inner(settings)
     if code == 1:
@@ -1632,6 +1671,21 @@ def main(argv: list[str] | None = None) -> int:
             "check everything: missing or failed previews again",
         ),
     )
+    blobs = commands.add_parser(
+        "blobs-check",
+        help=_t(
+            "kloppen de database en de bestanden op schijf met elkaar (na het terugzetten)",
+            "do the database and the files on disk match (after a restore)",
+        ),
+    )
+    blobs.add_argument(
+        "--opzij",
+        action="store_true",
+        help=_t(
+            "bestanden zonder verwijzing naar <data>/blobs-los verplaatsen (er wordt niets gewist)",
+            "move files without a reference to <data>/blobs-los (nothing is deleted)",
+        ),
+    )
     commands.add_parser(
         "db-backup",
         help=_t(
@@ -1801,7 +1855,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     args = parser.parse_args(argv)
-    settings = get_settings()
+    settings = unlimited(get_settings())
     if args.command in ANALYSE_COMMANDS or args.command in beeld_cli.COMMANDS:
         # Op PostgreSQL de triggers van 0013 (Settings.analyse_on); op SQLite niets
         pgcheck.check_cli(settings)
@@ -1831,6 +1885,8 @@ def main(argv: list[str] | None = None) -> int:
         return keycheck.run(settings, args.opruimen)
     if args.command == keycheck.WIPE_COMMAND:
         return keycheck.wipe_tables()
+    if args.command == "blobs-check":
+        return _blobs_check(settings, args.opzij)
     if args.command == "db-backup":
         return _backup(settings)
     if args.command == "backup-melding":

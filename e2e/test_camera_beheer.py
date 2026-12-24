@@ -171,7 +171,7 @@ def test_camera_merk_voorbeelden_en_onbereikbaar(
             time.sleep(0.3)
         # The API without a language answers in English
         assert cam["reason"] == "user name or password is wrong", cam
-        assert st["version"] == "1.2.0"
+        assert st["version"] == "1.3.0"
         page.reload()
         expect(page.locator(".camera-badge.offline", has_text="Onbereikbaar sinds")).to_be_visible()
         page.get_by_role("button", name="Camera's beheren").first.click()

@@ -72,9 +72,9 @@ from app import scraper as sc
 from app import scraper_extract as sx
 from app import scraper_instant as si
 from app import scraper_sitemap as sm
+from app import scraper_work
 from app import scraper_xlsx as xl
 from app import websites as ws
-from app import websites_text as wt
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -661,26 +661,6 @@ async def to_xlsx(body: XlsxIn, user: Me) -> Response:
 # --- sitemaps zoals WebScraper.io ---------------------------------------------------------------
 
 
-def _counts(sitemap: sm.Sitemap, page: sm.Page, parent: str) -> dict[str, int]:
-    """Hoeveel elementen elke selector op deze pagina vindt, binnen de elementen van zijn ouder
-    (een selector onder een link werkt pas op de pagina erachter: die telt hier niet)."""
-    counts: dict[str, int] = {}
-
-    def walk(pid: str, els: list[wt.El], depth: int) -> None:
-        for sel in sitemap.children(pid):
-            if sel.query is None or (sel.id == pid and not sel.is_element):
-                continue
-            hits = [h for e in els for h in page.select(sel.query, e)]
-            counts[sel.id] = counts.get(sel.id, 0) + len(hits)
-            if sel.is_element and depth < 10 and sel.id != pid:
-                walk(sel.id, hits[:500] if sel.multiple else hits[:1], depth + 1)
-            if sel.is_pagination and sel.id != pid and depth < 10:
-                walk(sel.id, [page.root], depth + 1)  # de eerste pagina hoort erbij
-
-    walk(parent, [page.root], 0)
-    return counts
-
-
 @router.post("/sitemap/preview")
 async def sitemap_preview(body: SitemapPreviewIn, user: Me) -> dict[str, Any]:
     """Eén pagina met een sitemap (zoals WebScraper.io): de records die hij hier maakt (onder
@@ -711,27 +691,12 @@ async def sitemap_preview(body: SitemapPreviewIn, user: Me) -> dict[str, Any]:
     except ws.WatchError as e:
         return {**out, "error": e.code}
 
-    def work() -> dict[str, Any]:
-        records, tasks, _xml = sm.process(
-            sitemap, sm.Task(page.url, body.parent), page.text, page.url
+    try:
+        out.update(
+            await scraper_work.call("sitemap_preview", sitemap, body.parent, page.text, page.url)
         )
-        here = sm.Page(wt.parse_html(page.text), page.url)
-        tables: dict[str, list[str]] = {}
-        for sel in sitemap.selectors:
-            found = here.select(sel.query, here.root) if sel.type == "SelectorTable" else []
-            if found:
-                tables[sel.id] = sm.table_headers(sel, found[0])
-        return {
-            "url": page.url,
-            "title": wt.page_title(here.root),
-            "records": records[:50],
-            "count": len(records),
-            "counts": _counts(sitemap, here, body.parent),
-            "links": [{"url": t.url, "selector": t.parent} for t in tasks[:100]],
-            "tables": tables,
-        }
-
-    out.update(await asyncio.to_thread(work))
+    except sx.SpecError as e:
+        return {**out, "error": e.code}
     return out
 
 
@@ -961,23 +926,12 @@ async def preview(body: PreviewIn, user: Me) -> dict[str, Any]:
         return {**out, "error": e.code}
     out["kind"] = _kind(page)
 
-    def work() -> dict[str, Any]:
-        result: dict[str, Any] = {}
-        if spec is not None:
-            ex = sx.extract(page.text, page.url, spec)
-            result.update(
-                items=ex.items[:20],
-                count=len(ex.items),
-                found=ex.found,
-                next_url=ex.next_url,
-                title=ex.title,
-            )
-        if body.suggest:
-            result["suggestions"] = sx.suggest(page.text, body.source, body.item)
-        return result
-
     try:
-        out.update(await asyncio.to_thread(work))
+        out.update(
+            await scraper_work.call(
+                "preview", page.text, page.url, spec, body.suggest, body.source, body.item
+            )
+        )
     except sx.SpecError as e:
         return {**out, "error": e.code}
     if details and out["items"]:
@@ -986,8 +940,8 @@ async def preview(body: PreviewIn, user: Me) -> dict[str, Any]:
         if isinstance(link, str) and ws.URL.match(link):
             try:
                 sub = await ws.fetch_page(link, only, headers=headers)
-                out["detail"] = await asyncio.to_thread(
-                    sx.detail, sub.text, sub.url, body.source, details
+                out["detail"] = await scraper_work.call(
+                    "detail", sub.text, sub.url, body.source, details
                 )
             except ws.WatchError as e:
                 out["detail"] = {"_error": e.code}
@@ -997,77 +951,6 @@ async def preview(body: PreviewIn, user: Me) -> dict[str, Any]:
 
 
 # --- snel scrapen --------------------------------------------------------------------------------
-
-
-def _instant(text: str, url: str, kind: str, body: InstantIn) -> dict[str, Any]:
-    """Het werk van /instant (in een thread): herkennen of, met een vaste opzet, gewoon
-    uithalen."""
-    fixed = bool(body.columns)
-    if kind == "json":
-        data = sx.parse_json(text)
-        if fixed:
-            spec = sx.make_spec("json", body.item, si.fields_of(body.columns), body.next)
-            ex = sx.extract(text, url, spec)
-            nxt = {"selector": body.next, "url": ex.next_url, "text": ""} if ex.next_url else None
-            return {"rows": ex.items, "found": ex.found, "next": nxt, "item": body.item,
-                    "columns": body.columns}  # fmt: skip
-        tables = si.json_tables(data)
-        if not tables and not body.item:
-            return {"error": "no_table"}
-        pick = min(body.pick, len(tables) - 1) if tables and not body.item else -1
-        path = body.item or tables[pick]["selector"]
-        columns = si.json_columns(data, path)
-        if not columns:
-            return {"error": "empty" if body.item else "no_table", "tables": tables, "pick": pick,
-                    "item": path}  # fmt: skip
-        nxt_path = si.json_next(data)
-        spec = sx.make_spec("json", path, si.fields_of(columns), nxt_path)
-        ex = sx.extract(text, url, spec)
-        nxt = {"selector": nxt_path, "url": ex.next_url, "text": ""} if ex.next_url else None
-        return {
-            "tables": tables,
-            "pick": pick,
-            "item": path,
-            "columns": [c.public() for c in columns],
-            "rows": ex.items,
-            "found": ex.found,
-            "next": nxt,
-            "next_candidates": [nxt] if nxt else [],
-        }
-    if fixed:
-        spec = sx.make_spec("html", body.item, si.fields_of(body.columns), body.next)
-        ex = sx.extract(text, url, spec)
-        nxt = {"selector": body.next, "url": ex.next_url, "text": ""} if ex.next_url else None
-        return {"title": ex.title, "rows": ex.items, "found": ex.found, "next": nxt,
-                "item": body.item, "columns": body.columns}  # fmt: skip
-    root = wt.parse_html(text)
-    page = si.Page(root)
-    title = wt.page_title(root)
-    found = si.find_tables(page, url)
-    candidates = si.find_next(page, url, url)
-    if body.item:
-        # Een eigen selector voor de rijen: de kolommen zoals bij het herkennen
-        own = si.table_for(page, body.item, url)
-        if own is None or not own.columns:
-            return {"error": "empty", "title": title, "tables": [t.public() for t in found],
-                    "pick": -1, "item": body.item, "next_candidates": candidates}  # fmt: skip
-        chosen, pick = own, -1
-    elif not found:
-        return {"error": "no_table", "title": title, "next_candidates": candidates}
-    else:
-        pick = min(body.pick, len(found) - 1)
-        chosen = found[pick]
-    return {
-        "title": title,
-        "tables": [t.public() for t in found],
-        "pick": pick,
-        "item": chosen.selector,
-        "columns": [c.public() for c in chosen.columns],
-        "rows": si.rows_of(chosen, url),
-        "found": len(chosen.rows),
-        "next": candidates[0] if candidates else None,
-        "next_candidates": candidates,
-    }
 
 
 @router.post("/instant")
@@ -1106,9 +989,13 @@ async def instant(body: InstantIn, user: Me) -> dict[str, Any]:
         text, final, kind = page.text, page.url, _kind(page)
     out.update(kind=kind, url=final)
     try:
-        out.update(await asyncio.to_thread(_instant, text, final, kind, body))
+        out.update(
+            await scraper_work.call(
+                "instant", text, final, kind, body.item, body.columns, body.next, body.pick
+            )
+        )
     except sx.SpecError as e:
-        if e.code in ("not_json",):
+        if e.code in ("not_json", "too_slow", "parse"):
             return {**out, "error": e.code}
         raise _fail(e) from None
     return out

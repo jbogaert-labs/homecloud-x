@@ -205,9 +205,23 @@ const nl = {
     websites: {
       title: "Websites volgen",
       what: "De server haalt de websites die je volgt om de zoveel tijd op en bewaart een versie als de tekst veranderde (zoals changedetection.io).",
-      how: "Van de pagina blijft alleen de tekst over (of het deel van je filter).\nIs die anders dan de vorige versie, dan komt er een nieuwe versie bij en krijg je een melding (ook via ntfy of mail als die plugins aan staan).\nDe Chrome-extensie van changedetection.io praat rechtstreeks met het platform via je API-sleutel.",
-      where: "Websites → Chrome-extensie (sleutel); Beheer → Plugins → Websites volgen.",
-      trouble: "Foutmelding bij een website: niet bereikbaar, een fout van de site, of je filter vindt niets.\nPagina's die alleen met JavaScript hun inhoud tonen, ziet de server leeg (er draait geen browser).",
+      how: "Van de pagina blijft alleen de tekst over (of het deel van je filter).\nIs die anders dan de vorige versie, dan komt er een nieuwe versie bij en krijg je een melding (ook via ntfy of mail als die plugins aan staan), of alleen als je voorwaarde klopt.\nBij een product volgt de server de prijs en voorraad.\nDe Chrome-extensie van changedetection.io praat rechtstreeks met het platform via je API-sleutel.",
+      where: "Websites → Chrome-extensie (sleutel); Beheer → Plugins → Websites volgen (paginabrowser).",
+      trouble: "Foutmelding bij een website: niet bereikbaar, een fout van de site, of je filter vindt niets.\nPagina's die alleen met JavaScript hun inhoud tonen, ziet de server leeg, tenzij een beheerder de paginabrowser instelt.",
+    },
+    kijkstatistieken: {
+      title: "Kijkstatistieken",
+      what: "Toont wie wat keek, wanneer en waarop, zoals Tautulli: grafieken, de meest bekeken titels en de volledige geschiedenis.",
+      how: "De server volgt de open streams van films, series en video's en bewaart elke keer dat iemand minstens een halve minuut kijkt.\nDe kijktijd is de echte tijd, zonder pauzes en zonder wat je oversloeg. Wie binnen tien minuten verder kijkt, telt als dezelfde keer.\nBeheerders zien iedereen; anderen zien alleen zichzelf, zonder IP-adressen.",
+      where: "Kijkstatistieken in het hoofdmenu (Media); Beheer → Plugins → Kijkstatistieken (bewaren, IP-adres, meldingen).",
+      trouble: "Leeg: de geschiedenis begint op het moment dat de plugin aan staat.\nMuziek staat hier niet bij; daarvoor is er het tabblad Statistieken bij Muziek.",
+    },
+    schijfgebruik: {
+      title: "Schijfgebruik",
+      what: "Toont wat de ruimte inneemt, zoals QDirStat: een kaart, de grootste bestanden en mappen, en het gebruik per soort en leeftijd.",
+      how: "De server telt de groottes per map op langs je hele boom; elk blok op de kaart is zo groot als zijn deel.\nJe eigen bestanden tellen met hun echte grootte, zoals voor je opslagruimte. Wat in de prullenbak ligt, telt hier niet mee.\nHet tabblad Server (beheerders) leest de schijf zelf: harde links tellen één keer, andere schijven niet mee.",
+      where: "Schijfgebruik in het hoofdmenu (Bestanden); Beheer → Plugins → Schijfgebruik.",
+      trouble: "De ruimte komt niet vrij: leeg eerst de prullenbak.\nHet lezen van de server stopt na 25 seconden; open dan een map om die apart te lezen.",
     },
     budget: {
       title: "Budget",

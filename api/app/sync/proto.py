@@ -297,6 +297,7 @@ class FileInfo:
     blocks: list[Block] = field(default_factory=list)
     symlink_target: bytes = b""
     blocks_hash: bytes = b""
+    encrypted: bytes = b""  # de echte gegevens, bij versleuteld delen (app/sync/crypt.py)
 
     def encode(self) -> bytes:
         w = (W().str(1, self.name).int(2, self.type).int(3, self.size).int(4, self.permissions)
@@ -308,6 +309,7 @@ class FileInfo:
         for b in self.blocks:
             w.msg(16, b.encode())
         w.bytes(17, self.symlink_target).bytes(18, self.blocks_hash)
+        w.bytes(19, self.encrypted)
         return w.done()
 
     @classmethod
@@ -319,7 +321,7 @@ class FileInfo:
             no_permissions=r.bool(8), version=decode_vector(r.bytes(9)), sequence=r.sint(10),
             modified_ns=r.sint(11), modified_by=r.int(12), block_size=r.sint(13),
             blocks=[Block.decode(b) for b in r.all(16)], symlink_target=r.bytes(17),
-            blocks_hash=r.bytes(18),
+            blocks_hash=r.bytes(18), encrypted=r.bytes(19),
         )  # fmt: skip
 
     @property

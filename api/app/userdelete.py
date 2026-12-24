@@ -203,6 +203,8 @@ async def run(settings: Settings, payload: dict[str, Any]) -> None:
         await session.execute(delete(Setting).where(Setting.key == f"media_prefs:{user_id}"))
         # De volgorde en dichtgeklapte blokken van zijn bibliotheken (routers/blobinfo.py)
         await session.execute(delete(Setting).where(Setting.key == f"blobinfo_layout:{user_id}"))
+        # The saved PDF sequences (app/routers/pdf_sequences.py)
+        await session.execute(delete(Setting).where(Setting.key == f"pdf_sequences:{user_id}"))
         await session.execute(
             delete(User).where(User.id == user_id).execution_options(synchronize_session=False)
         )

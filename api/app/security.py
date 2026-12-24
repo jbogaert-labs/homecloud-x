@@ -295,6 +295,19 @@ AdminUser = Annotated[User, Depends(admin_user)]
 TokenFamily = Annotated[uuid.UUID | None, Depends(token_family)]
 
 
+def proxy_says_https(request: Request) -> bool:
+    """Kwam deze vraag via https binnen bij een proxy ervoor (X-Forwarded-Proto, Forwarded)?"""
+    proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    forwarded = request.headers.get("forwarded", "").lower()
+    return proto == "https" or "proto=https" in forwarded
+
+
+def secure_cookie(request: Request, settings: Settings) -> bool:
+    """Does the cookie get Secure? Over https, also when the proxy in front is not (yet) in
+    TRUSTED_PROXIES: with a made-up header somebody only affects their own cookie."""
+    return settings.secure_cookies or request.url.scheme == "https" or proxy_says_https(request)
+
+
 class RateLimiter:
     """Eenvoudige limiet per sleutel (bijv. IP) binnen een tijdvenster, in het geheugen. 429
     met Retry-After: over zoveel seconden mag het weer.

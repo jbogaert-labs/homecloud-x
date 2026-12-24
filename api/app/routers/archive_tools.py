@@ -6,7 +6,7 @@ POST /api/v1/tools/archive/pack {ids, name, format}  -> 201 NodeOut
     item (of in je eigen hoofdmap, zoals bij omzetten: office_saveas.copy_target). In een zip
     worden tekst en documenten gecomprimeerd; wat al gecomprimeerd is (foto's, video, zip)
     gaat er zo in. Hooguit archive.MAX_ENTRIES items en MAX_PACK bytes.
-POST /api/v1/tools/archive/extract {id, folder_id?}  -> 201 NodeOut (de nieuwe map)
+POST /api/v1/tools/archive/extract {id, folder_id?, passwords?}  -> 201 NodeOut (de nieuwe map)
     Een zip, 7z, rar, tar, tar.gz, tgz, tar.bz2, tar.xz of tar.zst uitpakken in een nieuwe map
     naast het archief, met de naam van het archief zonder extensie ("foto's.zip" -> map "foto's";
     bestaat die al, dan "foto's (1)"). Met folder_id ("Uitpakken naar..."): in die map, waar je
@@ -17,14 +17,16 @@ POST /api/v1/tools/archive/extract {id, folder_id?}  -> 201 NodeOut (de nieuwe m
     MAX_EXTRACT bytes uitgepakt (en het quotum van de eigenaar): wat groter blijkt (ook een
     zip-bom die over zijn eigen opgave heen gaat) stopt met 413.
 
-Het lezen gebeurt in een thread: zip en tar met de standaardbibliotheek (zipfile, tarfile), 7z,
+Het lezen gebeurt in een eigen proces met grenzen (app/archive_work.py, app/apart.py): zip
+en tar met de standaardbibliotheek (zipfile, tarfile), 7z,
 rar en tar.zst met libarchive (app/libarchive.py, via ctypes), allemaal naar eigen
 tijdelijke bestandsnamen: een naam uit het archief komt nooit op de schijf van de server.
 Samen met de PDF-tools en het omzetten hooguit 2 tegelijk en 1 per gebruiker (pdf_tools.SLOTS,
 anders 429).
 
 Fouten: 403 read_only; 404 not_found, folder_not_found; 413 archive_too_big, no_room; 422
-invalid_input, not_a_file, album, too_many, archive_unreadable, archive_too_many, archive_empty;
+invalid_input, not_a_file, album, too_many, archive_unreadable, archive_password (nodig, of
+fout), archive_too_many, archive_empty;
 429 rate_limited.
 """
 
@@ -32,12 +34,10 @@ from __future__ import annotations
 
 import re
 import shutil
-import stat
 import tarfile
 import tempfile
 import uuid
 import zipfile
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal
@@ -45,17 +45,15 @@ from typing import Annotated, Literal
 import anyio
 import anyio.to_thread
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
-from app import errors, libarchive
+from app import archive_work, errors, libarchive
+from app.archive_work import MAX_MEMBERS, Fail, Member
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import Blob, Node
 from app.routers import archive
 from app.routers.files import (
-    CONTROL,
-    FORBIDDEN,
-    MAX_NAME,
     Store,
     free_name,
     get_access,
@@ -71,7 +69,6 @@ from app.security import CurrentUser
 
 router = APIRouter(prefix="/api/v1/tools/archive", tags=["tools"])
 
-MAX_MEMBERS = 10_000
 MAX_EXTRACT = 20 * 1024**3
 MAX_PACK = 20 * 1024**3
 # Zoveel moet er op de schijf van de server vrij blijven (de tijdelijke bestanden van uitpakken
@@ -79,8 +76,6 @@ MAX_PACK = 20 * 1024**3
 RESERVE = 2 * 1024**3
 BLOCK = 1024 * 1024
 ARCHIVE = re.compile(r"\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|tar\.(gz|bz2|xz|zst))$", re.IGNORECASE)
-# De eerste bytes van wat libarchive leest (7z, rar 1.5-4, rar 5, zstd); de rest leest Python zelf
-MAGIC = (b"7z\xbc\xaf\x27\x1c", b"Rar!\x1a\x07", b"\x28\xb5\x2f\xfd")
 # Al gecomprimeerd: in een zip gaan die er zonder nieuwe compressie in (sneller, even groot)
 PACKED = re.compile(
     r"\.(jpe?g|png|gif|webp|avif|heic|heif|mp4|m4v|mkv|mov|webm|avi|mp3|m4a|aac|ogg|opus|"
@@ -89,15 +84,11 @@ PACKED = re.compile(
 )
 
 
-class Fail(Exception):
-    def __init__(self, code: str):
-        super().__init__(code)
-        self.code = code
-
-
 def _fail(code: str):
     if code == "archive_unreadable":
         return errors.fail(422, code, "Dit archief kon niet worden gelezen")
+    if code == "archive_password":
+        return errors.fail(422, code, "Dit archief heeft een (ander) wachtwoord nodig")
     if code == "archive_too_many":
         most = f"{MAX_MEMBERS:,}".replace(",", ".")
         return errors.fail(422, code, f"Te veel items in dit archief (hooguit {most})")
@@ -111,115 +102,19 @@ def _fail(code: str):
 # --- Uitpakken -------------------------------------------------------------------------------
 
 
-@dataclass
-class Member:
-    parts: tuple[str, ...]  # het pad in het archief, schoon, per stuk
-    is_dir: bool
-    tmp: Path | None  # het uitgepakte bestand (eigen naam), None voor een map
-    mtime: datetime | None
-
-
-def safe_parts(name: str) -> tuple[str, ...] | None:
-    """Het pad uit het archief als nette namen, of None als het niet mag (".." of leeg)."""
-    raw = [p for p in name.replace("\\", "/").split("/") if p not in ("", ".")]
-    if not raw or ".." in raw:
-        return None
-    out = []
-    for part in raw:
-        clean = CONTROL.sub("", FORBIDDEN.sub("_", part)).strip()[:MAX_NAME].strip()
-        if not clean or clean in (".", ".."):
-            return None
-        out.append(clean)
-    return tuple(out)
-
-
-def _copy(source, target: Path, budget: list[int], limit: int) -> None:
-    """Kopieert hooguit wat er nog in budget past; daarboven Fail archive_too_big."""
-    with open(target, "wb") as out:
-        while block := source.read(BLOCK):
-            budget[0] += len(block)
-            if budget[0] > limit:
-                raise Fail("archive_too_big")
-            out.write(block)
-
-
-def _when(stamp: float | tuple | None) -> datetime | None:
-    try:
-        if isinstance(stamp, tuple):
-            return datetime(*stamp, tzinfo=UTC)
-        if stamp:
-            return datetime.fromtimestamp(stamp, UTC)
-    except (ValueError, OverflowError, OSError):
-        pass
-    return None
-
-
-def unpack(path: Path, out: Path, limit: int) -> list[Member]:
-    """Pakt het archief uit naar out (bestanden 0, 1, 2, ...): in een thread. Fail met
-    archive_unreadable, archive_too_many of archive_too_big."""
-    members: list[Member] = []
-    budget = [0]
-
-    def add(name: str, is_dir: bool, read, mtime) -> None:
-        if len(members) >= MAX_MEMBERS:
-            raise Fail("archive_too_many")
-        parts = safe_parts(name)
-        if parts is None:
-            return
-        if is_dir:
-            members.append(Member(parts, True, None, _when(mtime)))
-            return
-        tmp = out / str(len(members))
-        with read() as source:
-            _copy(source, tmp, budget, limit)
-        members.append(Member(parts, False, tmp, _when(mtime)))
-
-    try:
-        with open(path, "rb") as f:
-            head = f.read(8)
-        if head.startswith(MAGIC):
-
-            def entry(e: libarchive.Entry, data) -> None:
-                if e.is_dir or e.is_file:  # een link of iets anders: niet uitpakken
-                    add(e.name, e.is_dir, lambda: data, e.mtime)
-
-            libarchive.read(path, entry)
-        elif zipfile.is_zipfile(path):
-            with zipfile.ZipFile(path) as zf:
-                for info in zf.infolist():
-                    kind = stat.S_IFMT(info.external_attr >> 16)
-                    if kind and kind not in (stat.S_IFREG, stat.S_IFDIR):
-                        continue  # een link of iets anders: niet uitpakken
-                    add(info.filename, info.is_dir(), lambda i=info: zf.open(i), info.date_time)
-        else:
-            # Als stroom (r|*): een tar.gz wordt zo één keer gelezen, van voor naar achter
-            with tarfile.open(path, "r|*") as tf:
-                for info in tf:
-                    if info.isdir():
-                        add(info.name, True, None, info.mtime)
-                    elif info.isfile():
-                        add(info.name, False, lambda i=info: tf.extractfile(i), info.mtime)
-    except Fail:
-        raise
-    except (
-        zipfile.BadZipFile,
-        tarfile.TarError,
-        libarchive.ArchiveError,
-        EOFError,
-        OSError,
-        ValueError,
-        RuntimeError,
-    ):
-        # RuntimeError: een zip met een wachtwoord; ArchiveError: ook een 7z of rar met een
-        # wachtwoord
-        raise Fail("archive_unreadable") from None
-    return members
-
-
 class Extract(BaseModel):
     id: uuid.UUID
     # "Uitpakken naar...": deze map in plaats van de map van het archief
     folder_id: uuid.UUID | None = None
+    # Om te proberen als het archief een wachtwoord heeft
+    passwords: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field([], max_length=20)
+
+    @field_validator("passwords")
+    @classmethod
+    def _no_nul(cls, value: list[str]) -> list[str]:
+        if any("\0" in v for v in value):
+            raise ValueError("nul")
+        return value
 
 
 def single_top(members: list[Member]) -> bool:
@@ -269,8 +164,8 @@ async def extract(
     try:
         async with SLOTS.hold(user.id, "extract"):
             try:
-                members = await anyio.to_thread.run_sync(
-                    unpack, blobs.path(blob.sha256), work, limit
+                members = await archive_work.unpack_apart(
+                    blobs.path(blob.sha256), work, limit, body.passwords
                 )
             except Fail as e:
                 if e.code == "archive_too_big" and room is not None and room < MAX_EXTRACT:

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import httpx
 
+from app import netguard
 from app.config import Settings
 
 MAX_BYTES = 1024 * 1024
@@ -57,11 +58,18 @@ def cache_dir(settings: Settings) -> Path:
     return settings.data_dir / "cache" / "iptv" / "logos"
 
 
-def http_client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(trust_env=False, follow_redirects=True, timeout=httpx.Timeout(10.0))
+def http_client(allow_lan: bool) -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        trust_env=False,
+        follow_redirects=True,
+        timeout=httpx.Timeout(10.0),
+        transport=netguard.transport(allow_lan),
+    )
 
 
-async def fetch(settings: Settings, logo_key: str, source: str) -> tuple[bytes, str] | None:
+async def fetch(
+    settings: Settings, logo_key: str, source: str, *, allow_lan: bool
+) -> tuple[bytes, str] | None:
     """Het logo uit de cache, of opgehaald en bewaard. None als het geen plaatje is."""
     path = cache_dir(settings) / logo_key
     try:
@@ -72,7 +80,7 @@ async def fetch(settings: Settings, logo_key: str, source: str) -> tuple[bytes, 
     except OSError:
         pass
     try:
-        async with http_client() as client, client.stream("GET", source) as res:
+        async with http_client(allow_lan) as client, client.stream("GET", source) as res:
             if res.status_code != 200:
                 return None
             parts: list[bytes] = []

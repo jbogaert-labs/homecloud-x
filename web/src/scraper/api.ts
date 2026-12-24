@@ -130,7 +130,7 @@ export function intervalLabel(minutes: number | null): string {
   return INTERVALS.includes(minutes) ? t(`webscraper.when.m${minutes}` as MessageKey) : t("webscraper.when.custom", { n: minutes });
 }
 
-const ERRORS = ["unreachable", "too_big", "private", "kind", "not_json", "empty", "full", "detail", "internal", "stopped", "no_table"];
+const ERRORS = ["unreachable", "too_big", "private", "kind", "not_json", "empty", "full", "detail", "internal", "stopped", "no_table", "too_slow", "parse"];
 
 /** De tekst bij een foutcode van een run ("status_404" → "De website antwoordt met fout 404"). */
 export function errorLabel(code: string): string {

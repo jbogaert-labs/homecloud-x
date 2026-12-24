@@ -17,6 +17,16 @@ from app.models import User
 log = logging.getLogger("platform.auth")
 
 
+async def _others(session, *, to_sealed: bool) -> int:
+    """De NT-hashes van overdrachten en de geheime onderwerpen van ntfy."""
+    from app import ntfy, ntfy_client, overdracht_nas
+
+    count = 0
+    for module in (overdracht_nas, ntfy, ntfy_client):
+        count += await module.convert_stored(session, to_sealed=to_sealed)
+    return count
+
+
 async def run(settings: Settings) -> None:
     maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
     async with maker() as session:
@@ -44,11 +54,12 @@ async def run(settings: Settings) -> None:
         from app.nas import smb
 
         hashes = await smb.convert_stored(session, to_sealed=True)
+        hashes += await _others(session, to_sealed=True)
     if sealed or options or hashes:
         # Only counts, never a value
         log.warning(
             "Geheimen versleuteld in de database: %d 2FA-geheim(en), %d plugin-geheim(en), "
-            "%d SMB-hash(es)",
+            "%d SMB-hash(es) of ntfy-onderwerp(en)",
             sealed,
             options,
             hashes,
@@ -89,4 +100,5 @@ async def unseal_all(settings: Settings) -> int:
         from app.nas import smb
 
         count += await smb.convert_stored(session, to_sealed=False)
+        count += await _others(session, to_sealed=False)
     return count

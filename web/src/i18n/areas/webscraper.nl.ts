@@ -69,6 +69,8 @@ export default {
     webhook: "De webhook lukte niet",
     internal: "Er ging iets mis bij het verwerken",
     stopped: "Onderbroken (de server herstartte)",
+    too_slow: "Deze pagina met deze selectors is te veel werk: maak ze eenvoudiger",
+    parse: "De pagina is niet te lezen",
     unknown: "Fout bij het ophalen",
     no_table: "Geen lijst of tabel gevonden op deze pagina",
   },

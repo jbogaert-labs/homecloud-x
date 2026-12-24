@@ -1,9 +1,9 @@
 // /extern (plugin extern, docs/externe-opslag.md): het tabblad Externe opslag in Bestanden.
 // Zonder id: je verbindingen (toevoegen, bewerken, verwijderen). Met id: de bestanden op die
 // server doorbladeren, openen, bewerken (tekst), uploaden, hernoemen, verwijderen en kopiëren
-// van en naar je eigen bestanden. Een eigen chunk: alleen als de plugin aan staat.
+// van en naar je eigen bestanden (via de wachtrij, transfers.ts). Een eigen chunk: alleen als de plugin aan staat.
 
-import { type ChangeEvent, type FormEvent, type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, type DragEvent, type FormEvent, type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { useCurrentUser } from "../currentUser";
 import { FolderPicker } from "../FolderPicker";
@@ -20,13 +20,19 @@ import { Icon, type IconName } from "../ui/Icon";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
+import { collect, type Collected, type EntryLike, fromInput } from "../upload/walk";
+import { ChmodDialog } from "./ChmodDialog";
+import { CompareDialog } from "./CompareDialog";
 import "./extern.css";
+import { FilezillaButton } from "./FilezillaButton";
 import { type Failure, failure } from "./failure";
+import { QueuePanel } from "./QueuePanel";
+import { enqueue, ON_EXISTS, type OnExists, type QueueItem, savedExists, saveExists, uploadAll } from "./transfers";
 
 const API = "/api/v1/extern";
-type Kind = "smb" | "sftp" | "ftp" | "ftps" | "nfs";
-const KINDS: Kind[] = ["smb", "sftp", "ftps", "ftp", "nfs"];
-const PORTS: Record<Kind, number> = { smb: 445, sftp: 22, ftp: 21, ftps: 21, nfs: 2049 };
+type Kind = "smb" | "sftp" | "ftp" | "ftps" | "nfs" | "webdav" | "webdavs";
+const KINDS: Kind[] = ["smb", "sftp", "ftps", "ftp", "nfs", "webdavs", "webdav"];
+const PORTS: Record<Kind, number> = { smb: 445, sftp: 22, ftp: 21, ftps: 21, nfs: 2049, webdav: 80, webdavs: 443 };
 const TEXT_MAX = 2 * 1024 * 1024;
 const TEXT_EXT =
   /\.(txt|md|markdown|csv|tsv|json|xml|ya?ml|toml|ini|conf|cfg|env|log|sh|bash|py|js|ts|tsx|jsx|css|html?|sql|php|java|kt|c|h|cpp|go|rs|rb|lua|bat|ps1|srt|vtt|nfo|properties)$/i;
@@ -54,6 +60,7 @@ interface Entry {
   is_dir: boolean;
   size: number;
   mtime: string | null;
+  mode: string | null;
 }
 
 interface Listing {
@@ -61,6 +68,7 @@ interface Listing {
   readonly: boolean;
   entries: Entry[];
   truncated: boolean;
+  can_chmod: boolean;
 }
 
 export default function ExternPage({ params }: RouteProps): JSX.Element {
@@ -141,7 +149,8 @@ function Connections(): JSX.Element {
       <p>
         <Button variant="primary" icon="link" onClick={() => setForm("new")}>
           {t("extern.add")}
-        </Button>
+        </Button>{" "}
+        <FilezillaButton onDone={reload} />
       </p>
       {error && <p role="alert">{error}</p>}
       {!items && !error && <Spinner />}
@@ -309,6 +318,7 @@ function ConnectionForm({
             </select>
           )}
         </Field>
+        {kind === "webdav" && <p className="extern-warning">{t("extern.plainWarningDav")}</p>}
         {kind === "ftp" && <p className="extern-warning">{t("extern.plainWarning")}</p>}
         <Field label={t("extern.fName")} hint={t("extern.fNameHint")}>
           {(p) => <input {...p} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />}
@@ -365,7 +375,7 @@ function ConnectionForm({
             )}
           </div>
         )}
-        <Field label={t("extern.fPath")} hint={t("extern.fPathHint")}>
+        <Field label={t("extern.fPath")} hint={kind === "webdav" || kind === "webdavs" ? t("extern.fPathDav") : t("extern.fPathHint")}>
           {(p) => <input {...p} value={path} onChange={(e) => setPath(e.target.value)} />}
         </Field>
         {kind === "nfs" ? (
@@ -440,7 +450,7 @@ function ConnectionForm({
         </label>
         {initial?.host_key && (
           <div className="extern-hostkey">
-            <span className="muted">{t("extern.fHostKey")}:</span> <code>{initial.host_key.slice(0, 60)}…</code>
+            <span className="muted">{t("extern.fHostKey")}:</span> {initial.host_key === "trusted" ? t("extern.trustedCert") : <code>{`${initial.host_key.slice(0, 60)}…`}</code>}
             <label className="extern-check">
               <input type="checkbox" checked={forgetKey} onChange={(e) => setForgetKey(e.target.checked)} />{" "}
               {t("extern.fForgetHostKey")}
@@ -489,7 +499,12 @@ function Browse({ id }: { id: string }): JSX.Element {
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
-  const [picker, setPicker] = useState<"to" | "from" | null>(null);
+  const [picker, setPicker] = useState<"to" | "from" | "compare" | null>(null);
+  const [comparing, setComparing] = useState<{ id: string; name: string } | null>(null);
+  const [chmod, setChmod] = useState<string[] | null>(null);
+  const [exists, setExists] = useState<OnExists>(savedExists);
+  const [over, setOver] = useState(false);
+  const folderInput = useRef<HTMLInputElement | null>(null);
   const [editor, setEditor] = useState<{ name: string; text: string } | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
 
@@ -609,21 +624,26 @@ function Browse({ id }: { id: string }): JSX.Element {
     if (await saveText(name, "")) setEditor({ name, text: "" });
   }
 
-  async function upload(ev: ChangeEvent<HTMLInputElement>): Promise<void> {
-    const files = [...(ev.target.files ?? [])];
+  async function send(picked: Collected): Promise<void> {
+    if (picked.rejected.length) toast(t("extern.rejected", { names: picked.rejected.join(", ") }), { kind: "error" });
+    if (!picked.files.length && !picked.dirs.length) return;
+    await run("upload", () => uploadAll(id, path, picked, exists, (e) => toast(errorText(e), { kind: "error" })));
+  }
+
+  function upload(ev: ChangeEvent<HTMLInputElement>): void {
+    const picked = fromInput([...(ev.target.files ?? [])]);
     ev.target.value = "";
-    let n = 0;
-    for (const f of files) {
-      const ok = await run(t("extern.uploading", { name: f.name }), () =>
-        api.rawRequest(`${API}/${id}/file?path=${encodeURIComponent(joinPath(path, f.name))}`, {
-          method: "PUT",
-          body: f,
-        }),
-      );
-      if (ok) n++;
-    }
-    if (n) toast(t("extern.uploaded", { count: n, n }));
-    load(path);
+    void send(picked);
+  }
+
+  function drop(ev: DragEvent<HTMLElement>): void {
+    ev.preventDefault();
+    setOver(false);
+    if (readonly || !listing) return;
+    // The entries can only be read inside the event itself
+    const items = [...ev.dataTransfer.items].filter((i) => i.kind === "file");
+    const entries = items.map((i) => (i.webkitGetAsEntry?.() ?? null) as EntryLike | null);
+    void collect(entries, [...ev.dataTransfer.files]).then(send);
   }
 
   async function rename(e: Entry): Promise<void> {
@@ -655,26 +675,13 @@ function Browse({ id }: { id: string }): JSX.Element {
     if (done !== undefined) load(path);
   }
 
-  async function toFiles(folderId: string, names: string[]): Promise<void> {
+  async function queued(direction: "up" | "down", items: QueueItem[]): Promise<void> {
     setPicker(null);
-    const r = await run("copy", () =>
-      api.request<{ copied: number }>("POST", `${API}/${id}/to-files`, {
-        paths: names.map((n) => joinPath(path, n)),
-        folder_id: folderId,
-      }),
-    );
-    if (r) toast(t("extern.toFilesDone", { count: r.copied, n: r.copied }));
-  }
-
-  async function fromFiles(nodeId: string): Promise<void> {
-    setPicker(null);
-    const r = await run("copy", () =>
-      api.request<{ copied: number }>("POST", `${API}/${id}/from-files`, { node_ids: [nodeId], path }),
-    );
-    if (r) {
-      toast(t("extern.fromFilesDone", { count: r.copied, n: r.copied }));
-      load(path);
-    }
+    const ok = await run("copy", async () => {
+      await enqueue(id, direction, items, exists);
+      return true;
+    });
+    if (ok) toast(t("extern.queued", { count: items.length, n: items.length }));
   }
 
   function toggle(name: string): void {
@@ -689,7 +696,18 @@ function Browse({ id }: { id: string }): JSX.Element {
   const names = [...selected];
   const entries = listing?.entries ?? [];
   return (
-    <section className="extern-browse">
+    <section
+      className={over ? "extern-browse over" : "extern-browse"}
+      onDragOver={(e) => {
+        if (readonly || !e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={drop}
+    >
       <nav className="extern-crumbs" aria-label={conn?.name ?? t("extern.title")}>
         <Link to="/extern">{t("extern.back")}</Link>
         <span aria-hidden="true"> / </span>
@@ -711,7 +729,20 @@ function Browse({ id }: { id: string }): JSX.Element {
             <Button icon="upload" onClick={() => fileInput.current?.click()} disabled={!listing}>
               {t("extern.upload")}
             </Button>
-            <input ref={fileInput} type="file" multiple hidden onChange={(e) => void upload(e)} />
+            <input ref={fileInput} type="file" multiple hidden onChange={upload} />
+            <Button icon="upload" onClick={() => folderInput.current?.click()} disabled={!listing}>
+              {t("extern.uploadFolder")}
+            </Button>
+            <input
+              ref={(el) => {
+                folderInput.current = el;
+                el?.setAttribute("webkitdirectory", "");
+              }}
+              type="file"
+              multiple
+              hidden
+              onChange={upload}
+            />
             <Button icon="folder" onClick={() => void newFolder()} disabled={!listing}>
               {t("extern.newFolder")}
             </Button>
@@ -723,12 +754,37 @@ function Browse({ id }: { id: string }): JSX.Element {
             </Button>
           </>
         )}
+        <Button icon="sync" onClick={() => setPicker("compare")} disabled={!listing}>
+          {t("extern.compare.action")}
+        </Button>
+        <label className="extern-exists">
+          <span>{t("extern.exists.label")}</span>
+          <select
+            value={exists}
+            onChange={(e) => {
+              const v = e.target.value as OnExists;
+              setExists(v);
+              saveExists(v);
+            }}
+          >
+            {ON_EXISTS.map((v) => (
+              <option key={v} value={v}>
+                {t(`extern.exists.${v}`)}
+              </option>
+            ))}
+          </select>
+        </label>
         {names.length > 0 && (
           <>
             <span className="muted">{t("extern.selected", { count: names.length, n: names.length })}</span>
             <Button icon="copy" onClick={() => setPicker("to")}>
               {t("extern.toFiles")}
             </Button>
+            {!readonly && listing?.can_chmod && (
+              <Button icon="lock" onClick={() => setChmod(names)}>
+                {t("extern.chmod.action")}
+              </Button>
+            )}
             {!readonly && (
               <Button icon="trash" variant="danger" onClick={() => void removeSelected(names)}>
                 {t("extern.delete")}
@@ -742,6 +798,11 @@ function Browse({ id }: { id: string }): JSX.Element {
           </span>
         )}
       </div>
+      {over && (
+        <p className="extern-drop" role="status">
+          {t("extern.dropHere")}
+        </p>
+      )}
       {readonly && <p className="muted">{t("extern.readonlyNote")}</p>}
       {error && (
         <>
@@ -783,6 +844,7 @@ function Browse({ id }: { id: string }): JSX.Element {
               <th scope="col">{t("extern.colName")}</th>
               <th scope="col">{t("extern.colSize")}</th>
               <th scope="col">{t("extern.colModified")}</th>
+              {listing.can_chmod && <th scope="col" className="extern-perm">{t("extern.chmod.column")}</th>}
               <th scope="col">
                 <span className="sr-only">…</span>
               </th>
@@ -806,6 +868,7 @@ function Browse({ id }: { id: string }): JSX.Element {
                 </td>
                 <td>{e.is_dir ? "" : fmt.bytes(e.size)}</td>
                 <td>{e.mtime ? fmt.dateTime(e.mtime) : ""}</td>
+                {listing.can_chmod && <td className="extern-perm">{e.mode ?? ""}</td>}
                 <td className="extern-actions">
                   {!e.is_dir && (
                     <Button variant="ghost" icon="download" onClick={() => void download(e)} aria-label={t("extern.download")} />
@@ -832,7 +895,7 @@ function Browse({ id }: { id: string }): JSX.Element {
           title={t("extern.toFilesPick")}
           action={t("extern.toFiles")}
           startId={user?.root_id ?? null}
-          onPick={(folderId) => void toFiles(folderId, [...selected])}
+          onPick={(folderId) => void queued("down", [...selected].map((n) => ({ path: joinPath(path, n), folder_id: folderId })))}
           onClose={() => setPicker(null)}
         />
       )}
@@ -841,11 +904,46 @@ function Browse({ id }: { id: string }): JSX.Element {
           title={t("extern.fromFilesPick")}
           action={t("extern.fromFiles")}
           startId={user?.root_id ?? null}
-          onPick={(folderId) => void fromFiles(folderId)}
-          onPickFile={(f) => void fromFiles(f.id)}
+          onPick={(folderId) => void queued("up", [{ path, node_id: folderId }])}
+          onPickFile={(f) => void queued("up", [{ path, node_id: f.id }])}
           onClose={() => setPicker(null)}
         />
       )}
+      {picker === "compare" && (
+        <FolderPicker
+          title={t("extern.compare.pick")}
+          action={t("extern.compare.action")}
+          startId={user?.root_id ?? null}
+          onPick={(folderId, folder) => {
+            setPicker(null);
+            setComparing({ id: folderId, name: folder.name });
+          }}
+          onClose={() => setPicker(null)}
+        />
+      )}
+      {comparing && (
+        <CompareDialog
+          connection={id}
+          path={path}
+          folder={comparing}
+          onExists={exists}
+          onClose={() => setComparing(null)}
+        />
+      )}
+      {chmod && (
+        <ChmodDialog
+          connection={id}
+          paths={chmod.map((n) => joinPath(path, n))}
+          mode={entries.find((e) => e.name === chmod[0])?.mode ?? null}
+          folders={entries.some((e) => e.is_dir && chmod.includes(e.name))}
+          onClose={() => setChmod(null)}
+          onDone={() => {
+            setChmod(null);
+            load(path);
+          }}
+        />
+      )}
+      <QueuePanel onDone={() => load(path)} />
       {editor && (
         <TextEditor
           name={editor.name}

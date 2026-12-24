@@ -77,6 +77,10 @@ export default {
     changed: "Webscraper “{name}”: {new} nieuw, {changed} gewijzigd",
   },
   // Plugin overdracht: iemand downloadde of stuurde iets (met "melding" aan)
+  playback: {
+    start: "{who} kijkt naar “{title}” ({client})",
+    stop: "{who} stopte met “{title}”",
+  },
   transfer: {
     download: "Overdracht “{title}”: {name} gedownload",
     upload: "Overdracht “{title}”: {name} ontvangen",
@@ -85,6 +89,8 @@ export default {
   },
   // Plugins thuis-*: een herinnering (onderhoud, water geven, garantie, betaling, …)
   // Plugin weer: waarschuwing, eigen drempel, ochtendsamenvatting of advies (tekst van de server)
+  // Systeemwacht: een probleem van /beheer (alleen beheerders), of weer in orde
+  systeem: { open: "Systeem: {text}", down: "Platform plat: {text}", resolved: "Systeem weer in orde: {text}" },
   weer: { open: "{title}: {text}", resolved: "Voorbij: {title}" },
   thuis: { today: "Vandaag: {title}", soon: "{title} op {due}", late: "Te laat: {title} (sinds {due})" },
   // Plugin gesprekken: een nieuw bericht of een oproep

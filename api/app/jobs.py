@@ -51,9 +51,25 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import anyio
-from sqlalchemy import and_, bindparam, case, delete, event, false, func, or_, select, true, update
+from sqlalchemy import (
+    and_,
+    bindparam,
+    case,
+    delete,
+    event,
+    false,
+    func,
+    or_,
+    select,
+    true,
+    update,
+)
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session as OrmSession
+from sqlalchemy.orm import aliased
 
 from app import dbgate
 from app.config import Settings
@@ -313,20 +329,51 @@ async def _add(
         )
         if existing is not None:
             return None
-    kind = _kinds.get(type)
-    job = Job(
-        id=uuid.uuid4(),
-        type=type,
-        key=key,
-        payload=payload,
-        status="queued",
-        attempts=0,
-        max_attempts=kind.max_attempts if kind else MAX_ATTEMPTS,
-        run_after=run_after or now(),
-    )
-    session.add(job)
+    row = _row(type, payload, key, run_after)
+    if not await _insert(session, [row]):
+        return None  # een ander verzoek zette dezelfde taak net eerder klaar
     _kick_after_commit(session, lane_of(type))
-    return job.id
+    return row["id"]
+
+
+def _row(
+    type: str, payload: dict[str, Any], key: str | None, run_after: datetime | None
+) -> dict[str, Any]:
+    kind = _kinds.get(type)
+    return {
+        "id": uuid.uuid4(),
+        "type": type,
+        "key": key,
+        "payload": payload,
+        "status": "queued",
+        "attempts": 0,
+        "max_attempts": kind.max_attempts if kind else MAX_ATTEMPTS,
+        "run_after": run_after or now(),
+        "created_at": now(),
+    }
+
+
+def insert_new(dialect: str, rows: list[dict[str, Any]]):
+    """De INSERT voor nieuwe taken, zonder wat er intussen al klaarstaat: de unieke index
+    ux_job_key_queued laat per key één wachtende taak toe. Alleen kijken en dan toevoegen was niet
+    genoeg: twee verzoeken tegelijk zagen allebei niets. Geeft de id's van wat erin kwam.
+
+    De index staat er niet bij: dan werkt dit ook op een database die nog op een oudere migratie
+    staat."""
+    if dialect == "postgresql":
+        return pg_insert(Job).values(rows).on_conflict_do_nothing().returning(Job.id)
+    return sqlite_insert(Job).values(rows).on_conflict_do_nothing().returning(Job.id)
+
+
+async def _insert(session: AsyncSession, rows: list[dict[str, Any]]) -> int:
+    """Zet deze taken erin (insert_new); het aantal nieuwe."""
+    dialect = session.get_bind().dialect.name
+    # Op volgorde van key: twee transacties met dezelfde taken wachten dan niet op elkaar
+    rows = sorted(rows, key=lambda r: r["key"] or "")
+    added = 0
+    for i in range(0, len(rows), 500):
+        added += len((await session.execute(insert_new(dialect, rows[i : i + 500]))).all())
+    return added
 
 
 async def enqueue_many(
@@ -344,25 +391,13 @@ async def enqueue_many(
             await session.scalars(select(Job.key).where(Job.key.in_(keys), Job.status.in_(ACTIVE)))
         ).all()
     )
-    kind = _kinds.get(type)
-    added = 0
+    rows = []
     for payload, key in items:
         if key in active:
             continue
         active.add(key)
-        session.add(
-            Job(
-                id=uuid.uuid4(),
-                type=type,
-                key=key,
-                payload=payload,
-                status="queued",
-                attempts=0,
-                max_attempts=kind.max_attempts if kind else MAX_ATTEMPTS,
-                run_after=run_after or now(),
-            )
-        )
-        added += 1
+        rows.append(_row(type, payload, key, run_after))
+    added = await _insert(session, rows)
     if added:
         _kick_after_commit(session, lane_of(type))
     return added
@@ -591,14 +626,22 @@ async def _stopped(settings: Settings, job: Claimed) -> None:
 
 
 async def _set(settings: Settings, job: Claimed, **values: Any) -> bool:
-    """De uitkomst van deze claim (zie execute). True als hij landde."""
+    """De uitkomst van deze claim (zie execute). True als hij landde. Terug in de rij terwijl er
+    al een opvolger met dezelfde key klaarstaat (chain, of een nieuw verzoek): dan zonder key,
+    want per key mag er één wachten en het werk van deze moet ook nog gebeuren."""
+    query = (
+        update(Job)
+        .where(Job.id == job.id, Job.status == "running", Job.started_at == job.started_at)
+        .execution_options(synchronize_session=False)
+    )
     async with _maker(settings)() as session:
-        result = await session.execute(
-            update(Job)
-            .where(Job.id == job.id, Job.status == "running", Job.started_at == job.started_at)
-            .values(**values)
-            .execution_options(synchronize_session=False)
-        )
+        try:
+            result = await session.execute(query.values(**values))
+        except IntegrityError:
+            if values.get("status") != "queued":
+                raise
+            await session.rollback()
+            result = await session.execute(query.values(**values, key=None))
         await session.commit()
     return result.rowcount == 1
 
@@ -660,6 +703,14 @@ async def recover(settings: Settings) -> int:
     dead: list[tuple[Kind, dict[str, Any], str]] = []
     async with _maker(settings)() as session:
         stuck = (await session.scalars(select(Job).where(Job.status == "running"))).all()
+        keys = [job.key for job in stuck if job.key]
+        waiting: set[str | None] = set()
+        for i in range(0, len(keys), 500):
+            waiting.update(
+                await session.scalars(
+                    select(Job.key).where(Job.status == "queued", Job.key.in_(keys[i : i + 500]))
+                )
+            )
         for job in stuck:
             if job.attempts >= job.max_attempts:
                 job.status, job.finished_at = "failed", now()
@@ -669,6 +720,10 @@ async def recover(settings: Settings) -> int:
                     dead.append((kind, job.payload, job.error))
             else:
                 job.status, job.started_at, job.run_after = "queued", None, now()
+                if job.key in waiting:
+                    job.key = None  # zijn opvolger wacht al (zie _set)
+                elif job.key:
+                    waiting.add(job.key)
         await session.commit()
     for kind, payload, error in dead:
         await _dead(settings, kind, payload, error)
@@ -942,8 +997,25 @@ def _retry_values() -> dict[str, Any]:
     }
 
 
+async def _free_keys(session: AsyncSession, *where: Any) -> None:
+    """Vóór mislukte taken weer in de rij gaan: wacht er al een met dezelfde key (of gaat er nog
+    een mislukte met die key mee), dan gaat deze zonder key. Zie _set."""
+    other = aliased(Job)
+    twin = select(other.id).where(
+        other.key == Job.key,
+        or_(other.status == "queued", and_(other.status == "failed", other.id < Job.id)),
+    )
+    await session.execute(
+        update(Job)
+        .where(Job.status == "failed", Job.key.is_not(None), twin.exists(), *where)
+        .values(key=None)
+        .execution_options(synchronize_session=False)
+    )
+
+
 async def retry(session: AsyncSession, job_id: uuid.UUID) -> bool:
     """Een mislukte taak opnieuw, met nieuwe pogingen. False als hij niet (meer) mislukt is."""
+    await _free_keys(session, Job.id == job_id)
     result = await session.execute(
         update(Job)
         .where(Job.id == job_id, Job.status == "failed")
@@ -955,6 +1027,7 @@ async def retry(session: AsyncSession, job_id: uuid.UUID) -> bool:
 
 
 async def retry_failed(session: AsyncSession) -> int:
+    await _free_keys(session)
     result = await session.execute(
         update(Job)
         .where(Job.status == "failed")

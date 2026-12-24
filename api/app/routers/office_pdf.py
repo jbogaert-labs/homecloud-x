@@ -119,10 +119,12 @@ async def pdf_download(
     found = await convert.office_pdf(settings, blob)
     if found is None:
         raise errors.fail(404, "not_found", NO_PDF)
+    name = pdf_name(node.name)
+    await session.close()  # F1: zie files.download
     return FileResponse(
         found[0],
         media_type="application/pdf",
-        filename=pdf_name(node.name),
+        filename=name,
         content_disposition_type="attachment",
         headers={"Cache-Control": "private, max-age=0, must-revalidate"},
     )

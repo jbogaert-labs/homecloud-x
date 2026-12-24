@@ -174,17 +174,26 @@ def live_dirs(root_id: uuid.UUID | None):
 
 
 def on_timeline(
-    owner_id: uuid.UUID, root_id: uuid.UUID | None, *, archived: bool = False
+    owner_id: uuid.UUID,
+    root_id: uuid.UUID | None,
+    *,
+    archived: bool = False,
+    page: bool = False,
 ) -> list[ColumnElement[bool]]:
     """De voorwaarden voor "op de tijdlijn van owner": eigen bestand, met opnamedag, levend, en
-    niet gearchiveerd (met archived: juist alleen wat gearchiveerd is)."""
-    dirs = live_dirs(root_id)
+    niet gearchiveerd (met archived: juist alleen wat gearchiveerd is).
+
+    page: voor een vraag die op volgorde een stuk van de tijdlijn neemt. Die leest de index van de
+    tijdlijn en stopt als de pagina vol is; "niet onder een map in de prullenbak" komt dan van
+    node.dead (de triggers van 0010 en 0013). Met live_dirs las PostgreSQL voor elke pagina de
+    hele bibliotheek: 700 ms bij 120.000 bestanden, met dead 10 ms. Voor tellen over alles is
+    live_dirs juist sneller."""
     return [
         Node.owner_id == owner_id,
         Node.taken_day.is_not(None),
         Node.kind == "file",
         Node.deleted_at.is_(None),
-        Node.parent_id.in_(select(dirs.c.id)),
+        Node.dead == 0 if page else Node.parent_id.in_(select(live_dirs(root_id).c.id)),
         photo_info.archived(Node) if archived else photo_info.not_archived(Node),
         # Een stack: een RAW naast een JPEG of HEIC met dezelfde naam staat er niet apart op
         ~photo_info.raw_hidden(Node),
@@ -403,7 +412,7 @@ async def photos(
     await check_filters(session, user, filters)
     await photo_info.check_extra(session, user, extra)
     where = (
-        on_timeline(user.id, user.root_id, archived=extra.archived)
+        on_timeline(user.id, user.root_id, archived=extra.archived, page=True)
         + extra.where(Node, user)
         + page_where(after)
     )
@@ -441,4 +450,5 @@ async def photo_ids(
     """De ids van een reeks op de tijdlijn (selecteren met Shift, ook over maanden die de
     web-app nog niet geladen heeft): hooguit 10.000, truncated als het er meer waren."""
     owner_only(user)
-    return await id_range(session, on_timeline(user.id, user.root_id) + range_where(start, end))
+    where = on_timeline(user.id, user.root_id, page=True) + range_where(start, end)
+    return await id_range(session, where)

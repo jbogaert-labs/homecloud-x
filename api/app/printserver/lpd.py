@@ -60,7 +60,7 @@ class Raw:
         try:
             who = await self.identify(self.printer, ip)
             if who is None:
-                log.info("printserver: raw %s geweigerd voor %s", self.printer.name, ip)
+                log.info("printserver: raw %s refused for %s", self.printer.name, ip)
                 return
             first = await asyncio.wait_for(reader.read(256 * 1024), IDLE_S)
             if not first:
@@ -74,9 +74,9 @@ class Raw:
             job = await self.cups.print_job(
                 self.printer.name, data(), user=who.ident, title=f"Raw van {ip}"
             )
-            log.info("printserver: raw-opdracht %s op %s van %s", job, self.printer.name, ip)
+            log.info("printserver: raw job %s on %s from %s", job, self.printer.name, ip)
         except (CupsError, ValueError, TimeoutError, ConnectionError) as e:
-            log.warning("printserver: raw %s van %s mislukt: %s", self.printer.name, ip, e)
+            log.warning("printserver: raw %s from %s failed: %s", self.printer.name, ip, e)
         finally:
             with contextlib.suppress(Exception):
                 writer.close()
@@ -110,7 +110,7 @@ class Lpd:
             if printer is None or who is None:
                 writer.write(b"\x01")
                 await writer.drain()
-                log.info("printserver: LPD-wachtrij %r geweigerd voor %s", args[0], ip)
+                log.info("printserver: LPD queue %r refused for %s", args[0], ip)
                 return
             writer.write(b"\0")
             await writer.drain()
@@ -123,7 +123,7 @@ class Lpd:
             ConnectionError,
             ValueError,
         ) as e:
-            log.info("printserver: LPD van %s afgebroken: %s", ip, e)
+            log.info("printserver: LPD from %s aborted: %s", ip, e)
         finally:
             for path in spooled.values():
                 with contextlib.suppress(OSError):
@@ -226,9 +226,9 @@ class Lpd:
                     fmt=fmt,
                     options={"copies": count} if count > 1 else None,
                 )
-                log.info("printserver: LPD-opdracht %s op %s van %s", job, printer.name, ip)
+                log.info("printserver: LPD job %s on %s from %s", job, printer.name, ip)
             except CupsError as e:
-                log.warning("printserver: LPD-opdracht op %s mislukt: %s", printer.name, e)
+                log.warning("printserver: LPD job on %s failed: %s", printer.name, e)
 
     async def state(self, writer: asyncio.StreamWriter, args: list[str]) -> None:
         printer = self.printer(args[0]) if args else None

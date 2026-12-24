@@ -379,7 +379,7 @@ async def run_worker(request: dict, module: str = "app.pdftools.work") -> dict:
             await proc.wait()
         raise
     if proc.returncode != 0:
-        log.warning("tools: het werk (%s) stopte met %s: %s", module, proc.returncode, err[-500:])
+        log.warning("tools: the job (%s) stopped with %s: %s", module, proc.returncode, err[-500:])
         SLOTS.fail("crash")
         raise WorkerCrash()
     answer = json.loads(out)

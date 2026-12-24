@@ -174,13 +174,13 @@ async def run_round(settings: Settings) -> int:
                     try:
                         s = await _json(client, f"/api/states/{eid}")
                     except HaError as e:
-                        log.info("verbruik: %s: %s", eid, e)
+                        log.info("usage: %s: %s", eid, e)
                         continue
                     v = _num(s.get("state"))
                     if v is not None and await sample(session, m, v):
                         n += 1
         except HaError as e:
-            log.info("verbruik: %s", e)
+            log.info("usage: %s", e)
             return 0
         await session.commit()
     return n
@@ -353,5 +353,5 @@ async def loop(settings: Settings) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001
-            log.exception("verbruik: ronde mislukt")
+            log.exception("usage: round failed")
         await asyncio.sleep(SAMPLE_S)

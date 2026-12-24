@@ -80,7 +80,7 @@ async def _loop() -> None:
         try:
             await run_once()
         except Exception:  # noqa: BLE001 - het herstel blijft draaien
-            log.exception("office: herstel van forgotten files mislukt")
+            log.exception("office: recovering forgotten files failed")
         with contextlib.suppress(TimeoutError):
             async with asyncio.timeout(runtime.settings().office_recovery_seconds):
                 await wake.wait()
@@ -94,14 +94,14 @@ async def run_once() -> int:
     try:
         keys = await eng.forgotten()
     except Exception:  # noqa: BLE001 - DS weg: de volgende ronde
-        log.warning("office: getForgottenList mislukt")
+        log.warning("office: getForgottenList failed")
         return 0
     done = 0
     for key in keys:
         try:
             outcome = await handle(key)
         except Exception:  # noqa: BLE001 - de andere keys gaan door
-            log.exception("office: herstel van een forgotten file mislukt")
+            log.exception("office: recovering a forgotten file failed")
             continue
         if outcome in ("deleted", "same", "saved", "copy"):
             done += 1
@@ -129,7 +129,7 @@ async def _delete(eng, key: str) -> bool:
     try:
         await eng.delete_forgotten(key)
     except Exception:  # noqa: BLE001 - de volgende ronde ziet dat het al is opgeslagen
-        log.warning("office: deleteForgotten mislukt")
+        log.warning("office: deleteForgotten failed")
         return False
     _warned.discard(key)
     return True
@@ -275,7 +275,7 @@ async def restore(key: str) -> Node:
     try:
         tmp, sha, size = await _fetch(eng, key)
     except Exception:  # noqa: BLE001 - DS weg of de key bestaat niet meer
-        log.warning("office: ophalen van een forgotten file mislukt")
+        log.warning("office: fetching a forgotten file failed")
         raise errors.fail(503, "office_unavailable", UNAVAILABLE) from None
     try:
         async with sessions.office().node_lock(node.id), sessions.maker()() as session:
@@ -336,6 +336,6 @@ async def forget(key: str) -> None:
     try:
         await eng.delete_forgotten(key)
     except Exception:  # noqa: BLE001 - DS weg of de key bestaat niet meer
-        log.warning("office: deleteForgotten mislukt")
+        log.warning("office: deleteForgotten failed")
         raise errors.fail(503, "office_unavailable", UNAVAILABLE) from None
     _warned.discard(key)

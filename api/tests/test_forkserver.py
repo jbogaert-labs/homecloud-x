@@ -159,7 +159,7 @@ async def test_forkserver_start_opnieuw_bij_het_volgende_gebruik(
     await previews.render(settings, {}, tmp_path)
     second = previews._server.proc.pid
     assert second != first and who(tmp_path)[1] == second
-    assert "opnieuw starten" in caplog.text
+    assert "restarting" in caplog.text
 
     os.kill(second, signal.SIGKILL)
     assert await until(lambda: not previews._server.alive)

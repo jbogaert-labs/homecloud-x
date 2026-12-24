@@ -67,7 +67,9 @@ async def _get(path: str, params: dict[str, str], method: str = "GET") -> dict[s
     if r.status_code != 200:
         # De reden van de API mee (kort), zodat een fout in de web-app zegt wat er mis is
         reason = _reason(r)
-        log.warning("recycleapp.be %s %s gaf %s: %s", method, path, r.status_code, r.text[:500])
+        log.warning(
+            "recycleapp.be %s %s returned %s: %s", method, path, r.status_code, r.text[:500]
+        )
         raise SubscribeError(
             f"recycleapp.be gaf {r.status_code}" + (f": {reason}" if reason else "")
         )
@@ -261,7 +263,7 @@ async def fetch_ics(zip_id: str, street_id: str, number: str, today: date | None
     )
     rows = collections_from(data)
     if not rows:
-        log.warning("recycleapp.be: geen ophaaldagen in %s", str(data)[:500])
+        log.warning("recycleapp.be: no collection days in %s", str(data)[:500])
         raise SubscribeError("recycleapp.be kent geen ophaaldagen voor dat adres")
     return build_ics(rows)
 

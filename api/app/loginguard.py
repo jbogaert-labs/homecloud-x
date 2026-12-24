@@ -57,11 +57,11 @@ async def failed(session: AsyncSession, user: User, ip: str) -> int:
     row.updated_at = now
     until = _aware(row.locked_until)
     if until is not None and until > now:
-        log.warning("inloggen: poging voor %s tijdens het slot, vanaf %s", user.id, ip)
+        log.warning("sign-in: attempt for %s during the lockout, from %s", user.id, ip)
     elif row.failures >= FREE:
         row.locked_until = now + lock_time(row.failures)
         log.error(
-            "inloggen: account %s op slot voor %d min na %d foute wachtwoorden (laatste vanaf %s)",
+            "sign-in: account %s locked for %d min after %d wrong passwords (last from %s)",
             user.id,
             lock_time(row.failures) // timedelta(minutes=1),
             row.failures,
@@ -69,7 +69,7 @@ async def failed(session: AsyncSession, user: User, ip: str) -> int:
         )
     else:
         log.warning(
-            "inloggen: fout wachtwoord voor %s vanaf %s (%d op rij)", user.id, ip, row.failures
+            "sign-in: wrong password for %s from %s (%d in a row)", user.id, ip, row.failures
         )
     await session.commit()
     return row.failures

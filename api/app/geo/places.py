@@ -159,7 +159,7 @@ class Places:
             if self.ident is not None:
                 _kapot[self.pad] = self.ident
         log.warning(
-            "Plaatsnamen: places.sqlite is niet te lezen (%s); verder zonder plaatsnamen",
+            "Place names: places.sqlite cannot be read (%s); continuing without place names",
             type(e).__name__,
         )
         self.close()

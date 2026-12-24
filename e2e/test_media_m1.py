@@ -210,7 +210,7 @@ def test_de_worker_weg_en_terug(media, ffmpeg_count, tmp_path):
     status = media.cli("media-status", "--wait", "20")
     assert status.returncode == 0, status.stdout + status.stderr
     assert status.stdout.startswith("Media: aan (lokaal, zonder afscherming"), status.stdout
-    assert f"lokale mediaworker {old} stopte" in media.server.log_tail(400)
+    assert f"local media worker {old} stopped" in media.server.log_tail(400)
 
     owner = media.user()
     parent = folder(media.server, owner, "Na de herstart")

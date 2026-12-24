@@ -199,7 +199,9 @@ async def opensubtitles(session: AsyncSession, settings: Settings) -> dict[str, 
                 info = await _ask(conf)
         except (opensubs.OpenSubsError, TimeoutError) as exc:
             # Nooit de tekst van de fout of een sleutel: alleen de soort
-            log.warning("statusadres: OpenSubtitles gaf geen tellers (%s)", type(exc).__name__)
+            log.warning(
+                "status address: OpenSubtitles returned no counters (%s)", type(exc).__name__
+            )
             error = _error_of(exc)
             CACHE.answer = (
                 _answer("stale", CACHE.good, error) if CACHE.good else _answer("error", None, error)

@@ -307,7 +307,7 @@ export function MealPlan(): JSX.Element {
                     const rid = meal?.data.recept_id ? String(meal.data.recept_id) : "";
                     return (
                       <td key={m}>
-                        <select aria-label={`${day} ${m}`} value={rid || (meal ? "__free" : "")} onChange={(e) => void set(day, m, e.target.value === "__free" ? meal?.title ?? "" : e.target.value)}>
+                        <select aria-label={`${d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}, ${t(`thuis.choices.moment.${m}`)}`} value={rid || (meal ? "__free" : "")} onChange={(e) => void set(day, m, e.target.value === "__free" ? meal?.title ?? "" : e.target.value)}>
                           <option value="">{t("thuis.recipe.noMeal")}</option>
                           {meal && !rid && <option value="__free">{meal.title}</option>}
                           {recipes.map((r) => (

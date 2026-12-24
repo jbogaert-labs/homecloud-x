@@ -900,7 +900,7 @@ async def test_een_trage_haak_na_de_grote_preview_houdt_de_rij_niet_op(
     sha = await grote_preview(client, headers, settings)
     with caplog.at_level("WARNING"), anyio.fail_after(10):
         assert await jobs.run_pending(settings) == 1
-    assert "previews.large te traag" in caplog.text
+    assert "previews.large too slow" in caplog.text
     assert gezien == [sha]
     assert await stand(maker, sha) == ([256, 1024], False, ["done"])
 

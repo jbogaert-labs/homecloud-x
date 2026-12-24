@@ -1,6 +1,7 @@
 // Printers (plugin printserver, docs/printserver.md): de API (app/routers/printserver.py) en wat de
 // pagina uitrekent (zonder React, zodat de tests het rechtstreeks nagaan).
 import { api } from "../api";
+import type { MessageKey } from "../i18n/types";
 
 export const API = "/api/v1/printserver";
 export const ADMIN = "/api/v1/admin/printserver";
@@ -55,6 +56,18 @@ export const MEDIA = [
   "iso_a3_297x420mm",
   "na_legal_8.5x14in",
 ] as const;
+/** The dictionary key of a paper size: t() splits keys on dots, so 8.5 is written 8_5. */
+const MEDIA_KEYS = {
+  iso_a4_210x297mm: "printers.media.iso_a4_210x297mm",
+  "na_letter_8.5x11in": "printers.media.na_letter_8_5x11in",
+  iso_a5_148x210mm: "printers.media.iso_a5_148x210mm",
+  iso_a3_297x420mm: "printers.media.iso_a3_297x420mm",
+  "na_legal_8.5x14in": "printers.media.na_legal_8_5x14in",
+} as const satisfies Record<(typeof MEDIA)[number], MessageKey>;
+
+export function mediaKey(media: (typeof MEDIA)[number]): MessageKey {
+  return MEDIA_KEYS[media];
+}
 export const SIDES = ["one-sided", "two-sided-long-edge", "two-sided-short-edge"] as const;
 export const COLOR = ["auto", "color", "monochrome"] as const;
 export const RAW_PORTS = [9100, 9101, 9102, 9103, 9104, 9105, 9106, 9107, 9108, 9109] as const;

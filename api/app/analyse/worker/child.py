@@ -264,7 +264,7 @@ class Kid:
         self.generation += 1
         self.pids.append(proc.pid)
         self._stderr = asyncio.create_task(self._read_stderr(err_r, proc.pid))
-        log.info("kind %s gestart (pid %d)", self.name, proc.pid)
+        log.info("child %s started (pid %d)", self.name, proc.pid)
         try:
             async with asyncio.timeout(READY_S):
                 message, fds = await wire.receive(ours, max_fds=0)
@@ -309,9 +309,9 @@ class Kid:
     def _line(self, pid: int, size: int) -> None:
         self._lines += 1
         if self._lines <= STDERR_LINES:
-            log.warning("kind %s (pid %d): een regel op stderr (%d bytes)", self.name, pid, size)
+            log.warning("child %s (pid %d): a line on stderr (%d bytes)", self.name, pid, size)
         elif self._lines == STDERR_LINES + 1:
-            log.warning("kind %s (pid %d): meer regels op stderr, niet meer gelogd", self.name, pid)
+            log.warning("child %s (pid %d): more lines on stderr, no longer logged", self.name, pid)
 
     def stop_op(self, n: int) -> None:
         """Vraag het kind opdracht n te stoppen (RunOptions.terminate)."""
@@ -354,9 +354,9 @@ class Kid:
         rc = proc.returncode
         why = self.killed(proc.pid)
         if why is not None:
-            log.warning("kind %s (pid %d) gestopt: %s", self.name, proc.pid, why)
+            log.warning("child %s (pid %d) stopped: %s", self.name, proc.pid, why)
         elif rc not in (0, None, -signal.SIGKILL):
-            log.warning("kind %s (pid %d) stopte met code %s", self.name, proc.pid, rc)
+            log.warning("child %s (pid %d) exited with code %s", self.name, proc.pid, rc)
 
     def worn(self) -> bool:
         """Na zoveel opdrachten of zo lang: tijd voor een nieuw kind (werk)."""

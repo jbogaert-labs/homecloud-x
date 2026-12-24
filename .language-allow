@@ -8,6 +8,7 @@
 ^web/src/i18n/areas/jarvis\.en\.ts:\d+: ?Jarvis, wat staat er vandaag in mijn agenda\?
 # Command-line option of the desktop app
 ^apps/desktop/README\.md:\d+:.*--instellingen`\)
-# ClusterForge menu names: until About & updates names them in English (review 22/12, point 7)
-^web/src/i18n/areas/updates\.en\.ts:\d+:.*(Specificatie|Git-repository van het platform|Commando's)
-^docs/updating\.md:\d+:.*(Specificatie|Commando's)
+# Names of the ClusterForge commands that update the platform, and the literal output of that
+# command: the user sees them exactly so in ClusterForge, the English text explains them
+^web/src/i18n/areas/updates\.en\.ts:\d+:.*\\?"Platform (bijwerken|terug)\\?"
+^docs/updating\.md:\d+:.*\*(Commands → )?Platform (bijwerken|terug)

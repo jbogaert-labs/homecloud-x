@@ -74,7 +74,7 @@ async def trash_nodes(session: AsyncSession, lib: MediaLibrary, node_ids: list[u
         try:
             await files.trash(node_id, owner, session)
         except HTTPException as exc:
-            log.info("boeken: %s niet naar de prullenbak (%s)", node_id, exc.status_code)
+            log.info("books: %s not moved to the trash (%s)", node_id, exc.status_code)
             await session.rollback()
             continue
         done += 1

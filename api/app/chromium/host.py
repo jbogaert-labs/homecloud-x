@@ -331,12 +331,12 @@ async def proxy(scope, receive, send, target: Target) -> None:
     try:
         response = await client.send(request, stream=True)
     except (httpx.HTTPError, OSError) as e:
-        log.warning("browser: de container antwoordt niet (%s)", type(e).__name__)
+        log.warning("browser: the container does not answer (%s)", type(e).__name__)
         await page(send, "down")
         return
     try:
         if response.status_code in (401, 407):
-            log.warning("browser: de container weigert de login uit de opties")
+            log.warning("browser: the container refuses the login from the options")
             await page(send, "auth")
             return
         await send(
@@ -364,7 +364,7 @@ async def proxy(scope, receive, send, target: Target) -> None:
                 group.cancel_scope.cancel()
     except (httpx.HTTPError, OSError) as e:
         # De container of de browser viel weg tijdens het antwoord: niets meer te sturen
-        log.info("browser: antwoord afgebroken (%s)", type(e).__name__)
+        log.info("browser: answer cut off (%s)", type(e).__name__)
     finally:
         with anyio.CancelScope(shield=True):
             await response.aclose()

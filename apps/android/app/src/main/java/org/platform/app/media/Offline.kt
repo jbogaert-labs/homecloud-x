@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -334,7 +335,7 @@ fun OfflineScreen(app: PlatformApp, open: (String) -> Unit) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text(stringResource(R.string.offline_clear_title)) },
-            text = { Text(stringResource(R.string.offline_clear_text, ready.size, size(ready.sumOf { it.length() }))) },
+            text = { Text(pluralStringResource(R.plurals.offline_clear_text, ready.size, ready.size, size(ready.sumOf { it.length() }))) },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     ready.forEach { Offline.delete(it) }
@@ -363,7 +364,7 @@ fun OfflineScreen(app: PlatformApp, open: (String) -> Unit) {
                     // In gebruik door offline films, en alles in één keer wissen (0.2.31)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            stringResource(R.string.offline_used, size(ready.sumOf { it.length() }), ready.size),
+                            pluralStringResource(R.plurals.offline_used, ready.size, size(ready.sumOf { it.length() }), ready.size),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f),
                         )
@@ -405,7 +406,7 @@ fun OfflineScreen(app: PlatformApp, open: (String) -> Unit) {
             items(albums, key = { "m${it.album.id}" }) { a ->
                 ListItem(
                     headlineContent = { Text(a.album.title) },
-                    supportingContent = { Text(stringResource(R.string.offline_music_album, a.album.album_artist, a.tracks.size)) },
+                    supportingContent = { Text(pluralStringResource(R.plurals.offline_music_album, a.tracks.size, a.album.album_artist, a.tracks.size)) },
                     trailingContent = {
                         IconButton(onClick = { MusicOffline.delete(context, a.album.id); albums = MusicOffline.albums(context) }) {
                             Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.offline_delete))

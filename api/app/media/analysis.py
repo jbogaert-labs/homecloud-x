@@ -245,7 +245,7 @@ def paused() -> float:
 def pause(why: str) -> None:
     global _paused_until, _paused_why
     if not paused():
-        log.warning("media-analyse: opslag geeft fouten (%s); %g s pauze", why, STORAGE_PAUSE)
+        log.warning("media analysis: storage gives errors (%s); pausing %g s", why, STORAGE_PAUSE)
     _paused_until = time.monotonic() + STORAGE_PAUSE
     _paused_why = why[:200]
 
@@ -331,13 +331,13 @@ async def _run(settings: Settings, payload: dict[str, Any]) -> None:
                 return
             if item.name == "probe" or storage_error(exc):
                 raise
-            log.exception("analysestap %s mislukt", item.name)
+            log.exception("analysis step %s failed", item.name)
         except Exception as exc:
             if storage_error(exc):
                 raise
             if item.name == "probe":
                 raise
-            log.exception("analysestap %s mislukt", item.name)
+            log.exception("analysis step %s failed", item.name)
 
 
 jobs.register(JOB, run, lane=LANE, timeout=TIMEOUT)
@@ -398,7 +398,7 @@ async def replan(settings: Settings) -> int:
             jobs._kick_after_commit(session)
         await session.commit()
     if count:
-        log.info("media-analyse: %d mislukte analyses opnieuw ingepland", count)
+        log.info("media analysis: %d failed analyses rescheduled", count)
     return count
 
 

@@ -191,7 +191,7 @@ class Remux:
     def _abandon(self) -> None:
         self._idle = None
         if self.followers <= 0 and not self.done and not self.task.done():
-            log.info("remux_audio gestopt: niemand leest meer")
+            log.info("remux_audio stopped: nobody is reading any more")
             self.task.cancel()
 
     def _signal(self) -> None:
@@ -264,7 +264,7 @@ class Remux:
             if not self.started.done():
                 self.started.set_exception(exc)
             if not isinstance(exc, FileNotFoundError):
-                log.warning("remux_audio mislukt: %s", exc)
+                log.warning("remux_audio failed: %s", exc)
             if job is not None:
                 with contextlib.suppress(Exception):
                     await job.cancel()
@@ -317,14 +317,14 @@ class Remux:
             limit = max(0, share_bytes() - reserved())
             await asyncio.to_thread(trim, self.base, limit, set())
         except Exception:
-            log.exception("audio/ opruimen")
+            log.exception("cleaning up audio/")
 
     async def _trim(self) -> None:
         try:
             limit = max(0, share_bytes() - reserved(exclude=self))
             await asyncio.to_thread(trim, self.base, limit, {self.name})
         except Exception:
-            log.exception("audio/ opruimen")
+            log.exception("cleaning up audio/")
 
 
 def _write_all(fd: int, data: bytes) -> None:

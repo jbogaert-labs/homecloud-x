@@ -246,7 +246,7 @@ class Producer:
             return  # vóór de grens: remux begon op het keyframe ervoor, of MPEG-TS eerder
         if self._current is None and self.completed == 0 and n > self.start:
             # Het eerste beeld van de run ligt na het startsegment: dat is het startsegment
-            log.info("producent: het eerste beeld valt in %d, niet in %d", n, self.start)
+            log.info("producer: the first frame falls in %d, not in %d", n, self.start)
             n = self.start
         if self._current is None:
             self._current = n
@@ -254,7 +254,7 @@ class Producer:
             self._complete()
             self._sent = None
             if n > self._current + 1:
-                log.warning("producent: segment %d tot %d ontbreken", self._current + 1, n - 1)
+                log.warning("producer: segments %d to %d missing", self._current + 1, n - 1)
             self._current = n
         else:
             self._reopen()
@@ -272,7 +272,9 @@ class Producer:
         """Toch nog iets voor een segment dat al vroeg af was: opnieuw, met alles erin (het
         volgende _complete schrijft het hele segment nog eens)."""
         if self._sent is not None and self._sent[0] == self._current:
-            log.warning("producent: segment %d kreeg na zijn grens nog een fragment", self._current)
+            log.warning(
+                "producer: segment %d got another fragment after its boundary", self._current
+            )
             self._parts = [self._sent[1]]
             self._sent = None
 
@@ -335,7 +337,7 @@ class Producer:
         try:
             await asyncio.wait_for(self._eof_seen.wait(), EOF_WAIT_S)
         except TimeoutError:
-            log.warning("producent: geen EOF na het einde van de opdracht")
+            log.warning("producer: no EOF after the end of the job")
         await asyncio.sleep(0)  # wat data_received nog had
         if self._finishing:
             return
@@ -358,7 +360,7 @@ class Producer:
                 else:
                     await self.sink.store(item[1], item[2], item[3])
             except Exception as exc:  # de schijf: een fout van deze run
-                log.exception("producent: segment schrijven mislukt")
+                log.exception("producer: writing a segment failed")
                 self._fail(exc)
             finally:
                 if item[0] == "segment":
@@ -373,17 +375,17 @@ class Producer:
             now = clock()
             if self.sink.quiet_s() >= IDLE_S:
                 self.idle = True
-                log.info("producent: %d s geen verzoek, dicht", int(IDLE_S))
+                log.info("producer: no request for %d s, closed", int(IDLE_S))
                 self._finish(None)
                 return
             reading = not self.paused and not self._eof_seen.is_set()
             if reading and now - self.last_fragment >= STALL_S:
-                log.warning("producent: %d s geen fragment, vast", int(STALL_S))
+                log.warning("producer: no fragment for %d s, stuck", int(STALL_S))
                 self._fail(Stalled(f"{STALL_S:g} s geen fragment"))
                 return
             ended = self._eof_at is not None and not self._job_done.is_set()
             if ended and now - self._eof_at >= STALL_S:  # type: ignore[operator]
-                log.warning("producent: de pipe is dicht, maar de opdracht eindigt niet")
+                log.warning("producer: the pipe is closed, but the job does not end")
                 self._fail(Stalled("geen einde van de opdracht"))
                 return
             self.flow()
@@ -433,7 +435,7 @@ class Producer:
                 try:
                     self.sink.ended(self, self.error)
                 except Exception:
-                    log.exception("producent: het einde melden")
+                    log.exception("producer: reporting the end")
 
     async def stop(self) -> None:
         """Stoppen (een sprong, de sessie dicht) en wachten tot alles weg is. Daarna zegt de

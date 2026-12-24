@@ -577,7 +577,7 @@ async def purge_expired(settings: Settings, now: datetime | None = None) -> int:
             purged += sum(1 for r in results.values() if r.ok)
         await session.commit()
     if purged:
-        log.info("Prullenbak: %d onderdelen ouder dan %d dagen definitief verwijderd", purged, days)
+        log.info("Trash: %d items older than %d days deleted permanently", purged, days)
     return purged
 
 

@@ -291,7 +291,7 @@ class _Server(asyncssh.SSHServer):
         self.conn = conn
         peer = conn.get_extra_info("peername") or ("?",)
         if not self._slot.enter_context(access.slot("sftp", str(peer[0]))):
-            log.info("sftp: te veel verbindingen vanaf %s", peer[0])
+            log.info("sftp: too many connections from %s", peer[0])
             conn.abort()
 
     def connection_lost(self, exc: Exception | None) -> None:
@@ -313,19 +313,19 @@ class _Server(asyncssh.SSHServer):
             async with maker() as session:
                 t = await overdracht_nas.login(session, username, password, str(peer[0]))
             if t is None:
-                log.info("sftp: overdracht %s geweigerd vanaf %s", username, peer[0])
+                log.info("sftp: transfer %s refused from %s", username, peer[0])
                 return False
             self.conn.set_extra_info(nas_user=(t.owner_id, None), nas_transfer=t)
-            log.info("sftp: overdracht %s ingelogd vanaf %s", username, peer[0])
+            log.info("sftp: transfer %s signed in from %s", username, peer[0])
             return True
         async with maker() as session:
             got = await access.login(session, username, password, str(peer[0]), "sftp")
         if got is None:
-            log.info("sftp: inloggen geweigerd voor %s vanaf %s", username, peer[0])
+            log.info("sftp: sign-in refused for %s from %s", username, peer[0])
             return False
         user, lease = got
         self.conn.set_extra_info(nas_user=(user.id, lease))
-        log.info("sftp: %s ingelogd vanaf %s (%s)", user.email, peer[0], lease.level)
+        log.info("sftp: %s signed in from %s (%s)", user.email, peer[0], lease.level)
         return True
 
 
@@ -375,7 +375,7 @@ async def serve(settings: Settings) -> None:
                     await server.wait_closed()
                 server = await start(settings, wanted)
                 port = wanted
-                log.info("sftp: luistert op poort %s", port)
+                log.info("sftp: listening on port %s", port)
             await asyncio.sleep(CHECK_S)
     finally:
         if server is not None:

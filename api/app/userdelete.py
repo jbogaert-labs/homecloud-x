@@ -186,7 +186,7 @@ async def run(settings: Settings, payload: dict[str, Any]) -> None:
         if user.disabled_at is None:
             # Intussen weer actief (kan alleen als de taak al klaarstond van vóór het
             # opheffen van de blokkade): niets verwijderen
-            log.warning("Gebruiker %s is niet (meer) geblokkeerd; niet verwijderd", user_id)
+            log.warning("User %s is not (or no longer) blocked; not deleted", user_id)
             return
         await _drop_shares(session, user_id)
         await _drop_uploads(session, settings, user_id)
@@ -209,7 +209,7 @@ async def run(settings: Settings, payload: dict[str, Any]) -> None:
             delete(User).where(User.id == user_id).execution_options(synchronize_session=False)
         )
         await session.commit()
-    log.info("Gebruiker %s verwijderd (%d bestanden en mappen)", user_id, removed)
+    log.info("User %s deleted (%d files and folders)", user_id, removed)
 
 
 jobs.register(TYPE, run, max_attempts=5)

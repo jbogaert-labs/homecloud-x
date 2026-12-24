@@ -261,6 +261,55 @@ _RULES: list[tuple[str, str]] = [
         r"boven de geheugengrens \((\d+) MB, grens (\d+) MB\)",
         r"above the memory limit (\1 MB, limit \2 MB)",
     ),
+    # -- overnemen uit FitTrackee (sport/fittrackee.py)
+    (r"ongeldig adres van FitTrackee", "invalid FitTrackee address"),
+    (r"FitTrackee antwoordt niet op tijd", "FitTrackee does not answer in time"),
+    (r"FitTrackee is niet bereikbaar", "FitTrackee cannot be reached"),
+    (r"geen FitTrackee op dit adres \(geen JSON\)", "no FitTrackee at this address (no JSON)"),
+    (r"geen FitTrackee op dit adres", "no FitTrackee at this address"),
+    (
+        r"FitTrackee weigert het e-mailadres of wachtwoord",
+        "FitTrackee refuses the email address or password",
+    ),
+    (
+        r"FitTrackee: te veel pogingen, probeer het straks opnieuw",
+        "FitTrackee: too many attempts, try again later",
+    ),
+    (r"FitTrackee gaf HTTP (\d+) bij het aanmelden", r"FitTrackee returned HTTP \1 on sign-in"),
+    (r"FitTrackee gaf geen sessie terug", "FitTrackee returned no session"),
+    (
+        r"FitTrackee weigert de aanmelding \(verlopen\?\)",
+        "FitTrackee refuses the sign-in (expired?)",
+    ),
+    (r"FitTrackee gaf HTTP (\d+)", r"FitTrackee returned HTTP \1"),
+    (
+        r"onverwachte fout \(zie het logboek van het platform\)",
+        "unexpected error (see the platform log)",
+    ),
+    (r"(.+): niet gevonden", r"\1: not found"),
+    (r"(.+): geen bestand en geen datum of duur", r"\1: no file and no date or duration"),
+    (r"(.+): de map voor de foto's is er niet meer", r"\1: the folder for the photos is gone"),
+    (r"(.+): foto past niet meer in je opslag", r"\1: the photo no longer fits in your storage"),
+    (r"(.+): foto (.+) niet gevonden", r"\1: photo \2 not found"),
+    # -- synchroniseren (sync/folder.py)
+    (
+        r"De map in Bestanden is weg of ligt in de prullenbak",
+        "The folder in Files is gone or in the trash",
+    ),
+    (r"De map in Bestanden is weg", "The folder in Files is gone"),
+    (r"(.+) is een bestand in het platform", r"\1 is a file on the platform"),
+    (r"(.+) bestaat als (.+) \(hoofdletters\)", r"\1 exists as \2 (letter case)"),
+    (r"Ongeldige naam voor het platform", "Invalid name for the platform"),
+    (
+        r"Botst met (.+) \(alleen hoofdletters anders\)",
+        r"Clashes with \1 (differs only in letter case)",
+    ),
+    (
+        r"Map is elders verwijderd maar is hier niet leeg",
+        "Folder was deleted elsewhere but is not empty here",
+    ),
+    (r"Hier staat een map met inhoud", "A folder with content is here"),
+    (r"Onvolledige bloklijst", "Incomplete block list"),
 ]
 
 _COMPILED = [(re.compile(rf"(?:{nl})\Z", re.DOTALL), en) for nl, en in _RULES]
@@ -310,6 +359,11 @@ async def taal(request: Request) -> None:
     from app.errors import wants_english
 
     ENGLISH.set(wants_english(request))
+
+
+def pick(dutch: str, english: str) -> str:
+    """A name the server makes (a default calendar, an activity) in the request's language."""
+    return english if ENGLISH.get() else dutch
 
 
 # The language of the request, for a name that is stored once (the first calendar, task list and

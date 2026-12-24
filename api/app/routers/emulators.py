@@ -29,7 +29,7 @@ import anyio
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel
 
-from app import emulators, errors, plugins
+from app import emulators, errors, plugins, vertaal
 from app.config import Settings, get_settings
 from app.db import Session
 from app.media import library as media_library
@@ -38,7 +38,9 @@ from app.routers import files as files_router
 from app.security import CurrentUser, active_user
 
 Cfg = Annotated[Settings, Depends(get_settings)]
-router = APIRouter(prefix="/api/v1/emulators", tags=["emulators"])
+router = APIRouter(
+    prefix="/api/v1/emulators", tags=["emulators"], dependencies=[Depends(vertaal.taal)]
+)
 player = APIRouter()
 
 PLAYER_DIR = Path(__file__).resolve().parent.parent / "emulator_player"

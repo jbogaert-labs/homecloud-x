@@ -78,7 +78,7 @@ async def test_herstart_na_kill_9(tmp_path, caplog):
         caps = await client.caps()  # dezelfde socket, dezelfde sleutel
         assert caps.mode == "local" and caps.procs == 0
         assert not alive(first)
-        assert "opnieuw" in caplog.text
+        assert "restarting" in caplog.text
     finally:
         await local.stop(w)
         client.bind(None)

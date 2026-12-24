@@ -364,7 +364,7 @@ class Runner:
         except fetch.Stopped:
             pass
         except Exception as exc:  # noqa: BLE001 - één download mislukt, de rest loopt door
-            log.exception("downloader: %s mislukt", item_id)
+            log.exception("downloader: %s failed", item_id)
             await self._fail(item_id, f"error: {type(exc).__name__}")
 
     async def _video(self, item_id: uuid.UUID, url: str, mode: str, work: Path) -> Path:
@@ -636,5 +636,5 @@ async def loop(settings: Settings) -> None:
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - de volgende keer opnieuw
-            log.exception("downloader: wachtrij gestopt")
+            log.exception("downloader: queue stopped")
         await asyncio.sleep(10)

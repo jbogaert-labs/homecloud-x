@@ -32,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -53,7 +54,7 @@ private val AGES = listOf<Int?>(null, 0, 6, 9, 12, 14, 16)
 private fun ageLabel(age: Int?): String = when (age) {
     null -> stringResource(R.string.profiles_no_limit)
     0 -> stringResource(R.string.profiles_age_all)
-    else -> stringResource(R.string.profiles_age, age)
+    else -> pluralStringResource(R.plurals.profiles_age, age, age)
 }
 
 /**

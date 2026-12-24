@@ -64,7 +64,7 @@ async def test_status_1_werkt_connected_bij_en_meldt_presence(world, caplog):
     caplog.clear()
     r = await world.callback(protocol.editing(key, [world.uid(anna), "vreemde0000000000000000"]))
     assert r.json() == OK
-    assert any("onbekende gebruiker" in rec.getMessage() for rec in caplog.records)
+    assert any("unknown user" in rec.getMessage() for rec in caplog.records)
 
 
 async def test_onbekende_key(world):

@@ -60,7 +60,7 @@ def touched(node_ids: Iterable[uuid.UUID], type: str) -> None:
             try:
                 sessions.close_node(node_id)
             except Exception:
-                log.exception("sessies sluiten voor %s", node_id)
+                log.exception("closing sessions for %s", node_id)
     for fn in list(_touched):
         try:
             fn(ids, type)
@@ -75,7 +75,7 @@ async def on_discard(sha: str) -> None:
     try:
         sessions.close_sha(sha)
     except Exception:
-        log.exception("sessies sluiten voor een blob")
+        log.exception("closing sessions for a blob")
     for fn in list(_discard):
         try:
             await fn(sha)

@@ -176,7 +176,7 @@ async def run(settings: Settings, payload: dict[str, Any]) -> None:
             await session.commit()
     finally:
         await anyio.Path(tmp).unlink(missing_ok=True)
-    log.info("camera: clip van %s in Bestanden gezet (%d bytes)", payload["camera"], size)
+    log.info("camera: clip of %s put in Files (%d bytes)", payload["camera"], size)
 
 
 async def dead(settings: Settings, payload: dict[str, Any], error: str) -> None:

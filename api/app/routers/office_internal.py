@@ -62,7 +62,7 @@ async def document(key: str, request: Request) -> FileResponse:
         raise errors.fail(404, "not_found", NOT_FOUND)
     verdict = await inspect.check(settings, path, file_type, sha)
     if not verdict.ok:
-        log.warning("office: invoercontrole weigert de inhoud van een sessie (%s)", verdict.reason)
+        log.warning("office: input check refuses the content of a session (%s)", verdict.reason)
         raise errors.fail(422, "office_unsafe", "Dit bestand kwam niet door de controle")
     return FileResponse(
         path,

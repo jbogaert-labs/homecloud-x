@@ -273,7 +273,7 @@ def reserve(plan: Plan, user_id: uuid.UUID, link_id: uuid.UUID | None) -> Grant:
         if not fits(plan, current, public=link_id is not None):
             raise MediaBusy("cpu", RETRY)
     adm.grants[grant.id] = grant
-    log.info("toelating: %s, %.2f cores, %d plaatsen", plan.mode, grant.cost, grant.places)
+    log.info("admission: %s, %.2f cores, %d slots", plan.mode, grant.cost, grant.places)
     return grant
 
 
@@ -299,7 +299,7 @@ def release(grant: Grant) -> None:
     direct play) doet niets."""
     found = admission().grants.pop(grant.id, None)
     if found is not None:
-        log.info("toelating terug: %s, %.2f cores", found.mode, found.cost)
+        log.info("admission returned: %s, %.2f cores", found.mode, found.cost)
 
 
 def snapshot() -> AdmissionView:

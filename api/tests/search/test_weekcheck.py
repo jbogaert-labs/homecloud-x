@@ -134,7 +134,7 @@ async def test_een_verschil_komt_op_beheer_met_alleen_aantallen(client, settings
     assert found.bad == 1
     ada = await kop(client, "ada")
     assert (await client.get(ADMIN, headers=ada)).json()["check"] == found.model_dump()
-    regels = [r for r in caplog.records if "wekelijkse controle" in r.getMessage()]
+    regels = [r for r in caplog.records if "weekly check" in r.getMessage()]
     assert [r.levelno for r in regels] == [logging.WARNING]
     tekst = regels[0].getMessage().lower()
     assert "brief" not in tekst and "ander" not in tekst and str(found.bad) in tekst

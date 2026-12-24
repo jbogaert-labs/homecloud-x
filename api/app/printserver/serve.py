@@ -166,7 +166,7 @@ class Reconciler:
             except CupsError as e:
                 STATUS.printer_errors[p.name] = str(e)
                 self.retry[p.name] = (now + RETRY_S, fp)
-                log.warning("printserver: %s toepassen in CUPS mislukt: %s", p.name, e)
+                log.warning("printserver: applying %s in CUPS failed: %s", p.name, e)
                 continue
             applied[p.name] = fp
             self.applied_at[p.name] = now
@@ -175,13 +175,13 @@ class Reconciler:
             self.attrs.pop(p.name, None)
             self.retry.pop(p.name, None)
             STATUS.printer_errors.pop(p.name, None)
-            log.info("printserver: %s toegepast in CUPS (%s)", p.name, p.driver)
+            log.info("printserver: %s applied in CUPS (%s)", p.name, p.driver)
         names = {p.name for p in conf.printers}
         for name in present:
             if name not in names:
                 await cups.delete(name)
                 applied.pop(name, None)
-                log.info("printserver: %s weg uit CUPS", name)
+                log.info("printserver: %s removed from CUPS", name)
         for name in list(applied):
             if name not in names:
                 applied.pop(name)
@@ -210,7 +210,7 @@ class Reconciler:
             "Zonder driver lukte niet: de printer gaf zijn eigenschappen niet via IPP (staat hij "
             "aan, klopt het adres?). Over een minuut opnieuw; of kies een driver"
         )
-        log.warning("printserver: %s: geen PPD uit IPP Everywhere", p.name)
+        log.warning("printserver: %s: no PPD from IPP Everywhere", p.name)
         return True
 
     async def announce(self, conf: config.Config, opts: dict[str, Any], tls: bool) -> None:
@@ -291,12 +291,12 @@ class Listeners:
             stop = await start(port)
         except OSError as e:
             STATUS.listen_errors[key] = f"poort {port}: {e.strerror or e}"
-            log.warning("printserver: %s op poort %s lukt niet: %s", key, port, e)
+            log.warning("printserver: %s on port %s fails: %s", key, port, e)
             return
         self.open[key] = (port, stop)
         STATUS.listening[key] = port
         STATUS.listen_errors.pop(key, None)
-        log.info("printserver: %s luistert op poort %s", key, port)
+        log.info("printserver: %s listening on port %s", key, port)
 
     async def keep_only(self, keys: set[str]) -> None:
         for key in [k for k in self.open if k not in keys]:
@@ -372,7 +372,7 @@ async def serve(settings: Settings) -> None:
                 async with maker() as session:
                     run.config = await config.load(session)
             except Exception as e:  # database even weg: met de vorige verder
-                log.warning("printserver: printers lezen mislukt (%s)", e)
+                log.warning("printserver: reading printers failed (%s)", e)
             RUNNING = run
             assert ipp_front is not None and lpd_server is not None and reconciler is not None
             ipp_front.config = run.config
@@ -419,7 +419,7 @@ async def serve(settings: Settings) -> None:
                 except (CupsError, OSError) as e:
                     STATUS.cups = False
                     STATUS.cups_error = str(e)
-                    log.warning("printserver: CUPS bijwerken mislukt: %s", e)
+                    log.warning("printserver: updating CUPS failed: %s", e)
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(dirty.wait(), CHECK_S)
     finally:

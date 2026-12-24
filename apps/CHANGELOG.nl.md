@@ -7,6 +7,8 @@ desktop: "Over deze app") en op `/apps`.
 
 ## Android
 
+- **volgende** — Aantallen kloppen in beide talen ("1 film", "1 aflevering", "1 dag" in plaats
+  van "1 films").
 - **0.11.1** — De app heet *HomeCloud-X* op het beginscherm en in de teksten.
 - **0.11.1** — De app is Engels op elke toesteltaal behalve Nederlands (eerst: Nederlands voor
   alles behalve Engels). De Engelse teksten gebruiken Amerikaanse spelling en "movies".

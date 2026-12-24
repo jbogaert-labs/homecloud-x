@@ -391,13 +391,13 @@ class Worker:
         except OSError as exc:
             if exc.errno == errno.EIO:
                 return wire.error(Code.DAMAGED, "leesfout (EIO): het bestand mist stukken")
-            log.exception("opdracht %s", ctx.op.value)
+            log.exception("job %s", ctx.op.value)
             # Testronde 13/12: met de errno erbij (bv. ENOTCONN van een FUSE-mount die weg is),
             # zodat de app een opslag die even weg is herkent en pauzeert i.p.v. te falen
             name = errno.errorcode.get(exc.errno or 0, "")
             return wire.error(Code.INTERNAL, f"{exc.__class__.__name__} {name}".strip())
         except Exception as exc:
-            log.exception("opdracht %s", ctx.op.value)
+            log.exception("job %s", ctx.op.value)
             return wire.error(Code.INTERNAL, exc.__class__.__name__)
         finally:
             for child in ctx.children:
@@ -414,7 +414,7 @@ class Worker:
         except asyncio.CancelledError:
             pass
         except Exception:
-            log.exception("verbinding")
+            log.exception("connection")
         finally:
             self._tasks.discard(task)
             sock.close()
@@ -459,10 +459,10 @@ class Worker:
                 conn, _ = await loop.sock_accept(self._listener)
             except OSError as exc:
                 if exc.errno not in SCARCE:
-                    log.exception("verbindingen aannemen faalt; de worker stopt")
+                    log.exception("accepting connections fails; the worker stops")
                     raise
                 log.warning(
-                    "geen verbinding aangenomen (%s); over %.1f s opnieuw",
+                    "no connection accepted (%s); retrying in %.1f s",
                     errno.errorcode.get(exc.errno or 0, exc.errno),
                     pause,
                 )

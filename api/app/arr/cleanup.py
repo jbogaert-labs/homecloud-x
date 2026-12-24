@@ -269,7 +269,7 @@ async def remove(session: AsyncSession, row: ArrCleanup, now: dt.datetime) -> in
         try:
             await notify(session, node, "node.deleted")
         except Exception:  # noqa: BLE001 - de prullenbak is gezet; alleen het bericht mislukt
-            log.exception("opruimen: melden van %s mislukte", node.id)
+            log.exception("clean-up: reporting %s failed", node.id)
     return len(nodes)
 
 

@@ -81,7 +81,7 @@ async def test_het_checkpoint_van_het_uur_maakt_de_wal_leeg(settings, caplog):
     with caplog.at_level(logging.INFO, logger="platform.jobs"):
         assert jobs.CHECKPOINT in await jobs.run_housekeeping(settings)
     assert _wal(path) == 0
-    assert not [r for r in caplog.records if "WAL-checkpoint" in r.getMessage()]
+    assert not [r for r in caplog.records if "WAL checkpoint" in r.getMessage()]
 
 
 @WAL
@@ -98,10 +98,10 @@ async def test_met_een_lezer_geeft_het_op_en_logt_alleen_getallen(settings, capl
         assert _wal(path) == before > 0
     finally:
         lezer.close()
-    [record] = [r for r in caplog.records if "WAL-checkpoint" in r.getMessage()]
+    [record] = [r for r in caplog.records if "WAL checkpoint" in r.getMessage()]
     assert record.levelno == logging.INFO
     assert re.fullmatch(
-        r"WAL-checkpoint van het uur bezet: busy=1 log=-?\d+ done=-?\d+", record.getMessage()
+        r"Hourly WAL checkpoint busy: busy=1 log=-?\d+ done=-?\d+", record.getMessage()
     )
     # Het volgende uur, zonder lezer: leeg
     await jobs._checkpoint(settings)
@@ -134,7 +134,7 @@ async def test_na_een_migratie_opnieuw_tot_het_budget_op_is(settings, monkeypatc
     assert len(tries) >= 3 and all(t.busy for t in tries)
     [record] = caplog.records
     assert re.fullmatch(
-        r"checkpoint na de migratie niet gelukt: busy=1 log=-?\d+ done=-?\d+",
+        r"checkpoint after the migration failed: busy=1 log=-?\d+ done=-?\d+",
         record.getMessage(),
     )
     tries.clear()

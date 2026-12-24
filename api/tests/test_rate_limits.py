@@ -61,7 +61,7 @@ async def test_lifespan_zet_ze_uit_en_logt_dat(tmp_path, monkeypatch, caplog):
     async with started(tmp_path, monkeypatch, PLATFORM_RATE_LIMITS="false"):
         assert RateLimiter.enabled is False
         assert app.state.started_at is not None
-    assert any("Rate limits staan uit" in r.getMessage() for r in caplog.records)
+    assert any("Rate limits are off" in r.getMessage() for r in caplog.records)
     assert RateLimiter.enabled is True
 
 

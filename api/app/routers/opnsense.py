@@ -37,7 +37,7 @@ from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app import errors, plugins, vertaal
+from app import errors, logtext, plugins, vertaal
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import Blob, Node, OpnsenseBackup, User
@@ -167,7 +167,7 @@ async def take_now(admin: AdminUser, session: Session, settings: Config) -> dict
         row, new = await backup.take(session, settings, opts, "manual", admin.id)
     except client.OpnError as e:
         raise _fail(e) from None
-    log.info("OPNsense: versie genomen door %s (nieuw: %s)", admin.email, new)
+    log.info("OPNsense: version taken by %s (new: %s)", admin.email, new)
     return {"version": _out(row), "new": new}
 
 
@@ -241,7 +241,9 @@ async def remove(version_id: uuid.UUID, admin: AdminUser, session: Session) -> R
     row = await _row(session, version_id)
     await session.delete(row)
     await session.commit()
-    log.info("OPNsense: versie %s verwijderd door %s", version_id, admin.email)
+    log.info(
+        "OPNsense: version %s deleted by %s", logtext.clean(version_id), logtext.clean(admin.email)
+    )
     return Response(status_code=204)
 
 
@@ -308,7 +310,7 @@ async def _keep(session, settings: Settings, data: bytes, password: str, note: s
         note=note.strip(),
         keep=backup.keep_of(opts),
     )
-    log.info("OPNsense: config ingelezen door %s (nieuw: %s)", admin.email, new)
+    log.info("OPNsense: config imported by %s (new: %s)", admin.email, new)
     return {"version": _out(row), "new": new}
 
 
@@ -497,7 +499,12 @@ async def restore(
                 keep_console=body.keep_console,
             )
     except client.OpnError as e:
-        log.warning("OPNsense: terugzetten mislukt door %s (%s)", admin.email, e.code)
+        log.warning("OPNsense: restore by %s failed (%s)", admin.email, e.code)
         raise _fail(e) from None
-    log.info("OPNsense: versie %s teruggezet door %s (%s)", version_id, admin.email, body.method)
+    log.info(
+        "OPNsense: version %s restored by %s (%s)",
+        logtext.clean(version_id),
+        logtext.clean(admin.email),
+        logtext.clean(body.method),
+    )
     return {"message": re.sub(r"\s+", " ", message).strip()}

@@ -161,7 +161,7 @@ _violations: collections.deque[tuple[str, str, str]] = collections.deque(maxlen=
 def _violation(kind_: str, detail: str, task: asyncio.Task | None) -> None:
     name = task.get_name() if task is not None else "-"
     _violations.append((kind_, detail, name))
-    log.debug("Schrijfpoort: %s (%s, taak %s)", kind_, detail, name)
+    log.debug("Write gate: %s (%s, task %s)", kind_, detail, name)
 
 
 def take_violations() -> list[tuple[str, str, str]]:
@@ -272,15 +272,15 @@ class Gate:
                 self.counts["timeouts"] += 1
                 held = time.monotonic() - self.since if self.holder is not None else 0.0
                 log.warning(
-                    "Schrijfpoort: %.1f s gewacht op %s (%s, taak %s); de poort was %.1f s bij "
-                    "%s (%s, taak %s)",
+                    "Write gate: waited %.1f s for %s (%s, task %s); the gate was %.1f s with %s "
+                    "(%s, task %s)",
                     TIMEOUT,
                     what,
-                    "achtergrond" if bg else "voorgrond",
+                    "background" if bg else "foreground",
                     task.get_name() if task is not None else "-",
                     held,
                     self.holder_what or "-",
-                    "achtergrond" if self.holder_bg else "voorgrond",
+                    "background" if self.holder_bg else "foreground",
                     self.holder_task.get_name() if self.holder_task is not None else "-",
                 )
                 # Dezelfde fout als de busy handler van SQLite na busy_timeout; SQLAlchemy
@@ -309,15 +309,15 @@ class Gate:
                 # ander met de poort zou daar in de busy handler op wachten, en deze verbinding
                 # op de poort. De commit, rollback of de pool geeft hem terug, zoals altijd.
                 log.warning(
-                    "Schrijfpoort: taak %s stopte midden in een schrijftransactie (%s); de "
-                    "poort blijft bij de verbinding tot die klaar is",
+                    "Write gate: task %s stopped in the middle of a write transaction (%s); the "
+                    "gate stays with the connection until it is done",
                     task.get_name(),
                     self.holder_what or "-",
                 )
                 self.holder_task = self._done_cb = None
                 return
             log.warning(
-                "Schrijfpoort: taak %s stopte met de poort (%s) nog in handen; die gaat door",
+                "Write gate: task %s stopped with the gate (%s) still held; it is passed on",
                 task.get_name(),
                 self.holder_what or "-",
             )
@@ -337,9 +337,9 @@ class Gate:
         held = time.monotonic() - self.since
         if held > SLOW_HOLD:
             log.warning(
-                "Schrijfpoort: %s (%s, taak %s) had de poort %.1f s",
+                "Write gate: %s (%s, task %s) held the gate %.1f s",
                 self.holder_what or "-",
-                "achtergrond" if self.holder_bg else "voorgrond",
+                "background" if self.holder_bg else "foreground",
                 self.holder_task.get_name() if self.holder_task is not None else "-",
                 held,
             )
@@ -501,7 +501,7 @@ class _Checkpointer:
             try:
                 await asyncio.to_thread(_checkpoint, self.path)
             except sqlite3.Error as e:
-                log.debug("WAL-checkpoint niet gelukt: %s", type(e).__name__)
+                log.debug("WAL checkpoint failed: %s", type(e).__name__)
 
     def stop(self) -> None:
         task = self.task

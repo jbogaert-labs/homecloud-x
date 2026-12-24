@@ -76,7 +76,7 @@ async def make_app_password(
         try:  # bv. de NT-hash voor SMB (nas-smb); een fout raakt alleen die plugin
             await hook(session, user, row, secret)
         except Exception:
-            log.exception("plugin %s: haak app_password_created faalt", plugin_id)
+            log.exception("plugin %s: hook app_password_created fails", plugin_id)
     return AppPasswordMade(
         id=row.id,
         name=row.name,

@@ -543,7 +543,7 @@ class Store:
         try:
             await self._save(user_id, dirty)
         except Exception:
-            log.exception("voortgang schrijven")
+            log.exception("writing progress")
             try:
                 dirty = await self._one_by_one(user_id, dirty)
             except Exception:
@@ -575,7 +575,7 @@ class Store:
             except Exception as exc:
                 if not _bad_value(exc):
                     raise
-                log.warning("voortgang van één bestand niet te bewaren: weggelaten (%s)", exc)
+                log.warning("progress of one file cannot be saved: left out (%s)", exc)
                 if by.get(e.node_id) is e:
                     del by[e.node_id]
                 continue
@@ -683,7 +683,7 @@ class Store:
             try:
                 await self.flush_due()
             except Exception:
-                log.exception("voortgang schrijven op de achtergrond")
+                log.exception("writing progress in the background")
                 await asyncio.sleep(RETRY_S)
 
     async def close(self) -> None:
@@ -793,7 +793,7 @@ async def _after_version(node_ids: list[uuid.UUID]) -> None:
                 )
             await session.commit()
     except Exception:
-        log.exception("voortgang: een nieuwe versie nakijken")
+        log.exception("progress: checking a new version")
 
 
 async def check_replaced(
@@ -870,7 +870,7 @@ async def stop() -> None:
     try:
         await old.close()
     except Exception:
-        log.exception("voortgang wegschrijven bij het stoppen")
+        log.exception("writing progress when stopping")
 
 
 async def put(

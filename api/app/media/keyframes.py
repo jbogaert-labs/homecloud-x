@@ -77,7 +77,7 @@ def index(blob: bytes | None) -> tuple[list[int], list[int]]:
     try:
         return containers.decode(blob)
     except ValueError:
-        log.warning("een keyframe-index in media_probe klopt niet")
+        log.warning("a keyframe index in media_probe is wrong")
         return [], []
 
 
@@ -117,7 +117,7 @@ def parse(data: dict) -> tuple[State, bytes | None, int | None]:
         blob = base64.b64decode(str(data.get("keyframes") or ""), validate=True)
         times, _ = containers.decode(blob)
     except (ValueError, binascii.Error):
-        log.warning("de keyframe-index van de worker klopt niet")
+        log.warning("the keyframe index of the worker is wrong")
         return "none", None, None
     if not times:
         return "none", None, None
@@ -198,7 +198,7 @@ async def step(ctx: analysis.StepContext) -> None:
     except client.WorkerFailed as exc:
         if exc.code not in FAILED_CODES:
             raise
-        log.info("keyframe-index mislukt: %s", exc.code)
+        log.info("keyframe index failed: %s", exc.code)
         state = "none"
     if state == "none":
         # Ook de terugval vond geen enkel keyframe, of het bestand faalde: niet steeds opnieuw

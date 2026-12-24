@@ -213,9 +213,9 @@ async def run_check(settings: Settings, payload: dict[str, Any]) -> None:
     async with _maker(settings)() as session:
         if verdict == "ok":
             if await clear(session, sha):
-                log.info("media: inhoud %s… is weer leesbaar", sha[:12])
+                log.info("media: content %s… is readable again", sha[:12])
         elif verdict in ("damaged", "mismatch"):
-            log.warning("media: inhoud %s… is beschadigd (%s)", sha[:12], verdict)
+            log.warning("media: content %s… is damaged (%s)", sha[:12], verdict)
             await mark(session, sha)
         await session.commit()
 
@@ -417,9 +417,7 @@ async def _round(settings: Settings) -> None:
                 "auto": auto,
             }
             state["notified"] = sorted((known & shas) | set(new_shas))
-            log.warning(
-                "media: %d beschadigde bestanden (%d nieuw), herstel: %s", total, len(new), auto
-            )
+            log.warning("media: %d damaged files (%d new), repair: %s", total, len(new), auto)
         await save_state(session, state)
         await session.commit()
         if params is not None:
@@ -477,7 +475,7 @@ async def run_repair(settings: Settings, payload: dict[str, Any]) -> None:
             await mark(session, sha)
             result, reason, nodes = await replace(session, sha)
             _note_repair(state, sha, name, result, reason)
-            log.warning("media: herstel van %s…: %s %s", sha[:12], result, reason or "")
+            log.warning("media: repair of %s…: %s %s", sha[:12], result, reason or "")
         await save_state(session, state)
         await session.commit()
     if verdict not in ("gone", "ok") and nodes:
@@ -615,7 +613,7 @@ async def _trash(settings: Settings, node_ids: list[uuid.UUID]) -> None:
             try:
                 await files.trash(node.id, owner, session)
             except Exception:  # noqa: BLE001 - de volgende ronde ziet hem nog in de lijst
-                log.exception("media: beschadigd bestand niet naar de prullenbak")
+                log.exception("media: damaged file not moved to the trash")
                 await session.rollback()
 
 

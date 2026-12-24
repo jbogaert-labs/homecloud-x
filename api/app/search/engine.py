@@ -969,9 +969,9 @@ async def _check_fold(conn: AsyncConnection) -> None:
         )
     ).scalar()
     log.warning(
-        "Zoeken: de database heeft LC_CTYPE %s; daarmee mist de zoekindex elke letter buiten "
-        "ASCII (accenten, Grieks, Cyrillisch). Maak de database met LC_CTYPE C.UTF-8 of een "
-        "andere UTF-8-locale (runbook cluster, PostgreSQL).",
+        "Search: the database has LC_CTYPE %s; with it the search index misses every letter "
+        "outside ASCII (accents, Greek, Cyrillic). Create the database with LC_CTYPE C.UTF-8 or "
+        "another UTF-8 locale (cluster runbook, PostgreSQL).",
         ctype,
     )
 

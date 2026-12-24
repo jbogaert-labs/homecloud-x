@@ -78,7 +78,7 @@ export function ExtractPicker({
             try {
               const made = await api.request<FileNode>("POST", "/api/v1/tools/archive/extract", { id: node.id, folder_id: folder.id, passwords });
               onDone(made, folder);
-              toast(t("browser.actions.extractedTo", { folder: folder.name, name: made.name }));
+              toast(t("browser.actions.extractedTo", { folder: folder.name || t("browser.picker.mine"), name: made.name }));
               return;
             } catch (e) {
               if (!(e instanceof ApiError && e.code === "archive_password")) return onError(errorText(e));

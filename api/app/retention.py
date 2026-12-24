@@ -129,7 +129,7 @@ async def run(settings: Settings, now: datetime | None = None) -> dict[str, int]
 
 async def _housekeeping(settings: Settings) -> None:
     if gone := await run(settings):
-        log.info("opgeruimd: %s", ", ".join(f"{name} {n}" for name, n in gone.items()))
+        log.info("cleaned up: %s", ", ".join(f"{name} {n}" for name, n in gone.items()))
 
 
 jobs.housekeeping("retention", _housekeeping, jobs.HOUSEKEEPING)

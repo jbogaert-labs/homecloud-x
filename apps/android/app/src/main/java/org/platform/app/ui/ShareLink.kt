@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -146,7 +147,7 @@ fun LinksDialog(app: PlatformApp, node: FileNode, onDismiss: () -> Unit) {
                                     when (d) {
                                         null -> stringResource(R.string.links_no_end)
                                         1 -> stringResource(R.string.links_one_day)
-                                        else -> stringResource(R.string.links_days, d)
+                                        else -> pluralStringResource(R.plurals.links_days, d, d)
                                     },
                                 )
                             },

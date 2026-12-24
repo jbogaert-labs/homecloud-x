@@ -121,8 +121,8 @@ curl -fsSLO https://raw.githubusercontent.com/jbogaert-labs/media/main/deploy/co
 docker compose up -d
 ```
 
-Pin a version with `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media:0.10.1` in `.env` (tags:
-`0.10.1`, `0.10` or `latest`; from 0.10.2 on also with a `v`, such as `v0.10.2`). Update with `docker compose pull && docker compose up -d`.
+Pin a version with `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media:0.11.0` in `.env` (tags:
+`0.11.0`, `0.11` or `latest`, also with a `v`, such as `v0.11.0`). Update with `docker compose pull && docker compose up -d`.
 
 ## Cluster
 

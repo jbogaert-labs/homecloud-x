@@ -199,3 +199,34 @@ async def test_bezig_of_aanvraag_verloopt(settings):
     assert updates.running(settings) is True
     os.utime(req, (old, old))
     assert updates.running(settings) is False
+
+
+async def test_fetch_json_volgt_hernoemde_repo(monkeypatch):
+    """A renamed repo answers 301 with the new address: follow it on the same API host only."""
+    import httpx
+
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.path == "/repos/oud/media/releases":
+            return httpx.Response(
+                301,
+                headers={"location": "https://api.github.com/repositories/7/releases?per_page=30"},
+            )
+        if request.url.path == "/repositories/7/releases":
+            return httpx.Response(200, json=[{"tag_name": "v1.0.0"}])
+        if request.url.path == "/repos/oud/weg/releases":
+            return httpx.Response(301, headers={"location": "https://elders.example.com/x"})
+        return httpx.Response(404)
+
+    monkeypatch.setattr(updates, "_transport", httpx.MockTransport(handler))
+    data = await updates.fetch_json(
+        "https://api.github.com/repos/oud/media/releases", {"per_page": 30}
+    )
+    assert data == [{"tag_name": "v1.0.0"}]
+    assert seen[-1] == "https://api.github.com/repositories/7/releases?per_page=30"
+
+    with pytest.raises(updates.BronFout, match="HTTP 301"):
+        await updates.fetch_json("https://api.github.com/repos/oud/weg/releases")
+    assert not any("elders" in u for u in seen)

@@ -9,9 +9,20 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-24
+
+### Changed
+
+- **Fixed image name and install folder.** Release images are always published as `ghcr.io/jbogaert-labs/media`, and the one-line installers always use `/opt/media` (Windows: `%USERPROFILE%\media`), even if the repository is renamed. Existing installs and their data volumes stay where they are.
+- **Long texts are read faster**: playlists, podcast feeds, recipe pages, documents and task imports with very long texts.
+
+### Security
+
+- Small security improvements. Updating is recommended.
+
 ### Fixed
 
-- Playlists, podcast feeds, recipe pages, documents and task imports with very long texts are read faster.
+- **About & updates keeps finding new releases if the repository is renamed on GitHub.** The release check now follows GitHub's redirect to the new address.
 - **Recurring budget transactions keep their day (migration 0084).** A monthly transaction on the 29th, 30th or 31st moved to the 28th after February and stayed there. The series now remembers its day and falls on the last day of shorter months.
 - **A deleted user leaves no settings behind.** Per-user settings, the user's website keys and NAS share accounts are removed, and notifications and weather alerts are no longer sent to users that no longer exist or are disabled.
 - **Self-update never stays "running" forever.** An update that is stopped or fails at any step now records which step failed, and a request or status older than 4 hours no longer blocks the next update.

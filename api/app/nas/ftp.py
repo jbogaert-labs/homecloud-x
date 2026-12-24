@@ -683,7 +683,7 @@ class _Server:
         try:
             with access.slot("ftp", session.peer) as ok:
                 if not ok:
-                    log.info("ftp: te veel verbindingen vanaf %s", session.peer)
+                    log.info("ftp: too many connections from %s", session.peer)
                     writer.close()
                     return
                 async with access.watched(session.alive, lambda: task and task.cancel()):

@@ -162,7 +162,7 @@ async def _watched(conn: AsyncConnection, name: str) -> AsyncIterator[None]:
     except TimeoutError:
         if not lost:
             raise
-        log.warning("%s: slot kwijt (de databaseverbinding viel weg); de ronde stopt", name)
+        log.warning("%s: lock lost (the database connection dropped); the round stops", name)
         raise LockLost(name) from None
     finally:
         if watcher is not None:

@@ -291,7 +291,7 @@ class _Server(asyncssh.SSHServer):
         self.conn = conn
         peer = conn.get_extra_info("peername") or ("?",)
         if not self._slot.enter_context(access.slot("sftp", str(peer[0]))):
-            log.info("sftp: te veel verbindingen vanaf %s", peer[0])
+            log.info("sftp: too many connections from %s", peer[0])
             conn.abort()
 
     def connection_lost(self, exc: Exception | None) -> None:

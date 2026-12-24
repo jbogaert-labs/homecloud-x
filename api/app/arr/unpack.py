@@ -123,4 +123,4 @@ async def unpack_apart(source: Path) -> None:
             "app.arr.unpack:unpack", source, cpu_s=3600, wall_s=2 * 3600, memory_mb=2048
         )
     except apart.Failed as exc:
-        log.warning("uitpakken: %s gestopt (%s)", source.name, type(exc).__name__)
+        log.warning("unpack: %s stopped (%s)", source.name, type(exc).__name__)

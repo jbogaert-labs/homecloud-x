@@ -191,7 +191,7 @@ def _open_infos(infos: list[proto.FileInfo], key: bytes) -> list[proto.FileInfo]
         try:
             out.append(crypt.open_info(fi, key))
         except crypt.CryptError:
-            log.warning("sync: een versleutelde regel is niet te lezen")
+            log.warning("sync: an encrypted row cannot be read")
     return out
 
 
@@ -827,7 +827,7 @@ class Engine:
             )
             if refusal is not None:
                 if folder.refused.get(conn.peer_id) != refusal:
-                    log.warning("sync: map %s niet met %s: %s", rf.id, dev.name, refusal)
+                    log.warning("sync: folder %s not with %s: %s", rf.id, dev.name, refusal)
                 folder.refused[conn.peer_id] = refusal
                 continue
             folder.refused.pop(conn.peer_id, None)

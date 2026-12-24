@@ -57,7 +57,7 @@ async def failed(session: AsyncSession, user: User, ip: str) -> int:
     row.updated_at = now
     until = _aware(row.locked_until)
     if until is not None and until > now:
-        log.warning("inloggen: poging voor %s tijdens het slot, vanaf %s", user.id, ip)
+        log.warning("sign-in: attempt for %s during the lockout, from %s", user.id, ip)
     elif row.failures >= FREE:
         row.locked_until = now + lock_time(row.failures)
         log.error(

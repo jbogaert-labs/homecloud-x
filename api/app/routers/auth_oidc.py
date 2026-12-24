@@ -656,7 +656,8 @@ async def callback(request: Request, session: Session, settings: Config) -> Resp
         state = _read_state(settings, request.cookies.get(COOKIE))
         app = state.get("app") if isinstance(state.get("app"), dict) else None
         link = str(state["link"]) if state.get("link") else None
-        if not secrets.compare_digest(str(params.get("state", "")), str(state["s"])):
+        given = str(params.get("state", ""))
+        if not secrets.compare_digest(given.encode(), str(state["s"]).encode()):
             raise OidcError(EXPIRED)
         if params.get("error") or not params.get("code"):
             raise OidcError(FAILED)

@@ -655,12 +655,12 @@ password. An unknown, expired or already used code, or a login without an accoun
 without changing anything. Instead of the code, an admin can also give the email address.
 
 That switches 2FA off (with the recovery codes and a block after wrong codes), signs the account
-out everywhere and shows a **temporary password** that works for one hour (`--minuten 30` for
-shorter, at most 1440). When logging in, the user first picks their own password and then sets up
-2FA again; until then the account can do nothing else. Files, folders, versions, shares and
-settings stay as they were. Every reset goes into the log: `python -m app.cli reset-log` shows the
-last 50, with when the temporary password was used and replaced. If it expired, the login page
-says so, and the user asks for a new code.
+out everywhere, removes its passkeys, app passwords and linked devices, and shows a **temporary
+password** that works for one hour (`--minuten 30` for shorter, at most 1440). When logging in, the
+user first picks their own password and then sets up 2FA again; until then the account can do
+nothing else. Files, folders, versions, shares and settings stay as they were. Every reset goes
+into the log: `python -m app.cli reset-log` shows the last 50, with when the temporary password was
+used and replaced. If it expired, the login page says so, and the user asks for a new code.
 
 If only 2FA is gone and you still know your password, `reset-2fa` also works (without a temporary
 password), or another admin on `/beheer`. The same helps if your 2FA is blocked after too many

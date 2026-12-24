@@ -5,19 +5,20 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import UTC, datetime
 
 import httpx
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app import scraper as sc
 from app import scraper_extract as sx
 from app import websites_text as wt
 from app.db import Base, get_engine
 from app.main import app
-from app.models import Notification, ScrapeItem, ScrapeJob
+from app.models import Notification, ScrapeItem, ScrapeJob, User
 from app.plugins import catalog, runtime
 from tests.factories import code_of, create_user, maker, params_of
 from tests.test_photos import login
@@ -455,6 +456,18 @@ async def test_paginanummers_en_json(client, admin, rt, web):
     assert run["status"] == "empty" and run["gone"] == 0
     gone = (await client.get(f"{API}/jobs/{job['id']}/items?state=gone", headers=headers)).json()
     assert gone["total"] == 0
+
+
+async def test_feed_and_account(client, admin, settings, rt, web):
+    headers, _ = admin
+    job = (await client.post(f"{API}/jobs", json=JOB, headers=headers)).json()
+    key = (await client.post(f"{API}/jobs/{job['id']}/feed", headers=headers)).json()["key"]
+    address, params = f"{API}/feed/{job['id']}.json", {"key": key}
+    assert (await client.get(address, params=params)).status_code == 200
+    async with maker(settings)() as session:
+        await session.execute(update(User).values(disabled_at=datetime.now(UTC)))
+        await session.commit()
+    assert (await client.get(address, params=params)).status_code == 404
 
 
 async def test_voorbeeld_feed_en_opzet(client, admin, rt, web):

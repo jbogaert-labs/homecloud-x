@@ -12,6 +12,8 @@ Windows Hello, of een beveiligingssleutel. Het platform doet de WebAuthn-control
    te typen; de passkey zegt wie je bent.
 3. Een passkey verwijderen kan bij **Account → Passkeys**. Je wachtwoord (en 2FA) blijft gewoon
    werken.
+4. Zet een beheerder een nieuw wachtwoord voor je of reset die je account, dan gaan ook je passkeys
+   weg. Voeg ze na het inloggen opnieuw toe.
 
 Een passkey vervangt het wachtwoord én de 2FA-code: de browser eist altijd je vingerafdruk,
 gezicht of pincode (user verification), dus het is al een tweede factor.

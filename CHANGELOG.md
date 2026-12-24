@@ -73,6 +73,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Outgoing connections** of mail, notifications, live TV, wger, downloads and remote storage all use one shared path. Live TV channels on your own network need a playlist that is a file or comes from your own network.
 - **Changing a server address asks for the password again** (plugins, remote storage, mail). Clearing the address also removes the stored password.
 - **Signing in** gives the same message for every failed attempt.
+- **Account reset by an admin.** A new password set by an admin and the command `reset-account` now
+  also remove the passkeys, app passwords and linked devices of the account. The user adds them
+  again afterwards.
+- **Account keys** are handled the same way in every part of the app.
 - **NAS connections** (SMB, SFTP, FTP) end when the account, app password or share behind them ends, and have a limit per address.
 - **Camera**: the key of a stream follows your sign-in.
 - **Transfers**: the download counter also follows resumed downloads.

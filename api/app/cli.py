@@ -15,10 +15,10 @@ wachtwoord en zet je 2FA opnieuw aan.
 reset-account is er voor wie niet meer binnenkan (wachtwoord en/of 2FA kwijt). De gebruiker
 klikt op de inlogpagina op "Wachtwoord vergeten of kan niet inloggen?", vult de login in en
 krijgt een code (RESET-XXXX-XXXX-XXXX-XXXX, 24 uur geldig) die de beheerder hier plakt. Het zet
-2FA uit zoals reset-2fa, en geeft een tijdelijk wachtwoord dat standaard een uur werkt. Bij de
-eerste aanmelding moet de gebruiker een eigen wachtwoord kiezen en daarna 2FA opnieuw
-aanzetten. In plaats van de code kan ook een e-mailadres. Elke reset komt in de tabel
-account_reset (reset-log toont ze) en in het log.
+2FA uit zoals reset-2fa, trekt passkeys, app-wachtwoorden en gekoppelde apparaten in, en geeft
+een tijdelijk wachtwoord dat standaard een uur werkt. Bij de eerste aanmelding moet de gebruiker
+een eigen wachtwoord kiezen en daarna 2FA opnieuw aanzetten. In plaats van de code kan ook een
+e-mailadres. Elke reset komt in de tabel account_reset (reset-log toont ze) en in het log.
 
 make-admin is er voor als er geen (actieve) beheerder meer is om het via /beheer te doen: het
 maakt het account beheerder en heft een blokkade op. Niet voor een account dat al wordt
@@ -172,7 +172,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete, func, make_url, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import backup, errors, previews, resetcode
+from app import backup, devicekeys, errors, previews, resetcode
 from app.analyse import pgcheck
 from app.arr import cli as arr_cli
 from app.beeld import cli as beeld_cli
@@ -268,9 +268,9 @@ async def reset_account(
     settings: Settings, target: str, minutes: int = RESET_MINUTES
 ) -> AccountResetDone | None:
     """2FA uit (met herstelcodes en blokkade), een tijdelijk wachtwoord dat `minutes` minuten
-    werkt en bij de eerste aanmelding gewijzigd moet worden, alle logins ingetrokken, en een rij
-    in het logboek account_reset. Raakt alleen de aanmelding van dit account: geen bestanden,
-    mappen, delingen of andere accounts.
+    werkt en bij de eerste aanmelding gewijzigd moet worden, alle logins, passkeys en vaste
+    sleutels (app.devicekeys) ingetrokken, en een rij in het logboek account_reset. Raakt alleen
+    de aanmelding van dit account: geen bestanden, mappen, delingen of andere accounts.
 
     target is een code van de inlogpagina (RESET-XXXX-...; zie ResetRequest), of een
     e-mailadres. Een code die onbekend, verlopen of gebruikt is, of die bij een login zonder
@@ -303,8 +303,9 @@ async def reset_account(
         user.password_hash = password_hash
         user.password_temp_until = expires_at
         session.add(AccountReset(user_id=user.id, email=user.email, expires_at=expires_at))
-        # reset_totp commit alles samen: 2FA uit, herstelcodes weg, logins ingetrokken, en
-        # het verzoek gebruikt
+        await devicekeys.revoke_all(session, user.id, user.email, passkeys=True)
+        # reset_totp commit de rest: 2FA uit, herstelcodes weg, logins ingetrokken, en het verzoek
+        # gebruikt
         await reset_totp(session, user, keep=None)
         log.warning(
             "reset-account: account %s (%s) reset from the command line (%s); temporary password "
@@ -391,8 +392,14 @@ def _reset_account(settings: Settings, target: str, minutes: int) -> int:
     )
     print(
         _t(
-            "aanzetten. 2FA, de herstelcodes en alle logins van dit account zijn ingetrokken.",
-            "again. 2FA, the recovery codes and all logins of this account have been revoked.",
+            "aanzetten. 2FA, de herstelcodes, passkeys, app-wachtwoorden, gekoppelde apparaten en",
+            "again. 2FA, the recovery codes, passkeys, app passwords, linked devices and all",
+        )
+    )
+    print(
+        _t(
+            "alle logins van dit account zijn ingetrokken.",
+            "logins of this account have been revoked.",
         )
     )
     print(

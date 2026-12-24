@@ -82,7 +82,7 @@ async def check(session: AsyncSession, settings: Settings, given: str | None) ->
     want = await current(session, settings)
     if want is None:
         return True
-    return hmac.compare_digest(normalize(given or ""), normalize(want))
+    return hmac.compare_digest(normalize(given or "").encode(), normalize(want).encode())
 
 
 async def forget(session: AsyncSession) -> None:

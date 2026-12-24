@@ -95,7 +95,7 @@ def pick(
     if raw and "." in raw and len(raw) <= 80:
         pid, sig = raw.rsplit(".", 1)
         if (pid == MAIN or pid in found) and hmac.compare_digest(
-            sig, signature(settings, user_id, found.get(pid), pid)
+            sig.encode(), signature(settings, user_id, found.get(pid), pid).encode()
         ):
             chosen = pid
     if chosen is None:

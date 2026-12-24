@@ -1447,7 +1447,7 @@ async def ol_cover(
             if kind == "b"
             else openlibrary.photo_url(cover_id, "M")
         )
-    if not expected or not hmac.compare_digest(expected, sig):
+    if not expected or not hmac.compare_digest(expected.encode(), sig.encode()):
         raise _not_found()
     cache_key = f"{kind}/{ident}"
     sha = _ol_cache.get(cache_key)

@@ -812,7 +812,12 @@ async def feed(name: str, session: Session, key: str = "") -> Response:
     except ValueError:
         return _missing()
     job = await session.get(ScrapeJob, job_id)
-    if job is None or not job.feed_key or not hmac.compare_digest(job.feed_key, key):
+    if job is None or not job.feed_key:
+        return _missing()
+    if not hmac.compare_digest(job.feed_key.encode(), key.encode()):
+        return _missing()
+    owner = await session.get(User, job.user_id)
+    if owner is None or owner.disabled_at is not None:
         return _missing()
     rows = list(
         (

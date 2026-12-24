@@ -658,3 +658,50 @@ async def test_uit_is_weg(client, admin, rt):
     r = await client.post("/api/v1/admin/plugins/budget/disable", headers=headers)
     assert r.status_code == 200, r.text
     assert (await client.get(f"{B}/books", headers=headers)).status_code == 404
+
+
+def test_vaste_transactie_op_de_31e_blijft_op_de_31e():
+    """Bugaudit M1: na februari bleef een reeks op de 31e op de 28e hangen."""
+    from app.models import BudgetSchedule
+    from app.thuis.kinds import next_on_or_after
+
+    s = BudgetSchedule(next_date=date(2027, 1, 31), every=1, unit="month")
+    seen = []
+    for _ in range(4):
+        s.next_date = schedules.advance(s)
+        seen.append(s.next_date)
+    assert seen == [date(2027, 2, 28), date(2027, 3, 31), date(2027, 4, 30), date(2027, 5, 31)]
+    y = BudgetSchedule(next_date=date(2028, 2, 29), every=1, unit="year")
+    y.next_date = schedules.advance(y)
+    y.next_date = schedules.advance(y)
+    assert y.next_date == date(2030, 2, 28)
+    assert next_on_or_after(date(2027, 1, 31), 1, "month", date(2027, 3, 1)) == date(2027, 3, 31)
+
+
+ING_NL = (
+    '"Datum","Naam / Omschrijving","Rekening","Tegenrekening","Code","Af Bij","Bedrag (EUR)",'
+    '"MutatieSoort","Mededelingen"\n'
+    '"20261201","Albert Heijn","NL00INGB0000000001","","BA","Af","12,50","Betaalautomaat",""\n'
+    '"20261202","Werkgever","NL00INGB0000000001","","GT","Bij","1.500,00","Online bankieren",""\n'
+)
+
+
+def test_bankbestand_regels_vallen_niet_stil_weg():
+    """Bugaudit M11: de CSV van ING Nederland (JJJJMMDD) gaf niets; een onleesbare regel viel
+    weg zonder te tellen; een kolom op "geen" kwam terug; 1.500 werd 1,50."""
+    rows = imports.from_csv(ING_NL, {})
+    assert [(r["date"], r["amount"]) for r in rows] == [
+        (date(2026, 12, 1), -1250),
+        (date(2026, 12, 2), 150000),
+    ]
+    # De kolom Af Bij uitdrukkelijk uit: geen teken meer
+    sign = imports.guess(imports.read_csv(ING_NL)[0])["sign"]
+    assert sign is not None
+    rows = imports.from_csv(ING_NL, {"sign": -1})
+    assert rows[0]["amount"] == 1250
+    # Een onleesbare datum telt mee; geen enkele leesbare regel is een fout
+    bad = ING_NL + '"2 dec 2026","X","","","","Af","1,00","",""\n'
+    assert imports.from_csv(bad, {}).unreadable == 1
+    with pytest.raises(imports.ImportFailed):
+        imports.from_csv('"Datum","Bedrag"\n"gisteren","1,00"\n', {})
+    assert store.cents("1.500") == 150000 and store.cents("1.5") == 150

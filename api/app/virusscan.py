@@ -15,8 +15,17 @@ toont hem per bestand, en scan_now() scant één inhoud op aanvraag (rechtsklik,
 
 Is clamd niet bereikbaar, dan blijft de cursor staan en probeert de volgende ronde opnieuw:
 er wordt niets overgeslagen. Inhoud groter dan de optie max_mb wordt niet gescand (geteld als
-"te groot"). Bij de eerste keer aanzetten begint de cursor bij nu, tenzij de optie "bestaande"
-aan staat: dan wordt alles van vroeger ook nagekeken.
+"te groot"); weigert clamd een inhoud omdat hij groter is dan zijn eigen grens
+(StreamMaxLength), dan is dat ook "te groot" (signature "clamd"): blijvend, nooit opnieuw.
+
+Een andere fout bij een inhoud terwijl clamd wel antwoordt (een verbinding die breekt terwijl
+clamd herstart, een time-out, een ontbrekend bestand) is "fout" met de reden, en wordt later
+vanzelf opnieuw geprobeerd: na 5 minuten, dan telkens dubbel zo lang, hooguit een dag tussen
+twee pogingen (retry_at, 0084). Na MAX_ATTEMPTS pogingen geeft de scan het op; de reden blijft
+zichtbaar in Bestanden.
+
+Bij de eerste keer aanzetten begint de cursor bij nu, tenzij de optie "bestaande" aan staat:
+dan wordt alles van vroeger ook nagekeken.
 """
 
 from __future__ import annotations
@@ -24,7 +33,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import struct
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +55,14 @@ BATCH = 25
 CHUNK = 1 << 16
 KEEP_FOUND = 200
 TIMEOUT_S = 120.0
+# Een fout opnieuw proberen: na RETRY_FIRST_S, dan telkens dubbel, hooguit RETRY_MAX_S
+RETRY_FIRST_S = 300
+RETRY_MAX_S = 24 * 3600
+MAX_ATTEMPTS = 8
+# De reden (signature) als het bestand van een inhoud niet op schijf staat
+MISSING = "missing"
+# De reden van "te_groot" als clamd zelf de inhoud te groot vond (StreamMaxLength)
+CLAMD_LIMIT = "clamd"
 
 
 class ClamdError(Exception):
@@ -163,15 +180,58 @@ async def _found(
 
 
 async def record(
-    session: AsyncSession, sha: str, status: str, signature: str | None = None
+    session: AsyncSession,
+    sha: str,
+    status: str,
+    signature: str | None = None,
+    *,
+    attempts: int = 0,
+    retry_at: datetime | None = None,
 ) -> None:
     """De uitslag van een inhoud bewaren (de vorige vervangen); commit."""
     row = await session.get(VirusResult, sha)
     if row is None:
-        session.add(VirusResult(blob_sha=sha, status=status, signature=signature))
+        session.add(
+            VirusResult(
+                blob_sha=sha,
+                status=status,
+                signature=signature,
+                attempts=attempts,
+                retry_at=retry_at,
+            )
+        )
     else:
         row.status, row.signature, row.scanned_at = status, signature, datetime.now(UTC)
+        row.attempts, row.retry_at = attempts, retry_at
     await session.commit()
+
+
+def _reason(exc: ClamdError, opts: dict[str, Any]) -> str:
+    """De reden zonder het adres van clamd (die zien ook gewone gebruikers)."""
+    return str(exc).removeprefix(f"{opts['host']}:{opts['port']}: ").strip()
+
+
+def retry_wait(attempts: int) -> timedelta:
+    """Hoe lang na de zoveelste mislukte poging de volgende komt."""
+    return timedelta(seconds=min(RETRY_MAX_S, RETRY_FIRST_S * 2 ** max(0, attempts - 1)))
+
+
+def _too_big(reason: str) -> bool:
+    """clamd weigert de inhoud om zijn eigen grootte-grens: "INSTREAM size limit exceeded"."""
+    return "size limit" in reason.lower()
+
+
+async def failed(session: AsyncSession, sha: str, reason: str) -> None:
+    """Een inhoud kon niet gescand worden terwijl clamd wel antwoordt. Te groot voor clamd:
+    blijvend te_groot. Anders fout met de reden, en een volgende poging later (oplopend), tot
+    MAX_ATTEMPTS: dan geeft de scan het op (retry_at leeg)."""
+    if _too_big(reason):
+        await record(session, sha, "te_groot", CLAMD_LIMIT)
+        return
+    row = await session.get(VirusResult, sha, populate_existing=True)
+    attempts = (row.attempts if row is not None and row.status == "fout" else 0) + 1
+    retry_at = datetime.now(UTC) + retry_wait(attempts) if attempts < MAX_ATTEMPTS else None
+    await record(session, sha, "fout", reason[:200] or "?", attempts=attempts, retry_at=retry_at)
 
 
 async def scan_now(session: AsyncSession, settings: Settings, sha: str, size: int) -> VirusResult:
@@ -184,17 +244,21 @@ async def scan_now(session: AsyncSession, settings: Settings, sha: str, size: in
     else:
         path = BlobStore(settings.blob_dir).path(sha)
         try:
-            signature = await scan_file(opts["host"], opts["port"], path)
-        except ClamdError:
+            if not path.exists():
+                await failed(session, sha, MISSING)
+                signature = None
+            else:
+                signature = await scan_file(opts["host"], opts["port"], path)
+        except ClamdError as exc:
             if not await ping(opts["host"], opts["port"]):
                 raise
-            await record(session, sha, "fout")
+            await failed(session, sha, _reason(exc, opts))
         else:
             if signature:
                 log.warning("virus scan (on request): %s in blob %s", signature, sha)
                 await record(session, sha, "besmet", signature[:200])
                 await _found(session, sha, signature, opts["quarantine"])
-            else:
+            elif path.exists():
                 await record(session, sha, "schoon")
     row = await session.get(VirusResult, sha, populate_existing=True)
     assert row is not None
@@ -209,6 +273,65 @@ async def run_once(settings: Settings) -> int:
         maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
         async with maker() as session:
             return await _round(session, settings)
+
+
+async def _scan_blob(
+    session: AsyncSession,
+    opts: dict[str, Any],
+    blobs: BlobStore,
+    st: dict[str, Any],
+    sha: str,
+    size: int,
+) -> bool:
+    """Eén inhoud scannen en de uitslag bewaren. False: clamd is niet bereikbaar (niets
+    bewaard, later opnieuw)."""
+    try:
+        if size > opts["max_bytes"]:
+            st["too_big"] = int(st.get("too_big", 0)) + 1
+            await record(session, sha, "te_groot")
+            return True
+        path = blobs.path(sha)
+        if not path.exists():
+            st["missing"] = int(st.get("missing", 0)) + 1
+            await failed(session, sha, MISSING)
+            return True
+        signature = await scan_file(opts["host"], opts["port"], path)
+    except ClamdError as exc:
+        if not await ping(opts["host"], opts["port"]):
+            st["clamd"] = "onbereikbaar"
+            st["error"] = str(exc)[:300]
+            log.warning("virus scan: %s", exc)
+            return False
+        # clamd leeft maar scant deze inhoud niet: de reden bewaren (te groot voor clamd is
+        # blijvend, de rest komt later opnieuw) en verder, anders blijft de cursor hier staan
+        log.warning("virus scan: blob %s not scanned: %s", sha, exc)
+        st["errors"] = int(st.get("errors", 0)) + 1
+        await failed(session, sha, _reason(exc, opts))
+        return True
+    st["scanned"] = int(st.get("scanned", 0)) + 1
+    await record(session, sha, "besmet" if signature else "schoon", (signature or "")[:200] or None)
+    if signature:
+        log.warning("virus scan: %s in blob %s", signature, sha)
+        files = await _found(session, sha, signature, opts["quarantine"])
+        found = list(st.get("found", []))
+        found.insert(
+            0,
+            {
+                "sha256": sha,
+                "signature": signature,
+                "at": datetime.now(UTC).isoformat(timespec="seconds"),
+                "files": files,
+                "quarantine": opts["quarantine"],
+            },
+        )
+        st["found"] = found[:KEEP_FOUND]
+        st["infected"] = int(st.get("infected", 0)) + 1
+    return True
+
+
+def _scanned(st: dict[str, Any]) -> None:
+    st["clamd"], st["error"] = "ok", ""
+    st["last_at"] = datetime.now(UTC).isoformat(timespec="seconds")
 
 
 async def _round(session: AsyncSession, settings: Settings) -> int:
@@ -232,66 +355,41 @@ async def _round(session: AsyncSession, settings: Settings) -> int:
             .limit(BATCH)
         )
     ).all()
+    # Wat eerder fout liep en nu weer aan de beurt is (oplopende wachttijd, zie failed())
+    again = (
+        await session.execute(
+            select(VirusResult.blob_sha, Blob.size)
+            .join(Blob, Blob.sha256 == VirusResult.blob_sha)
+            .where(
+                VirusResult.status == "fout",
+                VirusResult.retry_at.is_not(None),
+                VirusResult.retry_at <= datetime.now(UTC),
+            )
+            .order_by(VirusResult.retry_at)
+            .limit(BATCH)
+        )
+    ).all()
     await session.commit()
-    if not rows:
+    if not rows and not again:
         st["clamd"] = "ok" if await ping(opts["host"], opts["port"]) else "onbereikbaar"
         await _save(session, st)
         return 0
     blobs = BlobStore(settings.blob_dir)
     done = 0
     for sha, size, created in rows:
-        try:
-            if size > opts["max_bytes"]:
-                st["too_big"] = int(st.get("too_big", 0)) + 1
-                await record(session, sha, "te_groot")
-            else:
-                path = blobs.path(sha)
-                if not path.exists():
-                    st["missing"] = int(st.get("missing", 0)) + 1
-                else:
-                    signature = await scan_file(opts["host"], opts["port"], path)
-                    st["scanned"] = int(st.get("scanned", 0)) + 1
-                    await record(
-                        session,
-                        sha,
-                        "besmet" if signature else "schoon",
-                        (signature or "")[:200] or None,
-                    )
-                    if signature:
-                        log.warning("virus scan: %s in blob %s", signature, sha)
-                        files = await _found(session, sha, signature, opts["quarantine"])
-                        found = list(st.get("found", []))
-                        found.insert(
-                            0,
-                            {
-                                "sha256": sha,
-                                "signature": signature,
-                                "at": datetime.now(UTC).isoformat(timespec="seconds"),
-                                "files": files,
-                                "quarantine": opts["quarantine"],
-                            },
-                        )
-                        st["found"] = found[:KEEP_FOUND]
-                        st["infected"] = int(st.get("infected", 0)) + 1
-        except ClamdError as exc:
-            if await ping(opts["host"], opts["port"]):
-                # clamd leeft maar weigert deze inhoud (bv. groter dan zijn StreamMaxLength):
-                # overslaan en tellen, anders blijft de cursor hier eeuwig staan
-                log.warning("virus scan: blob %s not scanned: %s", sha, exc)
-                st["errors"] = int(st.get("errors", 0)) + 1
-                await record(session, sha, "fout")
-                st["cursor"] = [created.isoformat(), sha]
-                await _save(session, st)
-                done += 1
-                continue
-            st["clamd"] = "onbereikbaar"
-            st["error"] = str(exc)[:300]
+        if not await _scan_blob(session, opts, blobs, st, sha, size):
             await _save(session, st)
-            log.warning("virus scan: %s", exc)
             return done
         st["cursor"] = [created.isoformat(), sha]
-        st["clamd"], st["error"] = "ok", ""
-        st["last_at"] = datetime.now(UTC).isoformat(timespec="seconds")
+        _scanned(st)
+        done += 1
+        await _save(session, st)
+    for sha, size in again:
+        if not await _scan_blob(session, opts, blobs, st, sha, size):
+            # clamd is weg: retry_at blijft staan, de volgende ronde probeert opnieuw
+            await _save(session, st)
+            return done
+        _scanned(st)
         done += 1
         await _save(session, st)
     return done
@@ -320,6 +418,7 @@ async def status(session: AsyncSession) -> dict[str, Any]:
         "infected": int(st.get("infected", 0)),
         "too_big": int(st.get("too_big", 0)),
         "errors": int(st.get("errors", 0)),
+        "missing": int(st.get("missing", 0)),
         "last_at": st.get("last_at"),
         "found": st.get("found", []),
     }

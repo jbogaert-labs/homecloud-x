@@ -34,8 +34,9 @@ from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
-from sqlalchemy import func, inspect, literal_column, select, text
+from sqlalchemy import DateTime, func, inspect, literal_column, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
@@ -272,8 +273,10 @@ async def db_copy(
                 stmt = select(*cols).order_by(*_order(table, cols))
                 copied = 0
                 stream = await src.stream(stmt)
+                aware = _aware_columns(cols)
                 async for part in stream.partitions(BATCH):
-                    await dst.execute(table.insert(), [dict(r._mapping) for r in part])
+                    rows = [_fix_row(dict(r._mapping), aware) for r in part]
+                    await dst.execute(table.insert(), rows)
                     copied += len(part)
                 result.rows[table.name] = copied
                 await _fix_sequences(dst, table)
@@ -307,3 +310,26 @@ async def db_copy(
     finally:
         await src_engine.dispose()
         await dst_engine.dispose()
+
+
+def _aware_columns(cols) -> frozenset[str]:
+    """De kolommen van het type DateTime(timezone=True): SQLite bewaart ze in UTC zonder zone."""
+    return frozenset(
+        c.name for c in cols if isinstance(c.type, DateTime) and getattr(c.type, "timezone", False)
+    )
+
+
+def _fix_row(row: dict[str, Any], aware: frozenset[str]) -> dict[str, Any]:
+    """Eén rij van SQLite klaar voor PostgreSQL.
+
+    - Een tijd zonder zone in een kolom met zone is UTC (zo schrijft de app ze in SQLite).
+      asyncpg las hem anders als lokale tijd: met TZ in de omgeving schoven alle tijden
+      (bugaudit M8).
+    - Een NUL-teken in tekst weigert PostgreSQL ("invalid byte sequence"); SQLite bewaarde het
+      wel (bugaudit L6). Het gaat eruit, anders liep het overzetten op die rij stuk."""
+    for key, value in row.items():
+        if key in aware and isinstance(value, datetime) and value.tzinfo is None:
+            row[key] = value.replace(tzinfo=UTC)
+        elif isinstance(value, str) and "\x00" in value:
+            row[key] = value.replace("\x00", "")
+    return row

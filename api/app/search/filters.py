@@ -80,7 +80,12 @@ def _type(sel: Select, n: Any, p: SearchParams, user: User) -> Select:
 def _day_start(day: date) -> datetime:
     """Het begin van deze dag in settings.timezone, in UTC (zoals modified_at is opgeslagen)."""
     local = datetime.combine(day, time.min, tzinfo=_zone(get_settings().timezone))
-    return local.astimezone(UTC)
+    try:
+        return local.astimezone(UTC)
+    except OverflowError:  # 0001-01-01 of 9999-12-31 in een zone voor of na UTC (bugaudit L5)
+        return (
+            datetime.min.replace(tzinfo=UTC) if day.year == 1 else datetime.max.replace(tzinfo=UTC)
+        )
 
 
 def _day_num(day: date) -> int:

@@ -45,7 +45,7 @@ fun StreamingScreen(app: PlatformApp) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val tv = remember { context.isTv() }
-    val english = remember { context.resources.configuration.locales[0].language == "en" }
+    val english = remember { context.resources.configuration.locales[0].language != "nl" }
     Loaded(Unit, { app.api.get("/api/v1/streaming", StreamingOverview.serializer()) }) { data, reload ->
         var link by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }

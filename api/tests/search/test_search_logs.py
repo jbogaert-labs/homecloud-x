@@ -144,7 +144,7 @@ async def test_niets_in_de_log_bij_een_mismatch_of_een_databasefout(
 
     def op_slot(cursor, statement, parameters, context):
         if any(WOORD in str(p) for p in parameters or ()):
-            raise fout_van_de_driver("database is locked")
+            raise fout_van_de_driver("disk I/O error")
 
     event.listen(sync, "do_execute", op_slot)
     try:
@@ -153,7 +153,7 @@ async def test_niets_in_de_log_bij_een_mismatch_of_een_databasefout(
     finally:
         event.remove(sync, "do_execute", op_slot)
     logging.getLogger("uvicorn.error").error("Exception in ASGI application", exc_info=fout.value)
-    assert "database is locked" in _alles(caplog) or any(r.exc_info for r in caplog.records)
+    assert "disk I/O error" in _alles(caplog) or any(r.exc_info for r in caplog.records)
     for record in caplog.records:
         tekst = logging.Formatter().format(record)
         assert lekken(tekst) == [], (record.name, lekken(tekst))

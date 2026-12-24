@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session as OrmSession
 
 from app import (
+    devicekeys,
     errors,
     jobs,
     loginguard,
@@ -25,6 +26,7 @@ from app import (
     securitylog,
     setupcode,
     totp,
+    usage_counter,
     userdelete,
 )
 from app.config import Settings, get_settings
@@ -61,6 +63,7 @@ from app.security import (
     login_limiter,
     new_password_hash,
     new_refresh_token,
+    secure_cookie,
     security_config,
 )
 from app.usage import UserUsage, user_usage
@@ -227,7 +230,11 @@ class RecoveryCodes(BaseModel):
 
 
 async def used_bytes(session: Session, user_id: uuid.UUID) -> int:
-    """Bestanden (ook in de prullenbak) plus hun eerdere versies, in één query."""
+    """Bestanden (ook in de prullenbak) plus hun eerdere versies: the counter that triggers keep
+    (migration 0075, app/usage_counter.py); summed the old way only if the user has no row."""
+    counted = await usage_counter.used_bytes(session, user_id)
+    if counted is not None:
+        return int(counted)
     files = (
         select(func.coalesce(func.sum(Node.size), 0))
         .where(Node.owner_id == user_id, Node.kind == "file")
@@ -322,7 +329,7 @@ async def issue_tokens(
     intussen gewijzigd, dan komt er geen login bij (401)."""
     if verified is not None and not await credentials_unchanged(session, user.id, *verified):
         await session.rollback()
-        raise errors.fail(401, "bad_credentials", "E-mailadres of wachtwoord klopt niet")
+        raise errors.fail(401, "bad_credentials", BAD_CREDENTIALS)
     refresh = new_refresh_token()
     family = family or uuid.uuid4()
     session.add(
@@ -344,7 +351,7 @@ async def issue_tokens(
         refresh,
         max_age=settings.refresh_token_days * 86400,
         httponly=True,
-        secure=settings.secure_cookies or request.url.scheme == "https",
+        secure=secure_cookie(request, settings),
         samesite="strict",
         path="/api/v1/auth",
     )
@@ -655,15 +662,13 @@ async def login(
     user = await session.scalar(select(User).where(func.lower(User.email) == body.email.lower()))
     # Ook zonder account argon2 draaien: aan de tijd zie je dan niet of het adres bestaat
     password_ok = await check_password(user.password_hash if user else None, body.password)
-    # Teller per account (app/loginguard.py): op slot telt ook het juiste wachtwoord niet, maar
-    # dat hoort alleen wie het juiste wachtwoord gaf
+    # Teller per account (app/loginguard.py): op slot telt ook het juiste wachtwoord niet, en het
+    # antwoord is dan hetzelfde als bij een fout wachtwoord
     ip = client_ip(request)
-    if user is not None and (until := await loginguard.locked_until(session, user)):
-        await session.commit()
+    if user is not None and await loginguard.locked_until(session, user):
+        await loginguard.failed(session, user, ip)
         await securitylog.record(session, "login_locked", user_id=user.id, email=body.email, ip=ip)
-        if password_ok:
-            raise loginguard.locked_error(until)
-        raise errors.fail(401, "bad_credentials", "E-mailadres of wachtwoord klopt niet")
+        raise errors.fail(401, "bad_credentials", BAD_CREDENTIALS)
     if user is not None and not password_ok:
         await loginguard.failed(session, user, ip)
     if user is None or not password_ok:
@@ -676,7 +681,7 @@ async def login(
             ip=ip,
             detail=None if user is not None else "geen account met dit adres",
         )
-        raise errors.fail(401, "bad_credentials", "E-mailadres of wachtwoord klopt niet")
+        raise errors.fail(401, "bad_credentials", BAD_CREDENTIALS)
     await loginguard.succeeded(session, user)
     # Een tijdelijk wachtwoord (reset-account) werkt maar even. Pas na het juiste wachtwoord
     # gemeld, dus het verraadt niet of een account bestaat.
@@ -852,6 +857,10 @@ async def grace_tokens(
     return await issue_tokens(session, settings, request, response, user, row.device, row.family)
 
 
+# Hetzelfde voor een onbekend adres, een fout wachtwoord en een account op slot
+BAD_CREDENTIALS = (
+    "E-mailadres of wachtwoord klopt niet. Na veel foute pogingen moet je even wachten."
+)
 TEMP_PASSWORD_EXPIRED = (
     "Je tijdelijke wachtwoord is verlopen. Vraag je systeembeheerder om je account opnieuw te "
     "resetten."
@@ -1267,6 +1276,8 @@ class PasswordChange(BaseModel):
     new_password: str = Field(max_length=200)
     # Code uit de authenticator-app of een herstelcode, als 2FA aan staat
     code: str | None = Field(default=None, max_length=32)
+    # Ook app-wachtwoorden en de sleutels van apparaten en feeds intrekken (app.devicekeys)
+    revoke_keys: bool = True
 
 
 class NewPassword(BaseModel):
@@ -1479,6 +1490,8 @@ async def change_password(
     await session.refresh(user)
     await password_verified(session, user, body.new_password)
     await revoke_other_logins(session, user.id, family)
+    if body.revoke_keys:
+        await devicekeys.revoke_all(session, user.id, user.email)
     await session.commit()
     log.info("Gebruiker %s heeft het wachtwoord gewijzigd vanaf %s", user.id, client_ip(request))
     await securitylog.record(session, "password_changed", user_id=user.id, ip=client_ip(request))
@@ -1493,8 +1506,8 @@ async def admin_set_password(
     session: Session,
 ) -> None:
     """Voor wie het wachtwoord kwijt is: de beheerder stelt een nieuw in. Alle sessies van
-    die gebruiker worden beëindigd. Je eigen wachtwoord wijzig je op je accountpagina, met
-    het huidige wachtwoord en je 2FA."""
+    die gebruiker worden beëindigd, en app-wachtwoorden en apparaatsleutels ingetrokken. Je
+    eigen wachtwoord wijzig je op je accountpagina, met het huidige wachtwoord en je 2FA."""
     if user_id == admin.id:
         raise errors.fail(
             422,
@@ -1502,9 +1515,10 @@ async def admin_set_password(
             "Gebruik je accountpagina om je eigen wachtwoord te wijzigen",
         )
     check_new_password(body.new_password)
-    if await session.get(User, user_id) is None:
+    target = await session.get(User, user_id)
+    if target is None:
         raise errors.fail(404, "user_not_found", "Gebruiker niet gevonden")
-    admin_id = admin.id
+    admin_id, email = admin.id, target.email
     await session.commit()  # geen databaseverbinding vasthouden terwijl argon2 rekent
     password_hash = await new_password_hash(body.new_password)
     result = await session.execute(
@@ -1517,6 +1531,7 @@ async def admin_set_password(
         await session.rollback()
         raise errors.fail(404, "user_not_found", "Gebruiker niet gevonden")
     await revoke_other_logins(session, user_id, None)
+    await devicekeys.revoke_all(session, user_id, email)
     await session.commit()
     log.warning(
         "Beheerder %s heeft een nieuw wachtwoord ingesteld voor gebruiker %s (vanaf %s)",

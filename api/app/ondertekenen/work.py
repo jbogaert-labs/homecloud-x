@@ -18,6 +18,9 @@ Verzoeken (veld "op"):
 - finish {prepared, out, cert, chain, md, signed_attrs, document_digest, region, signature,
   tsa_url?}: de handtekening (CMS) in de PDF; met een tijdstempeldienst PAdES-B-T, anders B-B →
   {timestamp, tsa_error?}
+- certificate {source, out, p12, password, tsa_url?, and place, image, lines, reason and location as
+  with prepare}: sign with a certificate file (.p12 or .pfx) in one go; "{name}" in lines becomes
+  the name in the certificate → {timestamp, tsa_error?, signer}
 - verify {source}: de handtekeningen die in een PDF staan → {signatures: [...]}
 Een verwachte fout: {"error": code} (de codes staan in app/routers/ondertekenen.py).
 """
@@ -394,44 +397,40 @@ def signature_der(key, md: str, data: bytes, raw: bytes) -> bytes:
     raise Fail("eid_unsupported")
 
 
-def _public_url(url: str) -> bool:
-    """Alleen een adres op het internet (geen LAN of localhost): de URL komt uit een certificaat
-    dat de browser stuurde."""
-    import ipaddress
-    import socket
-    from urllib.parse import urlsplit
-
-    u = urlsplit(url)
-    if u.scheme not in ("http", "https") or not u.hostname:
-        return False
-    try:
-        infos = socket.getaddrinfo(u.hostname, u.port or (443 if u.scheme == "https" else 80))
-    except (OSError, UnicodeError):
-        return False
-    try:
-        return bool(infos) and all(ipaddress.ip_address(i[4][0]).is_global for i in infos)
-    except ValueError:
-        return False
-
-
 def _fetch_issuer(url: str, cache: Path | None) -> bytes | None:
+    """Het certificaat van de uitgever. Alleen van een adres op het internet: de URL komt uit een
+    certificaat dat de browser stuurde (app/netguard.py)."""
     import httpx
+
+    from app import netguard
 
     key = hashlib.sha256(url.encode()).hexdigest()
     if cache is not None:
         hit = cache / f"{key}.der"
         if hit.is_file():
             return hit.read_bytes()
-    if not _public_url(url):
+    if not url.lower().startswith(("http://", "https://")):
         return None
     try:
-        with httpx.Client(timeout=FETCH_TIMEOUT, follow_redirects=False) as client:
-            r = client.get(url)
-    except httpx.HTTPError:
+        with (
+            httpx.Client(
+                timeout=FETCH_TIMEOUT,
+                follow_redirects=False,
+                trust_env=False,
+                transport=netguard.sync_transport(),
+            ) as client,
+            client.stream("GET", url) as r,
+        ):
+            if r.status_code != 200:
+                return None
+            data = b""
+            for chunk in r.iter_bytes():
+                data += chunk
+                if len(data) > MAX_CERT_BYTES:
+                    return None
+    except (httpx.HTTPError, httpx.InvalidURL):
         return None
-    if r.status_code != 200 or len(r.content) > MAX_CERT_BYTES:
-        return None
-    return r.content
+    return data
 
 
 def _issuer_der(raw: bytes) -> bytes | None:
@@ -572,7 +571,10 @@ async def prepare(req: dict) -> dict:
     key = ccert.public_key()
     md = choose_hash(key, req.get("algorithms"))
     mech = _mechanism(key, md)
-    chain = fetch_chain(ccert, req.get("chain_cache")) if req.get("chain_cache") else []
+    if "chain" in req:  # it came along with the certificate
+        chain = [unb64(c) for c in req["chain"]]
+    else:
+        chain = fetch_chain(ccert, req.get("chain_cache")) if req.get("chain_cache") else []
     from asn1crypto import x509 as ax
 
     chain_certs = [ax.Certificate.load(c) for c in chain]
@@ -713,6 +715,82 @@ async def finish(req: dict) -> dict:
     return answer
 
 
+# --- signing with a certificate file ----------------------------------------------------------
+
+
+def _load_p12(data: bytes, password: str):
+    """The key, its certificate and the rest of the chain. The file and the password only exist in
+    this process: nothing of them is written to disk."""
+    from cryptography.hazmat.primitives.asymmetric import ec, rsa
+    from cryptography.hazmat.primitives.serialization import pkcs12
+
+    try:
+        key, cert, others = pkcs12.load_key_and_certificates(data, password.encode() or None)
+    except Exception:  # a wrong password and a broken file give the same error
+        raise Fail("sign_p12") from None
+    if key is None or cert is None:
+        raise Fail("sign_p12")
+    if not isinstance(key, (rsa.RSAPrivateKey, ec.EllipticCurvePrivateKey)):
+        raise Fail("sign_p12_key")
+    return key, cert, others
+
+
+def _ordered(cert, others: list) -> list:
+    """The chain from the certificate up, only with what really belongs to it."""
+    chain, current = [], cert
+    while len(chain) < CHAIN_DEPTH and current.issuer != current.subject:
+        for candidate in others:
+            try:
+                current.verify_directly_issued_by(candidate)
+            except Exception:
+                continue
+            chain.append(candidate)
+            current = candidate
+            break
+        else:
+            break
+    return chain
+
+
+async def certificate(req: dict) -> dict:
+    from datetime import UTC, datetime
+
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
+    from cryptography.hazmat.primitives.serialization import Encoding
+
+    key, cert, others = _load_p12(unb64(req.get("p12")), str(req.get("password") or ""))
+    if not cert.not_valid_before_utc <= datetime.now(UTC) <= cert.not_valid_after_utc:
+        raise Fail("sign_p12_expired")
+    name = signer_name(cert)
+    der = b64(cert.public_bytes(Encoding.DER))
+    prepared = await prepare(
+        {
+            **{k: req.get(k) for k in ("source", "out", "place", "image", "reason", "location")},
+            "cert": der,
+            "chain": [b64(c.public_bytes(Encoding.DER)) for c in _ordered(cert, others)],
+            "lines": [str(x).replace("{name}", name) for x in req.get("lines") or []],
+        }
+    )
+    md, data = prepared["md"], unb64(prepared["signed_attrs"])
+    algo = {"sha256": hashes.SHA256, "sha384": hashes.SHA384, "sha512": hashes.SHA512}[md]()
+    if isinstance(key, rsa.RSAPrivateKey):
+        signature = key.sign(data, padding.PKCS1v15(), algo)
+    else:
+        signature = key.sign(data, ec.ECDSA(algo))
+    answer = await finish(
+        {
+            **prepared,
+            "prepared": req["out"],
+            "out": req["out"],
+            "cert": der,
+            "signature": b64(signature),
+            "tsa_url": req.get("tsa_url"),
+        }
+    )
+    return {**answer, "signer": name}
+
+
 # --- nakijken ---------------------------------------------------------------------------------
 
 # QcCompliance (ETSI EN 319 412-5, 0.4.0.1862.1.1) als DER-OID: een gekwalificeerd certificaat
@@ -812,7 +890,13 @@ def _changed_after(status) -> str:
 
 # --- het proces -------------------------------------------------------------------------------
 
-OPS = {"stamp": stamp, "prepare": prepare, "finish": finish, "verify": verify}
+OPS = {
+    "stamp": stamp,
+    "prepare": prepare,
+    "finish": finish,
+    "certificate": certificate,
+    "verify": verify,
+}
 
 
 def run(request: dict) -> dict:

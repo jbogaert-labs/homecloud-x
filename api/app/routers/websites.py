@@ -2,9 +2,11 @@
 
 Eigen API, voor de ingelogde gebruiker (niet voor een gast):
 
-    GET    /api/v1/websites                       → {items, tags}
+    GET    /api/v1/websites                       → {items, tags, browser}
     POST   /api/v1/websites                       {url, title?, tag?, interval_min?, filter?,
-                                                   ignore?, notify?} → website (meteen opgehaald)
+                                                   ignore?, notify?, kind?, headers?, browser?,
+                                                   steps?, words?, gone?, below?, above?, stock?}
+                                                   → website (meteen opgehaald)
     PATCH  /api/v1/websites/{id}                  → website
     DELETE /api/v1/websites/{id}                  → 204 (met alle snapshots)
     POST   /api/v1/websites/{id}/check            → website (nu ophalen)
@@ -12,7 +14,10 @@ Eigen API, voor de ingelogde gebruiker (niet voor een gast):
     GET    /api/v1/websites/{id}/snapshots        → {items: [{id, at, size}]} (nieuwste eerst)
     GET    /api/v1/websites/{id}/snapshots/{sid}  → {id, at, text}
     GET    /api/v1/websites/{id}/diff?from=&to=   → {from, to, added, removed, lines}
-    POST   /api/v1/websites/test                  {url, filter?, ignore?} → {title, text}
+    GET    /api/v1/websites/{id}/snapshots/{sid}/shot → het beeld van de pagina (JPEG)
+    POST   /api/v1/websites/test                  {url, filter?, ignore?, kind?, headers?,
+                                                   browser?, steps?} → {title, text, facts}
+    POST   /api/v1/websites/import                (het bestand) → {added, skipped, unfiltered}
     GET    /api/v1/websites/key                   → {key}; POST → nieuwe sleutel
 
 Compatibel met de Chrome-extensie van changedetection.io (compat_router), met de kop
@@ -32,7 +37,7 @@ De extensie koppelt zich op de pagina /websites/settings#api: ze leest daar de s
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
@@ -40,6 +45,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app import websites as ws
+from app import websites_browser
 from app import websites_text as wt
 from app.config import Settings, get_settings
 from app.db import Session
@@ -56,6 +62,10 @@ _STATUS = {
     "too_many": (409, "Je volgt al het maximum aantal websites"),
     "url": (422, "Geef een adres dat met http:// of https:// begint"),
     "filter": (422, "Dit filter begrijpen we niet (CSS-selector of eenvoudige XPath)"),
+    "headers": (422, "Een koptekst klopt niet: schrijf op elke regel naam: waarde"),
+    "steps": (422, "Een stap klopt niet: kies bij klikken en typen een element"),
+    "import": (422, "In dit bestand vinden we geen websites"),
+    "import_size": (413, "Dit bestand is te groot (hoogstens 20 MB)"),
 }
 
 
@@ -73,6 +83,16 @@ async def _user(user: CurrentUser):
 Me = Annotated[Any, Depends(_user)]
 
 
+class Step(BaseModel):
+    do: Literal["click", "type", "wait", "scroll"]
+    selector: str = Field("", max_length=500)
+    text: str = Field("", max_length=500)
+
+
+Money = Annotated[float, Field(ge=-1e12, le=1e12, allow_inf_nan=False)]
+Kind = Literal["text", "product"]
+
+
 class WatchIn(BaseModel):
     url: str = Field(min_length=8, max_length=2000)
     title: str = Field("", max_length=300)
@@ -81,6 +101,15 @@ class WatchIn(BaseModel):
     filter: str = Field("", max_length=1000)
     ignore: str = Field("", max_length=5000)
     notify: bool = True
+    kind: Kind = "text"
+    headers: dict[str, str] = Field(default_factory=dict, max_length=ws.MAX_HEADERS)
+    browser: bool = False
+    steps: list[Step] = Field(default_factory=list, max_length=ws.MAX_STEPS)
+    words: str = Field("", max_length=2000)
+    gone: str = Field("", max_length=2000)
+    below: Money | None = None
+    above: Money | None = None
+    stock: bool = False
 
 
 class WatchPatch(BaseModel):
@@ -92,12 +121,25 @@ class WatchPatch(BaseModel):
     ignore: str | None = Field(None, max_length=5000)
     notify: bool | None = None
     paused: bool | None = None
+    kind: Kind | None = None
+    headers: dict[str, str] | None = Field(None, max_length=ws.MAX_HEADERS)
+    browser: bool | None = None
+    steps: list[Step] | None = Field(None, max_length=ws.MAX_STEPS)
+    words: str | None = Field(None, max_length=2000)
+    gone: str | None = Field(None, max_length=2000)
+    below: Money | None = None
+    above: Money | None = None
+    stock: bool | None = None
 
 
 class TestIn(BaseModel):
     url: str = Field(min_length=8, max_length=2000)
     filter: str = Field("", max_length=1000)
     ignore: str = Field("", max_length=5000)
+    kind: Kind = "text"
+    headers: dict[str, str] = Field(default_factory=dict, max_length=ws.MAX_HEADERS)
+    browser: bool = False
+    steps: list[Step] = Field(default_factory=list, max_length=ws.MAX_STEPS)
 
 
 async def _counts(session, user_id: uuid.UUID) -> dict[uuid.UUID, int]:
@@ -111,7 +153,7 @@ async def _counts(session, user_id: uuid.UUID) -> dict[uuid.UUID, int]:
 
 
 @router.get("")
-async def list_watches(user: Me, session: Session) -> dict[str, Any]:
+async def list_watches(user: Me, session: Session, settings: Cfg) -> dict[str, Any]:
     rows = (
         await session.scalars(
             select(WebWatch).where(WebWatch.user_id == user.id).order_by(WebWatch.created_at)
@@ -119,7 +161,11 @@ async def list_watches(user: Me, session: Session) -> dict[str, Any]:
     ).all()
     counts = await _counts(session, user.id)
     tags = sorted({w.tag for w in rows if w.tag}, key=str.lower)
-    return {"items": [ws.public(w, counts.get(w.id, 0)) for w in rows], "tags": tags}
+    return {
+        "items": [ws.public(settings, w, counts.get(w.id, 0)) for w in rows],
+        "tags": tags,
+        "browser": websites_browser.available(),
+    }
 
 
 async def _own(session, user, watch_id: uuid.UUID) -> WebWatch:
@@ -130,14 +176,14 @@ async def _own(session, user, watch_id: uuid.UUID) -> WebWatch:
 
 
 @router.post("", status_code=201)
-async def add(body: WatchIn, user: Me, session: Session) -> dict[str, Any]:
+async def add(body: WatchIn, user: Me, session: Session, settings: Cfg) -> dict[str, Any]:
     try:
-        w = await ws.create(session, user.id, body.model_dump())
+        w = await ws.create(session, settings, user.id, body.model_dump())
     except ws.WatchError as e:
         raise _fail(e) from None
     if await ws.claim(session, w):
-        await ws.check(session, w, ws.internet_only_for(user.role))
-    return ws.public(w, 0)
+        await ws.check(session, settings, w, ws.internet_only_for(user.role))
+    return ws.public(settings, w, 0)
 
 
 @router.post("/test")
@@ -145,19 +191,34 @@ async def test(body: TestIn, user: Me) -> dict[str, Any]:
     """Wat de server van de pagina maakt, zonder iets te bewaren (voorbeeld bij het filter)."""
     try:
         url = ws.clean_url(body.url)
-        ws.check_filter(body.filter)
-        content, ctype = await ws.fetch(url, ws.internet_only_for(user.role))
+        flt = ws.check_filter(body.filter)
+        content, ctype, _ = await ws.load(
+            url,
+            ws.internet_only_for(user.role),
+            browser=body.browser,
+            headers=ws.clean_headers(body.headers),
+            steps=ws.clean_steps([s.model_dump() for s in body.steps]),
+        )
+        page, facts = await ws.read_page(content, ctype, flt, body.ignore, body.kind)
     except ws.WatchError as e:
         if e.code in _STATUS:
             raise _fail(e) from None
-        return {"title": "", "text": "", "error": e.code}
-    page = wt.to_text(content, ctype, body.filter)
-    text = wt.drop_ignored(page.text, body.ignore)
-    return {
-        "title": page.title,
-        "text": text[:20000],
-        "error": None if page.matched else "filter_empty",
-    }
+        return {"title": "", "text": "", "facts": None, "error": e.code}
+    return {"title": page.title, "text": page.text[:20000], "facts": facts, "error": None}
+
+
+@router.post("/import")
+async def take_over(request: Request, user: Me, session: Session, settings: Cfg) -> dict[str, int]:
+    """Het bestand zelf is de inhoud: een back-up van changedetection.io of een lijst adressen."""
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > ws.MAX_IMPORT:
+            raise _fail(ws.WatchError("import_size"))
+    try:
+        return await ws.take_over(session, settings, user.id, bytes(data))
+    except ws.WatchError as e:
+        raise _fail(e) from None
 
 
 @router.get("/key")
@@ -171,13 +232,15 @@ async def new_key(user: Me, session: Session, settings: Cfg) -> dict[str, str]:
 
 
 @router.patch("/{watch_id}")
-async def edit(watch_id: uuid.UUID, body: WatchPatch, user: Me, session: Session) -> dict:
+async def edit(
+    watch_id: uuid.UUID, body: WatchPatch, user: Me, session: Session, settings: Cfg
+) -> dict:
     w = await _own(session, user, watch_id)
     try:
-        await ws.change(session, w, body.model_dump(exclude_none=True))
+        await ws.change(session, settings, w, body.model_dump(exclude_unset=True))
     except ws.WatchError as e:
         raise _fail(e) from None
-    return ws.public(w, (await _counts(session, user.id)).get(w.id, 0))
+    return ws.public(settings, w, (await _counts(session, user.id)).get(w.id, 0))
 
 
 @router.delete("/{watch_id}", status_code=204)
@@ -189,11 +252,11 @@ async def remove(watch_id: uuid.UUID, user: Me, session: Session) -> Response:
 
 
 @router.post("/{watch_id}/check")
-async def check_now(watch_id: uuid.UUID, user: Me, session: Session) -> dict:
+async def check_now(watch_id: uuid.UUID, user: Me, session: Session, settings: Cfg) -> dict:
     w = await _own(session, user, watch_id)
     if await ws.claim(session, w):
-        await ws.check(session, w, ws.internet_only_for(user.role))
-    return ws.public(w, (await _counts(session, user.id)).get(w.id, 0))
+        await ws.check(session, settings, w, ws.internet_only_for(user.role))
+    return ws.public(settings, w, (await _counts(session, user.id)).get(w.id, 0))
 
 
 @router.post("/{watch_id}/seen", status_code=204)
@@ -208,14 +271,26 @@ async def seen(watch_id: uuid.UUID, user: Me, session: Session) -> Response:
 async def snapshots(watch_id: uuid.UUID, user: Me, session: Session) -> dict:
     await _own(session, user, watch_id)
     rows = await session.execute(
-        select(WebSnapshot.id, WebSnapshot.at, func.length(WebSnapshot.text))
+        select(
+            WebSnapshot.id,
+            WebSnapshot.at,
+            func.length(WebSnapshot.text),
+            WebSnapshot.facts,
+            WebSnapshot.shot.is_not(None),
+        )
         .where(WebSnapshot.watch_id == watch_id)
         .order_by(WebSnapshot.at.desc())
     )
     return {
         "items": [
-            {"id": str(i), "at": ws.aware(at).isoformat(), "size": int(n or 0)}
-            for i, at, n in rows.all()
+            {
+                "id": str(i),
+                "at": ws.aware(at).isoformat(),
+                "size": int(n or 0),
+                "facts": facts,
+                "shot": bool(shot),
+            }
+            for i, at, n, facts, shot in rows.all()
         ]
     }
 
@@ -232,6 +307,20 @@ async def snapshot(watch_id: uuid.UUID, snap_id: uuid.UUID, user: Me, session: S
     await _own(session, user, watch_id)
     s = await _snap(session, watch_id, snap_id)
     return {"id": str(s.id), "at": ws.aware(s.at).isoformat(), "text": s.text}
+
+
+@router.get("/{watch_id}/snapshots/{snap_id}/shot")
+async def shot(watch_id: uuid.UUID, snap_id: uuid.UUID, user: Me, session: Session) -> Response:
+    await _own(session, user, watch_id)
+    await _snap(session, watch_id, snap_id)
+    data = await session.scalar(select(WebSnapshot.shot).where(WebSnapshot.id == snap_id))
+    if data is None:
+        raise fail(404, "not_found", "Niet gevonden")
+    return Response(
+        data,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.get("/{watch_id}/diff")
@@ -307,7 +396,8 @@ async def systeminfo(
             "queue_size": 0,
             "overdue_watches": [],
             "processors": [
-                {"name": "text_json_diff", "description": "Tekst, HTML en JSON van een webpagina"}
+                {"name": "text_json_diff", "description": "Tekst, HTML en JSON van een webpagina"},
+                {"name": "restock_diff", "description": "Prijs en voorraad van een product"},
             ],
         },
         headers=CORS,
@@ -351,7 +441,7 @@ async def compat_list(
             "last_checked": epoch(w.last_checked_at),
             "last_changed": epoch(w.last_changed_at),
             "last_error": w.last_error or False,
-            "viewed": not ws.public(w)["unseen"],
+            "viewed": not ws.unseen(w),
         }
         for w in rows
     }
@@ -360,7 +450,10 @@ async def compat_list(
 
 @compat_router.post("/watch")
 async def compat_add(
-    request: Request, session: Session, x_api_key: Annotated[str | None, Header()] = None
+    request: Request,
+    session: Session,
+    settings: Cfg,
+    x_api_key: Annotated[str | None, Header()] = None,
 ) -> Response:
     user = await _key_user(session, x_api_key)
     if user is None:
@@ -372,8 +465,8 @@ async def compat_add(
     if not isinstance(body, dict):
         return _deny(400, "Geen JSON")
     processor = body.get("processor") or "text_json_diff"
-    if processor != "text_json_diff":
-        return _deny(400, "Alleen tekstwijzigingen (text_json_diff) worden ondersteund")
+    if processor not in ("text_json_diff", "restock_diff"):
+        return _deny(400, "Alleen text_json_diff en restock_diff worden ondersteund")
     filters = body.get("include_filters") or []
     flt = filters[0] if isinstance(filters, list) and filters else ""
     minutes = None
@@ -392,9 +485,10 @@ async def compat_add(
         "filter": str(flt or ""),
         "interval_min": minutes,
         "notify": True,
+        "kind": "product" if processor == "restock_diff" else "text",
     }
     try:
-        w = await ws.create(session, user.id, data)
+        w = await ws.create(session, settings, user.id, data)
     except ws.WatchError as e:
         status, text = _STATUS.get(e.code, (400, "Fout"))
         return _deny(400 if status == 422 else status, text)

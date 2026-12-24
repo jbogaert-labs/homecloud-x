@@ -45,6 +45,17 @@ events.db) blijft staan met zijn bewegingen, tot je het losmaakt.
 Opnames beheren (1.2, Jonas 8-12): per uur hoeveel er is (`/hours`), een stuk tijd als één mp4
 (`/clip.mp4`, de stukken achter elkaar met ffmpeg, zonder hercoderen), vastzetten en losmaken
 (`/pins`) en verwijderen (`/delete`, nooit wat vastgezet is of nog geschreven wordt).
+
+Sinds 1.3 per camera ook:
+
+- maskers (`motion.mask`): vakjes van een raster van 16×9 die niet meetellen voor beweging;
+- een schema (`schedule`): in welke uren hij opneemt en op beweging let ("all"), of alleen in welke
+  uren een beweging gemeld mag worden ("notify": /events zegt dan `quiet`). In de tijdzone die de
+  app meestuurt (`timezone`);
+- timelapse (`timelapse`): elke zoveel seconden een beeld in <data>/lapse/<camera>/<JJJJ-MM-DD>/,
+  per dag één mp4. De huisbewaarder maakt hem als de dag voorbij is en ruimt de beelden dan op;
+- vloeiend live beeld (`/live.mp4`): de stream ongewijzigd als gefragmenteerde mp4. Alle kijkers van
+  één camera delen één ffmpeg (`Live`), dus één extra verbinding met de camera.
 """
 
 from __future__ import annotations
@@ -55,11 +66,13 @@ import hashlib
 import hmac
 import json
 import os
+import queue
 import re
 import shutil
 import signal
 import socket
 import sqlite3
+import struct
 import subprocess
 import sys
 import tempfile
@@ -70,14 +83,16 @@ import urllib.request
 import uuid
 import xml.etree.ElementTree as ET
 from collections import deque
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from itertools import compress
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit, urlunsplit
 from xml.sax.saxutils import escape
+from zoneinfo import ZoneInfo
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 
 DATA = Path(os.environ.get("CAMERA_DATA", "/data"))
 PORT = int(os.environ.get("CAMERA_PORT", "8640"))
@@ -109,9 +124,9 @@ QUICK_TIMEOUT = 3.0
 # TP-Link Tapo en VIGI 2020, Foscam 888, sommige 8080 of 8899 (XMEye).
 ONVIF_PORTS = (80, 8000, 2020, 888, 8080, 8899)
 
-CAMERA_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
-DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-SEGMENT = re.compile(r"^\d{6}\.mp4$")
+CAMERA_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}\Z")
+DAY = re.compile(r"^\d{4}-\d{2}-\d{2}\Z")
+SEGMENT = re.compile(r"^\d{6}\.mp4\Z")
 # Een clip (downloaden, kopiëren): hoogstens zo lang; een stuk dat zo kort geleden nog
 # geschreven werd, blijft bij verwijderen staan (ffmpeg schrijft het nog)
 CLIP_MAX_S = 86400.0
@@ -119,6 +134,21 @@ OPEN_S = 10.0
 PIN_MAX_S = 31 * 86400.0
 MODES = ("continu", "beweging", "geen")
 SCHEMES = ("rtsp", "rtsps", "http", "https")
+# Maskers: het beeld in vakjes, van links boven naar rechts onder genummerd
+MASK_COLS, MASK_ROWS = 16, 9
+APPLIES = ("all", "notify")
+CLOCK = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+# Zo vaak kijkt een camera of zijn schema begint of ophoudt
+SCHEDULE_S = 5.0
+# Timelapse: een beeld telt nog als vers, en de beelden per seconde van de video
+LAPSE_FRESH_S = 30.0
+LAPSE_FPS = 25
+# Vloeiend live: zo lang op het eerste beeld wachten, zo lang blijft ffmpeg na de laatste kijker,
+# en zoveel stukjes mag een trage kijker achterlopen voor hij opnieuw moet beginnen
+LIVE_START_S = 15.0
+LIVE_LINGER_S = 10.0
+LIVE_BEHIND = 150
+LIVE_GOP_MAX = 32 * 1024 * 1024
 
 
 def log(msg: str) -> None:
@@ -149,6 +179,63 @@ def _url(v: Any, field: str) -> str:
     return s
 
 
+def clean_mask(raw: Any) -> list[int]:
+    """De vakjes (0 = links boven) die niet meetellen voor beweging."""
+    if not isinstance(raw, list):
+        return []
+    cells = {c for c in raw if type(c) is int and 0 <= c < MASK_COLS * MASK_ROWS}
+    return sorted(cells)
+
+
+def clean_schedule(raw: Any, cid: str) -> dict[str, Any]:
+    """Uit, of blokken met dagen (0 = maandag) en uren. Een blok waarvan het einde niet na het
+    begin ligt, loopt door tot de volgende dag."""
+    raw = raw if isinstance(raw, dict) else {}
+    applies = raw.get("applies")
+    blocks = []
+    rows = raw.get("blocks")
+    for b in (rows if isinstance(rows, list) else [])[:20]:
+        if not isinstance(b, dict) or not isinstance(b.get("days"), list):
+            raise ValueError(f"{cid}: schema: dagen en uren nodig")
+        days = sorted({d for d in b["days"] if type(d) is int and 0 <= d <= 6})
+        frm, to = str(b.get("from", "")), str(b.get("to", ""))
+        if not days or not CLOCK.match(frm) or not CLOCK.match(to):
+            raise ValueError(f"{cid}: schema: dagen en uren nodig")
+        blocks.append({"days": days, "from": frm, "to": to})
+    enabled = bool(raw.get("enabled", False))
+    if enabled and not blocks:
+        raise ValueError(f"{cid}: schema: dagen en uren nodig")
+    return {
+        "enabled": enabled,
+        "applies": applies if applies in APPLIES else "all",
+        "blocks": blocks,
+    }
+
+
+def zone_of(name: str) -> tzinfo:
+    try:
+        return ZoneInfo(name) if name else UTC
+    except (KeyError, ValueError, OSError):
+        return UTC
+
+
+def in_schedule(schedule: dict[str, Any], at: float, zone: tzinfo) -> bool:
+    """Valt dit moment in het schema? Een schema dat uit staat, geldt altijd."""
+    if not schedule.get("enabled"):
+        return True
+    local = datetime.fromtimestamp(at, zone)
+    day, now = local.weekday(), local.strftime("%H:%M")
+    for b in schedule["blocks"]:
+        if b["from"] < b["to"]:
+            if day in b["days"] and b["from"] <= now < b["to"]:
+                return True
+        elif (day in b["days"] and now >= b["from"]) or (
+            (day - 1) % 7 in b["days"] and now < b["to"]
+        ):
+            return True
+    return False
+
+
 def clean_camera(raw: dict[str, Any]) -> dict[str, Any]:
     """Eén camera uit de instellingen, gecontroleerd en met de standaarden ingevuld."""
     if not isinstance(raw, dict):
@@ -177,9 +264,12 @@ def clean_camera(raw: dict[str, Any]) -> dict[str, Any]:
         "pixel": int(_num(m.get("pixel"), 5, 120, MOTION_DEFAULT["pixel"])),
         "min_frames": int(_num(m.get("min_frames"), 1, 30, MOTION_DEFAULT["min_frames"])),
         "post_s": _num(m.get("post_s"), 2, 300, MOTION_DEFAULT["post_s"]),
+        "mask": clean_mask(m.get("mask")),
     }
     if mode == "beweging":
         motion["enabled"] = True
+    lapse_raw = raw.get("timelapse")
+    lapse = lapse_raw if isinstance(lapse_raw, dict) else {}
     brand = str(raw.get("brand") or "").strip().lower()
     return {
         "id": cid,
@@ -193,9 +283,16 @@ def clean_camera(raw: dict[str, Any]) -> dict[str, Any]:
         "mode": mode,
         "retention_days": int(_num(raw.get("retention_days"), 1, 3650, 7)),
         "motion": motion,
+        "schedule": clean_schedule(raw.get("schedule"), cid),
+        "timelapse": {
+            "enabled": bool(lapse.get("enabled", False)),
+            "interval_s": int(_num(lapse.get("interval_s"), 5, 3600, 60)),
+            "keep_days": int(_num(lapse.get("keep_days"), 1, 3650, 90)),
+        },
         # Voor de app (de opnemer doet er niets mee); merk: voorbeelden en ONVIF-poort in beheer
         "brand": brand if re.match(r"^[a-z0-9-]{0,20}$", brand) else "",
         "notify": bool(raw.get("notify", False)),
+        "webhook": bool(raw.get("webhook", False)),
         "visible_to_all": bool(raw.get("visible_to_all", False)),
     }
 
@@ -215,7 +312,8 @@ def clean_config(raw: Any, old: dict[str, Any] | None = None) -> dict[str, Any]:
         cams.append(cam)
     if len(cams) > 64:
         raise ValueError("hoogstens 64 camera's")
-    return {"cameras": cams}
+    zone = str(raw.get("timezone") or (old or {}).get("timezone") or "")[:64]
+    return {"timezone": zone if zone_of(zone) is not UTC else "", "cameras": cams}
 
 
 def public_config(config: dict[str, Any]) -> dict[str, Any]:
@@ -227,7 +325,7 @@ def public_config(config: dict[str, Any]) -> dict[str, Any]:
         c["url"] = hide_password(c["url"])
         c["detect_url"] = hide_password(c["detect_url"])
         out.append(c)
-    return {"cameras": out}
+    return {"timezone": config.get("timezone", ""), "cameras": out}
 
 
 def hide_password(url: str) -> str:
@@ -244,7 +342,7 @@ class Store:
     def __init__(self, path: Path) -> None:
         self.path = path
         self.lock = threading.Lock()
-        self.config: dict[str, Any] = {"cameras": []}
+        self.config: dict[str, Any] = {"timezone": "", "cameras": []}
         if path.exists():
             try:
                 self.config = clean_config(json.loads(path.read_text("utf-8")))
@@ -255,11 +353,17 @@ class Store:
         with self.lock:
             config = clean_config(raw, self.config)
             tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(config, indent=1), "utf-8")
-            os.chmod(tmp, 0o600)
+            # Vanaf het begin alleen voor de eigenaar: er staan camerawachtwoorden in
+            tmp.unlink(missing_ok=True)
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(json.dumps(config, indent=1))
             tmp.replace(self.path)
             self.config = config
             return config
+
+    def zone(self) -> tzinfo:
+        return zone_of(self.config.get("timezone", ""))
 
     def camera(self, cid: str) -> dict[str, Any] | None:
         return next((c for c in self.config["cameras"] if c["id"] == cid), None)
@@ -435,6 +539,20 @@ def changed_fraction(prev: bytes, cur: bytes, pixel: int) -> float:
     return changed / n
 
 
+def mask_pixels(cells: list[int]) -> bytes | None:
+    """Per pixel van het kleine beeld of hij meetelt (1) of onder een masker zit (0); None = alles
+    telt mee. Voor itertools.compress."""
+    if not cells:
+        return None
+    masked = set(cells)
+    cw, ch = DETECT_W // MASK_COLS, DETECT_H // MASK_ROWS
+    return bytes(
+        0 if (y // ch) * MASK_COLS + x // cw in masked else 1
+        for y in range(DETECT_H)
+        for x in range(DETECT_W)
+    )
+
+
 class Motion:
     """Van beelden naar "start", "update" en "end".
 
@@ -442,7 +560,15 @@ class Motion:
     de laatste. Bijna het hele beeld anders (LIGHT_SWITCH) = het licht, geen beweging.
     """
 
-    def __init__(self, percent: float, pixel: int, min_frames: int, post_s: float) -> None:
+    def __init__(
+        self,
+        percent: float,
+        pixel: int,
+        min_frames: int,
+        post_s: float,
+        keep: bytes | None = None,
+    ) -> None:
+        self.keep = keep
         self.threshold = percent / 100.0
         self.pixel = pixel
         self.min_frames = min_frames
@@ -453,6 +579,8 @@ class Motion:
         self.last = 0.0
 
     def feed(self, frame: bytes, now: float) -> tuple[str | None, float]:
+        if self.keep is not None:
+            frame = bytes(compress(frame, self.keep))
         if self.prev is None:
             self.prev = frame
             return None, 0.0
@@ -618,8 +746,13 @@ def _input(url: str) -> list[str]:
     scheme = urlsplit(url).scheme.lower()
     if scheme in ("rtsp", "rtsps"):
         # TCP: geen verloren pakketten (grijze vlekken) over wifi; timeout in microseconden
-        return ["-rtsp_transport", "tcp", "-timeout", "10000000", "-i", url]
-    return ["-rw_timeout", "10000000", "-i", url]
+        allowed = ["-protocol_whitelist", "rtsp,rtp,srtp,udp,tcp,tls,crypto"]
+        return [*allowed, "-rtsp_transport", "tcp", "-timeout", "10000000", "-i", url]
+    if scheme not in SCHEMES:
+        raise ValueError(f"stream-adres: {scheme or 'geen schema'} mag niet")
+    # Enkel het netwerk: een afspeellijst van de camera kan zo geen lokaal bestand openen
+    allowed = ["-protocol_whitelist", "http,https,tcp,tls,crypto"]
+    return [*allowed, "-rw_timeout", "10000000", "-i", url]
 
 
 def record_cmd(url: str, cam: str, segment_s: int = SEGMENT_S) -> list[str]:
@@ -741,10 +874,23 @@ def ws_security(user: str, password: str, now: datetime, nonce: bytes) -> str:
     )
 
 
+# Eén antwoord hoogstens zo groot, en nooit een doorverwijzing volgen
+ONVIF_MAX = 2 * 1024 * 1024
+
+
+class _Direct(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_a: Any, **_k: Any) -> None:
+        return None
+
+
+OPENER = urllib.request.build_opener(_Direct)
+
+
 class Onvif:
     def __init__(
         self, host: str, port: int, user: str, password: str, timeout: float = ONVIF_TIMEOUT
     ) -> None:
+        self.host = host
         self.where = host_port(host, port)
         self.device = f"http://{self.where}/onvif/device_service"
         self.user = user
@@ -768,8 +914,8 @@ class Onvif:
             headers={"Content-Type": "application/soap+xml; charset=utf-8"},
         )  # fmt: skip
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as r:  # noqa: S310 - beheerder
-                return ET.fromstring(r.read())
+            with OPENER.open(req, timeout=self.timeout) as r:
+                return ET.fromstring(r.read(ONVIF_MAX))
         except urllib.error.HTTPError as e:
             reason = ""
             with contextlib.suppress(Exception):
@@ -830,7 +976,23 @@ class Onvif:
         except OnvifError:
             raise
         media = next(iter(_all(root, "Media")), None)
-        return _text(media, "XAddr") or self.device
+        return self.own(_text(media, "XAddr"), ("http", "https")) or self.device
+
+    def own(self, url: str, schemes: tuple[str, ...] = SCHEMES) -> str:
+        """Een adres dat de camera zelf opgeeft: enkel een bekend schema, en altijd op de camera
+        zelf (sommige geven een verkeerd IP-adres; de login gaat zo nooit naar een ander)."""
+        try:
+            parts = urlsplit(url.strip())
+            port = parts.port
+        except ValueError:
+            return ""
+        if parts.scheme.lower() not in schemes or not parts.hostname:
+            return ""
+        host = host_port(self.host, port or 0)
+        if not port:
+            host = host.removesuffix(":0")
+        login = parts.netloc.rpartition("@")[0]
+        return urlunsplit(parts._replace(netloc=f"{login}@{host}" if login else host))
 
     def info(self) -> dict[str, str]:
         try:
@@ -871,14 +1033,14 @@ class Onvif:
                     f'<GetStreamUri xmlns="http://www.onvif.org/ver10/media/wsdl">{setup}'
                     f"<ProfileToken>{escape(token)}</ProfileToken></GetStreamUri>",
                 )
-                item["stream_uri"] = _text(r, "Uri")
+                item["stream_uri"] = self.own(_text(r, "Uri"))
             with contextlib.suppress(OnvifError):
                 r = self.call(
                     media,
                     '<GetSnapshotUri xmlns="http://www.onvif.org/ver10/media/wsdl">'
                     f"<ProfileToken>{escape(token)}</ProfileToken></GetSnapshotUri>",
                 )
-                item["snapshot_uri"] = _text(r, "Uri")
+                item["snapshot_uri"] = self.own(_text(r, "Uri"), ("http", "https"))
             out.append(item)
         if not out:
             raise OnvifError("ONVIF: de camera gaf geen profielen")
@@ -1006,8 +1168,9 @@ def discover(timeout: float = 3.0) -> list[dict[str, Any]]:
 class Worker:
     """Twee ffmpeg-processen voor één camera, elk opnieuw gestart als het stopt."""
 
-    def __init__(self, cam: dict[str, Any], events: Events) -> None:
+    def __init__(self, cam: dict[str, Any], events: Events, zone: tzinfo = UTC) -> None:
         self.cam = cam
+        self.zone = zone
         self.events = events
         self.stop = threading.Event()
         self.procs: dict[str, subprocess.Popen] = {}
@@ -1026,8 +1189,25 @@ class Worker:
         if self.cam["mode"] != "geen":
             self.threads.append(threading.Thread(target=self._loop, args=("record",), daemon=True))
         self.threads.append(threading.Thread(target=self._loop, args=("detect",), daemon=True))
+        if self.cam["schedule"]["enabled"] and self.cam["schedule"]["applies"] == "all":
+            self.threads.append(threading.Thread(target=self._clock, daemon=True))
         for t in self.threads:
             t.start()
+
+    def working(self, now: float | None = None) -> bool:
+        """Volgens het schema aan het werk (opnemen en op beweging letten)? Live kan altijd."""
+        sched = self.cam["schedule"]
+        at = time.time() if now is None else now
+        return sched["applies"] != "all" or in_schedule(sched, at, self.zone)
+
+    def _clock(self) -> None:
+        """Stopt het opnemen als het schema ophoudt; _loop begint zelf weer."""
+        while not self.stop.wait(SCHEDULE_S):
+            proc = self.procs.get("record")
+            if proc is not None and proc.poll() is None and not self.working():
+                log(f"{self.cam['id']}: opnemen stopt volgens het schema")
+                with contextlib.suppress(OSError):
+                    proc.send_signal(signal.SIGINT)
 
     def shutdown(self) -> None:
         self.stop.set()
@@ -1071,6 +1251,9 @@ class Worker:
     def _loop(self, name: str) -> None:
         backoff = 2.0
         while not self.stop.is_set():
+            if name == "record" and not self.working():
+                self.stop.wait(SCHEDULE_S)
+                continue
             started = time.monotonic()
             try:
                 url, detect = self._urls()
@@ -1105,6 +1288,8 @@ class Worker:
             drain.join(timeout=2)
             if self.stop.is_set():
                 break
+            if name == "record" and not self.working():
+                continue
             self.errors[name].append(f"ffmpeg stopte (code {rc})")
             if time.monotonic() - started > 60:
                 backoff = 2.0
@@ -1119,7 +1304,9 @@ class Worker:
     def _watch(self, proc: subprocess.Popen) -> None:
         size = DETECT_W * DETECT_H
         m = self.cam["motion"]
-        motion = Motion(m["percent"], m["pixel"], m["min_frames"], m["post_s"])
+        motion = Motion(
+            m["percent"], m["pixel"], m["min_frames"], m["post_s"], mask_pixels(m["mask"])
+        )
         assert proc.stdout is not None
         while not self.stop.is_set():
             frame = _read_exact(proc.stdout, size)
@@ -1128,6 +1315,12 @@ class Worker:
             now = time.time()
             self.state["last_frame"] = now
             if not m["enabled"]:
+                continue
+            if not self.working(now):
+                if motion.active:
+                    self._end_event(motion.last)
+                    motion.active = False
+                motion.prev, motion.hits = None, 0
                 continue
             what, score = motion.feed(frame, now)
             if what == "start":
@@ -1173,6 +1366,8 @@ class Worker:
             "recording": alive("record"),
             "watching": alive("detect"),
             "motion": bool(self.state["motion"]),
+            # Buiten het schema: niet opnemen en niet op beweging letten
+            "paused": not self.working(now),
             "live_at": live_at,
             # Geen beeld meer sinds (het laatste beeld, ook van voor een herstart), of null
             "down_since": (frame or live_at or self.started) if down else None,
@@ -1206,26 +1401,32 @@ class Supervisor:
 
     @staticmethod
     def _key(cam: dict[str, Any]) -> str:
-        skip = ("name", "notify", "visible_to_all", "brand")
+        skip = ("name", "notify", "webhook", "timelapse", "visible_to_all", "brand")
         keep = {k: v for k, v in cam.items() if k not in skip}
         keep.pop("retention_days", None)
         return json.dumps(keep, sort_keys=True)
 
     def apply(self) -> None:
+        zone = self.store.zone()
         with self.lock:
             want = {c["id"]: c for c in self.store.config["cameras"] if c["enabled"]}
             for cid in list(self.workers):
                 key, worker = self.workers[cid]
-                if cid not in want or self._key(want[cid]) != key:
+                if cid not in want or self._key(want[cid]) + str(zone) != key:
                     log(f"{cid}: stoppen")
                     worker.shutdown()
                     del self.workers[cid]
             for cid, cam in want.items():
                 if cid not in self.workers:
                     log(f"{cid}: starten ({cam['mode']})")
-                    worker = Worker(cam, self.events)
+                    worker = Worker(cam, self.events, zone)
                     worker.start()
-                    self.workers[cid] = (self._key(cam), worker)
+                    self.workers[cid] = (self._key(cam) + str(zone), worker)
+
+    def urls(self, cid: str) -> tuple[str, str] | None:
+        """De adressen die de camera nu gebruikt (scheelt opnieuw vragen via ONVIF)."""
+        entry = self.workers.get(cid)
+        return entry[1].urls if entry else None
 
     def status(self, cid: str) -> dict[str, Any] | None:
         entry = self.workers.get(cid)
@@ -1236,6 +1437,339 @@ class Supervisor:
             for _, worker in self.workers.values():
                 worker.shutdown()
             self.workers.clear()
+
+
+# --- vloeiend live beeld -----------------------------------------------------------------------
+
+
+def live_cmd(url: str) -> list[str]:
+    """De stream ongewijzigd als gefragmenteerde mp4 naar stdout, elk stukje hoogstens 0,2 s en
+    een nieuw stukje bij elk sleutelbeeld."""
+    return [
+        FFMPEG, "-nostdin", "-hide_banner", "-loglevel", "error",
+        "-fflags", "nobuffer", "-analyzeduration", "2000000",
+        *_input(url), "-map", "0:v:0", "-an", "-c:v", "copy",
+        "-movflags", "+frag_keyframe+delay_moov+default_base_moof",
+        "-frag_duration", "200000", "-flush_packets", "1", "-f", "mp4", "pipe:1",
+    ]  # fmt: skip
+
+
+def _boxes(data: bytes, start: int = 0) -> list[tuple[bytes, int, int]]:
+    """De mp4-blokken in data vanaf start: naam, begin en einde van de inhoud."""
+    out = []
+    at = start
+    while at + 8 <= len(data):
+        size, name = struct.unpack(">I4s", data[at : at + 8])
+        if size < 8 or at + size > len(data):
+            break
+        out.append((name, at + 8, at + size))
+        at += size
+    return out
+
+
+def starts_with_keyframe(moof: bytes) -> bool:
+    """Begint dit stukje met een sleutelbeeld? (moof met kop; alleen video, één spoor)"""
+    default: int | None = None
+    for name, a, b in _boxes(moof, 8):
+        if name != b"traf":
+            continue
+        for sub, c, _ in _boxes(moof[:b], a):
+            flags = int.from_bytes(moof[c + 1 : c + 4], "big")
+            if sub == b"tfhd" and flags & 0x20:
+                # track_ID, en elk veld dat er volgens de vlaggen voor staat
+                at = c + 8 + (8 if flags & 1 else 0)
+                at += 4 * sum(1 for f in (0x2, 0x8, 0x10) if flags & f)
+                default = int.from_bytes(moof[at : at + 4], "big")
+            elif sub == b"trun":
+                at = c + 8 + (4 if flags & 0x1 else 0)
+                if flags & 0x4:
+                    default = int.from_bytes(moof[at : at + 4], "big")
+                elif flags & 0x400:
+                    at += 4 * sum(1 for f in (0x100, 0x200) if flags & f)
+                    default = int.from_bytes(moof[at : at + 4], "big")
+                return default is not None and not default & 0x10000
+    return False
+
+
+class Live:
+    """Eén ffmpeg voor alle kijkers van een camera. Een nieuwe kijker krijgt eerst het begin van de
+    mp4 en alles sinds het laatste sleutelbeeld, en daarna wat er binnenkomt."""
+
+    def __init__(self, url: str, cam: dict[str, Any]) -> None:
+        self.url = url
+        self.cam = cam
+        self.lock = threading.Lock()
+        self.viewers: list[queue.Queue[bytes | None]] = []
+        self.head = b""
+        self.gop: list[bytes] = []
+        self.reason = ""
+        self.ended = False
+        self.idle_since = time.monotonic()
+        self.proc = subprocess.Popen(  # noqa: S603 - vaste argumenten, geen shell
+            live_cmd(url), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+        )
+        for work in (self._read, self._errors, self._idle):
+            threading.Thread(target=work, daemon=True).start()
+
+    def alive(self) -> bool:
+        return not self.ended and self.proc.poll() is None
+
+    def join(self) -> queue.Queue[bytes | None]:
+        viewer: queue.Queue[bytes | None] = queue.Queue()
+        with self.lock:
+            if self.ended:
+                viewer.put(None)
+                return viewer
+            if self.head and self.gop:
+                viewer.put(self.head + b"".join(self.gop))
+            self.viewers.append(viewer)
+        return viewer
+
+    def leave(self, viewer: queue.Queue[bytes | None]) -> None:
+        with self.lock:
+            if viewer in self.viewers:
+                self.viewers.remove(viewer)
+            self.idle_since = time.monotonic()
+
+    def _errors(self) -> None:
+        assert self.proc.stderr is not None
+        for raw in iter(self.proc.stderr.readline, b""):
+            line = hide_secrets(clean_line(raw.decode("utf-8", "replace")), self.cam)
+            self.reason = explain(line) or self.reason or line[:200]
+
+    def _idle(self) -> None:
+        while self.alive():
+            time.sleep(1)
+            with self.lock:
+                waited = time.monotonic() - self.idle_since
+                if self.viewers or waited < LIVE_LINGER_S:
+                    continue
+                self.ended = True
+            self.proc.kill()
+
+    def _box(self) -> tuple[bytes, bytes] | None:
+        assert self.proc.stdout is not None
+        kop = _read_exact(self.proc.stdout, 8)
+        if kop is None:
+            return None
+        size, name = struct.unpack(">I4s", kop)
+        if not 8 <= size <= LIVE_GOP_MAX:
+            return None
+        rest = _read_exact(self.proc.stdout, size - 8) if size > 8 else b""
+        return None if rest is None else (name, kop + rest)
+
+    def _read(self) -> None:
+        moof = b""
+        while (box := self._box()) is not None:
+            name, data = box
+            if name in (b"ftyp", b"moov"):
+                self.head += data
+            elif name == b"moof":
+                moof = data
+            elif name == b"mdat" and moof:
+                self._send(moof + data, starts_with_keyframe(moof))
+                moof = b""
+        self.proc.kill()
+        self.proc.wait()
+        with self.lock:
+            self.ended = True
+            self.gop = []
+            for v in self.viewers:
+                v.put(None)
+
+    def _send(self, chunk: bytes, key: bool) -> None:
+        with self.lock:
+            first = not self.gop
+            if key:
+                self.gop = []
+            elif first:
+                return  # nog geen sleutelbeeld gezien: hier kan niemand mee beginnen
+            self.gop.append(chunk)
+            if sum(map(len, self.gop)) > LIVE_GOP_MAX:
+                self.gop = []  # nieuwe kijkers wachten op het volgende sleutelbeeld
+            for v in list(self.viewers):
+                if v.qsize() > LIVE_BEHIND:
+                    self.viewers.remove(v)
+                    v.put(None)
+                else:
+                    v.put(self.head + chunk if first else chunk)
+
+
+# --- timelapse ---------------------------------------------------------------------------------
+
+
+def lapse_cmd(listing: Path, out: str) -> list[str]:
+    """De beelden van een dag als mp4 (H.264), 1280 breed of kleiner als ze kleiner zijn."""
+    return [
+        FFMPEG, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+        "-f", "concat", "-safe", "0", "-i", str(listing),
+        "-vf", r"scale=w=min(1280\,trunc(iw/2)*2):h=-2,format=yuv420p", "-r", str(LAPSE_FPS),
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-g", "50", "-threads", "2",
+        # Een bestand begint met de hele inhoudsopgave (spoelen); een pijp kan niet terug
+        "-movflags",
+        "+frag_keyframe+empty_moov+default_base_moof" if out == "pipe:1" else "+faststart",
+        "-f", "mp4", out,
+    ]  # fmt: skip
+
+
+class Lapse(threading.Thread):
+    """Beelden met een vaste tussentijd, en per dag (in de tijdzone van de app) één video."""
+
+    def __init__(self, store: Store) -> None:
+        super().__init__(daemon=True, name="timelapse")
+        self.store = store
+        self.stop = threading.Event()
+        self.last: dict[str, float] = {}
+
+    @staticmethod
+    def folder(cid: str) -> Path:
+        return DATA / "lapse" / cid
+
+    def video(self, cid: str, day: str) -> Path:
+        return self.folder(cid) / f"{day}.mp4"
+
+    def _day(self, at: float) -> str:
+        return datetime.fromtimestamp(at, self.store.zone()).strftime("%Y-%m-%d")
+
+    def run(self) -> None:
+        while not self.stop.wait(1):
+            try:
+                self.round(time.time())
+            except OSError as e:
+                log(f"timelapse: beeld niet bewaard: {e}")
+                self.stop.wait(30)
+
+    def round(self, now: float) -> None:
+        """Eén keer kijken welke camera's een nieuw beeld nodig hebben."""
+        for cam in list(self.store.config["cameras"]):
+            conf, cid = cam["timelapse"], cam["id"]
+            if not cam["enabled"] or not conf["enabled"]:
+                continue
+            if now - self.last.get(cid, 0) < conf["interval_s"]:
+                continue
+            live = DATA / "live" / f"{cid}.jpg"
+            try:
+                fresh = now - live.stat().st_mtime < LAPSE_FRESH_S
+            except OSError:
+                fresh = False
+            if not fresh:
+                continue  # geen beeld van de camera: geen stilstaand stuk in de video
+            self.last[cid] = now
+            local = datetime.fromtimestamp(now, self.store.zone())
+            folder = self.folder(cid) / local.strftime("%Y-%m-%d")
+            folder.mkdir(parents=True, exist_ok=True)
+            # De tijd in Unix-seconden: ook de nacht dat de klok teruggaat, blijft de volgorde goed
+            target = folder / f"{int(now)}.jpg"
+            if not self._from_recording(cid, target, conf["interval_s"], now):
+                shutil.copyfile(live, target)
+
+    @staticmethod
+    def _from_recording(cid: str, target: Path, interval: int, now: float) -> bool:
+        """Het eerste beeld van het lopende opnamestuk: scherper dan het live beeld. Alleen als
+        er tussen twee beelden ook een nieuw stuk is."""
+        if interval < SEGMENT_S:
+            return False
+        found = segments(cid, now - SEGMENT_S, now + 1)
+        if not found or found[-1]["end"] < now - LAPSE_FRESH_S:
+            return False
+        try:
+            subprocess.run(  # noqa: S603 - vaste argumenten, geen shell
+                [FFMPEG, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+                 "-i", str(rec_dir(cid) / found[-1]["name"]), "-frames:v", "1",
+                 "-vf", r"scale=w=min(1280\,iw):h=-2", "-q:v", "4", str(target)],
+                stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, check=True,
+            )  # fmt: skip
+        except (OSError, subprocess.SubprocessError):
+            _unlink(target)
+            return False
+        return target.is_file()
+
+    def _images(self, cid: str, day: str) -> list[Path]:
+        folder = self.folder(cid) / day
+        names = [n for n in _listdir(folder) if re.match(r"^\d+\.jpg$", n)]
+        return [folder / n for n in sorted(names, key=lambda n: int(n[:-4]))]
+
+    def listing(self, cid: str, day: str) -> Path | None:
+        """De lijst voor ffmpeg (elk beeld één tel van LAPSE_FPS), of None zonder beelden."""
+        images = self._images(cid, day)
+        if not images:
+            return None
+        (DATA / "tmp").mkdir(exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            "w", dir=DATA / "tmp", suffix=".txt", delete=False, encoding="utf-8"
+        ) as f:
+            for path in images:
+                f.write(f"file '{path.as_posix()}'\nduration {1 / LAPSE_FPS}\n")
+        return Path(f.name)
+
+    def days(self, cid: str) -> list[dict[str, Any]]:
+        """De dagen met een timelapse, de nieuwste eerst."""
+        out: dict[str, dict[str, Any]] = {}
+        for name in _listdir(self.folder(cid)):
+            day = name[:10]
+            if not DAY.match(day) or name[10:] not in ("", ".mp4"):
+                continue
+            row = out.setdefault(day, {"day": day, "images": 0, "bytes": 0, "ready": False})
+            files = [self.folder(cid) / name] if name.endswith(".mp4") else self._images(cid, day)
+            row["ready"] = row["ready"] or name.endswith(".mp4")
+            row["images"] += 0 if name.endswith(".mp4") else len(files)
+            for f in files:
+                with contextlib.suppress(OSError):
+                    row["bytes"] += f.stat().st_size
+        return [r for _, r in sorted(out.items(), reverse=True) if r["ready"] or r["images"]]
+
+    def delete(self, cid: str, day: str) -> bool:
+        there = self.video(cid, day).is_file() or (self.folder(cid) / day).is_dir()
+        _unlink(self.video(cid, day))
+        shutil.rmtree(self.folder(cid) / day, ignore_errors=True)
+        return there
+
+    def prune(self, cid: str, keep_days: int, now: float) -> None:
+        oldest = self._day(now - keep_days * 86400)
+        for row in self.days(cid):
+            if row["day"] < oldest:
+                self.delete(cid, row["day"])
+        for name in _listdir(self.folder(cid)):
+            if name.endswith(".mislukt") and name[:10] < oldest:
+                shutil.rmtree(self.folder(cid) / name, ignore_errors=True)
+        with contextlib.suppress(OSError):
+            self.folder(cid).rmdir()  # alleen als hij leeg is
+
+    def build(self, cams: list[dict[str, Any]], now: float) -> None:
+        """De video van één dag die voorbij is (hoogstens één per ronde), en zijn beelden weg."""
+        today = self._day(now)
+        for cam in cams:
+            cid = cam["id"]
+            for row in self.days(cid):
+                if row["day"] >= today or not row["images"]:
+                    continue
+                self._build(cid, row["day"])
+                return
+
+    def _build(self, cid: str, day: str) -> None:
+        folder = self.folder(cid) / day
+        if self.video(cid, day).is_file():
+            shutil.rmtree(folder, ignore_errors=True)
+            return
+        listing = self.listing(cid, day)
+        if listing is None:
+            return
+        part = self.folder(cid) / f"{day}.part"
+        try:
+            subprocess.run(  # noqa: S603 - vaste argumenten, geen shell
+                lapse_cmd(listing, str(part)), stdin=subprocess.DEVNULL, check=True, timeout=3600,
+                stderr=subprocess.DEVNULL,
+            )  # fmt: skip
+            part.replace(self.video(cid, day))
+            shutil.rmtree(folder, ignore_errors=True)
+            log(f"{cid}: timelapse van {day} gemaakt")
+        except (OSError, subprocess.SubprocessError) as e:
+            log(f"{cid}: timelapse van {day} mislukt: {type(e).__name__}")
+            _unlink(part)
+            # Achteraan: een dag die niet lukt, houdt de andere niet tegen
+            folder.rename(folder.with_name(f"{day}.mislukt"))
+        finally:
+            _unlink(listing)
 
 
 # --- opruimen ----------------------------------------------------------------------------------
@@ -1362,6 +1896,7 @@ class Janitor(threading.Thread):
         self.events = events
         self.stop = threading.Event()
         self.bytes: dict[str, int] = {}
+        self.lapse = Lapse(store)
         self.first: dict[str, float | None] = {}
 
     def round(self, full: bool = False) -> None:
@@ -1372,6 +1907,8 @@ class Janitor(threading.Thread):
             if cam["enabled"] and cam["mode"] != "geen":
                 ensure_days(cam["id"], now)
             prune_camera(cam, self.events, now, full)
+            self.lapse.prune(cam["id"], cam["timelapse"]["keep_days"], now)
+        self.lapse.build(cams, now)
         # Camera's die weg zijn: hun opnames nog ORPHAN_DAYS dagen
         with contextlib.suppress(OSError):
             for cid in os.listdir(DATA / "rec"):
@@ -1380,6 +1917,9 @@ class Janitor(threading.Thread):
                     prune_camera(ghost, self.events, now, full)
                     with contextlib.suppress(OSError):
                         (DATA / "rec" / cid).rmdir()
+        for cid in _listdir(DATA / "lapse"):
+            if cid not in known and CAMERA_ID.match(cid):
+                self.lapse.prune(cid, ORPHAN_DAYS, now)
         all_ids = sorted(known | {d for d in _listdir(DATA / "rec") if CAMERA_ID.match(d)})
         free_space(self.events, all_ids)
         self.bytes = {cid: usage(cid) for cid in all_ids}
@@ -1408,11 +1948,24 @@ def _listdir(p: Path) -> list[str]:
 
 class App:
     def __init__(self) -> None:
+        self.live: dict[tuple[str, str], Live] = {}
+        self.live_lock = threading.Lock()
         DATA.mkdir(parents=True, exist_ok=True)
         self.store = Store(DATA / "config.json")
         self.events = Events(DATA / "events.db")
         self.supervisor = Supervisor(self.store, self.events)
         self.janitor = Janitor(self.store, self.events)
+
+    def live_stream(self, cam: dict[str, Any], main: bool) -> Live:
+        """De gedeelde live stream van deze camera (hoofdstream of substream)."""
+        key = (cam["id"], "main" if main else "sub")
+        url, detect = self.supervisor.urls(cam["id"]) or resolve(cam)
+        want = url if main else detect
+        with self.live_lock:
+            stream = self.live.get(key)
+            if stream is None or stream.url != want or not stream.alive():
+                stream = self.live[key] = Live(want, cam)
+            return stream
 
 
 def _range(header: str | None, size: int) -> tuple[int, int] | None:
@@ -1560,9 +2113,14 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             if method == "GET" and path == "/events":
                 after = int(q.get("after", "0") or 0)
                 limit = max(1, min(500, int(q.get("limit", "100") or 100)))
-                return self._json(
-                    200, {"events": app.events.after(after, limit), "last": app.events.last_id()}
-                )
+                zone = app.store.zone()
+                rows = app.events.after(after, limit)
+                for ev in rows:
+                    known = app.store.camera(ev["camera"])
+                    ev["quiet"] = bool(known) and not in_schedule(
+                        known["schedule"], ev["start"], zone
+                    )
+                return self._json(200, {"events": rows, "last": app.events.last_id()})
             if method == "POST" and path == "/onvif/probe":
                 return self._json(200, self._probe(self._body()))
             if method == "GET" and path == "/onvif/discover":
@@ -1580,6 +2138,13 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     return self._error(404, "camera_not_found", "Onbekende camera")
                 if seg[2:] == ["live.jpg"]:
                     return self._file(DATA / "live" / f"{cid}.jpg", "image/jpeg")
+                if seg[2:] == ["live.mp4"]:
+                    return self._live(cam, q.get("quality") == "main")
+                if seg[2:] == ["timelapse"]:
+                    return self._json(200, {"days": app.janitor.lapse.days(cid)})
+                if len(seg) == 4 and seg[2] == "timelapse" and DAY.match(seg[3][:-4]):
+                    if seg[3].endswith(".mp4"):
+                        return self._lapse(cid, seg[3][:-4])
                 if seg[2:] == ["timeline"]:
                     frm = float(q.get("from", "0"))
                     to = float(q.get("to", str(time.time())))
@@ -1616,7 +2181,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     return self._file(
                         rec_dir(cid) / seg[3] / seg[4], "video/mp4", "private, max-age=60"
                     )
-                if len(seg) == 4 and seg[2] == "events" and re.match(r"^\d+\.jpg$", seg[3]):
+                if len(seg) == 4 and seg[2] == "events" and re.match(r"^\d+\.jpg\Z", seg[3]):
                     return self._file(
                         DATA / "events" / cid / seg[3], "image/jpeg", "private, max-age=3600"
                     )
@@ -1634,6 +2199,10 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             if method == "DELETE" and len(rest) == 2 and rest[0] == "pins" and rest[1].isdigit():
                 if not app.events.unpin(cid, int(rest[1])):
                     return self._error(404, "pin_not_found", "Niet vastgezet")
+                return self._json(200, {"ok": True})
+            if method == "DELETE" and len(rest) == 2 and rest[0] == "timelapse":
+                if not DAY.match(rest[1]) or not app.janitor.lapse.delete(cid, rest[1]):
+                    return self._error(404, "no_recording", "Geen opnames in dat stuk")
                 return self._json(200, {"ok": True})
             if method == "POST" and rest == ["delete"]:
                 body = self._body()
@@ -1668,13 +2237,25 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 for part in parts:
                     f.write(f"file '{(rec_dir(cid) / part['name']).as_posix()}'\n")
             listing = Path(f.name)
-            proc = subprocess.Popen(
-                [FFMPEG, "-hide_banner", "-loglevel", "error", "-nostdin",
-                 "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy",
-                 "-movflags", "+frag_keyframe+empty_moov+default_base_moof",
-                 "-f", "mp4", "pipe:1"],
-                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            )  # fmt: skip
+            try:
+                self._stream(cid, [
+                    FFMPEG, "-hide_banner", "-loglevel", "error", "-nostdin",
+                    "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy",
+                    "-movflags", "+frag_keyframe+empty_moov+default_base_moof",
+                    "-f", "mp4", "pipe:1",
+                ])  # fmt: skip
+            finally:
+                with contextlib.suppress(OSError):
+                    listing.unlink()
+
+        def _stream(self, cid: str, cmd: list[str]) -> None:
+            """De mp4 die ffmpeg naar stdout schrijft, gestreamd."""
+            proc = subprocess.Popen(  # noqa: S603 - vaste argumenten, geen shell
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+            )
             try:
                 assert proc.stdout is not None
                 chunk = proc.stdout.read1(256 * 1024)
@@ -1682,13 +2263,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     proc.wait(timeout=10)
                     log(f"{cid}: clip maken mislukt ({proc.returncode})")
                     return self._error(502, "clip_failed", "De clip maken lukte niet")
-                # Zonder lengte vooraf: het antwoord eindigt als de verbinding sluit
-                self.send_response(200)
-                self.send_header("Content-Type", "video/mp4")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Connection", "close")
-                self.end_headers()
-                self.close_connection = True
+                self._open_ended()
                 while chunk:
                     self.wfile.write(chunk)
                     chunk = proc.stdout.read1(256 * 1024)
@@ -1696,8 +2271,54 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 if proc.poll() is None:
                     proc.kill()
                 proc.wait()
-                with contextlib.suppress(OSError):
-                    listing.unlink()
+
+        def _open_ended(self) -> None:
+            """Zonder lengte vooraf: het antwoord eindigt als de verbinding sluit."""
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.close_connection = True
+
+        def _live(self, cam: dict[str, Any], main: bool) -> None:
+            if not cam["enabled"]:
+                return self._error(404, "camera_not_found", "Onbekende camera")
+            stream = app.live_stream(cam, main)
+            viewer = stream.join()
+            try:
+                first = viewer.get(timeout=LIVE_START_S)
+            except queue.Empty:
+                first = None
+            try:
+                if first is None:
+                    reason = stream.reason or "geen bruikbare video op dit adres"
+                    return self._error(502, "live_failed", reason)
+                self._open_ended()
+                self.connection.settimeout(20)
+                chunk: bytes | None = first
+                while chunk:
+                    self.wfile.write(chunk)
+                    chunk = viewer.get(timeout=30)
+            except (queue.Empty, TimeoutError):
+                pass  # de camera zwijgt of de kijker leest niet meer: hij begint opnieuw
+            finally:
+                stream.leave(viewer)
+
+        def _lapse(self, cid: str, day: str) -> None:
+            """De timelapse van een dag: de mp4 als die er al is, anders gemaakt terwijl hij
+            speelt."""
+            lapse = app.janitor.lapse
+            done = lapse.video(cid, day)
+            if done.is_file():
+                return self._file(done, "video/mp4", "private, max-age=3600")
+            listing = lapse.listing(cid, day)
+            if listing is None:
+                return self._error(404, "no_recording", "Geen opnames in dat stuk")
+            try:
+                self._stream(cid, lapse_cmd(listing, "pipe:1"))
+            finally:
+                _unlink(listing)
 
         def _status(self) -> dict[str, Any]:
             disk = shutil.disk_usage(DATA)
@@ -1742,6 +2363,7 @@ def main() -> None:
     app = App()
     app.supervisor.apply()
     app.janitor.start()
+    app.janitor.lapse.start()
     server = ThreadingHTTPServer((BIND, PORT), make_handler(app))
     server.daemon_threads = True
 
@@ -1756,6 +2378,7 @@ def main() -> None:
         server.serve_forever()
     finally:
         app.janitor.stop.set()
+        app.janitor.lapse.stop.set()
         app.supervisor.shutdown()
         log("gestopt")
 

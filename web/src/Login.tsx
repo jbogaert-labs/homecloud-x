@@ -32,10 +32,10 @@ const MIN_PASSWORD = 10;
 type Step = "login" | "code";
 
 
-/** Wanneer een blokkade (totp_locked, of login_locked: te veel foute wachtwoorden) afloopt, als de
+/** Wanneer een blokkade (totp_locked) afloopt, als de
  * server het zei. */
 function lockedUntil(e: unknown): number | null {
-  if (!(e instanceof ApiError) || (e.code !== "totp_locked" && e.code !== "login_locked")) return null;
+  if (!(e instanceof ApiError) || e.code !== "totp_locked") return null;
   const until = e.params?.until;
   const at = typeof until === "string" ? Date.parse(until) : Number.NaN;
   if (!Number.isNaN(at)) return at;
@@ -229,13 +229,14 @@ export function Login({ onLoggedIn, message }: { onLoggedIn: (u: User) => void; 
   return (
     <main className="center login">
       <form className="card login-card" onSubmit={submit}>
-        <img
-          className={brand.logo ? "login-logo custom" : "login-logo"}
-          src={brand.logo ? brandingUrl("logo", brand.logo) : "/icons/icon.svg"}
-          alt=""
-          width="48"
-          height="48"
-        />
+        {brand.logo ? (
+          <img className="login-logo custom" src={brandingUrl("logo", brand.logo)} alt="" width="48" height="48" />
+        ) : (
+          <div className="login-brand">
+            <img className="login-logo" src="/icons/icon.svg" alt="" width="48" height="48" />
+            <span>{t("shell.brand")}</span>
+          </div>
+        )}
         <PageTitle>{title}</PageTitle>
         {setup && <p className="muted">{t("auth.setupIntro")}</p>}
         {step === "login" ? (

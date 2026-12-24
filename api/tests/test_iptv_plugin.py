@@ -4,8 +4,11 @@ aanzetten, zonder herstart."""
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
+from app.iptv import refresh
 from app.main import app
 from app.plugins import catalog, runtime
 
@@ -51,3 +54,29 @@ async def test_uit_is_weg_en_aan_brengt_alles_terug(client, admin, rt):
     r = await client.get("/api/v1/admin/iptv", headers=headers)
     assert r.status_code == 200
     assert r.json()["max_streams"] == 3
+
+
+async def test_an_address_as_the_list(client, admin, rt):
+    """Save an m3u address: the list is fetched, and one in the own network may name that."""
+    body = b"#EXTM3U\n#EXTINF:-1,Een\nhttp://127.0.0.1:9/een.ts\n"
+
+    async def answer(reader, writer):
+        await reader.readuntil(b"\r\n\r\n")
+        writer.write(
+            b"HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body
+        )
+        await writer.drain()
+        writer.close()
+
+    headers, _ = admin
+    server = await asyncio.start_server(answer, "127.0.0.1", 0)
+    try:
+        url = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}/list.m3u"
+        r = await client.put("/api/v1/admin/iptv", json={"playlist_url": url}, headers=headers)
+        assert r.status_code == 200, r.text
+        assert r.json()["channels"] == 1
+        assert await refresh.fetch_list(url) == (body.decode(), True)
+    finally:
+        server.close()
+    r = await client.put("/api/v1/admin/iptv", json={"playlist_url": url}, headers=headers)
+    assert r.status_code == 503 and r.json()["detail"]["code"] == "iptv_unreachable"

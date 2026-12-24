@@ -44,7 +44,8 @@ export default {
     refreshHint: "Het platform haalt de apps die GitHub bouwt ook vanzelf op, elke 6 uur.",
     refreshed: "De nieuwste apps staan op het platform.",
     lastRound: "Laatste ronde van het ophalen: {date}.",
-    lastError: "Die mislukte: {error}",
+    lastError: "Die mislukte: GitHub was niet bereikbaar of gaf een fout. De volgende ronde probeert het opnieuw.",
+    errorDetails: "Technische details",
     fetched: "· op het platform sinds {date}",
     later: "Komt later.",
     webos: {

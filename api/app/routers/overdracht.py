@@ -49,6 +49,7 @@ tegelijk er nooit één te veel geven.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import hmac
 import ipaddress
@@ -56,6 +57,7 @@ import logging
 import re
 import secrets
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
@@ -66,11 +68,12 @@ from fastapi.responses import PlainTextResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from starlette.requests import ClientDisconnect
 
 from app import diskguard, errors, events, notify, photodate
 from app.config import Settings, get_settings
-from app.db import Session
+from app.db import Session, get_engine
 from app.disposition import attachment
 from app.models import Node, Share, Transfer, TransferLink, TransferLog, Upload, User
 from app.routers import archive, uploads
@@ -595,7 +598,7 @@ def _log(
     via: str | None = None,
     ip: str | None = None,
     agent: str | None = None,
-) -> None:
+) -> TransferLog:
     if ip is None:
         ip = client_ip(request) if request is not None else ""
     if agent is None:
@@ -607,20 +610,21 @@ def _log(
     if link is None and request is not None:
         link = getattr(request.state, "overdracht_link", None)
     agent = agent[:500]
-    session.add(
-        TransferLog(
-            transfer_id=t.id,
-            at=datetime.now(UTC),
-            event=event,
-            name=name[:255] if name else None,
-            size=size,
-            counted=counted,
-            ip=ip[:45],
-            user_agent=agent,
-            link_id=link.id if link is not None else None,
-            via=via[:8],
-        )
+    row = TransferLog(
+        id=uuid.uuid4(),
+        transfer_id=t.id,
+        at=datetime.now(UTC),
+        event=event,
+        name=name[:255] if name else None,
+        size=size,
+        counted=counted,
+        ip=ip[:45],
+        user_agent=agent,
+        link_id=link.id if link is not None else None,
+        via=via[:8],
     )
+    session.add(row)
+    return row
 
 
 async def _tell(session: AsyncSession, t: Transfer, event: str, name: str | None) -> None:
@@ -1107,24 +1111,101 @@ def _counts(request: Request) -> bool:
 RESUME_WINDOW = timedelta(hours=24)
 
 
+# Bytes on their way in resumes right now, per counted download (the id of its line in the log)
+_resuming: dict[uuid.UUID, int] = {}
+
+
+@dataclass
+class _Resume:
+    """A counted download that a client may resume: its line in the log, and how many bytes the
+    resumes together may still send (once the size of the file)."""
+
+    source: uuid.UUID
+    size: int
+    done: int
+
+    def left(self) -> int:
+        return self.size - self.done - _resuming.get(self.source, 0)
+
+
 async def _resumes(
-    session: AsyncSession, t: Transfer, link: TransferLink | None, name: str, ip: str
-) -> bool:
+    session: AsyncSession, t: Transfer, link: TransferLink | None, node: Node, ip: str
+) -> _Resume | None:
     """Mag dit Range-verzoek als hervatting (niet tellen)? Alleen als dezelfde client (IP en
-    link) dit bestand de laatste 24 uur al met een getelde download ophaalde."""
+    link) dit bestand de laatste 24 uur al met een getelde download ophaalde, en de hervattingen
+    daarvan samen nog niet het hele bestand gaven."""
+    same = [
+        TransferLog.transfer_id == t.id,
+        TransferLog.name == node.name[:255],
+        TransferLog.ip == ip,
+        (TransferLog.link_id == link.id) if link is not None else TransferLog.link_id.is_(None),
+    ]
     found = await session.scalar(
-        select(TransferLog.id)
+        select(TransferLog)
         .where(
-            TransferLog.transfer_id == t.id,
+            *same,
             TransferLog.counted.is_(True),
-            TransferLog.name == name,
-            TransferLog.ip == ip,
-            (TransferLog.link_id == link.id) if link is not None else TransferLog.link_id.is_(None),
+            TransferLog.size == node.size,
             TransferLog.at >= datetime.now(UTC) - RESUME_WINDOW,
         )
+        .order_by(TransferLog.at.desc())
         .limit(1)
     )
-    return found is not None
+    if found is None:
+        return None
+    done = await session.scalar(
+        select(func.coalesce(func.sum(TransferLog.size), 0)).where(
+            *same, TransferLog.event == "resume", TransferLog.at >= found.at
+        )
+    )
+    resume = _Resume(found.id, node.size or 0, int(done or 0))
+    return resume if resume.left() > 0 else None
+
+
+class _Metered(Response):
+    """A resumed download: counts what is sent, stops when the resumes of this download have
+    given the whole file, and notes the bytes in the log afterwards."""
+
+    def __init__(
+        self, inner: Response, resume: _Resume, line: uuid.UUID, settings: Settings
+    ) -> None:
+        self.inner, self.resume, self.line, self.settings = inner, resume, line, settings
+        self.status_code = inner.status_code
+        self.background = None
+        self.raw_headers = inner.raw_headers
+
+    async def __call__(self, scope, receive, send) -> None:  # type: ignore[no-untyped-def]
+        source, sent = self.resume.source, 0
+
+        async def metered(message) -> None:  # type: ignore[no-untyped-def]
+            nonlocal sent
+            if message["type"] == "http.response.body" and (size := len(message.get("body", b""))):
+                if self.resume.left() < size:
+                    raise ClientDisconnect  # the connection closes; a new start counts again
+                _resuming[source] = _resuming.get(source, 0) + size
+                sent += size
+            await send(message)
+
+        try:
+            with contextlib.suppress(ClientDisconnect):
+                await self.inner(scope, receive, metered)
+        finally:
+            await asyncio.shield(self._note(source, sent))
+
+    async def _note(self, source: uuid.UUID, sent: int) -> None:
+        try:
+            maker = async_sessionmaker(get_engine(self.settings), expire_on_commit=False)
+            async with maker() as session:
+                await session.execute(
+                    update(TransferLog).where(TransferLog.id == self.line).values(size=sent)
+                )
+                await session.commit()
+        finally:
+            left = _resuming.get(source, 0) - sent
+            if left > 0:
+                _resuming[source] = left
+            else:
+                _resuming.pop(source, None)
 
 
 async def _take(session: AsyncSession, t: Transfer, link: TransferLink | None = None) -> None:
@@ -1189,9 +1270,11 @@ async def _download(
     link = _link_of(request)
     counted = _counts(request)
     node = await _inside(session, t, node_id)
+    resume: _Resume | None = None
     if not counted and request.method == "GET":
         # Een hervatting telt alleen niet als deze client het bestand net al (geteld) ophaalde
-        counted = not await _resumes(session, t, link, node.name, client_ip(request))
+        resume = await _resumes(session, t, link, node, client_ip(request))
+        counted = resume is None
     if counted:
         _closed(t, link)
     elif state_of(t) in ("expired", "ended", "waiting"):
@@ -1201,13 +1284,16 @@ async def _download(
         await _take(session, t, link)
     if request.method == "GET":
         event = "download" if counted else "resume"
-        _log(session, t, request, event, node.name, node.size, counted)
+        # A resume starts at 0 bytes; _Metered notes what was really sent
+        line = _log(session, t, request, event, node.name, 0 if resume else node.size, counted)
     await session.commit()
     if counted:
         await _tell(session, t, "download", node.name)
     rate = t.rate_kbps
     await session.close()
     response = await send_file(node, settings, None, inline)
+    if resume is not None and response.status_code < 300:
+        response = _Metered(response, resume, line.id, settings)
     return throttled(response, rate)
 
 

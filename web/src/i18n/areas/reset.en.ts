@@ -12,7 +12,7 @@ const en: Translation<typeof nl> = {
   valid: "The code works until {until}. After that, simply ask for a new one.",
   ask: "Your system administrator pastes the code into this command, on the server that runs the platform:",
   after:
-    "If the code belongs to an account, your system administrator gives you a temporary password. It works for one hour. After logging in you choose your own password and turn on 2FA again. Your files stay as they are.",
+    "If the code belongs to an account, your system administrator gives you a temporary password. It works for one hour. After signing in you choose your own password and turn on 2FA again. Your files stay as they are.",
   copy: "Copy code",
   copyCommand: "Copy command",
   copied: "Copied",

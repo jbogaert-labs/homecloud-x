@@ -964,6 +964,18 @@ def _diepte(regel: str) -> int:
     return len(regel) - len(regel.lstrip())
 
 
+# Bij een nieuw wachtwoord ook apps en apparaten loskoppelen (web/src/account, test_devicekeys.py)
+LOSKOPPELEN = (
+    '    - checkbox "Koppel ook apps en apparaten los" [checked]',
+    "    - text: Koppel ook apps en apparaten los",
+    "    - paragraph: App-wachtwoorden, gekoppelde telefoons, geheime adressen",
+)
+
+
+def zonder_loskoppelen(boom: list[str]) -> list[str]:
+    return [r for r in boom if not r.startswith(LOSKOPPELEN)]
+
+
 def zonder_010(boom: list[str], key: str) -> list[str]:
     """Zonder de uitbreidingen van 0.10.0 op Foto's en in de viewer (zie FOTO_KNOPPEN_010)."""
     if "/fotos" not in key:
@@ -994,6 +1006,19 @@ def zonder_010(boom: list[str], key: str) -> list[str]:
     return uit
 
 
+def zonder_merk(boom: list[str]) -> list[str]:
+    """Without the product name above the sign-in heading (usability review 22/12, Login.tsx)."""
+    return [
+        r
+        for i, r in enumerate(boom)
+        if not (
+            r.strip().startswith("- text: ")
+            and i + 1 < len(boom)
+            and boom[i + 1].strip() == '- heading "Inloggen" [level=#]'
+        )
+    ]
+
+
 def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: Browsers) -> None:
     nu: dict[str, Any] = {}
     antwoorden: dict[str, set[int]] = {}
@@ -1019,7 +1044,10 @@ def test_met_de_analyse_uit_elke_pagina_zoals_in_080(wereld: Wereld, browsers: B
             pagina["boom"] = zonder_menu(met_081(key, [eenheid(r) for r in pagina["boom"]]))
     assert not any(set(erbij[key]) & set(oud[key]["api"]) for key in erbij)
     for key, pagina in nu.items():
-        boom = zonder_ntfy(zonder_inzichten(zonder_passkeys(zonder_log(pagina["boom"]))))
+        boom = zonder_ntfy(
+            zonder_inzichten(zonder_passkeys(zonder_log(zonder_merk(pagina["boom"]))))
+        )
+        boom = zonder_loskoppelen(boom)
         pagina["boom"] = zonder_010(zonder_menu(zonder_nieuw(boom, key)), key)
         pagina["api"] = [
             r

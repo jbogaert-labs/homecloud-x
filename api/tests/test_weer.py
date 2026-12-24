@@ -13,6 +13,7 @@ from app.main import app
 from app.plugins import catalog, runtime
 from app.weer import bron as B
 from app.weer import cache, codes, dienst, radar, regels
+from tests.factories import maker
 
 pytestmark = pytest.mark.anyio
 API = "/api/v1/weer"
@@ -578,3 +579,20 @@ async def test_thuis_adviezen(client, admin, rt, nep, settings):
     assert "Dakgoot reinigen" in soorten["buitenwerk"]
     r = await client.get(f"{API}/thuis", headers=headers)
     assert r.status_code == 200 and "advice" in r.json()
+
+
+async def test_cache_put_twee_tegelijk(settings, client):
+    """De achtergrondtaak en een verzoek bewaren dezelfde plaats tegelijk: de laatste wint."""
+    async with maker(settings)() as een, maker(settings)() as twee:
+        get = een.get
+
+        async def eerst_de_ander(*args, **kw):
+            row = await get(*args, **kw)
+            await cache.put(twee, "weer:c:race", {"n": 1})
+            return row
+
+        een.get = eerst_de_ander
+        await cache.put(een, "weer:c:race", {"n": 2})
+    async with maker(settings)() as drie:
+        cache.forget_memory()
+        assert await cache.get(drie, "weer:c:race") == {"n": 2}

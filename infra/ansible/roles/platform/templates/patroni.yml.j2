@@ -5,11 +5,17 @@ scope: platform
 name: {{ inventory_hostname }}
 
 restapi:
-  listen: 0.0.0.0:8008
+  listen: {{ ansible_host }}:8008
   connect_address: {{ ansible_host }}:8008
+  # Voor alles wat iets verandert (failover, herstart, configuratie); de status blijft leesbaar
+  authentication:
+    username: patroni
+    password: "{{ patroni_restapi_password }}"
 
 etcd3:
   hosts: {{ groups['nodes'] | map('extract', hostvars, 'ansible_host') | map('regex_replace', '$', ':2379') | join(',') }}
+  username: patroni
+  password: "{{ etcd_patroni_password }}"
 
 bootstrap:
   dcs:
@@ -37,7 +43,7 @@ bootstrap:
     - data-checksums
 
 postgresql:
-  listen: 0.0.0.0:5432
+  listen: 127.0.0.1,{{ ansible_host }}:5432
   connect_address: {{ ansible_host }}:5432
   data_dir: /data/pgdata
   bin_dir: /usr/lib/postgresql/17/bin

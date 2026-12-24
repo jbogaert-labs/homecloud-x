@@ -33,7 +33,7 @@ const en: Translation<typeof nl> = {
     places: "Place names: {source}, {license}.",
     countries: "Countries: {source} ({license}).",
     publicDomain: "public domain",
-    borders: "Borders are accurate to about a kilometre; the enclaves of Baarle-Hertog are shown as the Netherlands.",
+    borders: "Borders are accurate to about a kilometer; the enclaves of Baarle-Hertog are shown as the Netherlands.",
   },
   location: {
     title: "Location",

@@ -91,11 +91,12 @@ async def login(session: AsyncSession, name: str, password: str, ip: str) -> con
             select(AppPassword).where(AppPassword.token_hash == hash_token(password.strip()))
         )
         ok = row is not None and row.user_id == user.id
-        if not ok and user.totp_secret is None:
+        if not ok and user.totp_secret is None and user.password_temp_until is None:
             # Het gewone wachtwoord alleen zonder 2FA (anders zou het die omzeilen), en met
             # dezelfde teller per account als het inloggen op de website
             if await loginguard.locked_until(session, user):
-                await session.commit()
+                await check_password(user.password_hash, password)  # even lang als anders
+                await loginguard.failed(session, user, ip)
                 dav_limiter.add(ip)
                 return None
             ok = await check_password(user.password_hash, password)

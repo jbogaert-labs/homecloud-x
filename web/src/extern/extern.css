@@ -30,3 +30,34 @@
   .extern-row { grid-template-columns: 1fr; }
   .extern-table th:nth-child(4), .extern-table td:nth-child(4) { display: none; }
 }
+.extern-browse.over { outline: 2px dashed var(--accent); outline-offset: 4px; border-radius: 10px; }
+.extern-drop { margin: 0 0 0.5rem; color: var(--accent); }
+.extern-exists { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
+.extern-perm { font-family: ui-monospace, monospace; }
+th.extern-perm { font-family: inherit; }
+.extern-queue { margin-top: 1.5rem; }
+.extern-queue > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; }
+.extern-queue h2 { margin: 0; font-size: 1.1rem; }
+.extern-queue-buttons { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-left: auto; }
+.extern-queue ul, .extern-differences { list-style: none; margin: 0.5rem 0 0; padding: 0; max-height: 24rem; overflow-y: auto; border: 1px solid var(--border, rgba(127, 127, 127, 0.3)); border-radius: 10px; }
+.extern-transfer, .extern-differences label { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0.75rem; }
+.extern-queue li + li, .extern-differences li + li { border-top: 1px solid var(--border, rgba(127, 127, 127, 0.3)); }
+.extern-transfer-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.extern-transfer-main progress { width: 100%; height: 0.4rem; margin: 0.2rem 0; accent-color: var(--accent); }
+.extern-transfer-main > span { font-size: 0.85rem; }
+.extern-transfer-main > .extern-transfer-name { font-size: 1rem; overflow-wrap: anywhere; }
+.extern-transfer.failed .muted { color: var(--danger, #b91c1c); }
+.extern-transfer-actions { display: flex; }
+.extern-differences { max-height: 45vh; }
+.extern-compare-options { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 1.5rem; }
+.extern-chmod th, .extern-chmod td { padding: 0.3rem 0.6rem; text-align: center; }
+.extern-chmod th[scope="row"] { text-align: left; }
+.extern-mode { max-width: 6rem; font-family: ui-monospace, monospace; }
+@media (max-width: 40rem) {
+  .extern-perm { display: none; }
+  .extern-table th, .extern-table td { padding-inline: 0.25rem; }
+  .extern-actions .btn { padding-inline: 0.35rem; }
+  .extern-name { overflow-wrap: anywhere; }
+  .extern-card { flex-wrap: wrap; }
+  .extern-queue-buttons { margin-left: 0; }
+}

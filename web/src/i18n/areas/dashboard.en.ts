@@ -47,8 +47,8 @@ const en: Translation<typeof nl> = {
   of: "of {total}",
   noQuota: "no limit",
   status: { ok: "All good", degraded: "Degraded", down: "Outage" },
-  nodes: "{n} nodes",
-  users: "{n} users",
+  nodes: { one: "{n} node", other: "{n} nodes" },
+  users: { one: "{n} user", other: "{n} users" },
   toAdmin: "Go to admin",
 };
 

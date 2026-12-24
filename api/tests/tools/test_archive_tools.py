@@ -8,8 +8,9 @@ import zipfile
 
 import pytest
 
+from app import archive_work
+from app.archive_work import Fail, safe_parts, unpack
 from app.routers import archive_tools
-from app.routers.archive_tools import Fail, safe_parts, unpack
 
 pytestmark = pytest.mark.anyio
 
@@ -68,7 +69,7 @@ def test_grenzen(tmp_path, monkeypatch):
         unpack(src, out, 10_000)
     assert e.value.code == "archive_too_big"
 
-    monkeypatch.setattr(archive_tools, "MAX_MEMBERS", 3)
+    monkeypatch.setattr(archive_work, "MAX_MEMBERS", 3)
     src.write_bytes(a_zip({f"{i}.txt": b"x" for i in range(5)}))
     with pytest.raises(Fail) as e:
         unpack(src, out, 10_000)

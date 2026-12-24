@@ -1,4 +1,6 @@
+import asyncio
 import dataclasses
+import gc
 import logging
 import os
 import uuid
@@ -10,6 +12,10 @@ from httpx import ASGITransport, AsyncClient
 # Tests maken hun eerste beheerder zonder de setup-code van de console (app/setupcode.py);
 # tests/test_setupcode.py zet hem zelf aan
 os.environ.setdefault("PLATFORM_SETUP_CODE", "uit")
+# The test client sends no Accept-Language, so API errors follow the installation's language
+# (errors.wants_english). Most tests compare the Dutch texts: a Dutch installation by default.
+# tests/test_errors_engels.py covers the English default.
+os.environ.setdefault("PLATFORM_DEFAULT_LOCALE", "nl")
 # The suite tests every built-in plugin, so all of them on by default, as up to 0.10.1;
 # tests/test_plugin_defaults.py checks the defaults of a new installation
 os.environ.setdefault("PLATFORM_PLUGIN_DEFAULTS", "aan")
@@ -50,6 +56,28 @@ def anyio_backend():
     return "asyncio"
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _heap_of_earlier_modules():
+    """Keep what earlier modules left behind out of the garbage collector.
+
+    The heap of this process grows with every test. Late in a full run one full collection
+    took more than 5 seconds and froze the event loop: longer than the write gate waits
+    ("database is locked") and than the limits in the timing tests."""
+    gc.collect()
+    gc.freeze()
+
+
+@pytest.fixture(autouse=True)
+def _wake_events(monkeypatch):
+    """New wake-up events for the background queues: an asyncio.Event belongs to the event loop
+    that first waits on it, and every test has its own loop."""
+    from app.extern import transfers
+    from app.podcasts import service as podcasts
+
+    for module in (transfers, podcasts):
+        monkeypatch.setattr(module, "wake", asyncio.Event())
+
+
 @pytest.fixture(autouse=True)
 def _vrije_schijf(monkeypatch):
     """De toelating van media (Keuze 31) weigert onder 10 GiB vrij op data_dir. In een test is
@@ -62,6 +90,17 @@ def _vrije_schijf(monkeypatch):
     from app.routers import notifications
 
     monkeypatch.setattr(notifications, "disk_usage", lambda path: (10, 100))
+
+
+@pytest.fixture(autouse=True)
+def _installation_locale():
+    """The installation's language for clients without one is module state (errors.py), set by
+    the branding endpoints: a test that picks a language must not leak it into the next one."""
+    from app import errors
+
+    errors.installation_locale[0] = None
+    yield
+    errors.installation_locale[0] = None
 
 
 @pytest.fixture(autouse=True)
@@ -141,8 +180,6 @@ async def _pg_drop(name: str) -> None:
     bezig, dan mag een gewone rol die niet stoppen (InsufficientPrivilegeError: must be a member
     of the role whose process is being terminated). Die worker is na een tel klaar: dan opnieuw,
     begrensd."""
-    import asyncio
-
     import asyncpg
 
     for attempt in range(50):
@@ -183,8 +220,6 @@ async def _pg_template() -> str:
     """De naam van het sjabloon van deze run; de eerste keer gemaakt. In een eigen draad met een
     eigen lus: zo raakt het de engines van de lopende test niet (db._engine blijft gelijk; de
     engine van het sjabloon is dicht)."""
-    import asyncio
-
     if not _PG_TEMPLATE:
         name = "tpl_" + uuid.uuid4().hex
         await asyncio.to_thread(asyncio.run, _pg_make_template(name))
@@ -195,8 +230,6 @@ async def _pg_template() -> str:
 def pytest_sessionfinish(session, exitstatus):
     """Het sjabloon weg aan het eind van de run."""
     if _PG_TEMPLATE:
-        import asyncio
-
         asyncio.run(_pg_drop(_PG_TEMPLATE.pop()))
 
 

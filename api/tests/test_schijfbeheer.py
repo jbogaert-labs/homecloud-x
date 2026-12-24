@@ -1239,3 +1239,9 @@ async def test_snapshotschema(client, admin, settings, rt, fake, fake_cf):
     assert (await client.get(f"{API}/snapshot-schedules", headers=headers)).json() == {
         "schedules": []
     }
+
+
+def test_elke_zfs_actie_mag_ook_naar_clusterforge():
+    from app.schijfbeheer import cf, zfs
+
+    assert set(cf.ACTIONS) == set(zfs.PARAMS)

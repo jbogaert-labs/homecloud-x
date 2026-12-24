@@ -18,11 +18,11 @@ Output: a block `=== kort ===`. With `--json uit.json` everything as JSON.
 
 ## Running against the test LXC
 
-Use the test LXC (192.168.1.113), not the cluster: the test writes 250 MiB and asks for 6,000
+Use the test LXC, not the cluster: the test writes 250 MiB and asks for 6,000
 listings.
 
 ```sh
-python3 e2e/perf/belasting.py --url http://192.168.1.113 \
+python3 e2e/perf/belasting.py --url http://test.example.com \
   --email you@example.com --wachtwoord '…'
 ```
 

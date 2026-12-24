@@ -8,6 +8,29 @@ cluster_cidr: 192.168.50.0/24       # subnet van de 3 nodes
 vip_interface: eth0                 # netwerkkaart in de LXC-container
 vrrp_router_id: 51                  # uniek per VRRP-groep in je LAN
 
+# Poorten van de datalaag en van de app zelf: alleen de nodes onder elkaar. Nooit openzetten op de
+# router of in een firewall; alleen 80 en 443 zijn voor iedereen. De rol base laat op
+# vip_interface geen andere afzenders toe (roles/base/templates/platform-ports.nft.j2).
+cluster_only_ports:
+  - 2379                            # etcd: clients
+  - 2380                            # etcd: onderling
+  - 5432                            # PostgreSQL
+  - 8008                            # Patroni
+  - 9333                            # SeaweedFS master, en 19333 voor gRPC
+  - 19333
+  - 8081                            # SeaweedFS volume, en 18081 voor gRPC
+  - 18081
+  - 8888                            # SeaweedFS filer, en 18888 voor gRPC
+  - 18888
+  - 8333                            # SeaweedFS S3, en 18333 voor gRPC
+  - 18333
+  - 9324                            # metingen van SeaweedFS
+  - 9325
+  - 9326
+  - 8000                            # de API achter Traefik
+  - 8090                            # de web-app achter Traefik
+  - 8082                            # Traefik: ping en metingen
+
 # Domein en certificaten (alles via de webinterface, geen VPN)
 domain: example.nl
 app_host: app                       # https://app.example.nl

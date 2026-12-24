@@ -1029,8 +1029,10 @@ async def add_ref(
     mime: str | None = None,
     pdf_state: str | None = None,
     owner: uuid.UUID | None = None,
+    needs_preview: bool = True,
 ) -> bool:
-    """ref_count + 1 in de database zelf, of een nieuwe blob-rij (en dan een taak voor de
+    """needs_preview False (previews.needs_job): a new blob gets "no preview" at once and no
+    preview job. ref_count + 1 in de database zelf, of een nieuwe blob-rij (en dan een taak voor de
     preview, die begint zodra de aanroeper commit). pdf_state geldt alleen voor een nieuwe
     blob (fase 4: "ask" voor een upload via een link). Bestaat de inhoud al, dan krijgt een
     mislukte preview (of een foto of video zonder) een nieuwe kans (previews.requeue), en een
@@ -1055,6 +1057,17 @@ async def add_ref(
         await previews.requeue(session, sha)
         search_hooks.blob_reused_after_commit(session, sha, owner)
         return False
+    elif not needs_preview:
+        session.add(
+            Blob(
+                sha256=sha,
+                size=size,
+                ref_count=1,
+                mime=mime,
+                pdf_state=pdf_state,
+                **previews.no_preview_columns(),
+            )
+        )
     else:
         session.add(
             Blob(
@@ -1068,7 +1081,7 @@ async def add_ref(
         )
         await previews.queue(session, sha)
         search_hooks.blob_added_after_commit(session, sha, owner)
-        return True
+    return True
 
 
 async def drop_ref(session: AsyncSession, sha: str) -> None:
@@ -1170,7 +1183,9 @@ async def place_file(
     if exact and (only is None or conflict != "replace"):
         raise ValueError("exact kan alleen met only en conflict replace")
     # Het soort volgt uit de inhoud; de naam helpt alleen waar de inhoud niets zegt
-    mime = sniff(await anyio.to_thread.run_sync(read_head, source), name)
+    head = await anyio.to_thread.run_sync(read_head, source)
+    mime = sniff(head, name)
+    needs_preview = previews.needs_job(mime, head, name)
     tz = tz or get_settings().timezone
     pdf_state = "ask" if actor is None else None
     moved, created, fresh = False, False, False
@@ -1213,7 +1228,9 @@ async def place_file(
             new_content = not replacing or existing.blob_id != sha
             if replacing:
                 if existing.blob_id != sha:
-                    fresh = await add_ref(session, sha, size, mime, pdf_state, owner.id)
+                    fresh = await add_ref(
+                        session, sha, size, mime, pdf_state, owner.id, needs_preview
+                    )
                     if squashing:
                         await drop_ref(session, existing.blob_id)
                     elif existing.blob_id:
@@ -1223,7 +1240,7 @@ async def place_file(
                 existing.modified_at = now
                 node = existing
             else:
-                fresh = await add_ref(session, sha, size, mime, pdf_state, owner.id)
+                fresh = await add_ref(session, sha, size, mime, pdf_state, owner.id, needs_preview)
                 if existing:
                     name = await free_name(session, parent.id, name)
                 node = Node(

@@ -23,13 +23,15 @@ export default {
   not_media: { en: "Only photos and videos can be added" },
   already: { en: "This is already there" },
   account_disabled: { en: "Your account has been blocked; ask your administrator" },
+  secret_again: { en: "Enter the password or secret again: the address or the key of the server changes" },
   invalid_input: { en: "Invalid input" },
-  not_logged_in: { en: "You are not logged in" },
+  not_logged_in: { en: "You are not signed in" },
   guest: {
     en: "Guests have no files of their own; you only see what has been shared with you",
   },
   invalid_name: { en: "Invalid name" },
   folder_not_found: { en: "Folder not found" },
+  disk_full: { en: "The disk of the server is almost full" },
   no_room: { en: "Not enough storage quota" },
   no_room_owner: {
     en: "{owner} has run out of storage space; ask them to make room",

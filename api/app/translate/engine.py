@@ -168,6 +168,19 @@ class Libre:
                     detected = first["language"]
         return out, detected
 
+    async def detect(self, text: str) -> list[tuple[str, float]]:
+        """The likely languages of a text with a confidence of 0 to 100, best first."""
+        body: dict[str, Any] = {"q": text}
+        if self.key:
+            body["api_key"] = self.key
+        data = await self._call("POST", "/detect", json=body)
+        out = []
+        for item in data if isinstance(data, list) else []:
+            if isinstance(item, dict) and isinstance(item.get("language"), str):
+                value = item.get("confidence")
+                out.append((item["language"], float(value) if type(value) in (int, float) else 0.0))
+        return out
+
 
 def pick(settings: Settings, conf: Conf) -> Any:
     """De motor voor dit verzoek: de eigen (plugin vertalen-lokaal) als die aan staat en klaar

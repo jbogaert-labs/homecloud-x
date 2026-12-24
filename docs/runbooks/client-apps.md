@@ -96,7 +96,7 @@ the platform does not have the file (see above, fetching) or fetches nothing in 
 
 **Chromecast does not find the device or does not play.** The phone and the Chromecast must be on the
 same network. The Chromecast fetches the stream from the platform itself: the address the app uses
-(e.g. `http://192.168.1.146` or `https://media.example.com`) must be reachable for the Chromecast.
+(e.g. `http://192.0.2.10` or `https://media.example.com`) must be reachable for the Chromecast.
 Behind Nginx Proxy Manager: do not remove the `Access-Control-Allow-Origin` headers of
 `/api/v1/stream/`, and let OPTIONS requests through. Devices without Google Play services have no cast
 button.

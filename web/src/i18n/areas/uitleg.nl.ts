@@ -15,7 +15,7 @@ const nl = {
   topics: {
     bestanden: {
       title: "Bestanden",
-      what: "Je bestanden staan als blobs in de opslag (SeaweedFS in het cluster, een map op schijf op één node); namen, mappen, rechten en versies staan in PostgreSQL.",
+      what: "Je bestanden staan als blobs in de opslag (SeaweedFS in het cluster, een map op schijf op één node); namen, mappen, rechten en versies staan in de database (SQLite op één server, PostgreSQL in het cluster).",
       how: "Een upload gaat in stukken naar de API, die hem als blob bewaart en een rij in de database maakt.\nBij overschrijven blijft de vorige inhoud als versie bewaard.\nVerwijderen zet het item in de prullenbak; pas leegmaken haalt de blob weg.\nNa een upload indexeert een achtergrondtaak de naam en de inhoud voor Zoeken.",
       where: "Beheer → Opslag en Beheer → Taken; per bibliotheek het aantal kopieën in Beheer → Media.",
       trouble: "Upload blijft hangen: kijk of de opslag vol is (Beheer → Inzichten → Opslag) en of de API gezond is (Beheer → Overzicht, systeemstatus).\nBestand niet te openen: de blob ontbreekt op die node; in het cluster herstelt de replicatie dat vanzelf zolang er een kopie is.",
@@ -29,7 +29,7 @@ const nl = {
     },
     zoeken: {
       title: "Zoeken",
-      what: "Zoeken gebruikt de volledige-tekstindex van PostgreSQL: op naam meteen, op inhoud (ook OCR van scans) na indexeren.",
+      what: "Zoeken gebruikt de volledige-tekstindex van de database (SQLite FTS5 op één server, PostgreSQL in het cluster): op naam meteen, op inhoud (ook OCR van scans) na indexeren.",
       how: "Triggers in de database houden de namen bij.\nEen achtergrondtaak haalt tekst uit documenten en scans en zet die in de index.\nDe zoekopdracht rangschikt op naam, inhoud en recentheid, met maar enkele zoekopdrachten tegelijk.",
       where: "Beheer → Taken (indexeren) en Beheer → Overzicht (systeemstatus).",
       trouble: "Een nieuw bestand wordt niet gevonden op inhoud: het indexeren loopt nog, kijk bij Taken.\nZoeken traag: veel tegelijk bezig; probeer opnieuw of kijk in Inzichten naar de belasting.",
@@ -205,9 +205,23 @@ const nl = {
     websites: {
       title: "Websites volgen",
       what: "De server haalt de websites die je volgt om de zoveel tijd op en bewaart een versie als de tekst veranderde (zoals changedetection.io).",
-      how: "Van de pagina blijft alleen de tekst over (of het deel van je filter).\nIs die anders dan de vorige versie, dan komt er een nieuwe versie bij en krijg je een melding (ook via ntfy of mail als die plugins aan staan).\nDe Chrome-extensie van changedetection.io praat rechtstreeks met het platform via je API-sleutel.",
-      where: "Websites → Chrome-extensie (sleutel); Beheer → Plugins → Websites volgen.",
-      trouble: "Foutmelding bij een website: niet bereikbaar, een fout van de site, of je filter vindt niets.\nPagina's die alleen met JavaScript hun inhoud tonen, ziet de server leeg (er draait geen browser).",
+      how: "Van de pagina blijft alleen de tekst over (of het deel van je filter).\nIs die anders dan de vorige versie, dan komt er een nieuwe versie bij en krijg je een melding (ook via ntfy of mail als die plugins aan staan), of alleen als je voorwaarde klopt.\nBij een product volgt de server de prijs en voorraad.\nDe Chrome-extensie van changedetection.io praat rechtstreeks met het platform via je API-sleutel.",
+      where: "Websites → Chrome-extensie (sleutel); Beheer → Plugins → Websites volgen (paginabrowser).",
+      trouble: "Foutmelding bij een website: niet bereikbaar, een fout van de site, of je filter vindt niets.\nPagina's die alleen met JavaScript hun inhoud tonen, ziet de server leeg, tenzij een beheerder de paginabrowser instelt.",
+    },
+    kijkstatistieken: {
+      title: "Kijkstatistieken",
+      what: "Toont wie wat keek, wanneer en waarop, zoals Tautulli: grafieken, de meest bekeken titels en de volledige geschiedenis.",
+      how: "De server volgt de open streams van films, series en video's en bewaart elke keer dat iemand minstens een halve minuut kijkt.\nDe kijktijd is de echte tijd, zonder pauzes en zonder wat je oversloeg. Wie binnen tien minuten verder kijkt, telt als dezelfde keer.\nBeheerders zien iedereen; anderen zien alleen zichzelf, zonder IP-adressen.",
+      where: "Kijkstatistieken in het hoofdmenu (Media); Beheer → Plugins → Kijkstatistieken (bewaren, IP-adres, meldingen).",
+      trouble: "Leeg: de geschiedenis begint op het moment dat de plugin aan staat.\nMuziek staat hier niet bij; daarvoor is er het tabblad Statistieken bij Muziek.",
+    },
+    schijfgebruik: {
+      title: "Schijfgebruik",
+      what: "Toont wat de ruimte inneemt, zoals QDirStat: een kaart, de grootste bestanden en mappen, en het gebruik per soort en leeftijd.",
+      how: "De server telt de groottes per map op langs je hele boom; elk blok op de kaart is zo groot als zijn deel.\nJe eigen bestanden tellen met hun echte grootte, zoals voor je opslagruimte. Wat in de prullenbak ligt, telt hier niet mee.\nHet tabblad Server (beheerders) leest de schijf zelf: harde links tellen één keer, andere schijven niet mee.",
+      where: "Schijfgebruik in het hoofdmenu (Bestanden); Beheer → Plugins → Schijfgebruik.",
+      trouble: "De ruimte komt niet vrij: leeg eerst de prullenbak.\nHet lezen van de server stopt na 25 seconden; open dan een map om die apart te lezen.",
     },
     budget: {
       title: "Budget",

@@ -344,12 +344,17 @@ def ftp(
     name = links.clean_name(Path(path).name or host)
     work.mkdir(parents=True, exist_ok=True)
     client: ftplib.FTP
+    # Verbinden met het nagekeken adres; de naam blijft voor het certificaat
     if parts.scheme == "ftps":
         client = ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=60)
     else:
         client = ftplib.FTP(timeout=60)
     try:
-        client.connect(host, parts.port or 21)
+        client.host, client.port, client.timeout = host, parts.port or 21, 60
+        client.sock = netguard.connect(host, client.port, 60, lan)
+        client.af = client.sock.family
+        client.file = client.sock.makefile("r", encoding=client.encoding)
+        client.welcome = client.getresp()
         client.login(
             unquote(parts.username or "anonymous"), unquote(parts.password or "anonymous@")
         )

@@ -10,7 +10,7 @@ const en: Translation<typeof nl> = {
   uploading: "Uploading: {percent} %",
   progress: "Upload progress",
   cancelUpload: "Cancel upload",
-  cancelled: "Upload cancelled.",
+  cancelled: "Upload canceled.",
   uploaded: "New version saved; the previous one is listed below.",
   none: "There are no earlier versions yet.",
   noneHint: "If you upload a new version, the current one is kept here.",

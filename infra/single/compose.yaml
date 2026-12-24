@@ -10,6 +10,7 @@ services:
       dockerfile: Dockerfile
     image: platform:local
     restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
     # Elke open verbinding kost een file descriptor; Docker geeft standaard maar 1024
     ulimits:
       nofile:
@@ -62,5 +63,14 @@ services:
       NTFY_URL: ${NTFY_URL:-}
       NTFY_TOKEN: ${NTFY_TOKEN:-}
       NTFY_TOPIC: ${NTFY_TOPIC:-}
+      # Systeemwacht (docs/configuration.nl.md, Meldingen bij serverproblemen): standaard uit.
+      # ALERT_MAIL: mail aan deze adressen bij een probleem, ook als de database weg is; via
+      # ALERT_SMTP (host:poort) of de relay van de plugin Mail. HEARTBEAT_URL: elke minuut een
+      # ping (healthchecks.io, Uptime Kuma)
+      PLATFORM_ALERT_WATCH: ${ALERT_WATCH:-false}
+      PLATFORM_ALERT_MAIL: ${ALERT_MAIL:-}
+      PLATFORM_ALERT_SMTP: ${ALERT_SMTP:-}
+      PLATFORM_ALERT_MAIL_FROM: ${ALERT_MAIL_FROM:-}
+      PLATFORM_ALERT_HEARTBEAT_URL: ${ALERT_HEARTBEAT_URL:-}
     volumes:
       - ${DATA_ROOT:?}:/data

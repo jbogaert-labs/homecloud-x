@@ -7,10 +7,12 @@ GET    /api/v1/branding/{soort}?v=<v>      (openbaar) de afbeelding; met de juis
 PUT    /api/v1/admin/branding/{soort}      (beheerder) de afbeelding als body: PNG, JPEG of WebP;
        logo hooguit 1 MB, achtergrond hooguit 5 MB -> zoals GET /api/v1/branding
 DELETE /api/v1/admin/branding/{soort}      (beheerder) terug naar de standaard
-PUT    /api/v1/admin/branding                {accent: "#rrggbb" | null, locale: "nl" | "en" | null}
-       (beheerder): de accentkleur van knoppen, links en de selectie (null is weer het
-       standaardblauw) en de standaardtaal van deze installatie (null: PLATFORM_DEFAULT_LOCALE,
-       anders de taal van de browser). Alleen de velden die meekomen, veranderen.
+PUT    /api/v1/admin/branding                {accent: "#rrggbb" | null, locale: "nl" | "en" | null,
+       background_on: bool} (beheerder): de accentkleur van knoppen, links en de selectie (null is
+       weer het standaardblauw), de standaardtaal van deze installatie (null:
+       PLATFORM_DEFAULT_LOCALE, anders de taal van de browser) en of de achtergrond getoond wordt
+       (false: zoals zonder achtergrond, maar de foto blijft bewaard). Alleen de velden die
+       meekomen, veranderen.
 
 soort: logo of background. In de database (setting "branding", base64), niet op schijf: zo
 zien alle nodes van een cluster dezelfde. Geen SVG (kan script bevatten).
@@ -68,11 +70,14 @@ class BrandingOut(BaseModel):
     locale: str | None = None
     # Of ze uit de instelling in Beheer komt (anders uit PLATFORM_DEFAULT_LOCALE of niets)
     locale_set: bool = False
+    # Of de achtergrond getoond wordt; uit = zoals zonder achtergrond, de foto blijft bewaard
+    background_on: bool = True
 
 
 class BrandingIn(BaseModel):
     accent: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     locale: Locale | None = None
+    background_on: bool | None = None
 
 
 async def _value(session) -> dict[str, Any]:
@@ -84,11 +89,14 @@ def _out(value: dict[str, Any]) -> BrandingOut:
     accent = value.get("accent")
     own = value.get("locale") if value.get("locale") in LOCALES else None
     env = get_settings().default_locale
+    # API errors for clients without a language follow this choice (errors.wants_english)
+    errors.installation_locale[0] = own
     return BrandingOut(
         locale=own or (env if env in LOCALES else None),
         locale_set=own is not None,
         logo=(value.get("logo") or {}).get("v"),
         background=(value.get("background") or {}).get("v"),
+        background_on=not value.get("background_off", False),
         accent=accent
         if isinstance(accent, str) and re.fullmatch(r"#[0-9a-f]{6}", accent)
         else None,
@@ -135,6 +143,11 @@ async def put_settings(body: BrandingIn, admin: AdminUser, session: Session) -> 
             value["locale"] = body.locale
         else:
             value.pop("locale", None)
+    if "background_on" in fields and body.background_on is not None:
+        if body.background_on:
+            value.pop("background_off", None)
+        else:
+            value["background_off"] = True
     await _save(session, value)
     return _out(value)
 
@@ -158,6 +171,9 @@ async def put_image(
         "type": kind_type,
         "data": base64.b64encode(bytes(data)).decode("ascii"),
     }
+    if kind == "background":
+        # Wie een nieuwe foto kiest, wil hem zien
+        value.pop("background_off", None)
     await _save(session, value)
     return _out(value)
 
@@ -166,6 +182,8 @@ async def put_image(
 async def delete_image(kind: Kind, admin: AdminUser, session: Session) -> BrandingOut:
     value = await _value(session)
     value.pop(kind, None)
+    if kind == "background":
+        value.pop("background_off", None)
     _cache.pop(kind, None)
     await _save(session, value)
     return _out(value)

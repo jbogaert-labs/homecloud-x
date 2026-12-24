@@ -1,0 +1,12 @@
+# Beheerd door Ansible. Lezen, schrijven en verwijderen op de volumes en de filer kan alleen met een
+# kortlevend token dat de master, de filer of S3 met deze sleutels ondertekent.
+{% for part, key in [('jwt.signing', seaweedfs_jwt_key), ('jwt.signing.read', seaweedfs_jwt_key),
+                     ('jwt.filer_signing', seaweedfs_filer_jwt_key),
+                     ('jwt.filer_signing.read', seaweedfs_filer_jwt_key)] %}
+[{{ part }}]
+key = "{{ key }}"
+expires_after_seconds = 60
+
+{% endfor %}
+[access]
+ui = false

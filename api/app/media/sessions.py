@@ -149,6 +149,10 @@ class Session:
     # --- M4 (additief): wat play koos, voor streams.open (het profiel en het audiospoor) ---
     profile: ClientProfile | None = field(default=None, repr=False)
     audio_index: int | None = None
+    # --- watch statistics (additive): who watches from where; only in memory, the plugin
+    # kijkstatistieken decides what is kept ---
+    viewer_profile: str = ""
+    ip: str = field(default="", repr=False)
 
     @property
     def public(self) -> bool:

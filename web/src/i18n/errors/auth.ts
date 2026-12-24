@@ -1,19 +1,19 @@
 // Foutcodes van inloggen, 2FA, sessies en wachtwoorden.
 export default {
   admin_only: { en: "Only for administrators" },
-  bad_credentials: { en: "Email address or password is incorrect" },
+  bad_credentials: { en: "Email address or password is incorrect. After many wrong attempts you have to wait a while." },
   bad_password_or_code: { en: "Password or code is incorrect" },
   reauth_required: { en: "Confirm this with your password" },
   email_taken: { en: "An account with this email address already exists" },
   invalid_token: { en: "Invalid or expired token" },
   wrong_token_type: { en: "Wrong kind of token" },
-  logged_out: { en: "You have been logged out on this device; please log in again" },
+  logged_out: { en: "You have been signed out on this device; please sign in again" },
   user_gone: { en: "This user no longer exists" },
   own_password_via_account: {
     en: "Use your account page to change your own password",
   },
   password_changed_elsewhere: {
-    en: "Your password was just changed elsewhere; please log in again",
+    en: "Your password was just changed elsewhere; please sign in again",
   },
   password_too_short: { en: "Choose a password of at least {min} characters" },
   password_unchanged: { en: "Choose a password other than your current one" },
@@ -48,5 +48,4 @@ export default {
   passkey_unknown: { en: "This passkey does not belong to this platform" },
   passkey_exists: { en: "This passkey has already been added" },
   passkey_limit: { en: "Too many passkeys for this account" },
-  login_locked: { en: "Too many wrong passwords for this account. Please try again later." },
 } satisfies Record<string, { en: string }>;

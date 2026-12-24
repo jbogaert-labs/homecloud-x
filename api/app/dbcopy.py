@@ -39,7 +39,10 @@ from sqlalchemy import func, inspect, literal_column, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncConnection, create_async_engine
 
-from app import models  # noqa: F401  (registreert de tabellen in Base.metadata)
+from app import (
+    models,  # noqa: F401  (registreert de tabellen in Base.metadata)
+    usage_counter,
+)
 from app.config import Settings
 from app.db import Base
 
@@ -48,7 +51,8 @@ BATCH = 2000
 TRIGGER_TABLES = ("node", "photo_geo", "person")
 # Niet overzetten: de stand van een herbouw van de zoekindex. 0014 maakt die rij op PostgreSQL
 # zelf; na de kopie begint daar een herbouw (_start_search_rebuild)
-SKIP_TABLES = ("search_state",)
+# user_usage: counted again from the copied data at the end (usage_counter.recount)
+SKIP_TABLES = ("search_state", "user_usage")
 
 
 class CopyError(Exception):
@@ -274,6 +278,10 @@ async def db_copy(
                 result.rows[table.name] = copied
                 await _fix_sequences(dst, table)
             await _restore_foreign_keys(dst, deferred)
+            if "user_usage" in await dst.run_sync(lambda c: inspect(c).get_table_names()):
+                # The triggers of node were off during the copy: count from the data
+                for sql in usage_counter.RECOUNT:
+                    await dst.execute(text(sql))
             if fill:
                 found = await dst.execute(text("SELECT fase6_fill()::text"))
                 counts = json.loads(found.scalar_one())

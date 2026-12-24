@@ -128,6 +128,8 @@ export default {
       mono: "Zwart-wit",
     },
     clear: "Filters wissen",
+    toggle: "Filters",
+    toggleCount: "Filters ({n})",
     active: { one: "{n} filter aan", other: "{n} filters aan" },
     empty: "Geen foto's die bij deze filters passen.",
     beeld: "Zoeken op beeld",

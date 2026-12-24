@@ -59,8 +59,25 @@ def english_texts() -> dict[str, str]:
         return {}
 
 
+# The language this installation chose in Admin → Overview → Branding, as last read from the
+# database (routers/branding.py keeps it current). None = not read yet: then
+# PLATFORM_DEFAULT_LOCALE.
+installation_locale: list[str | None] = [None]
+
+
+def default_is_english() -> bool:
+    """The installation's own language for a client that names none (a script, curl, an app).
+    Admin choice, then PLATFORM_DEFAULT_LOCALE, and without either English (config.py)."""
+    from app.config import get_settings
+
+    chosen = installation_locale[0] or (get_settings().default_locale or "").lower()
+    return chosen != "nl"
+
+
 def wants_english(request: Request) -> bool:
-    """De eerste taal van Accept-Language (de hoogste q) is Engels."""
+    """De eerste taal van Accept-Language (de hoogste q) is Engels. Without a language (no header,
+    or only "*"), the installation's default language decides (review 22/12: a script got Dutch
+    errors from an English installation)."""
     best, best_q = "", -1.0
     for part in request.headers.get("accept-language", "").split(","):
         tag, _, rest = part.strip().partition(";")
@@ -72,6 +89,8 @@ def wants_english(request: Request) -> bool:
                 q = 0.0
         if tag and q > best_q:
             best, best_q = tag.lower(), q
+    if best in ("", "*"):
+        return default_is_english()
     return best == "en" or best.startswith("en-")
 
 
@@ -127,6 +146,16 @@ class ItemResult(BaseModel):
     message: str | None = None
     params: dict[str, Any] | None = None
     node: Any = None
+
+
+def secret_again(field: str) -> HTTPException:
+    """Een bewaard wachtwoord of geheim gaat niet vanzelf mee naar een andere server."""
+    return fail(
+        422,
+        "secret_again",
+        "Vul het wachtwoord of geheim opnieuw in: het adres of de sleutel van de server wijzigt",
+        field=field,
+    )
 
 
 def item_fail(id: uuid.UUID, code: str, message: str, **params: Any) -> ItemResult:
@@ -245,10 +274,11 @@ def database_down_types() -> tuple[type[BaseException], ...]:
     voor app.add_exception_handler. Niet elke OSError: een download waarvan de client wegvalt,
     moet zijn eigen fout houden."""
     from sqlalchemy.exc import DBAPIError
+    from sqlalchemy.exc import TimeoutError as PoolTimeout
 
     from app.db import DatabaseUnavailable
 
-    return (DBAPIError, DatabaseUnavailable)
+    return (DBAPIError, DatabaseUnavailable, PoolTimeout)
 
 
 # The unique index of migration 0074: one live name per folder

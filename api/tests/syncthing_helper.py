@@ -99,12 +99,12 @@ class Syncthing:
         assert r.status_code == 200, r.text
 
     async def add_folder(
-        self, folder_id: str, path: Path, devices: list[str], type: str = "sendreceive", **extra
+        self, folder_id: str, path: Path, ids: list[str], type: str = "sendreceive", **extra
     ) -> None:
         await asyncio.to_thread(path.mkdir, parents=True, exist_ok=True)
         r = await self.http.put(f"/rest/config/folders/{folder_id}", json={
             "id": folder_id, "label": folder_id, "path": str(path), "type": type,
-            "devices": [{"deviceID": d} for d in devices], "rescanIntervalS": 3600,
+            "devices": [{"deviceID": d} for d in ids], "rescanIntervalS": 3600,
             "fsWatcherEnabled": True, "fsWatcherDelayS": 1, **extra,
         })  # fmt: skip
         assert r.status_code == 200, r.text

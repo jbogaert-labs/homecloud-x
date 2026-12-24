@@ -4,7 +4,7 @@ routers/uploads.py keeps a lock per upload in memory: enough for one process. Wi
 nodes on one PostgreSQL database, a client that loses its connection can continue on another node
 while the first still writes, and two nodes can finish the same upload twice. So on PostgreSQL
 whoever has the lock in memory also takes a lease in the row of the upload: a token of its own and
-a time until which it is valid (0082).
+a time until which it is valid (0083).
 
 - The lease is valid for LEASE_S and renewed every RENEW_S, on a short connection of its own: a
   PATCH can take hours and must not keep a database connection all that time.

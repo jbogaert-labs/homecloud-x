@@ -59,6 +59,7 @@ KINDS: dict[str, Kind] = {
                 "bandenmaat": "text",
                 "notities": "long",
                 "labels": "list",
+                "foto": "text",
             },
             logs={
                 "tank": "liters",
@@ -67,8 +68,40 @@ KINDS: dict[str, Kind] = {
                 "upgrade": "kost",
                 "kost": "kost",
                 "km": "km",
+                "laad": "kwh",
             },
-            done_logs={"onderhoud": "onderhoud"},
+            done_logs={"onderhoud": "onderhoud", "onderhoud_km": "onderhoud"},
+        ),
+        # Planning en onderdelen van voertuigen (routers/thuis_voertuigplan.py); voertuig is het
+        # id van het voertuig
+        Kind(
+            "vehicle_task",
+            "thuis-voertuigen",
+            {
+                "voertuig": "text",
+                "status": "text",
+                "soort": "text",
+                "prioriteit": "text",
+                "datum": "date",
+                "km": "number",
+                "kost": "number",
+                "notities": "long",
+            },
+        ),
+        Kind(
+            "vehicle_part",
+            "thuis-voertuigen",
+            {
+                "voertuig": "text",
+                "artikelnummer": "text",
+                "leverancier": "text",
+                "aantal": "number",
+                "minimum": "number",
+                "prijs": "number",
+                "locatie": "text",
+                "url": "url",
+                "notities": "long",
+            },
         ),
         Kind(
             "plant",
@@ -257,7 +290,15 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class Invalid(ValueError):
-    pass
+    """Ongeldige invoer; code: de sleutel van de tekst in de app (web/src/i18n/errors/thuis.ts)."""
+
+    def __init__(self, message: str, code: str = "thuis_invalid"):
+        super().__init__(message)
+        self.code = code
+
+
+class Forbidden(PermissionError):
+    """Een gedeeld ding dat deze gebruiker alleen mag bekijken (of niet van hem is)."""
 
 
 def number(value: Any) -> float | None:
@@ -416,6 +457,8 @@ class Auto:
     every: int | None = None
     unit: str = "day"
     lead: int = 0
+    # Een geschatte dag (uit de kilometerstand): schuift hij, dan komt de melding niet opnieuw
+    estimate: bool = False
 
 
 def autos(

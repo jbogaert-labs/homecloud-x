@@ -27,13 +27,15 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
+from fastapi import HTTPException
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import events, notify, plugins
+from app import events, notify, plugins, sealbox
 from app.config import Settings
 from app.models import Node, Transfer, TransferLog, User
 from app.nas.vfs import Entry, IdVfs, Vfs, VfsError
+from app.nc.auth import dav_limiter
 from app.routers import files
 from app.security import check_password, new_password_hash
 
@@ -44,6 +46,9 @@ WINDOW_S = 600
 _ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 # (overdracht, bestand, ip) → monotonic van de laatste keer lezen
 _seen: dict[tuple[uuid.UUID, uuid.UUID, str], float] = {}
+
+
+SEAL = "transfer nt"  # app/sealbox.py
 
 
 def active() -> bool:
@@ -64,8 +69,33 @@ async def set_login(t: Transfer) -> str:
     login, password = new_login()
     t.nas_login = login
     t.nas_secret = await new_password_hash(password)
-    t.nas_nt = ntlm.nt_hash(password).hex()
+    t.nas_nt = sealbox.seal_text(SEAL, login, ntlm.nt_hash(password))
     return password
+
+
+def nt_of(t: Transfer) -> bytes | None:
+    """De NT-hash voor SMB; versleuteld bewaard, want je kunt er rechtstreeks mee inloggen."""
+    if not t.nas_nt or not t.nas_login:
+        return None
+    return sealbox.unseal_text(SEAL, t.nas_login, t.nas_nt)
+
+
+async def convert_stored(session: AsyncSession, *, to_sealed: bool) -> int:
+    """Oude, leesbare NT-hashes (hex) versleutelen, of alles weer leesbaar voor een downgrade."""
+    count = 0
+    for t in await session.scalars(select(Transfer).where(Transfer.nas_nt.is_not(None))):
+        plain = len(t.nas_nt or "") == 32
+        if to_sealed and plain and t.nas_login:
+            t.nas_nt = sealbox.seal_text(SEAL, t.nas_login, bytes.fromhex(t.nas_nt or ""))
+        elif not to_sealed and not plain:
+            nt = nt_of(t)
+            t.nas_nt = nt.hex() if nt is not None else None
+        else:
+            continue
+        count += 1
+    if count:
+        await session.commit()
+    return count
 
 
 def is_login(name: str) -> bool:
@@ -96,10 +126,13 @@ def usable(t: Transfer, ip: str, *, used_up_ok: bool = False) -> bool:
 
 async def login(session: AsyncSession, name: str, password: str, ip: str) -> Transfer | None:
     """SFTP en FTP: de overdracht bij deze login en dit wachtwoord, als hij nu bruikbaar is."""
-    t = await by_login(session, name)
-    if t is None or t.nas_secret is None:
+    try:
+        dav_limiter.refuse(ip)
+    except HTTPException:
         return None
-    if not await check_password(t.nas_secret, password):
+    t = await by_login(session, name)
+    if t is None or t.nas_secret is None or not await check_password(t.nas_secret, password):
+        dav_limiter.add(ip)
         return None
     owner = await session.get(User, t.owner_id)
     if owner is None or owner.disabled_at is not None or not usable(t, ip):

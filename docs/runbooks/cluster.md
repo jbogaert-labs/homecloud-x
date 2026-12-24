@@ -24,8 +24,7 @@ no data is lost, and the analysis (faces and search by image) in the cluster. Th
 The number of copies per library (e.g. Films x2, Series x3) and what that needs in SeaweedFS and the
 template: [replicatie.md](replicatie.md).
 
-ClusterForge itself opens at http://192.168.0.154:8080 (ClusterForge's VIP, also
-`clusterforge.example.com`). `platform-ctl.sh` below is `/usr/local/lib/clusterforge/platform-ctl.sh`
+ClusterForge itself opens at http://clusterforge.example.com:8080 (ClusterForge's VIP). `platform-ctl.sh` below is `/usr/local/lib/clusterforge/platform-ctl.sh`
 on a node.
 
 ## Once: the two commands in ClusterForge
@@ -433,7 +432,16 @@ Whoever does not get the lock skips that round. If the node with the lock drops 
 its connection and another node takes the next round. Who is busy now:
 `SELECT pid, objid FROM pg_locks WHERE locktype = 'advisory';` on the primary. Still on every node:
 fetching the client apps (`data/apps`) and cleaning up interrupted uploads; they do no double work that
-can do harm.
+can do harm. The holder checks every 15 seconds that it still has the lock; after a failover of the
+database it stops its round instead of running next to the new holder.
+
+## Database connections and limits
+
+Each node opens at most 15 connections (`PLATFORM_DB_POOL_SIZE=5` plus `PLATFORM_DB_POOL_OVERFLOW=10`).
+Before raising them, check that nodes × (size + overflow) stays under `max_connections`. A statement
+stops after 120 seconds (`PLATFORM_DB_COMMAND_TIMEOUT`, `0` turns all limits off) and a wait for a lock
+after 30; migrations and `app.cli` have no limits. The app only connects to a primary. If the primary
+becomes a replica, `/health/ready` reports it and the app reconnects.
 
 Content is stored once, so one node can be cleaning up a file while another receives the same one. Both
 take a PostgreSQL advisory lock on that content (`app/bloblock.py`): the upload waits for the clean-up and

@@ -1,6 +1,8 @@
 """Opslag van Thuis: dingen, hun log en herinneringen (migratie 0049, docs/thuis.md).
 
-Alles per gebruiker: een ding, log of herinnering van een ander bestaat voor jou niet (404).
+Alles per gebruiker: een ding, log of herinnering van een ander bestaat voor jou niet (404),
+behalve een voertuig of plant die met je gedeeld is (delen.py): die vind je met reach en items(…,
+shared=True). Een log of herinnering blijft altijd van de eigenaar van het ding.
 Na elke wijziging aan een ding of zijn log berekent sync_auto de vaste herinneringen opnieuw
 (kinds.autos)."""
 
@@ -8,17 +10,21 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import HomeItem, HomeLog, HomeReminder, Node, User
+from app.thuis import delen, voertuig
 from app.thuis import kinds as K
 
 MAX_ITEMS = 5000
 MAX_LOGS = 20000
+# De bijlagen van een log: de id's van bestanden in de map van het ding
+FILES = "bestanden"
+MAX_FILES = 50
 ROOT = "Thuis"
 FOLDERS = {
     "vehicle": "Voertuigen",
@@ -119,9 +125,15 @@ def reminder_out(r: HomeReminder, day: date | None = None) -> dict[str, Any]:
 
 
 async def items(
-    session: AsyncSession, user_id: uuid.UUID, kinds: tuple[str, ...], archived: bool | None = None
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    kinds: tuple[str, ...],
+    archived: bool | None = None,
+    shared: bool = False,
 ) -> list[HomeItem]:
-    q = select(HomeItem).where(HomeItem.user_id == user_id, HomeItem.kind.in_(kinds))
+    """De dingen van deze gebruiker; shared: ook wat met hem gedeeld is."""
+    whose = delen.visible(user_id) if shared else HomeItem.user_id == user_id
+    q = select(HomeItem).where(whose, HomeItem.kind.in_(kinds))
     if archived is not None:
         q = q.where(HomeItem.archived.is_(archived))
     return list((await session.scalars(q.order_by(func.lower(HomeItem.title)))).all())
@@ -134,6 +146,24 @@ async def own(
     if i is None or i.user_id != user_id or i.kind not in kinds:
         raise NotFound
     return i
+
+
+async def reach(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    item_id: uuid.UUID,
+    kinds: tuple[str, ...],
+    need: str = "read",
+) -> tuple[HomeItem, str]:
+    """Een eigen of met deze gebruiker gedeeld ding → (ding, "own"/"write"/"read"). Te weinig recht
+    geeft K.Forbidden, niet gedeeld NotFound."""
+    i = await session.get(HomeItem, item_id)
+    level = await delen.level(session, user_id, i) if i is not None and i.kind in kinds else None
+    if i is None or level is None:
+        raise NotFound
+    if need != "read" and level != "own" and not (need == "write" and level == "write"):
+        raise K.Forbidden
+    return i, level
 
 
 async def create(
@@ -182,7 +212,23 @@ async def update(session: AsyncSession, i: HomeItem, changes: dict[str, Any]) ->
     return i
 
 
+async def of_vehicle(session: AsyncSession, i: HomeItem, kind: str) -> list[HomeItem]:
+    """De planning (vehicle_task) of de onderdelen (vehicle_part) van een voertuig."""
+    rows = await session.scalars(
+        select(HomeItem).where(HomeItem.user_id == i.user_id, HomeItem.kind == kind)
+    )
+    return [x for x in rows.all() if (x.data or {}).get("voertuig") == str(i.id)]
+
+
 async def remove(session: AsyncSession, i: HomeItem) -> None:
+    if i.kind in delen.SHARED_KINDS:
+        await delen.drop_all(session, i)
+    if i.kind == "vehicle":
+        for task in await of_vehicle(session, i, "vehicle_task"):
+            await session.execute(delete(HomeReminder).where(HomeReminder.item_id == task.id))
+            await session.delete(task)
+        for part in await of_vehicle(session, i, "vehicle_part"):
+            part.data = {k: v for k, v in part.data.items() if k != "voertuig"}
     await session.execute(delete(HomeLog).where(HomeLog.item_id == i.id))
     await session.execute(delete(HomeReminder).where(HomeReminder.item_id == i.id))
     await session.delete(i)
@@ -208,7 +254,12 @@ def log_data(
         raise K.Invalid(f"Onbekende soort: {log_kind}")
     out: dict[str, Any] = {}
     for key, value in (data or {}).items():
-        if not re.fullmatch(r"[a-z_]{1,30}", str(key)) or value in (None, ""):
+        if not re.fullmatch(r"[a-z_]{1,30}", str(key)) or value in (None, "", []):
+            continue
+        if key == FILES:
+            # Alleen via set_files, dat nakijkt of de bestanden bij het ding horen
+            if isinstance(value, list):
+                out[key] = [str(x)[:36] for x in value][:MAX_FILES]
             continue
         if isinstance(value, bool):
             out[key] = value
@@ -253,6 +304,17 @@ async def add_log(
     return x
 
 
+async def set_files(session: AsyncSession, i: HomeItem, x: HomeLog, ids: list[uuid.UUID]) -> None:
+    """De bijlagen van een log: alleen bestanden uit de map van dit ding."""
+    there = {f["id"] for f in await files_in(session, i.folder_id)}
+    wanted = list(dict.fromkeys(str(n) for n in ids))[:MAX_FILES]
+    if any(n not in there for n in wanted):
+        raise K.Invalid("Dat bestand staat niet in de map van dit ding", "thuis_file")
+    data = {k: v for k, v in (x.data or {}).items() if k != FILES}
+    x.data = {**data, FILES: wanted} if wanted else data
+    await session.commit()
+
+
 async def last_per_kind(session: AsyncSession, item_id: uuid.UUID) -> dict[str, date]:
     rows = await session.execute(
         select(HomeLog.kind, func.max(HomeLog.at))
@@ -265,16 +327,37 @@ async def last_per_kind(session: AsyncSession, item_id: uuid.UUID) -> dict[str, 
 # --- herinneringen --------------------------------------------------------------------------
 
 
+async def _autos(session: AsyncSession, i: HomeItem) -> list[K.Auto]:
+    """Wat kinds.autos uit de velden haalt, en voor voertuigen ook wat van de kilometerstand
+    afhangt."""
+    if i.archived:
+        return []
+    out = K.autos(i.kind, i.title, i.data or {}, await last_per_kind(session, i.id), today())
+    extra = None
+    if i.kind == "vehicle":
+        extra = voertuig.service_auto(i, await logs(session, i.id))
+    elif i.kind == "vehicle_task":
+        v = await vehicle_of(session, i)
+        if v is not None and not v.archived:
+            extra = voertuig.task_auto(i, v, await logs(session, v.id))
+    return [*out, extra] if extra is not None else out
+
+
+async def vehicle_of(session: AsyncSession, i: HomeItem) -> HomeItem | None:
+    """Het voertuig van een geplande klus of een onderdeel."""
+    try:
+        v = await session.get(HomeItem, uuid.UUID(str((i.data or {}).get("voertuig"))))
+    except ValueError:
+        return None
+    return v if v is not None and v.kind == "vehicle" and v.user_id == i.user_id else None
+
+
 async def sync_auto(session: AsyncSession, i: HomeItem) -> None:
-    """De vaste herinneringen van dit ding (kinds.autos) gelijk zetten: nieuwe erbij, gewijzigde
-    bijwerken, wat niet meer geldt weg. Een gearchiveerd ding heeft er geen."""
+    """De vaste herinneringen van dit ding gelijk zetten: nieuwe erbij, gewijzigde bijwerken, wat
+    niet meer geldt weg. Een gearchiveerd ding heeft er geen. Bij een voertuig ook die van zijn
+    planning (een nieuwe kilometerstand verschuift ze)."""
     kind = K.KINDS[i.kind]
-    last = await last_per_kind(session, i.id)
-    wanted = (
-        {}
-        if i.archived
-        else {a.key: a for a in K.autos(i.kind, i.title, i.data or {}, last, today())}
-    )
+    wanted = {a.key: a for a in await _autos(session, i)}
     rows = (
         await session.scalars(
             select(HomeReminder).where(HomeReminder.item_id == i.id, HomeReminder.key.is_not(None))
@@ -291,11 +374,29 @@ async def sync_auto(session: AsyncSession, i: HomeItem) -> None:
                 user_id=i.user_id, item_id=i.id, plugin=kind.plugin, key=key, created_at=now()
             )
             session.add(r)
-        elif r.due != a.due:
+        elif a.estimate and r.title == a.title[:300]:
+            # Een schatting die wat schuift, meldt niet opnieuw
+            if r.notified_for is not None and r.due != a.due:
+                early = r.notified_for < r.due
+                r.notified_for = a.due - timedelta(days=a.lead) if early else a.due
+        elif r.due != a.due or a.estimate:
             # Een nieuwe vervaldag (bv. een nieuwe keuringsdatum): weer aan, opnieuw melden
             r.active, r.notified_for = True, None
         r.title, r.due, r.every, r.unit, r.lead_days = a.title[:300], a.due, a.every, a.unit, a.lead
     await session.flush()
+    if i.kind == "vehicle":
+        for task in await of_vehicle(session, i, "vehicle_task"):
+            await sync_auto(session, task)
+
+
+async def _shared(session: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
+    """Wat met deze gebruiker gedeeld is, met de planning van die voertuigen."""
+    rows = [i for i in await items(session, user_id, delen.SHARED_KINDS, shared=True)]
+    out = [i.id for i in rows if i.user_id != user_id]
+    for i in rows:
+        if i.user_id != user_id and i.kind == "vehicle":
+            out += [t.id for t in await of_vehicle(session, i, "vehicle_task")]
+    return out
 
 
 async def reminders(
@@ -303,13 +404,52 @@ async def reminders(
     user_id: uuid.UUID,
     plugins: list[str] | None = None,
     item_id: uuid.UUID | None = None,
+    shared: bool = False,
 ) -> list[HomeReminder]:
-    q = select(HomeReminder).where(HomeReminder.user_id == user_id)
+    """De herinneringen van deze gebruiker; shared: ook die van dingen die met hem gedeeld zijn."""
+    q = select(HomeReminder).where(
+        or_(
+            HomeReminder.user_id == user_id,
+            HomeReminder.item_id.in_(await _shared(session, user_id)),
+        )
+        if shared
+        else HomeReminder.user_id == user_id
+    )
     if plugins is not None:
         q = q.where(HomeReminder.plugin.in_(plugins))
     if item_id is not None:
         q = q.where(HomeReminder.item_id == item_id)
     return list((await session.scalars(q.order_by(HomeReminder.due, HomeReminder.title))).all())
+
+
+TASK_LOGS = ("onderhoud", "herstelling", "upgrade")
+
+
+async def finish_task(
+    session: AsyncSession,
+    task: HomeItem,
+    at: Any = None,
+    km: float | None = None,
+    kost: float | None = None,
+) -> HomeLog | None:
+    """Een geplande klus is klaar: in de log van het voertuig, en van het bord."""
+    v = await vehicle_of(session, task)
+    data = task.data or {}
+    x = None
+    if v is not None:
+        soort = data.get("soort") if data.get("soort") in TASK_LOGS else "onderhoud"
+        fields = {
+            "omschrijving": task.title,
+            "km": km,
+            "kost": kost if kost is not None else data.get("kost"),
+            "notities": data.get("notities"),
+        }
+        x = await add_log(session, v, soort, at or today(), fields, commit=False)
+    task.data = {**data, "status": "klaar"}
+    task.archived, task.updated_at = True, now()
+    await sync_auto(session, task)
+    await session.commit()
+    return x
 
 
 async def done(
@@ -323,6 +463,9 @@ async def done(
     r.notified_for = None
     if r.item_id is not None and r.key:
         i = await session.get(HomeItem, r.item_id)
+        if i is not None and i.kind == "vehicle_task":
+            await finish_task(session, i, when)
+            return await session.get(HomeReminder, r.id)
         kind = K.KINDS[i.kind] if i is not None else None
         if i is not None and kind is not None and r.key in kind.done_logs:
             await add_log(session, i, kind.done_logs[r.key], when, {}, commit=False)

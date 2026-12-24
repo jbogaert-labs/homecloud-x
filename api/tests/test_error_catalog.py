@@ -116,4 +116,4 @@ def test_de_engelse_teksten_voor_de_api_zijn_bij():
     assert (APP / "errors_en.json").read_text(encoding="utf-8") == mod.render(mod.collect()), (
         "app/errors_en.json loopt achter: cd api && python scripts/errors_en.py"
     )
-    assert mod.collect()["not_logged_in"] == "You are not logged in"
+    assert mod.collect()["not_logged_in"] == "You are not signed in"

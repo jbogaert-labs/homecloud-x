@@ -30,6 +30,7 @@ the shape `{"detail": {"code", "message"}}`; the web app translates `code`.
 | `PUT /api/v1/tools/shortcuts` | `{items: [{name, url, description}]}`, at most 50, http(s) only | `{items, can_edit}` | 403 (not an administrator), 422 |
 | `POST /api/v1/tools/qr` | `{text}` (1 to 2000 characters) | SVG | 422 |
 | `POST /api/v1/tools/pdf/{op}` | multipart: `files` and/or `ids` (at most 100, 500 MB together), `opts` (JSON), `save` | PDF, zip or `201 {nodes}`; `info`/`inspect` return JSON | `pdf_unreadable`, `pdf_password`, `pdf_pages`, `pdf_too_many`, `pdf_image`, `pdf_ocr`, `pdf_ocr_locked`, `pdf_ocr_pages`, `pdf_no_images`, `pdf_no_bookmarks`, `pdf_no_attachments`, `pdf_no_text`, `pdf_redact_none`, `pdf_redact_many`, `pdf_timeout` (504) |
+| `GET/PUT /api/v1/tools/pdf-sequences` | `{items: [{name, steps: [{tool, op, opts}]}]}`: your own saved sequences, at most 50 | the same | 422 |
 | `POST /api/v1/tools/convert/image` | multipart: `file` or `id` (200 MB), `opts` (JSON), `mode` download/copy/replace, `logo` (an image, 20 MB, with `opts.logo`) | image or `201 NodeOut` | `convert_unreadable`, `convert_too_big`, `convert_failed`, `convert_ext`, `convert_logo` |
 | `POST /api/v1/tools/convert/info` | multipart: `file` or `id` | `{format, width, height, mode, frames, icc, icc_name, bits, alpha, dpi, exif, gps, place}` | `convert_unreadable`, `convert_too_big` |
 | `POST /api/v1/tools/convert/favicon` | multipart: `file` or `id` (200 MB), `opts` (`fit` pad/crop, `background` #rrggbb, `name`), `save` (with `id`) | zip or `201 NodeOut` ("<name> favicon.zip") | `convert_unreadable`, `convert_too_big` |
@@ -134,6 +135,7 @@ A password (`password`) applies to the (first) PDF in every operation. The table
 | `scan` | make it look like a scan | `color`, `dpi`, `strength` licht/normaal/sterk |
 | `remove_images` | remove all images, text and shapes stay (error `pdf_no_images`) | |
 | `javascript` | all JavaScript in the PDF as text | |
+| `sequence` | several operations after each other, on the first source | `steps`: `[{op, opts}]`, at most 10; not `merge`, `images`, `insert`, `overlay`, `attach`, `add_image`, `protect` or `unlock`; what gives no PDF (`text`, `export`, `to_images`, …) only last. `password` opens a protected PDF; the result has none |
 | `info` | number of pages and whether it has a password (JSON) | |
 | `inspect` | everything about the PDF (JSON) | |
 | `thumbs` | page previews as data URLs (JSON) | `height` 40 to 200, `start`, `count` (the web app asks for 12 first, then the rest) |

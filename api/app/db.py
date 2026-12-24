@@ -9,11 +9,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any
 
+from asyncpg.exceptions import TargetServerAttributeNotMatched
 from fastapi import Depends
 from sqlalchemy import event, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError, MissingGreenlet
+from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlalchemy.ext.asyncio import (
+    AsyncConnection,
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
@@ -51,8 +54,23 @@ def privacy(conn) -> None:
     cur.close()
 
 
+def sqlite_pragmas(conn, _record=None) -> None:
+    """De pragma's op elke nieuwe SQLite-verbinding (ook die van de migraties, app/migrate.py)."""
+    cur = conn.cursor()
+    cur.execute("PRAGMA journal_mode=WAL")
+    cur.execute("PRAGMA foreign_keys=ON")
+    cur.execute("PRAGMA busy_timeout=5000")
+    # Het checkpoint van de WAL niet in een COMMIT, terwijl die het schrijfslot heeft:
+    # dat doet de checkpointer van app/dbgate.py, op een eigen verbinding
+    cur.execute("PRAGMA wal_autocheckpoint=0")
+    cur.close()
+    privacy(conn)
+
+
 @lru_cache
-def _engine(url: str) -> AsyncEngine:
+def _engine(
+    url: str, pool_size: int = 5, overflow: int = 10, command_timeout: float = 120
+) -> AsyncEngine:
     # hide_parameters: een DBAPIError (database is locked, schijf vol) zet de parameters niet
     # in zijn tekst, dus ook de zoekvraag q en bestandsnamen niet in de log (review Z0,
     # veilig F6)
@@ -60,27 +78,77 @@ def _engine(url: str) -> AsyncEngine:
     # (SELECT 1) kostte met aiosqlite bij elk verzoek vier keer heen en weer naar zijn thread
     # (review golf 1 van fase 6, H2)
     sqlite = url.startswith("sqlite")
-    engine = create_async_engine(url, pool_pre_ping=not sqlite, hide_parameters=True)
+    pool = {} if ":memory:" in url else {"pool_size": pool_size, "max_overflow": overflow}
+    engine = create_async_engine(url, pool_pre_ping=not sqlite, hide_parameters=True, **pool)
     if sqlite:
-
-        @event.listens_for(engine.sync_engine, "connect")
-        def _sqlite_pragmas(conn, _record):
-            cur = conn.cursor()
-            cur.execute("PRAGMA journal_mode=WAL")
-            cur.execute("PRAGMA foreign_keys=ON")
-            cur.execute("PRAGMA busy_timeout=5000")
-            # Het checkpoint van de WAL niet in een COMMIT, terwijl die het schrijfslot heeft:
-            # dat doet de checkpointer van app/dbgate.py, op een eigen verbinding
-            cur.execute("PRAGMA wal_autocheckpoint=0")
-            cur.close()
-            privacy(conn)
+        event.listen(engine.sync_engine, "connect", sqlite_pragmas)
 
         # Eén schrijver tegelijk, op volgorde (de nacontrole van golf 4, app/dbgate.py)
         dbgate.install(engine)
     else:
+        if engine.dialect.driver == "asyncpg":
+
+            @event.listens_for(engine.sync_engine, "do_connect")
+            def _limits(_dialect, _record, _cargs, cparams):
+                cparams.update(connect_options(command_timeout))
+
         event.listen(engine.sync_engine, "do_connect", _connect_with_retry)
+        event.listen(engine.sync_engine, "handle_error", _drop_dead_connection)
 
     return engine
+
+
+# --- Tijdslimieten en alleen-lezen -----------------------------------------------------
+#
+# Zonder limiet wachtte een vraag eeuwig als de database niets meer zei (een node die wegvalt
+# zonder de verbinding te sluiten), en hield hij al die tijd een van de verbindingen bezet.
+# - command_timeout (asyncpg, PLATFORM_DB_COMMAND_TIMEOUT): elk statement, gemeten aan deze kant.
+# - lock_timeout: wachten op een slot van een ander.
+# - idle_in_transaction_session_timeout: een transactie die openstaat zonder dat er iets gebeurt.
+#   Ruim, want achtergrondwerk rekent soms lang tussen twee vragen; het is een vangnet.
+# Migraties en de CLI draaien zonder limiet (unlimited).
+
+LOCK_TIMEOUT_MS = 30_000
+IDLE_TRANSACTION_MS = 3_600_000
+
+
+def connect_options(command_timeout: float) -> dict[str, Any]:
+    """Wat elke verbinding met PostgreSQL meekrijgt (asyncpg.connect). Altijd alleen een server
+    die mag schrijven: na een overname kan het adres even naar een replica wijzen."""
+    # Zonder JIT: de vragen van de app zijn kort, maar een plan met een hoge geschatte kost (een
+    # subquery die zelden draait telt mee als draaide hij voor elke rij) liet LLVM eerst ~750 ms
+    # compileren voor een tijdlijn die zelf ~100 ms kost. JIT helpt alleen lange analytische
+    # vragen, en die stelt de app niet.
+    server = {"jit": "off"}
+    options: dict[str, Any] = {"target_session_attrs": "read-write", "server_settings": server}
+    if command_timeout > 0:
+        options["command_timeout"] = command_timeout
+        server["lock_timeout"] = str(LOCK_TIMEOUT_MS)
+        server["idle_in_transaction_session_timeout"] = str(IDLE_TRANSACTION_MS)
+    return options
+
+
+def unlimited(settings: Settings) -> Settings:
+    """Dezelfde instellingen zonder tijdslimieten op de database (een eigen engine), voor
+    migraties en de CLI: een index op een grote tabel mag lang duren."""
+    if not settings.db_url.startswith("postgresql"):
+        return settings
+    return settings.model_copy(update={"db_command_timeout": 0})
+
+
+def _drop_dead_connection(context: Any) -> Exception | None:
+    """Haak handle_error: een verbinding waar niets meer mee kan, gaat uit de pool.
+    command_timeout geeft een kale TimeoutError; dat wordt DatabaseUnavailable (een 503). Bij
+    alleen-lezen (25006) is de server geen primary meer: dan alle verbindingen vernieuwen."""
+    exc = context.original_exception
+    if isinstance(exc, TimeoutError):
+        context.is_disconnect = True
+        context.invalidate_pool_on_disconnect = False
+        return DatabaseUnavailable("geen antwoord binnen de tijdslimiet")
+    if getattr(exc, "sqlstate", None) == READ_ONLY_STATE:
+        context.is_disconnect = True
+        context.invalidate_pool_on_disconnect = True
+    return None
 
 
 # --- Een korte hapering van de database (bugfixronde 8/12, punt 3) ----------------------------
@@ -115,7 +183,11 @@ _DOWN_ERRNOS = frozenset(
 )
 # PostgreSQL: 08xxx = verbinding; 57P01-03 = stopt of start (nog) op; 53300 = te veel
 # verbindingen. Een verkeerd wachtwoord (28P01) of een ontbrekende database gaat niet over.
-_DOWN_STATES = ("57P01", "57P02", "57P03", "53300")
+# 25006 = de server neemt alleen nog leesvragen aan (een primary die replica werd)
+READ_ONLY_STATE = "25006"
+_DOWN_STATES = ("57P01", "57P02", "57P03", "53300", READ_ONLY_STATE)
+# lock_timeout: een ander houdt het slot te lang vast. Niet weg, wel "probeer het zo opnieuw"
+_LOCK_STATE = "55P03"
 _down_since: list[float] = []
 
 
@@ -127,6 +199,8 @@ def transient(exc: BaseException | None) -> bool:
         return True
     if isinstance(exc, OSError):
         return exc.errno in _DOWN_ERRNOS
+    if isinstance(exc.__cause__, TargetServerAttributeNotMatched):
+        return True  # alleen een replica bereikt (target_session_attrs); SQLAlchemy verpakt hem
     state = str(getattr(exc, "sqlstate", "") or "")
     return state.startswith("08") or state in _DOWN_STATES
 
@@ -140,12 +214,20 @@ class DatabaseUnavailable(ConnectionError):
 def unavailable(exc: BaseException) -> bool:
     """Kwam deze fout doordat de database even niet te bereiken was? Dan een 503 met
     UNAVAILABLE in plaats van een kale 500 (errors.database_down): na de herkansingen bij het
-    verbinden, of een verbinding die midden in een verzoek wegviel."""
-    if isinstance(exc, DatabaseUnavailable):
+    verbinden, een verbinding die midden in een verzoek wegviel, een volle pool, of te lang
+    wachten op een andere schrijver."""
+    if isinstance(exc, DatabaseUnavailable | PoolTimeout):
         return True
     if isinstance(exc, DBAPIError):
-        return bool(exc.connection_invalidated) or transient(exc.orig)
+        return bool(exc.connection_invalidated) or transient(exc.orig) or _locked(exc.orig)
     return False
+
+
+def _locked(exc: BaseException | None) -> bool:
+    """Te lang gewacht op een andere schrijver: lock_timeout, of het schrijfslot van SQLite."""
+    if isinstance(exc, sqlite3.OperationalError):
+        return "database is locked" in str(exc)
+    return getattr(exc, "sqlstate", None) == _LOCK_STATE
 
 
 def _pause(seconds: float) -> None:
@@ -189,7 +271,23 @@ def _connect_with_retry(dialect: Any, _record: Any, cargs: Any, cparams: dict[st
 
 
 def get_engine(settings: Settings) -> AsyncEngine:
-    return _engine(settings.db_url)
+    return _engine(
+        settings.db_url,
+        settings.db_pool_size,
+        settings.db_pool_overflow,
+        settings.db_command_timeout,
+    )
+
+
+async def read_only(conn: AsyncConnection) -> bool:
+    """Neemt deze server geen wijzigingen aan (een replica, of alleen-lezen gezet)?"""
+    if conn.dialect.name != "postgresql":
+        return False
+    return bool(
+        await conn.scalar(
+            text("SELECT pg_is_in_recovery() OR current_setting('transaction_read_only')::bool")
+        )
+    )
 
 
 async def get_session(

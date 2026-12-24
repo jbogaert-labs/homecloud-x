@@ -4,9 +4,9 @@ import type nl from "./photos_faces.nl";
 const en: Translation<typeof nl> = {
   title: "Faces",
   notReady:
-    "Face recognition is not running on this server: the analysis is off, or not fully installed. The end text of the install script says why, at Gezichten (de container analyse). If it says ANALYSE=uit, run the script again with ANALYSE=aan; then everyone turns it on for themselves under Account → Photos. See docs/runbooks/analyse.md.",
+    "Face recognition is not running on this server: the analysis is off, or not fully installed. The end text of the install script says why, under Faces (the analysis container). If it says ANALYSE=off, run the script again with ANALYSE=on; then everyone turns it on for themselves under Account → Photos. See docs/runbooks/analyse.md.",
   switch: {
-    label: "Recognise faces in my photos",
+    label: "Recognize faces in my photos",
     consent:
       "The platform looks for faces in your own photos and suggests who they are. To do that it turns each face into a series of numbers. Such a series is biometric data, also of people in your photos who chose nothing themselves. The numbers are stored encrypted on this server, only with your photos. Other users never see them. Whoever manages the server can technically get to them. The platform's own backups do not contain them; snapshots the administrator makes do, encrypted. If you turn this off, we erase the faces, the numbers and the key. After that, those copies can no longer be read either. If you use the platform for people other than your family, first read the explanation in the README.",
     on: "Turn on",

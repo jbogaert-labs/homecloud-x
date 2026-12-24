@@ -45,6 +45,8 @@ export default {
     repeat: "Nieuw wachtwoord nog een keer",
     code: "Code uit je app (of een herstelcode)",
     submit: "Wachtwoord wijzigen",
+    revokeKeys: "Koppel ook apps en apparaten los",
+    revokeKeysText: "App-wachtwoorden, gekoppelde telefoons, geheime adressen van agenda's en feeds, en meldingen op je telefoon werken dan niet meer. Je koppelt ze daarna opnieuw.",
     mismatch: "De twee nieuwe wachtwoorden zijn niet gelijk.",
     done: "Je wachtwoord is gewijzigd.",
     doneText: "Op je andere apparaten ben je uitgelogd.",

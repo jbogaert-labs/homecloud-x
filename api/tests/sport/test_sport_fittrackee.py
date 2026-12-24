@@ -168,7 +168,7 @@ async def _acts(client, h):
 async def test_overnemen_uit_fittrackee(client, admin, monkeypatch):
     jonas, _ = admin
     calls: list[str] = []
-    monkeypatch.setattr(fittrackee, "transport", lambda: fake(calls))
+    monkeypatch.setattr(fittrackee, "transport", lambda allow_lan: fake(calls))
     # Eerder al als bestand geïmporteerd: wordt aangevuld, niet dubbel
     [old] = await _import(client, jonas, "oud.gpx", OLD)
 
@@ -223,7 +223,7 @@ async def test_overnemen_uit_fittrackee(client, admin, monkeypatch):
 async def test_fittrackee_token_fouten_en_gasten(client, admin, monkeypatch):
     jonas, _ = admin
     calls: list[str] = []
-    monkeypatch.setattr(fittrackee, "transport", lambda: fake(calls, cookie=False))
+    monkeypatch.setattr(fittrackee, "transport", lambda allow_lan: fake(calls, cookie=False))
     st = await _run(client, jonas)
     assert st["state"] == "done" and st["new"] == 3, st
 

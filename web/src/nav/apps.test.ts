@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
-import { appAt, APPS, CATEGORIES, currentApp, HUBS, sections, SUBGROUPS, visibleApps, type Who } from "./apps";
+import { appAt, APPS, CATEGORIES, currentApp, HUBS, pluginOffApp, sections, SUBGROUPS, visibleApps, type Who } from "./apps";
 import { MAX_FAVORITES, noteRecent, recentApps, setFavoritesForTests, setLauncher, toggleFavorite } from "./favorites";
 
 const ALL = new Set(APPS.flatMap((a) => a.plugins ?? []));
@@ -228,4 +228,23 @@ describe("Jonas 8-12: Camera's, Films en Series, Tools als één link", () => {
     for (const [cat, id] of Object.entries(HUBS)) expect(APPS.find((a) => a.id === id)?.cat).toBe(cat);
   });
 
+});
+
+describe("pluginOffApp", () => {
+  it("names the app of a plugin page when its plugin is off", () => {
+    expect(pluginOffApp("/gaming", new Set())?.id).toBe("gaming");
+    expect(pluginOffApp("/gaming/stream", new Set())?.id).toBe("gaming");
+    expect(pluginOffApp("/gaming", new Set(["gaming"]))).toBeNull();
+  });
+
+  it("counts an app as on when one of its plugins is on", () => {
+    expect(pluginOffApp("/sport/workouts", new Set(["workouts"]))).toBeNull();
+    expect(pluginOffApp("/sport", new Set())?.id).toBe("sport");
+  });
+
+  it("leaves core pages and unknown addresses alone", () => {
+    expect(pluginOffApp("/", new Set())).toBeNull();
+    expect(pluginOffApp("/map/123", new Set())).toBeNull();
+    expect(pluginOffApp("/bestaat-niet", new Set())).toBeNull();
+  });
 });

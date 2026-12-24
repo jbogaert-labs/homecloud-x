@@ -1,6 +1,8 @@
 /* Ontwerptokens: alleen custom properties. Licht is de standaard; donker via data-theme="dark"
    op <html> (gezet door /boot.js en de themakeuze), of het systeem als er niets gekozen is.
-   Kleuren staan alleen hier; elk ander CSS-bestand gebruikt var(--…). */
+   Kleuren staan alleen hier; elk ander CSS-bestand gebruikt var(--…).
+   --brand-accent-l/-d en --brand-selected-l/-d zet branding.ts (applyAccent) als de beheerder een
+   eigen accentkleur koos, al per thema bijgestuurd tot minstens 4,5:1; zonder keuze de standaard. */
 
 :root {
   color-scheme: light dark;
@@ -14,17 +16,17 @@
   --line: #d8d8d8;
   /* Rand van invoervelden: ≥ 3:1 op bg en surface (WCAG 1.4.11); --line is voor scheidingslijnen */
   --line-strong: #858585;
-  --accent: #1d5fd1;
-  --accent-fg: #ffffff;
+  --accent: var(--brand-accent-l, #1d5fd1);
+  --accent-fg: var(--brand-accent-l-fg, #ffffff);
   --ok: #1f7a3a;
   --warn: #9a6200;
   --bad: #b3261e;
   --hover: rgb(0 0 0 / 0.05);
-  --selected: #dce8fb;
-  --selected-fg: #0b3a8c;
+  --selected: var(--brand-selected-l, #dce8fb);
+  --selected-fg: var(--brand-selected-l-fg, #0b3a8c);
   --danger-bg: #b3261e;
   --backdrop: rgb(0 0 0 / 0.45);
-  --focus: #1d5fd1;
+  --focus: var(--brand-accent-l, #1d5fd1);
   --focus-w: 2px;
   /* Een QR-code moet op wit staan, ook in het donkere thema */
   --qr-bg: #ffffff;
@@ -82,17 +84,17 @@
   --muted: #a0a0a0;
   --line: #3a3a3a;
   --line-strong: #707070;
-  --accent: #7aa7ff;
-  --accent-fg: #0b1220;
+  --accent: var(--brand-accent-d, #7aa7ff);
+  --accent-fg: var(--brand-accent-d-fg, #0b1220);
   --ok: #6fcf8a;
   --warn: #f0b95a;
   --bad: #ff8a80;
   --hover: rgb(255 255 255 / 0.06);
-  --selected: #1f3557;
-  --selected-fg: #dce8fb;
+  --selected: var(--brand-selected-d, #1f3557);
+  --selected-fg: var(--brand-selected-d-fg, #dce8fb);
   --danger-bg: #ff8a80;
   --backdrop: rgb(0 0 0 / 0.65);
-  --focus: #7aa7ff;
+  --focus: var(--brand-accent-d, #7aa7ff);
   --tag-1: #7aa7ff;
   --tag-2: #6fcf8a;
   --tag-3: #f0b95a;
@@ -120,17 +122,17 @@
     --muted: #a0a0a0;
     --line: #3a3a3a;
     --line-strong: #707070;
-    --accent: #7aa7ff;
-    --accent-fg: #0b1220;
+    --accent: var(--brand-accent-d, #7aa7ff);
+    --accent-fg: var(--brand-accent-d-fg, #0b1220);
     --ok: #6fcf8a;
     --warn: #f0b95a;
     --bad: #ff8a80;
     --hover: rgb(255 255 255 / 0.06);
-    --selected: #1f3557;
-    --selected-fg: #dce8fb;
+    --selected: var(--brand-selected-d, #1f3557);
+    --selected-fg: var(--brand-selected-d-fg, #dce8fb);
     --danger-bg: #ff8a80;
     --backdrop: rgb(0 0 0 / 0.65);
-    --focus: #7aa7ff;
+    --focus: var(--brand-accent-d, #7aa7ff);
     --tag-1: #7aa7ff;
     --tag-2: #6fcf8a;
     --tag-3: #f0b95a;

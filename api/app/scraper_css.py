@@ -27,15 +27,24 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from typing import Any
 
 from app import websites_text as wt
 
 MAX_SELECTOR = 1000
+MAX_STEPS = 2_000_000  # elementen die één zoektocht mag bekijken (geneste :has loopt snel op)
 MAX_DEPTH = 8  # :not(:has(:not(...))) en zo, niet eindeloos diep
 
 
 class SelectorError(ValueError):
     """Een selector die we niet begrijpen."""
+
+
+class SelectorSlow(ValueError):
+    """Een selector die op deze pagina te veel werk is (MAX_STEPS)."""
+
+    code = "too_slow"
+    about = ""
 
 
 # --- tokens -------------------------------------------------------------------------------------
@@ -180,6 +189,7 @@ class _Ctx:
         self.order: dict[int, tuple[int, int]] = {}
         self.kids: dict[int, list[wt.El]] = {}
         self.texts: dict[int, str] = {}
+        self.steps = 0
         n = 0
         stack: list[tuple[wt.El, bool]] = [(scope, False)]
         # Pre-order nummers: (start, einde) per element, zo zie je snel wie onder wie zit
@@ -195,6 +205,12 @@ class _Ctx:
             for child in reversed(el.children):
                 if isinstance(child, wt.El):
                     stack.append((child, False))
+
+    def count(self, n: int = 1) -> None:
+        """n elementen bekeken; te veel: SelectorSlow."""
+        self.steps += n
+        if self.steps > MAX_STEPS:
+            raise SelectorSlow
 
     def index(self, el: wt.El) -> int:
         got = self.order.get(id(el))
@@ -296,6 +312,7 @@ def _structural(name: str, arg: str | None) -> Test:
 
     def place(el: wt.El, ctx: _Ctx) -> tuple[int, int]:
         sibs = ctx.siblings(el.parent)
+        ctx.count(len(sibs))
         if of_type:
             sibs = [s for s in sibs if s.tag == el.tag]
         i = next((k for k, s in enumerate(sibs) if s is el), 0)
@@ -597,6 +614,7 @@ def _descendants(el: wt.El) -> Iterator[wt.El]:
 
 def _following(el: wt.El, ctx: _Ctx) -> list[wt.El]:
     sibs = ctx.siblings(el.parent)
+    ctx.count(len(sibs))
     i = next((k for k, s in enumerate(sibs) if s is el), len(sibs))
     return sibs[i + 1 :]
 
@@ -608,6 +626,7 @@ def _step(current: list[wt.El], comb: str, comp: Compound, ctx: _Ctx) -> list[wt
     seen: set[int] = set()
 
     def add(el: wt.El) -> None:
+        ctx.count()
         if id(el) not in seen and (comp.tag == "*" or el.tag == comp.tag):
             seen.add(id(el))
             cands.append(el)
@@ -658,6 +677,7 @@ def _matches(el: wt.El, cx: Complex, ctx: _Ctx) -> bool:
     met een keten tellen niet."""
 
     def ok(node: wt.El, i: int) -> bool:
+        ctx.count()
         comb, comp = cx.steps[i]
         if comp.scope and node is not ctx.scope:
             return False
@@ -697,6 +717,10 @@ class Query:
     text: str
     css: list[Complex] | None = None
     xpath: object = None
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        """Naar een ander proces (app/apart.py) gaat de tekst; daar opnieuw gecompileerd."""
+        return compile_query, (self.text,)
 
     def select(self, root: wt.El, ctx: Context | None = None) -> list[wt.El]:
         """De treffers binnen root; geef een Context(root) mee als je vaak in dezelfde boom

@@ -407,6 +407,21 @@ textarea {
   color: var(--fg);
 }
 
+textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+/* On a touch screen: checkboxes and radio buttons of 20 px instead of 13 (review 22/12: too small
+   to hit with a finger in search filters, Account, Weather and the plugin list) */
+@media (pointer: coarse) {
+  input[type="checkbox"],
+  input[type="radio"] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
 .card {
   display: grid;
   gap: 0.8rem;
@@ -477,6 +492,10 @@ textarea {
 }
 
 .table-wrap {
+  /* Positioned, so absolute children (the .sr-only header of an actions column) stay inside the
+     scroll box. Without it they hung at the table's far edge and made the whole page wider than
+     a phone screen (Account, Admin → Users and Security; review 22/12). */
+  position: relative;
   overflow-x: auto;
 }
 

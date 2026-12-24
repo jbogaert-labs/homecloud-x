@@ -38,6 +38,7 @@ from app import (
     photometa,
     plugins,
     previews,
+    retention,  # noqa: F401 - registreert het opruimwerk
     seal_at_rest,
     tmpclean,
     toolslots,
@@ -771,6 +772,14 @@ async def lifespan(app: FastAPI):
         from app import nassync
 
         nas_task = asyncio.create_task(nassync.loop(settings), name="nas-sync")
+    # Systeemwacht (app/systeemwacht.py): een melding aan de beheerders bij een probleem van
+    # /beheer (push, mail), ook zonder database. Alleen standalone, en alleen met
+    # PLATFORM_ALERT_WATCH=true
+    watch_task = None
+    if settings.alert_watch and settings.mode != "cluster":
+        from app import systeemwacht
+
+        watch_task = asyncio.create_task(systeemwacht.loop(app, settings), name="systeemwacht")
     log.info("Platform %s gestart (%s), data in %s", __version__, settings.mode, settings.data_dir)
     # Nog geen beheerder: de eenmalige setup-code in het log (installatietest 14/12)
     try:
@@ -803,6 +812,8 @@ async def lifespan(app: FastAPI):
         nas_task.cancel()
     if split_task is not None:
         split_task.cancel()
+    if watch_task is not None:
+        watch_task.cancel()
     await plugin_runtime.stop()
     await certs.stop()
     log.info("Platform %s gestopt", __version__)
@@ -1008,17 +1019,23 @@ async def _ready_checks(settings: Settings) -> Ready:
     terwijl de API faalde, zodat het cluster niets deed)."""
     from sqlalchemy import text as sql_text
 
-    from app.db import get_engine
+    from app.db import get_engine, read_only
 
     checks: dict[str, str] = {}
 
-    async def db() -> None:
-        async with get_engine(settings).connect() as conn:
+    async def db() -> str:
+        engine = get_engine(settings)
+        async with engine.connect() as conn:
             await conn.execute(sql_text("SELECT 1"))
+            if not await read_only(conn):
+                return "ok"
+        # The old primary became a replica: drop these connections, so the next check (and every
+        # request) looks for the server that accepts writes
+        await engine.dispose()
+        return "alleen lezen"
 
     try:
-        await asyncio.wait_for(db(), READY_TIMEOUT)
-        checks["database"] = "ok"
+        checks["database"] = await asyncio.wait_for(db(), READY_TIMEOUT)
     except TimeoutError:
         checks["database"] = "geen antwoord"
     except Exception as exc:  # noqa: BLE001 - de reden in het antwoord, nooit een 500

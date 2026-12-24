@@ -29,7 +29,7 @@ RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends ffmpeg \
        tesseract-ocr tesseract-ocr-nld tesseract-ocr-eng tesseract-ocr-osd \
-       libarchive-tools \
+       libarchive-tools unar \
     && rm -rf /var/lib/apt/lists/*
 
 COPY api/pyproject.toml api/uv.lock ./

@@ -9,6 +9,8 @@ POST /api/v1/tools/pdf/{op}     multipart: files (0..n), ids ("id,id,..."), opts
     - save=true (alleen met ids): het resultaat als nieuw bestand naast het eerste bestand uit
       Bestanden (of in je eigen hoofdmap, zoals bij Omzetten) -> 201 {nodes: [NodeOut]}.
 POST /api/v1/tools/pdf/info     idem, alleen de eerste bron -> {pages} (voor de web-app)
+POST /api/v1/tools/pdf/sequence idem, alleen de eerste bron: de stappen in opts.steps
+                                ([{op, opts}]) na elkaar (de bewaarde reeksen: pdf_sequences.py)
 POST /api/v1/tools/pdf/inspect  idem -> alles over de PDF als JSON (metadata, maten, lettertypen,
                                 beveiliging, formulier, handtekeningen, bijlagen, inhoud)
 
@@ -103,6 +105,14 @@ OPS = (
     "remove_images",
     "javascript",
 )
+# A sequence ("sequence", docs/tools.md): these steps after each other on one PDF. Left out is what
+# needs a second file or a password (a sequence is stored); FINAL gives no PDF, so only at the end.
+STEPS = frozenset(OPS) - {
+    "merge", "images", "insert", "overlay", "attach", "add_image", "protect", "unlock",
+}  # fmt: skip
+FINAL = frozenset({"to_images", "text", "extract_images", "attachments", "export", "javascript"})
+MAX_STEPS = 10
+SEQUENCE_TIMEOUT = 1200.0
 MAX_BYTES = 500 * 1024 * 1024
 MAX_SOURCES = 100
 TIMEOUT = 600.0
@@ -163,6 +173,7 @@ SUFFIX = {
     "scan": "scan",
     "remove_images": "zonder afbeeldingen",
     "javascript": "JavaScript",
+    "sequence": "bewerkt",
 }
 
 MESSAGES = {
@@ -234,6 +245,67 @@ async def _ocr_options(settings: Settings, source: str, options: dict) -> dict:
             422, "pdf_ocr_pages", "Hooguit 100 pagina's tegelijk; kies minder pagina's"
         )
     return {"layers": await ocr_layers(settings, source, pages)}
+
+
+def valid_steps(steps: object) -> bool:
+    """Is this a sequence that can run? The options themselves are checked by each step."""
+    if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS:
+        return False
+    for i, step in enumerate(steps):
+        if not isinstance(step, dict) or step.get("op") not in STEPS:
+            return False
+        opts = step.get("opts")
+        if not isinstance(opts, dict) or "password" in opts:
+            return False
+        if step["op"] in FINAL and i < len(steps) - 1:
+            return False
+    return True
+
+
+async def _sequence(settings: Settings, source: str, options: dict, out_dir: Path) -> dict:
+    """The steps after each other, on every file that the step before gave. The answer has the
+    shape of the worker's; the files of the last step end up in out_dir."""
+    steps = options.get("steps")
+    if not valid_steps(steps):
+        return {"error": "invalid_input"}
+    if options.get("password"):
+        # Open a protected PDF once; the result has no password any more
+        steps = [{"op": "unlock", "opts": {"password": options["password"]}}, *steps]
+    current = [(source, "")]
+    for n, step in enumerate(steps):
+        found: list[tuple[str, str]] = []
+        for k, (path, suffix) in enumerate(current):
+            opts = step["opts"]
+            if step["op"] == "ocr":
+                opts = await _ocr_options(settings, path, opts)
+            place = out_dir / f"{n}-{k}"
+            place.mkdir()
+            answer = await run_worker(
+                {
+                    "op": step["op"],
+                    "sources": [path],
+                    "out": str(place),
+                    "opts": opts,
+                    "memory_mb": MEMORY_MB,
+                }
+            )
+            if "error" in answer:
+                return answer
+            for item in answer["files"]:
+                if Path(item["path"]).parent != place:
+                    return {"error": "invalid_input"}
+                # Only what tells the parts of a split apart; not every step in the name
+                parts = [p for p in (suffix, item["suffix"]) if p]
+                found.append((item["path"], ", ".join(parts)))
+            if len(found) > MAX_SOURCES:
+                return {"error": "pdf_too_many"}
+        current = found
+    files = []
+    for i, (path, suffix) in enumerate(current):
+        target = out_dir / f"{i}{Path(path).suffix}"
+        os.replace(path, target)
+        files.append({"path": str(target), "suffix": suffix})
+    return {"files": files}
 
 
 async def ocr_layers(settings: Settings, source: str, pages: list[int]) -> dict[str, list]:
@@ -380,7 +452,7 @@ async def pdf_tool(
     bestanden uit Bestanden (`ids`). Zonder `save` het resultaat als download (PDF, of een zip
     bij meerdere bestanden); met `save` 201 {nodes} naast het origineel. info en inspect geven
     JSON."""
-    if op not in OPS and op not in ("info", "inspect", "thumbs"):
+    if op not in OPS and op not in ("info", "inspect", "thumbs", "sequence"):
         raise errors.fail(404, "not_found", "Niet gevonden")
     try:
         options = parse_opts(opts)
@@ -438,17 +510,25 @@ async def pdf_tool(
             if op == "ocr":
                 options = await _ocr_options(settings, sources[0], options)
             try:
-                answer = await run_worker(
-                    {
-                        "op": op,
-                        "sources": sources,
-                        "out": str(out_dir),
-                        "opts": options,
-                        "memory_mb": MEMORY_MB,
-                    }
-                )
+                if op == "sequence":
+                    with anyio.fail_after(SEQUENCE_TIMEOUT):
+                        answer = await _sequence(settings, sources[0], options, out_dir)
+                else:
+                    answer = await run_worker(
+                        {
+                            "op": op,
+                            "sources": sources,
+                            "out": str(out_dir),
+                            "opts": options,
+                            "memory_mb": MEMORY_MB,
+                        }
+                    )
             except WorkerCrash:
                 raise _fail("pdf_unreadable") from None
+            except TimeoutError:
+                raise errors.fail(
+                    504, "pdf_timeout", "Dit duurde te lang; probeer minder pagina's"
+                ) from None
         if "error" in answer:
             raise _fail(answer["error"])
         if op in ("info", "inspect", "thumbs"):

@@ -4,6 +4,7 @@
     POST   /api/v1/downloader/pakketten              PackageIn → 201 package
     POST   /api/v1/downloader/pakketten/{id}/pauze   → package (alles van het pakket)
     POST   /api/v1/downloader/pakketten/{id}/hervat  → package
+    POST   /api/v1/downloader/pakketten/{id}/nu      → package (niet wachten op de downloaduren)
     DELETE /api/v1/downloader/pakketten/{id}         → 204 (met de delen en de bestanden voor de
                                                        pc; wat al in Bestanden staat, blijft)
     POST   /api/v1/downloader/items/{id}/pauze       → package
@@ -12,6 +13,8 @@
     POST   /api/v1/downloader/items/{id}/link        → {url}: kortlevende link (doel pc)
     GET    /api/v1/downloader/bestand/{id}?token=    → het bestand, als download
     POST   /api/v1/downloader/klaar-wissen           → 204 (pakketten waarvan alles klaar is)
+    POST   /api/v1/downloader/cnl  {crypted, jk}     → {links}: een Click'n'Load-knop ontcijferd
+    GET    /api/v1/downloader/click-n-load.user.js   → het script voor de browser (clicknload.py)
 
 Links: http(s), ftp(s), videosites (via de YouTube-helper met yt-dlp) en torrents (magnet of
 .torrent-adres; via Media → Torrents, alleen voor een beheerder met mediabeheer aan, en alleen
@@ -28,14 +31,14 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, select, update
 
 from app import plugins, security
 from app.config import Settings, get_settings
 from app.db import Session
 from app.disposition import attachment
-from app.downloader import links
+from app.downloader import clicknload, links
 from app.downloader import service as svc
 from app.errors import fail
 from app.models import DlItem, DlPackage, Node, TorrentDownload, User
@@ -73,8 +76,17 @@ class PackageIn(BaseModel):
     folder_id: uuid.UUID | None = None
     scan: bool = False
     extract: bool = False
+    # Om te proberen op archieven met een wachtwoord (bij extract)
+    passwords: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field([], max_length=20)
     # Video's: de video zelf of alleen het geluid (mp3)
     video_mode: Literal["video", "audio"] = "video"
+
+    @field_validator("passwords")
+    @classmethod
+    def _no_nul(cls, value: list[str]) -> list[str]:
+        if any("\0" in v for v in value):
+            raise ValueError("nul")
+        return value
 
 
 class ItemOut(BaseModel):
@@ -106,6 +118,7 @@ class PackageOut(BaseModel):
     folder_name: str | None
     scan: bool
     extract: bool
+    start_now: bool
     created_at: datetime
     items: list[ItemOut]
 
@@ -116,6 +129,9 @@ class Caps(BaseModel):
     torrent: bool  # mediabeheer aan en jij bent beheerder
     extract: bool  # plugin tools staat aan
     keep_days: int
+    # De downloaduren (HH:MM in de tijdzone van het platform), en of het nu zo laat is
+    hours: tuple[str, str] | None
+    open: bool
 
 
 class StateOut(BaseModel):
@@ -178,6 +194,7 @@ async def _out(session, settings: Settings, pkg: DlPackage) -> PackageOut:
         folder_name=folder.name if folder is not None and folder.deleted_at is None else None,
         scan=pkg.scan,
         extract=pkg.extract,
+        start_now=pkg.start_now,
         created_at=pkg.created_at,
         items=items,
     )
@@ -185,12 +202,15 @@ async def _out(session, settings: Settings, pkg: DlPackage) -> PackageOut:
 
 async def _caps(session, settings: Settings, user: User) -> Caps:
     state = await plugins.read(session)
+    o = svc.opts(state)
     return Caps(
         scan=plugins.is_on(state, "virusscan"),
         video=svc.video_ready(settings),
         torrent=user.role == "admin" and plugins.is_on(state, "mediabeheer"),
         extract=plugins.is_on(state, "tools"),
-        keep_days=svc.opts(state)["keep_days"],
+        keep_days=o["keep_days"],
+        hours=o["hours"],
+        open=svc.open_now(o["hours"], settings.timezone),
     )
 
 
@@ -279,6 +299,8 @@ async def add(body: PackageIn, user: Me, session: Session, settings: Cfg):
         scan=body.scan,
         extract=body.extract and caps.extract,
     )
+    if pkg.extract:
+        pkg.passwords = svc.seal_passwords(settings, pkg.id, body.passwords)
     session.add(pkg)
     await session.flush()
     torrents: list[DlItem] = []
@@ -355,6 +377,41 @@ async def resume_package(package_id: uuid.UUID, user: Me, session: Session, sett
     pkg = await _own_package(session, user, package_id)
     await _resume(session, settings, user, DlItem.package_id == pkg.id)
     return await _out(session, settings, pkg)
+
+
+@router.post("/pakketten/{package_id}/nu", response_model=PackageOut)
+async def start_now(package_id: uuid.UUID, user: Me, session: Session, settings: Cfg):
+    """Dit pakket wacht niet op de downloaduren."""
+    pkg = await _own_package(session, user, package_id)
+    pkg.start_now = True
+    await session.commit()
+    return await _out(session, settings, pkg)
+
+
+class CnlIn(BaseModel):
+    crypted: str = Field(min_length=1, max_length=2 * clicknload.MAX_BYTES)
+    jk: str = Field(min_length=1, max_length=10_000)
+
+
+@router.post("/cnl")
+async def click_n_load(body: CnlIn, user: Me) -> dict[str, list[str]]:
+    try:
+        return {"links": clicknload.decrypt(body.crypted, body.jk)}
+    except clicknload.Unreadable:
+        raise fail(
+            422, "downloader_cnl", "De links van deze Click'n'Load-knop zijn niet te lezen"
+        ) from None
+
+
+@router.get("/click-n-load.user.js")
+async def click_n_load_script(request: Request) -> Response:
+    """Zonder login: een scriptbeheerder in de browser haalt het zelf op. Er staat alleen het adres
+    in waarmee het gevraagd is."""
+    return Response(
+        clicknload.script(str(request.base_url).rstrip("/")),
+        media_type="text/javascript",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 async def _resume(session, settings: Settings, user: User, where) -> None:
@@ -444,6 +501,7 @@ async def download_file(item_id: uuid.UUID, token: str, session: Session, settin
     path = svc.pc_file(settings, item.path) if item.path else None
     if path is None or user is None or user.disabled_at is not None:
         raise fail(404, "not_found", "Dit bestand is er niet (meer)")
+    await session.close()  # F1: zie files.download
     return FileResponse(
         path,
         media_type="application/octet-stream",

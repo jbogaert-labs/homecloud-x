@@ -14,6 +14,7 @@
       - ca-certificates
       - curl
       - jq
+      - nftables
       - rsync
       - unattended-upgrades
     state: present
@@ -38,3 +39,33 @@
     mode: "0644"
     validate: /usr/sbin/sshd -t -f %s
   notify: Herstart ssh
+
+- name: Poorten van het cluster alleen voor de nodes
+  ansible.builtin.template:
+    src: platform-ports.nft.j2
+    dest: /etc/platform-ports.nft
+    mode: "0644"
+    validate: /usr/sbin/nft -c -f %s
+  notify: Laad de poortregels
+
+- name: Poortregels laden bij het opstarten
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/platform-ports.service
+    content: |
+      [Unit]
+      Description=Ports of the platform only for the nodes
+      Before=network-pre.target docker.service
+      Wants=network-pre.target
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/sbin/nft -f /etc/platform-ports.nft
+
+      [Install]
+      WantedBy=multi-user.target
+    mode: "0644"
+  notify: Laad de poortregels
+
+- name: Poortregels aanzetten voor de diensten starten
+  ansible.builtin.meta: flush_handlers

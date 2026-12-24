@@ -459,8 +459,8 @@ def _place(src: Path, dest: Path) -> None:
 
 def stage(settings: Settings, grab: ArrGrab, wanted: ArrWanted, source: Path) -> Path | None:
     """De video's en ondertitels met een harde link in <staging>/<grab>/…; geeft de bronmap voor
-    de import (relatief aan de importmap) of None zonder video."""
-    unpack.unpack(source)  # rar, 7z en zip in de download (bug 7 van 6/12)
+    de import (relatief aan de importmap) of None zonder video. Eerst unpack.unpack_apart: rar, 7z
+    en zip in de download (bug 7 van 6/12)."""
     files = _files(source)
     videos = [f for f in files if f.suffix.lower() in VIDEO and not SAMPLE.search(f.stem)]
     if not videos:
@@ -618,6 +618,8 @@ async def follow(session: AsyncSession, settings: Settings, links: Links, q: qbi
                 continue
             source = local_path(settings, links.qbit, torrent.content_path)
             try:
+                if source is not None and wanted is not None and source.exists():
+                    await unpack.unpack_apart(source)
                 # In a thread: on SeaweedFS this copies the whole download and reads it back
                 staged = (
                     await asyncio.to_thread(stage, settings, grab, wanted, source)

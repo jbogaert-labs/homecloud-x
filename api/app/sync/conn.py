@@ -13,6 +13,7 @@ from collections.abc import Awaitable, Callable
 
 from app.sync import lz4, proto
 from app.sync.ident import Identity, format_id, id_of_der
+from app.sync.limit import CHUNK, Limit, limited, wait
 from app.sync.tls import Buffered, TlsError, TlsStream, context
 
 log = logging.getLogger("platform.sync")
@@ -23,6 +24,7 @@ MAX_MESSAGE = 500 * 1024 * 1024
 PING_S = 90.0
 TIMEOUT_S = 300.0
 REQUEST_TIMEOUT_S = 120.0
+READ_PART = 1024 * 1024
 
 
 class ConnError(Exception):
@@ -53,6 +55,14 @@ class Connection:
         self.sent_seq: dict[str, int] = {}
         self.remote_config: proto.ClusterConfig | None = None
         self.config_seen = asyncio.Event()
+        # Mappen die dit apparaat alleen versleuteld krijgt, met de sleutel (zoals aangekondigd)
+        self.keys: dict[str, bytes] = {}
+        # Mappen die we aankondigden, met het wachtwoord van toen (None = niet versleuteld)
+        self.announced: dict[str, str | None] = {}
+        self.send_limits: tuple[Limit, ...] = ()
+        self.recv_limits: tuple[Limit, ...] = ()
+        # Een bericht gaat met een limiet in stukken: geen ander bericht ertussen
+        self._sending = asyncio.Lock()
 
     # -- versturen ------------------------------------------------------------------------------
 
@@ -60,12 +70,26 @@ class Connection:
         header = proto.Header(kind, proto.NONE).encode()
         frame = struct.pack(">H", len(header)) + header + struct.pack(">I", len(body)) + body
         try:
-            await self.tls.write(frame)
+            async with self._sending:
+                if limited(self.send_limits):
+                    await self._send_slowly(frame)
+                else:
+                    await self.tls.write(frame)
+                    self.bytes_out += len(frame)
         except (TlsError, OSError, ConnectionError) as e:
             await self.close(f"schrijven: {type(e).__name__}")
             raise ConnError("schrijven") from None
-        self.bytes_out += len(frame)
         self.last_send = time.monotonic()
+
+    async def _send_slowly(self, frame: bytes) -> None:
+        for at in range(0, len(frame), CHUNK):
+            part = frame[at : at + CHUNK]
+            await wait(self.send_limits, len(part))
+            if self.closed.is_set():
+                raise ConnectionError("dicht")
+            await self.tls.write(part)
+            self.bytes_out += len(part)
+            self.last_send = time.monotonic()
 
     async def request(
         self, folder: str, name: str, offset: int, size: int, hash: bytes, block_no: int = 0
@@ -76,12 +100,23 @@ class Connection:
         try:
             msg = proto.Request(rid, folder, name, offset, size, hash, block_no=block_no)
             await self.send(proto.REQUEST, msg.encode())
-            resp = await asyncio.wait_for(fut, REQUEST_TIMEOUT_S)
+            resp = await self._answer(fut)
         finally:
             self._pending.pop(rid, None)
         if resp.code != proto.NO_ERROR:
             raise ConnError(f"antwoord {resp.code}")
         return resp.data
+
+    async def _answer(self, fut: asyncio.Future[proto.Response]) -> proto.Response:
+        """Het antwoord op een verzoek. Te laat is het pas als er REQUEST_TIMEOUT_S niets meer
+        binnenkwam: op een trage lijn, of met een limiet, duurt een groot blok langer."""
+        while True:
+            before = self.last_recv
+            done, _ = await asyncio.wait({fut}, timeout=REQUEST_TIMEOUT_S)
+            if done:
+                return fut.result()
+            if self.last_recv == before:
+                raise TimeoutError("geen antwoord")
 
     # -- ontvangen ------------------------------------------------------------------------------
 
@@ -91,8 +126,8 @@ class Connection:
         size = struct.unpack(">I", await self.reader.readexactly(4))[0]
         if size > MAX_MESSAGE:
             raise ConnError("bericht te groot")
-        body = await self.reader.readexactly(size)
-        self.bytes_in += 6 + n + size
+        self.bytes_in += 6 + n
+        body = await self._read_body(size)
         self.last_recv = time.monotonic()
         if header.compression == proto.LZ4:
             if len(body) < 4:
@@ -102,6 +137,21 @@ class Connection:
                 raise ConnError("bericht te groot")
             body = lz4.decompress(body[4:], full)
         return header.type, body
+
+    async def _read_body(self, size: int) -> bytes:
+        """In stukken: zo telt een groot bericht al mee terwijl het binnenkomt, en remt een limiet
+        de andere kant af (we lezen dan gewoon trager)."""
+        parts = []
+        while size > 0:
+            slow = limited(self.recv_limits)
+            n = min(size, CHUNK if slow else READ_PART)
+            parts.append(await self.reader.readexactly(n))
+            size -= n
+            self.bytes_in += n
+            self.last_recv = time.monotonic()
+            if slow:
+                await wait(self.recv_limits, n)
+        return b"".join(parts)
 
     async def run(self, handle: Callable[[Connection, int, bytes], Awaitable[None]]) -> None:
         """Berichten lezen tot de verbinding dicht gaat; antwoorden op verzoeken gaan naar wie

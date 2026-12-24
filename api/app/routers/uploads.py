@@ -33,14 +33,14 @@ from pathlib import Path
 from typing import Annotated
 
 import anyio
-from fastapi import APIRouter, Depends, Header, Request, Response
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.requests import ClientDisconnect
 
-from app import access, errors, photodate, uploadlease
+from app import access, diskguard, errors, photodate, uploadlease
 from app.config import Settings, get_settings
 from app.db import Session, get_engine
 from app.models import Node, Share, Upload, User
@@ -66,6 +66,8 @@ router = APIRouter(prefix="/api/v1/tus", tags=["bestanden"])
 log = logging.getLogger("platform.uploads")
 
 TUS_VERSION = "1.0.0"
+# Zo vaak (bytes) kijkt een lopende upload of er nog plaats is op de schijf
+DISK_STEP = 64 * 1024 * 1024
 CONFLICTS = {"rename", "replace", "fail"}
 BUSY = {"message": "Er loopt al een verzoek voor deze upload", "code": "upload_busy"}
 # Een bestand in uploads/ zonder upload-rij (bijv. weg met zijn map) mag na zo lang weg;
@@ -127,6 +129,12 @@ Tus = Annotated[None, Depends(tus_version)]
 
 def upload_path(settings: Settings, upload_id: uuid.UUID) -> Path:
     return settings.upload_dir / upload_id.hex
+
+
+def disk_full(headers: dict[str, str] | None = None) -> HTTPException:
+    return errors.fail(
+        507, "disk_full", "De schijf van de server is bijna vol", headers=headers or _headers()
+    )
 
 
 def _expires(upload: Upload) -> datetime:
@@ -303,6 +311,9 @@ async def start(
         room = await room_left(session, owner)
         if room is not None and size > room:
             raise no_room(owner, created_by)
+        # Ook zonder quotum blijft er altijd iets vrij op de schijf (app/diskguard.py)
+        if size > await anyio.to_thread.run_sync(diskguard.room, settings.upload_dir):
+            raise disk_full()
         upload = Upload(
             owner_id=owner.id,
             created_by=created_by,
@@ -487,7 +498,8 @@ async def receive(
             hasher = hashlib.sha256() if offset == 0 else None
         # De bytes kunnen lang onderweg zijn: geen databaseverbinding vasthouden
         await session.commit()
-        received, too_much, gone = 0, False, False
+        received, too_much, gone, full = 0, False, False, False
+        checked = -DISK_STEP
         try:
             # r+b en niet ab: een bestand dat er niet meer is, niet stilletjes opnieuw maken
             async with await anyio.open_file(upload_path(settings, upload.id), "r+b") as f:
@@ -498,6 +510,12 @@ async def receive(
                     if received + len(chunk) > remaining:
                         too_much = True
                         break
+                    if received - checked >= DISK_STEP:
+                        checked = received
+                        left = await anyio.to_thread.run_sync(diskguard.room, settings.upload_dir)
+                        if left < min(DISK_STEP, remaining - received):
+                            full = True
+                            break
                     await f.write(chunk)
                     received += len(chunk)
                     if hasher is not None:
@@ -532,6 +550,8 @@ async def receive(
                 "Meer bytes dan Upload-Length",
                 headers=_headers(upload, **{"Upload-Offset": str(offset)}),
             )
+        if full:  # wat binnen is blijft staan: met plaats op de schijf gaat het daar verder
+            raise disk_full(_headers(upload, **{"Upload-Offset": str(offset)}))
         headers = _headers(upload, **{"Upload-Offset": str(offset)})
         if offset == upload.size and not gone:
             node = await finish(session, settings, blobs, who, upload, mine)

@@ -328,8 +328,7 @@ def _now() -> datetime:
 
 def stage_tree(settings: Settings, download: TorrentDownload, source: Path) -> Path | None:
     """Muziek en video's: alle bestanden met hun mappen (onder de naam van de torrent). Archieven
-    worden eerst uitgepakt; zijn ze uitgepakt, dan komen de archiefdelen zelf niet mee."""
-    unpack.unpack(source)
+    pakte unpack.unpack_apart al uit; zijn ze uitgepakt, dan komen de archiefdelen zelf niet mee."""
     files = engine._files(source)
     if (source / unpack.OUT).is_dir():
         packed = {f for vols in unpack.archives(files) for f in vols}
@@ -513,6 +512,10 @@ async def _follow_one(
     try:
         if source is None or not there or not source.exists():
             staged = None
+        else:
+            await unpack.unpack_apart(source)
+        if source is None or not there or not source.exists():
+            pass
         elif library is not None and row.folder_id is None:
             staged = await asyncio.to_thread(stage, settings, row, library, source)
         else:

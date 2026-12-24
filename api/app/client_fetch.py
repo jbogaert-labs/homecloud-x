@@ -157,7 +157,9 @@ async def _fetch_channel(http: httpx.AsyncClient, repo: str, tag: str, where: Pa
     seen = _manifest(folder)
     known = versions(folder)
     got: list[str] = []
-    for asset in res.json().get("assets", []):
+    assets = res.json().get("assets", [])
+    offered = {a.get("name") for a in assets}
+    for asset in assets:
         name = asset.get("name")
         if name not in NAMES or int(asset.get("size") or 0) > MAX_BYTES:
             continue
@@ -192,6 +194,9 @@ async def _fetch_channel(http: httpx.AsyncClient, repo: str, tag: str, where: Pa
                     out.write(chunk)
         os.replace(tmp, target)
         seen[name] = stamp
+        if f"{name}.sig" not in offered:  # a signature of the previous build does not fit this one
+            (folder / f"{name}.sig").unlink(missing_ok=True)
+            seen.pop(f"{name}.sig", None)
         got.append(name)
         # Na elk bestand bewaren: valt de ronde daarna weg (failover, netwerk), dan hoeft
         # de volgende ronde (op deze of een andere node) dit bestand niet opnieuw te halen

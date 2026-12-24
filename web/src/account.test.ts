@@ -83,12 +83,12 @@ describe("account", () => {
   it("wachtwoord wijzigen stuurt de code alleen mee als die er is", async () => {
     const { api, seen } = await loggedIn();
     await api.changePassword("oud-wachtwoord", "nieuw-wachtwoord", "123456");
-    await api.changePassword("oud-wachtwoord", "nieuw-wachtwoord");
+    await api.changePassword("oud-wachtwoord", "nieuw-wachtwoord", undefined, false);
     const bodies = seen.map((s) => JSON.parse(s.slice("POST /api/v1/auth/password ".length)));
     expect(seen[0].startsWith("POST /api/v1/auth/password ")).toBe(true);
     expect(bodies).toEqual([
-      { current_password: "oud-wachtwoord", new_password: "nieuw-wachtwoord", code: "123456" },
-      { current_password: "oud-wachtwoord", new_password: "nieuw-wachtwoord" },
+      { current_password: "oud-wachtwoord", new_password: "nieuw-wachtwoord", code: "123456", revoke_keys: true },
+      { current_password: "oud-wachtwoord", new_password: "nieuw-wachtwoord", revoke_keys: false },
     ]);
   });
 

@@ -114,7 +114,7 @@ const en: Translation<typeof nl> = {
     retry: "Try again",
     cannotConvert: "The browser cannot play this file, and the server cannot convert it right now.",
     download: "Download",
-    hdrRaw: "Play HDR anyway (colours may be off)",
+    hdrRaw: "Play HDR anyway (colors may be off)",
   },
   skipIntro: "Skip intro",
   next: {
@@ -173,7 +173,7 @@ const en: Translation<typeof nl> = {
     audio_codec: "The browser can't play this audio format.",
     audio_track: "The browser can't pick the chosen audio track itself.",
     subtitle_burn: "These subtitles are images: they are burned into the picture.",
-    hdr: "The video is HDR and the screen isn't: the colours are converted.",
+    hdr: "The video is HDR and the screen isn't: the colors are converted.",
     dolby_vision: "This browser can't play Dolby Vision.",
     interlaced: "The video is interlaced.",
     quality: "You chose a lower quality.",

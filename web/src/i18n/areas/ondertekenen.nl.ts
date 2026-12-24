@@ -2,7 +2,7 @@
 const nl = {
   title: "Ondertekenen",
   intro:
-    "Onderteken een PDF met je eID (een wettelijk geldige, gekwalificeerde elektronische handtekening) of zet je getekende handtekening erop.",
+    "Onderteken een PDF met je eID (een wettelijk geldige, gekwalificeerde elektronische handtekening), met een eigen certificaat, of zet je getekende handtekening erop.",
   tabs: {
     label: "Onderdelen van Ondertekenen",
     sign: "Ondertekenen",
@@ -21,6 +21,8 @@ const nl = {
     label: "Hoe wil je ondertekenen?",
     eid: "Met je eID",
     eidHint: "Wettelijk geldig: een gekwalificeerde elektronische handtekening (PAdES). Je hebt een kaartlezer nodig.",
+    p12: "Met een eigen certificaat",
+    p12Hint: "Een digitale handtekening met een bestand (.p12 of .pfx), bijvoorbeeld van je bedrijf. Wie de PDF krijgt, moet de uitgever van het certificaat vertrouwen.",
     image: "Alleen je handtekening erop zetten",
     imageHint: "Een afbeelding op de pagina, geen digitale handtekening: niemand kan nagaan wie ze zette.",
   },
@@ -63,6 +65,15 @@ const nl = {
     failed: "Web eID gaf een fout ({code}).",
     previewLine: "Digitaal ondertekend door",
     previewName: "(naam op je eID)",
+  },
+  p12: {
+    note: "Je certificaat en wachtwoord worden alleen gebruikt om deze PDF te ondertekenen. Ze worden niet bewaard.",
+    file: "Certificaat (.p12 of .pfx)",
+    password: "Wachtwoord van het certificaat",
+    sign: "Ondertekenen met certificaat",
+    fileFirst: "Kies eerst je certificaat.",
+    tooLarge: "Dit bestand is te groot voor een certificaat.",
+    previewName: "(naam in je certificaat)",
   },
   image: {
     choose: "Welke handtekening?",

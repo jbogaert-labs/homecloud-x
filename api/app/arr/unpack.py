@@ -6,7 +6,7 @@ werden er 8 herkend; releases komen vaak als rar in volumes, of als zip of 7z).
 ondertitels en NFO's uit naar `<source>/_uitgepakt/<archief>/`. Een tweede keer: niets (een
 markering per archief). Een kapot of versleuteld archief wordt overgeslagen (gelogd); er wordt
 nooit iets buiten `_uitgepakt` geschreven (namen uit het archief worden opgeschoond) en nooit meer
-dan er vrij is, met een marge.
+dan er vrij is, met een marge. De app roept `unpack_apart` op: hetzelfde in een eigen proces.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import re
 import shutil
 from pathlib import Path
 
-from app import libarchive
+from app import apart, libarchive
 from app.media import classify
 
 log = logging.getLogger("platform.arr.unpack")
@@ -113,3 +113,14 @@ def unpack(source: Path) -> int:
         made += len(new)
         log.info("unpacking: %s gave %d file(s)", first.name, len(new))
     return made
+
+
+async def unpack_apart(source: Path) -> None:
+    """unpack in a process of its own (app/apart.py): a download comes from outside. Goes wrong:
+    then the import goes on with the files that are there."""
+    try:
+        await apart.call(
+            "app.arr.unpack:unpack", source, cpu_s=3600, wall_s=2 * 3600, memory_mb=2048
+        )
+    except apart.Failed as exc:
+        log.warning("uitpakken: %s gestopt (%s)", source.name, type(exc).__name__)

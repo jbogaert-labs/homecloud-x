@@ -38,7 +38,7 @@ import httpx
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import events, netguard, notify
+from app import events, netguard, notify, scraper_work
 from app import scraper_extract as sx
 from app import scraper_sitemap as sm
 from app import websites as ws
@@ -527,7 +527,7 @@ async def crawl(cfg: Cfg, only: bool) -> Crawl:
             first = False
             try:
                 page = await fetch(cfg, url, only, number)
-                ex = await asyncio.to_thread(sx.extract, page.text, page.url, cfg.spec)
+                ex = await scraper_work.extract(page.text, page.url, cfg.spec)
             except ws.WatchError as e:
                 out.errors.append(e.code)
                 break
@@ -701,8 +701,8 @@ async def _details(maker: async_sessionmaker, cfg: Cfg, only: bool) -> int:
             await asyncio.sleep(cfg.delay_ms / 1000)
         try:
             page = await ws.fetch_page(link, only, headers=cfg.headers)
-            results[item_id] = await asyncio.to_thread(
-                sx.detail, page.text, page.url, cfg.spec.source, cfg.detail_fields
+            results[item_id] = await scraper_work.call(
+                "detail", page.text, page.url, cfg.spec.source, cfg.detail_fields
             )
         except ws.WatchError as e:
             failed += 1

@@ -12,6 +12,9 @@ POST /api/v1/ondertekenen/eid/voorbereiden {file_id, certificate, algorithms?, i
      reason?, location?, lang?} → {token, hash, hash_function, signer}: de PDF klaarzetten met
      een handtekeningveld; de browser laat de kaart `hash` ondertekenen (Web eID)
 POST /api/v1/ondertekenen/eid/afronden {token, signature} → {node, timestamp, warning?}
+POST /api/v1/ondertekenen/certificaat {file_id, p12, password, image_id?, place?, reason?,
+     location?, lang?} → {node, signer, timestamp, warning?}: ondertekenen met een eigen
+     certificaat (.p12 of .pfx, base64). Het bestand en het wachtwoord worden nergens bewaard
 POST /api/v1/ondertekenen/controleren {file_id} → {signatures: [...]}
 
 Het werk met de PDF gebeurt in een eigen proces (app/ondertekenen/work.py). Tussen voorbereiden
@@ -102,6 +105,21 @@ WORK_ERRORS: dict[str, tuple[int, str, str]] = {
         "eid_signature_invalid",
         "De handtekening van de kaart klopt niet met het certificaat; probeer opnieuw",
     ),
+    "sign_p12": (
+        422,
+        "sign_p12",
+        "Het wachtwoord klopt niet, of dit is geen certificaat met een sleutel (.p12 of .pfx)",
+    ),
+    "sign_p12_expired": (
+        422,
+        "sign_p12_expired",
+        "Dit certificaat is verlopen (of nog niet geldig)",
+    ),
+    "sign_p12_key": (
+        422,
+        "sign_p12_key",
+        "Met dit soort sleutel kan geen PDF ondertekend worden (wel met RSA of ECC)",
+    ),
     "invalid_input": (422, "invalid_input", "Ongeldige invoer"),
 }
 
@@ -166,6 +184,17 @@ class PrepareIn(BaseModel):
 class FinishIn(BaseModel):
     token: str = Field(min_length=20, max_length=64)
     signature: str = Field(min_length=10, max_length=4000)
+
+
+class CertificateIn(BaseModel):
+    file_id: uuid.UUID
+    p12: str = Field(min_length=100, max_length=350_000)
+    password: str = Field("", max_length=1024)
+    image_id: uuid.UUID | None = None
+    place: Place | None = None
+    reason: str = Field("", max_length=200)
+    location: str = Field("", max_length=200)
+    lang: str | None = Field(None, max_length=10)
 
 
 class CheckIn(BaseModel):
@@ -577,6 +606,57 @@ async def finish(
         await anyio.to_thread.run_sync(shutil.rmtree, folder, True)
     result: dict[str, Any] = {
         "node": made.model_dump(mode="json"),
+        "timestamp": answer["timestamp"],
+    }
+    if answer.get("tsa_error"):
+        result["warning"] = "tsa_failed"
+    return result
+
+
+# --- with a certificate file ------------------------------------------------------------------
+
+
+@router.post("/certificaat", status_code=201, include_in_schema=False)
+async def with_certificate(
+    body: CertificateIn,
+    user: CurrentUser,
+    session: Session,
+    blobs: Store,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> dict[str, Any]:
+    _no_guest(user)
+    _b64(body.p12, "sign_p12")
+    node, source = await _pdf(session, user, blobs, body.file_id)
+    image = await _png(session, user, blobs, body.image_id) if body.image_id else None
+    await copy_target(session, user, node)  # may a copy go next to it? (before the work)
+    await session.commit()
+    lang = _lang(body.lang)
+    opts = plugins.options_of(plugins.current(), "ondertekenen")
+    work = await anyio.to_thread.run_sync(_workdir, blobs)
+    try:
+        out = work / "uit.pdf"
+        answer = await _run(
+            {
+                "op": "certificate",
+                "source": str(source),
+                "out": str(out),
+                "p12": body.p12,
+                "password": body.password,
+                "place": body.place.model_dump() if body.place else None,
+                "image": str(image) if image else None,
+                # The work knows the name: it opens the certificate
+                "lines": [x.format(name="{name}", when=_now_text(settings)) for x in LINES[lang]],
+                "reason": body.reason.strip(),
+                "location": body.location.strip(),
+                "tsa_url": str(opts.get("tsa_url") or "").strip(),
+            }
+        )
+        made = await _place_result(session, blobs, settings, user, node, out, lang)
+    finally:
+        await anyio.to_thread.run_sync(shutil.rmtree, work, True)
+    result: dict[str, Any] = {
+        "node": made.model_dump(mode="json"),
+        "signer": answer["signer"],
         "timestamp": answer["timestamp"],
     }
     if answer.get("tsa_error"):

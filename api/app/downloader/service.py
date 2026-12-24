@@ -15,7 +15,9 @@ het met de browser ophaalt (na `bewaar_dagen` weg).
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import re
 import shutil
 import threading
 import uuid
@@ -24,6 +26,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import anyio
 import httpx
@@ -31,7 +34,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from app import notify, plugins, singleton
+from app import notify, plugins, sealbox, singleton
 from app.config import Settings
 from app.db import get_engine
 from app.downloader import fetch, links
@@ -68,6 +71,8 @@ KEEP_DONE = timedelta(days=30)
 SCAN_TRIES = 3
 VIDEO_TIMEOUT = httpx.Timeout(6 * 3600.0, connect=10.0)
 RUNS = ("http", "ftp", "video")
+SEAL = "downloader"
+_CLOCK = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 
 
 def opts(state: dict[str, dict[str, Any]]) -> dict[str, Any]:
@@ -86,7 +91,41 @@ def opts(state: dict[str, dict[str, Any]]) -> dict[str, Any]:
         "lan": bool(o.get("lan", False)),
         "keep_days": num("keep_days", 7, 1, 365),
         "max_gb": num("max_gb", 0, 0, 100_000),
+        "hours": hours(o.get("from"), o.get("to")),
     }
+
+
+def hours(frm: Any, to: Any) -> tuple[str, str] | None:
+    """De uren waarin downloads mogen starten, als "HH:MM"; None als het altijd mag (leeg, geen
+    tijd, of twee keer dezelfde)."""
+    found = [_CLOCK.match(str(v or "").strip()) for v in (frm, to)]
+    if not all(found):
+        return None
+    a, b = (f"{int(m[1]):02d}:{m[2]}" for m in found if m)
+    return None if a == b else (a, b)
+
+
+def open_now(window: tuple[str, str] | None, zone: str, at: datetime | None = None) -> bool:
+    if window is None:
+        return True
+    try:
+        tz = ZoneInfo(zone)
+    except (KeyError, ValueError):
+        tz = ZoneInfo("Europe/Brussels")
+    clock = (at or now()).astimezone(tz).strftime("%H:%M")
+    a, b = window
+    return a <= clock < b if a < b else clock >= a or clock < b
+
+
+def seal_passwords(settings: Settings, package_id: uuid.UUID, words: list[str]) -> str | None:
+    if not words:
+        return None
+    return sealbox.seal_text(SEAL, str(package_id), json.dumps(words).encode(), settings)
+
+
+def passwords_of(settings: Settings, pkg: DlPackage) -> list[str]:
+    raw = sealbox.unseal_text(SEAL, str(pkg.id), pkg.passwords, settings) if pkg.passwords else None
+    return json.loads(raw) if raw else []
 
 
 def root(settings: Settings) -> Path:
@@ -213,17 +252,18 @@ class Runner:
             started = 0
             if free > 0:
                 t = now()
-                picked = (
-                    await s.scalars(
-                        select(DlItem)
-                        .where(
-                            DlItem.state == "queued",
-                            DlItem.kind.in_(RUNS),
-                            (DlItem.next_try_at.is_(None)) | (DlItem.next_try_at <= t),
-                        )
-                        .order_by(DlItem.created_at, DlItem.position)
-                        .limit(free)
+                ready = select(DlItem).where(
+                    DlItem.state == "queued",
+                    DlItem.kind.in_(RUNS),
+                    (DlItem.next_try_at.is_(None)) | (DlItem.next_try_at <= t),
+                )
+                if not open_now(self.o["hours"], self.settings.timezone, t):
+                    # Buiten de downloaduren: alleen wat meteen mag. Wat al loopt, gaat door
+                    ready = ready.join(DlPackage, DlPackage.id == DlItem.package_id).where(
+                        DlPackage.start_now.is_(True)
                     )
+                picked = (
+                    await s.scalars(ready.order_by(DlItem.created_at, DlItem.position).limit(free))
                 ).all()
                 for item in picked:
                     item.state, item.started_at, item.error = "active", t, None
@@ -409,6 +449,7 @@ async def finish(settings: Settings, maker, item_id: uuid.UUID, path: Path) -> N
         if item is None or pkg is None:
             return
         scan, target, folder_id, extract = pkg.scan, pkg.target, pkg.folder_id, pkg.extract
+        words = passwords_of(settings, pkg)
     work = work_dir(settings, item_id)
     size = (await anyio.Path(path).stat()).st_size
     name = path.name
@@ -433,7 +474,7 @@ async def finish(settings: Settings, maker, item_id: uuid.UUID, path: Path) -> N
     values: dict[str, Any] = {}
     if target == "cloud":
         where, values, extra = await _to_cloud(
-            settings, maker, item_id, folder_id, path, verdict, extract
+            settings, maker, item_id, folder_id, path, verdict, words if extract else None
         )
         note = note or extra
     else:
@@ -470,8 +511,9 @@ async def _to_cloud(
     folder_id: uuid.UUID | None,
     path: Path,
     verdict: str,
-    extract: bool,
+    extract: list[str] | None,
 ) -> tuple[str, dict[str, Any], str | None]:
+    """extract: None = niet uitpakken, anders de wachtwoorden om te proberen."""
     from app.routers.files import place_file
     from app.routers.office_new import target_folder
     from app.storage import BlobStore
@@ -514,17 +556,18 @@ async def _to_cloud(
             from app import virusscan
 
             await virusscan.record(s, sha, verdict)
-        if extract and links.is_archive(path.name):
+        if extract is not None and links.is_archive(path.name):
             state = await plugins.read(s)
             if plugins.is_on(state, "tools"):
                 from app.routers.archive_tools import Extract
                 from app.routers.archive_tools import extract as unpack
 
                 try:
-                    await unpack(Extract(id=node_id), user, s, blobs, settings)
+                    await unpack(Extract(id=node_id, passwords=extract), user, s, blobs, settings)
                 except HTTPException as exc:
                     detail = exc.detail if isinstance(exc.detail, dict) else {}
-                    note = f"unpack: {detail.get('code') or exc.status_code}"
+                    code = detail.get("code") or exc.status_code
+                    note = "unpack_password" if code == "archive_password" else f"unpack: {code}"
             else:
                 note = "unpack: tools_off"
         await s.commit()

@@ -40,7 +40,7 @@ from cryptography.hazmat.primitives.kdf.kbkdf import (
     Mode,
 )
 
-from app.extern.base import TIMEOUT, Backend, ExternError, RemoteEntry, file_chunks
+from app.extern.base import TIMEOUT, Backend, ExternError, Progress, RemoteEntry, file_chunks
 from app.nas import ntlm
 
 NEGOTIATE, SESSION_SETUP, LOGOFF, TREE_CONNECT, TREE_DISCONNECT = 0, 1, 2, 3, 4
@@ -838,18 +838,22 @@ class SmbBackend(Backend):
             finally:
                 await self._close(fid)
 
-    async def write(self, path: str, src: Path) -> None:
+    async def write(
+        self, path: str, src: Path, offset: int = 0, progress: Progress | None = None
+    ) -> None:
         async with self._lock:
             path = await self._at(path, inside=True) or "/"
-            fid, _ = await self._create(path, WRITE_ACCESS, FILE_OVERWRITE_IF, NON_DIRECTORY_FILE,
-                                        0x80)  # fmt: skip
+            how = FILE_OPEN if offset else FILE_OVERWRITE_IF
+            fid, _ = await self._create(path, WRITE_ACCESS, how, NON_DIRECTORY_FILE, 0x80)
             try:
-                pos = 0
+                pos = offset
                 tail = struct.pack("<IIHHI", 0, 0, 0, 0, 0)
-                async for chunk in file_chunks(src, self.max_write):
+                async for chunk in file_chunks(src, self.max_write, offset):
                     head = struct.pack("<HHIQ", 49, 112, len(chunk), pos)
                     await self._call(WRITE, head + fid + tail + chunk, payload=len(chunk))
                     pos += len(chunk)
+                    if progress:
+                        progress(len(chunk))
             finally:
                 await self._close(fid)
 

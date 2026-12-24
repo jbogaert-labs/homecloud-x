@@ -79,6 +79,110 @@ async def test_a_saved_connection_is_checked_again_when_used(client, admin, rt, 
     assert r.status_code == 403 and code_of(r) == "extern_private", r.text
 
 
+def test_every_connection_goes_through_connect():
+    """Only app/extern itself makes a backend; a route that did so could skip the guard."""
+    import re
+    from pathlib import Path
+
+    import app
+
+    root = Path(app.__file__).parent
+    made = re.compile(r"\b(?:_backend|(?:Smb|Sftp|Ftp|Nfs)Backend)\(")
+    found = {
+        str(p.relative_to(root))
+        for p in root.rglob("*.py")
+        if any(made.search(line) and "class " not in line for line in p.read_text().splitlines())
+    }
+    assert found == {"extern/__init__.py"}
+
+
+async def test_every_route_with_a_connection_is_guarded(client, admin, rt, bob, settings):
+    """All routes under /extern/{cid}; a new route has to be added here."""
+    from sqlalchemy import select
+
+    from app import extern
+    from app.models import User
+    from app.routers.extern import router
+    from app.security import _encode
+
+    async with maker(settings)() as session:
+        user = await session.scalar(select(User).where(User.email == "bob@example.nl"))
+        c = await extern.save(session, settings, user.id, connection(name="oud", path="/"))
+        top = str(user.root_id)
+        token = _encode(settings, {"sub": str(user.id), "typ": "extern", "c": c.id, "p": "/a"}, 5)
+    calls = {
+        ("GET", "/{cid}/list"): {"params": {"path": "/"}},
+        ("GET", "/{cid}/file"): {"params": {"path": "/a", "token": token}},
+        ("PUT", "/{cid}/file"): {"params": {"path": "/a"}, "content": b"x"},
+        ("POST", "/{cid}/mkdir"): {"json": {"path": "/a"}},
+        ("POST", "/{cid}/rename"): {"json": {"path": "/a", "to": "/b"}},
+        ("POST", "/{cid}/delete"): {"json": {"paths": ["/a"]}},
+        ("POST", "/{cid}/to-files"): {"json": {"paths": ["/a"], "folder_id": top}},
+        ("POST", "/{cid}/from-files"): {"json": {"node_ids": [top], "path": "/"}},
+    }
+    routes = {
+        (method, r.path.removeprefix("/api/v1/extern"))
+        for r in router.routes
+        for method in r.methods
+        if "/{cid}/" in r.path
+    }
+    assert routes - {("POST", "/{cid}/link")} == set(calls)  # link opens nothing
+    for (method, path), kw in calls.items():
+        r = await client.request(
+            method, "/api/v1/extern" + path.replace("{cid}", c.id), headers=bob, **kw
+        )
+        assert r.status_code == 403 and code_of(r) == "extern_private", (method, path, r.text)
+
+
+async def test_the_checked_address_is_the_one_that_is_used(monkeypatch):
+    from app import extern, netguard
+
+    async def addresses(host, port=0):
+        return ["203.0.113.7"]
+
+    monkeypatch.setattr(netguard, "addresses", addresses)
+    seen = []
+
+    class Fake:
+        async def connect(self):
+            pass
+
+        async def close(self):
+            pass
+
+    monkeypatch.setattr(extern, "_backend", lambda c, *_: seen.append(c.host) or Fake())
+    c = extern.Connection(id="x", name="x", kind="sftp", host="files.example.com", port=22)
+    await extern.connect(c)
+    c.allow_lan = True
+    await extern.connect(c)
+    assert seen == ["203.0.113.7", "files.example.com"]
+
+
+async def test_fittrackee_only_from_the_internet(client, admin, rt, bob):
+    import asyncio
+
+    from app.sport import fittrackee
+
+    url = "/api/v1/sport/fittrackee"
+    body = {"email": "a@example.com", "password": "geheim"}
+    for bad in (
+        "http://user:pw@example.com",
+        "https://example.com/#x",
+        "https://example.com/?a=1",
+        "https://example.com:99999",
+    ):
+        r = await client.post(url, json={"url": bad, **body}, headers=bob)
+        assert r.status_code == 422 and code_of(r) == "sport_ft_url", bad
+    r = await client.post(url, json={"url": "http://127.0.0.1:9", **body}, headers=bob)
+    assert r.status_code == 202
+    for _ in range(100):
+        state = (await client.get(url, headers=bob)).json()
+        if state["state"] != "running":
+            break
+        await asyncio.sleep(0.05)
+    assert state["state"] == "failed" and state["message"] == fittrackee.REFUSED
+
+
 async def test_mail_servers_in_the_own_network_and_the_relay(client, admin, rt, bob, monkeypatch):
     from app import mail
 

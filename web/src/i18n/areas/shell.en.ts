@@ -44,6 +44,8 @@ const en: Translation<typeof nl> = {
     camera: "Cameras",
     websites: "Websites",
     webscraper: "Web scraper",
+    watchStats: "Watch statistics",
+    diskUsage: "Disk usage",
     dupes: "Duplicates",
     // Sport (de Strava-vervanger), niet voor een gast
     sport: "Sport",

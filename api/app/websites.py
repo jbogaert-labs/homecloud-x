@@ -12,6 +12,9 @@ melding (soort "website"; met de plugins ntfy en mail ook daar) en een live gebe
 - API-sleutel per gebruiker (setting "websites_keys": sha256 om te zoeken, de sleutel zelf
   versleuteld om hem op de pagina voor de Chrome-extensie te tonen). Alleen voor de routes onder
   /websites/api/v1/ (compatibel met de extensie van changedetection.io).
+- kind "product" (app/websites_product.py): prijs en voorraad in plaats van de tekst.
+- browser: de pagina komt uit de paginabrowser (app/websites_browser.py), met stappen.
+- rules: alleen een melding als er iets bepaalds veranderde (wants).
 - Plugin-optie `alleen_internet`: dan weigert de server adressen in het eigen netwerk (ook na
   een doorverwijzing).
 """
@@ -20,6 +23,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
 import re
 import secrets
@@ -33,7 +37,8 @@ import httpx
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import events, netguard, notify
+from app import apart, events, netguard, notify, websites_browser
+from app import websites_product as wp
 from app import websites_text as wt
 from app.config import Settings
 from app.db import get_engine
@@ -50,6 +55,14 @@ TIMEOUT = 30.0
 MAX_BYTES = 5 * 1024 * 1024
 MAX_TEXT = 1024 * 1024
 KEEP = 100
+KEEP_SHOTS = 10
+KINDS = ("text", "product")
+MAX_HEADERS = 20
+MAX_STEPS = 20
+MAX_IMPORT = 20 * 1024 * 1024
+HEADER_NAME = re.compile(r"[A-Za-z0-9!#$%&'*+.^_`|~-]{1,100}")
+# Deze bepaalt de verbinding zelf
+OWN_HEADERS = {"host", "content-length", "transfer-encoding", "connection", "upgrade", "te"}
 MAX_WATCHES = 500
 MIN_INTERVAL = 5
 MAX_INTERVAL = 7 * 24 * 60
@@ -58,7 +71,7 @@ USER_AGENT = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/131.0 Safari/537.36"
 )
-URL = re.compile(r"^https?://[^\s/]+[^\s]*$", re.IGNORECASE)
+URL = re.compile(r"^https?://[^\s/]\S*$", re.IGNORECASE)
 
 
 class WatchError(Exception):
@@ -100,13 +113,68 @@ def check_filter(text: str) -> str:
     return text
 
 
+def clean_headers(headers: dict[str, str] | None) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for name, value in (headers or {}).items():
+        name, value = str(name).strip(), str(value).strip()
+        printable = all(c == "\t" or 32 <= ord(c) < 127 for c in value)
+        if not HEADER_NAME.fullmatch(name) or name.lower() in OWN_HEADERS or not printable:
+            raise WatchError("headers")
+        out[name] = value[:4000]
+    if len(out) > MAX_HEADERS:
+        raise WatchError("headers")
+    return out
+
+
+def clean_steps(steps: list[dict[str, Any]] | None) -> list[dict[str, str]]:
+    out = []
+    for step in steps or []:
+        kind = str(step.get("do") or "")
+        selector, text = str(step.get("selector") or "").strip(), str(step.get("text") or "")
+        needs = kind in ("click", "type")
+        seconds = wp.number(text) if kind == "wait" and not selector else 0
+        if kind not in websites_browser.STEP_KINDS or (needs and not selector) or seconds is None:
+            raise WatchError("steps")
+        out.append({"do": kind, "selector": selector[:500], "text": text[:500]})
+    if len(out) > MAX_STEPS:
+        raise WatchError("steps")
+    return out
+
+
+RULES: dict[str, Any] = {"words": "", "gone": "", "below": None, "above": None, "stock": False}
+
+
+def clean_rules(data: dict[str, Any]) -> dict[str, Any] | None:
+    """De voorwaarden voor een melding; None: bij elke wijziging."""
+    out = {
+        "words": str(data.get("words") or "").strip()[:2000],
+        "gone": str(data.get("gone") or "").strip()[:2000],
+        "below": data.get("below"),
+        "above": data.get("above"),
+        "stock": bool(data.get("stock")),
+    }
+    return None if out == RULES else out
+
+
+def private_of(settings: Settings, w: WebWatch) -> dict[str, Any]:
+    """De eigen kopteksten en stappen (versleuteld bewaard: er kan een wachtwoord in staan)."""
+    text = unseal(settings, f"websites-private:{w.id}", w.private)
+    found = json.loads(text) if text else {}
+    return {"headers": found.get("headers") or {}, "steps": found.get("steps") or []}
+
+
+def _set_private(settings: Settings, w: WebWatch, headers: dict, steps: list) -> None:
+    text = json.dumps({"headers": headers, "steps": steps})
+    w.private = seal(settings, f"websites-private:{w.id}", text) if headers or steps else None
+
+
 def tag_id(user_id: uuid.UUID, tag: str) -> str:
     """Een vaste uuid per label (de extensie verwacht labels met een uuid)."""
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"websites:{user_id}:{tag}"))
 
 
-def public(w: WebWatch, changes: int | None = None) -> dict[str, Any]:
-    changed, seen = aware(w.last_changed_at), aware(w.seen_at)
+def public(settings: Settings, w: WebWatch, changes: int | None = None) -> dict[str, Any]:
+    changed = aware(w.last_changed_at)
     return {
         "id": str(w.id),
         "url": w.url,
@@ -121,21 +189,40 @@ def public(w: WebWatch, changes: int | None = None) -> dict[str, Any]:
         "last_checked_at": aware(w.last_checked_at).isoformat() if w.last_checked_at else None,
         "last_changed_at": changed.isoformat() if changed else None,
         "last_error": w.last_error,
-        "unseen": bool(changed and (seen is None or seen < changed)),
+        "unseen": unseen(w),
         "changes": changes,
+        "kind": w.kind,
+        "browser": w.browser,
+        "facts": w.facts,
+        **RULES,
+        **(w.rules or {}),
+        **private_of(settings, w),
     }
+
+
+def unseen(w: WebWatch) -> bool:
+    changed, seen = aware(w.last_changed_at), aware(w.seen_at)
+    return bool(changed and (seen is None or seen < changed))
 
 
 # --- websites -----------------------------------------------------------------------------------
 
 
-async def create(session: AsyncSession, user_id: uuid.UUID, data: dict[str, Any]) -> WebWatch:
+def clean_kind(kind: str | None) -> str:
+    return kind if kind in KINDS else "text"
+
+
+async def create(
+    session: AsyncSession, settings: Settings, user_id: uuid.UUID, data: dict[str, Any]
+) -> WebWatch:
     count = len(
         (await session.scalars(select(WebWatch.id).where(WebWatch.user_id == user_id))).all()
     )
     if count >= MAX_WATCHES:
         raise WatchError("too_many")
+    headers, steps = clean_headers(data.get("headers")), clean_steps(data.get("steps"))
     w = WebWatch(
+        id=uuid.uuid4(),
         user_id=user_id,
         url=clean_url(data["url"]),
         title=(data.get("title") or "").strip()[:300],
@@ -144,10 +231,14 @@ async def create(session: AsyncSession, user_id: uuid.UUID, data: dict[str, Any]
         filter=check_filter(data.get("filter") or ""),
         ignore=(data.get("ignore") or "")[:5000],
         notify=bool(data.get("notify", True)),
-        paused=False,
+        paused=bool(data.get("paused")),
         created_at=now(),
         next_check_at=now(),
+        kind=clean_kind(data.get("kind")),
+        browser=bool(data.get("browser")),
+        rules=clean_rules(data),
     )
+    _set_private(settings, w, headers, steps)
     session.add(w)
     await session.commit()
     return w
@@ -160,7 +251,10 @@ async def own(session: AsyncSession, user_id: uuid.UUID, watch_id: uuid.UUID) ->
     return w
 
 
-async def change(session: AsyncSession, w: WebWatch, data: dict[str, Any]) -> WebWatch:
+async def change(
+    session: AsyncSession, settings: Settings, w: WebWatch, data: dict[str, Any]
+) -> WebWatch:
+    """Alleen wat in data staat. None telt als "niet meegegeven", behalve bij below en above."""
     if "url" in data and data["url"] is not None:
         w.url = clean_url(data["url"])
     if data.get("title") is not None:
@@ -178,6 +272,19 @@ async def change(session: AsyncSession, w: WebWatch, data: dict[str, Any]) -> We
         w.notify = bool(data["notify"])
     if data.get("paused") is not None:
         w.paused = bool(data["paused"])
+    if data.get("kind") is not None:
+        w.kind = clean_kind(data["kind"])
+        w.facts = w.facts if w.kind == "product" else None
+    if data.get("browser") is not None:
+        w.browser = bool(data["browser"])
+    if any(k in data for k in RULES):
+        given = {k: v for k, v in data.items() if v is not None or k in ("below", "above")}
+        w.rules = clean_rules({**RULES, **(w.rules or {}), **given})
+    if data.get("headers") is not None or data.get("steps") is not None:
+        old = private_of(settings, w)
+        headers = old["headers"] if data.get("headers") is None else clean_headers(data["headers"])
+        steps = old["steps"] if data.get("steps") is None else clean_steps(data["steps"])
+        _set_private(settings, w, headers, steps)
     await session.commit()
     return w
 
@@ -258,6 +365,81 @@ async def fetch(url: str, internet_only: bool = False) -> tuple[str, str]:
     return page.text, page.ctype
 
 
+async def load(
+    url: str, internet_only: bool, *, browser: bool, headers: dict, steps: list
+) -> tuple[str, str, bytes | None]:
+    """(inhoud, content-type, beeld), rechtstreeks of via de paginabrowser."""
+    if not browser:
+        page = await fetch_page(url, internet_only, headers=headers)
+        return page.text, page.ctype, None
+    try:
+        got = await websites_browser.render(
+            url, headers=headers, steps=steps, lan=not internet_only
+        )
+    except websites_browser.BrowserError as e:
+        raise WatchError(e.code) from e
+    return got.html, "text/html", got.shot
+
+
+async def read_page(
+    body: str, ctype: str, flt: str, ignore: str, kind: str = "text"
+) -> tuple[wt.Page, dict[str, Any] | None]:
+    """De tekst van een pagina zonder de genegeerde regels, en bij een product de prijs en
+    voorraad; gelezen in een eigen proces (app/apart.py). WatchError: too_slow, parse,
+    filter_empty of no_product."""
+    try:
+        if kind == "product":
+            found = await apart.call("app.websites_product:read", body, flt)
+        else:
+            found = await apart.call("app.websites_text:read", body, ctype, flt, ignore)
+    except apart.TooSlow:
+        raise WatchError("too_slow") from None
+    except apart.Failed:
+        raise WatchError("parse") from None
+    facts = found.pop("facts", None)
+    page = wt.Page(**found)
+    if not page.matched:
+        raise WatchError("filter_empty")
+    if kind == "product" and facts is None:
+        raise WatchError("no_product")
+    return page, facts
+
+
+def wants(
+    rules: dict[str, Any] | None,
+    old: tuple[str, dict[str, Any] | None],
+    new: tuple[str, dict[str, Any] | None],
+) -> bool:
+    """Of deze wijziging een melding waard is: zonder voorwaarden altijd, anders als er één klopt.
+    old en new zijn de tekst en de feiten (prijs, voorraad) van de twee versies."""
+    if not rules:
+        return True
+
+    def needles(key: str) -> list[str]:
+        return [n.strip().lower() for n in rules[key].splitlines() if n.strip()]
+
+    before, after = old[0].lower(), new[0].lower()
+    known = set(before.split("\n"))
+    added = [line for line in after.split("\n") if line not in known]
+    if any(n in line for n in needles("words") for line in added):
+        return True
+    if any(n in before and n not in after for n in needles("gone")):
+        return True
+
+    def value(text: str, facts: dict[str, Any] | None) -> float | None:
+        return facts.get("price") if facts is not None else wp.number(text)
+
+    was, now_ = value(*old), value(*new)
+    if now_ is not None and now_ != was:
+        if rules["below"] is not None and now_ <= rules["below"]:
+            return True
+        if rules["above"] is not None and now_ >= rules["above"]:
+            return True
+    return bool(
+        rules["stock"] and (new[1] or {}).get("stock") and (old[1] or {}).get("stock") is False
+    )
+
+
 async def latest(session: AsyncSession, watch_id: uuid.UUID) -> WebSnapshot | None:
     return await session.scalar(
         select(WebSnapshot)
@@ -267,16 +449,18 @@ async def latest(session: AsyncSession, watch_id: uuid.UUID) -> WebSnapshot | No
     )
 
 
-async def check(session: AsyncSession, w: WebWatch, internet_only: bool = False) -> bool:
+async def check(
+    session: AsyncSession, settings: Settings, w: WebWatch, internet_only: bool = True
+) -> bool:
     """Eén website ophalen en vergelijken. True als er een nieuwe snapshot is (ook de eerste).
     Een fout komt in last_error; de volgende ronde opnieuw."""
     at = now()
-    url, flt, ignore = w.url, w.filter, w.ignore
+    url, flt, ignore, kind = w.url, w.filter, w.ignore, w.kind
     try:
-        body, ctype = await fetch(url, internet_only)
-        page = wt.to_text(body, ctype, flt)
-        if not page.matched:
-            raise WatchError("filter_empty")
+        body, ctype, shot = await load(
+            url, internet_only, browser=w.browser, **private_of(settings, w)
+        )
+        page, facts = await read_page(body, ctype, flt, ignore, kind)
     except WatchError as e:
         w.last_checked_at, w.last_error = at, e.code
         await session.commit()
@@ -286,29 +470,32 @@ async def check(session: AsyncSession, w: WebWatch, internet_only: bool = False)
         w.last_checked_at, w.last_error = at, "parse"
         await session.commit()
         return False
-    text = wt.drop_ignored(page.text, ignore)[:MAX_TEXT]
+    text = page.text[:MAX_TEXT]
     digest = hashlib.sha256(text.encode()).hexdigest()
-    w.last_checked_at, w.last_error = at, None
+    w.last_checked_at, w.last_error, w.facts = at, None, facts
     if not w.title and page.title:
         w.title = page.title
     prev = await latest(session, w.id)
     if prev is not None and prev.sha256 == digest:
         await session.commit()
         return False
-    session.add(WebSnapshot(watch_id=w.id, at=at, sha256=digest, text=text))
-    first = prev is None
-    if not first:
+    old = (prev.text, prev.facts) if prev is not None else None
+    session.add(WebSnapshot(watch_id=w.id, at=at, sha256=digest, text=text, facts=facts, shot=shot))
+    if old is not None:
         w.last_changed_at = at
     await session.commit()
     await _trim(session, w.id)
-    if not first:
+    if old is not None:
         events.publish([w.user_id], "websites", {"id": str(w.id)})
-        if w.notify:
+        if w.notify and wants(w.rules, old, (text, facts)):
+            title = w.title or w.url
+            if facts and facts["price"] is not None:
+                title = f"{title} ({wp.money(facts['price'], facts['currency'])})"
             await notify.add(
                 session,
                 [w.user_id],
                 "website",
-                {"title": w.title or w.url, "url": w.url},
+                {"title": title, "url": w.url},
                 link=f"/websites/edit/{w.id}",
             )
     return True
@@ -325,6 +512,22 @@ async def _trim(session: AsyncSession, watch_id: uuid.UUID) -> None:
     if cutoff is not None:
         await session.execute(
             delete(WebSnapshot).where(WebSnapshot.watch_id == watch_id, WebSnapshot.at <= cutoff)
+        )
+        await session.commit()
+    # Een beeld is veel groter dan de tekst: alleen de laatste houden het
+    with_shot = (
+        select(WebSnapshot.id)
+        .where(WebSnapshot.watch_id == watch_id, WebSnapshot.shot.is_not(None))
+        .order_by(WebSnapshot.at.desc())
+        .offset(KEEP_SHOTS)
+        .limit(KEEP)
+    )
+    if old := (await session.scalars(with_shot)).all():
+        await session.execute(
+            update(WebSnapshot)
+            .where(WebSnapshot.id.in_(old))
+            .values(shot=None)
+            .execution_options(synchronize_session=False)
         )
         await session.commit()
 
@@ -388,7 +591,7 @@ async def run_round(settings: Settings) -> int:
             if w is None or w.paused or not await claim(session, w):
                 return
             only = internet_only_for(await role_of(session, w.user_id))
-            await check(session, w, only)
+            await check(session, settings, w, only)
             done += 1
 
     await asyncio.gather(*(one(i) for i in ids))
@@ -406,6 +609,54 @@ async def loop(settings: Settings) -> None:
         except Exception:  # noqa: BLE001 - de volgende ronde opnieuw
             log.exception("websites: round failed")
         await asyncio.sleep(ROUND_S)
+
+
+# --- overnemen uit een ander programma -----------------------------------------------------------
+
+
+async def take_over(
+    session: AsyncSession, settings: Settings, user_id: uuid.UUID, data: bytes
+) -> dict[str, int]:
+    """De websites uit een bestand (app/websites_import.py) toevoegen. Een adres dat je met
+    hetzelfde filter al volgt, slaan we over. unfiltered: toegevoegd zonder het filter, omdat we
+    dat niet kennen; die staan op pauze."""
+    try:
+        items = await apart.call("app.websites_import:read", data)
+    except apart.Failed as e:
+        raise WatchError("import") from e
+    except apart.Refused as e:
+        raise WatchError("import") from e
+    rows = await session.execute(
+        select(WebWatch.url, WebWatch.filter).where(WebWatch.user_id == user_id)
+    )
+    known = {(u, f) for u, f in rows.all()}
+    out = {"added": 0, "skipped": 0, "unfiltered": 0}
+    for item in items:
+        lost = False
+        for key, check_it in (
+            ("filter", check_filter),
+            ("headers", clean_headers),
+            ("steps", clean_steps),
+        ):
+            try:
+                check_it(item.get(key))
+            except WatchError:
+                item[key] = None
+                lost = True
+        if lost:
+            item["paused"] = True
+        if (item["url"].strip(), item.get("filter") or "") in known:
+            out["skipped"] += 1
+            continue
+        try:
+            w = await create(session, settings, user_id, item)
+        except WatchError:
+            out["skipped"] += 1
+            continue
+        known.add((w.url, w.filter))
+        out["added"] += 1
+        out["unfiltered"] += lost
+    return out
 
 
 # --- API-sleutel (Chrome-extensie) --------------------------------------------------------------

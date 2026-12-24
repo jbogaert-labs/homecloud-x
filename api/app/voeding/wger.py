@@ -124,7 +124,8 @@ async def take_over(
         raise w.WgerError("geen API-sleutel")
     out = Summary()
     async with httpx.AsyncClient(
-        transport=w.transport(), event_hooks=netguard.hooks(allow_lan)
+        transport=w.transport() or netguard.transport(allow_lan),
+        event_hooks=netguard.hooks(allow_lan),
     ) as client:
         api = w.Wger(client, base, key.strip())
         try:

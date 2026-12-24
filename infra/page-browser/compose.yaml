@@ -1,0 +1,27 @@
+# The page browser (plugin websites, docs/websites.md), for pages that need JavaScript. On the
+# machine of the platform or on another one; only the platform has to reach the port.
+#
+#   cp .env.example .env   # fill in PAGE_BROWSER_TOKEN
+#   docker compose up -d --build
+services:
+  page-browser:
+    build: .
+    image: platform-page-browser:local
+    restart: unless-stopped
+    env_file: ${PAGE_BROWSER_ENV_FILE:-.env}
+    ports:
+      - "${PAGE_BROWSER_LISTEN:-0.0.0.0}:${PAGE_BROWSER_PORT:-8650}:8650"
+    environment:
+      PAGE_BROWSER_PORT: "8650"
+    # The container keeps nothing: every page gets a new browser in /tmp
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+      # Docker's own profile plus user namespaces, which Chromium needs for its sandbox
+      - seccomp=./seccomp.json
+    mem_limit: ${PAGE_BROWSER_MEMORY:-2g}
+    pids_limit: 1024
+    init: true

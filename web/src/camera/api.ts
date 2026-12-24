@@ -23,6 +23,9 @@ export interface Camera {
   /** Wat de opnames van deze camera innemen, en hoeveel dagen hij ze bewaart (8-12) */
   bytes?: number;
   retention_days?: number | null;
+  /** Buiten zijn schema: neemt nu niet op en let niet op beweging (opnemer 1.3.0) */
+  paused?: boolean;
+  timelapse?: boolean;
 }
 
 export interface CameraList {
@@ -34,6 +37,16 @@ export interface CameraList {
   disk?: { total: number; free: number } | null;
   /** Opnemer 1.2.0: opnames downloaden, naar Bestanden, vastzetten en verwijderen */
   manage?: boolean;
+  /** Opnemer 1.3.0: vloeiend live beeld en timelapse */
+  stream?: boolean;
+}
+
+export interface LapseDay {
+  day: string; // JJJJ-MM-DD
+  images: number;
+  bytes: number;
+  /** De video staat klaar; anders maakt de opnemer hem terwijl hij speelt */
+  ready: boolean;
 }
 
 export interface Segment {
@@ -125,6 +138,26 @@ export function deleteRange(cam: string, from: number, to: number): Promise<Dele
 
 const seg = encodeURIComponent;
 
+export function timelapse(cam: string): Promise<{ days: LapseDay[] }> {
+  return api.request("GET", `${API}/cameras/${seg(cam)}/timelapse`);
+}
+
+export function deleteTimelapse(cam: string, day: string): Promise<{ ok: boolean }> {
+  return api.request("DELETE", `${ADMIN}/cameras/${seg(cam)}/timelapse/${seg(day)}`);
+}
+
+export function timelapseUrl(key: string, cam: string, day: string, download = false): string {
+  return `${API}/media/${seg(key)}/${seg(cam)}/timelapse/${seg(day)}.mp4${download ? "?download=1" : ""}`;
+}
+
+export function liveVideoUrl(key: string, cam: string, quality: "main" | "sub"): string {
+  return `${API}/media/${seg(key)}/${seg(cam)}/live.mp4?quality=${quality}`;
+}
+
+export function testWebhook(): Promise<{ ok: boolean }> {
+  return api.request("POST", `${ADMIN}/webhook/test`);
+}
+
 export function liveUrl(key: string, cam: string, tick: number): string {
   return `${API}/media/${seg(key)}/${seg(cam)}/live.jpg?t=${tick}`;
 }
@@ -153,6 +186,22 @@ export interface MotionSettings {
   pixel: number;
   min_frames: number;
   post_s: number;
+  /** Vakjes die niet meetellen (mask.ts); dit en wat hieronder "1.3" zegt: vanaf opnemer 1.3.0 */
+  mask?: number[];
+}
+
+export interface ScheduleBlock {
+  /** 0 = maandag */
+  days: number[];
+  from: string;
+  to: string;
+}
+
+export interface Schedule {
+  enabled: boolean;
+  /** all: opnemen, beweging en meldingen; notify: alleen meldingen en de webhook */
+  applies: "all" | "notify";
+  blocks: ScheduleBlock[];
 }
 
 export interface CameraConfig {
@@ -173,6 +222,16 @@ export interface CameraConfig {
   motion: MotionSettings;
   notify: boolean;
   visible_to_all: boolean;
+  /** 1.3 */
+  schedule?: Schedule;
+  timelapse?: { enabled: boolean; interval_s: number; keep_days: number };
+  webhook?: boolean;
+}
+
+/** Kent deze opnemer (zijn /status) maskers, schema, timelapse en webhook? */
+export function hasExtra(version: string | undefined): boolean {
+  const [major = 0, minor = 0] = (version ?? "").split(".").map(Number);
+  return major > 1 || (major === 1 && minor >= 3);
 }
 
 export interface Status {

@@ -8,7 +8,7 @@ WORKDIR /srv
 # ffmpeg/ffprobe voor previews van video's (zonder ffmpeg krijgen video's gewoon geen preview);
 # libarchive (via libarchive-tools) om 7z en rar uit te pakken (app/libarchive.py)
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg libarchive-tools \
+    && apt-get install -y --no-install-recommends ffmpeg libarchive-tools unar \
     && rm -rf /var/lib/apt/lists/*
 
 COPY pyproject.toml uv.lock ./

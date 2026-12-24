@@ -20,12 +20,14 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
 
-from app.extern.base import CHUNK, TIMEOUT, Backend, ExternError, RemoteEntry
+from app.extern.base import CHUNK, TIMEOUT, Backend, ExternError, Progress, RemoteEntry
 
+# Answers of a server that does not know a command or parameter
+_NO_COMMAND = ("500", "501", "502", "504")
 _MONTH_NAMES = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 _MONTHS = {m: i + 1 for i, m in enumerate(_MONTH_NAMES)}
 _UNIX = re.compile(
-    r"^([\-dlbcps])[\S]{9}\S*\s+\d+\s+\S+\s+\S+\s+(\d+)\s+(\w{3})\s+(\d{1,2})\s+"
+    r"^([\-dlbcps])([\-rwxsStT]{9})\S*\s+\d+\s+\S+\s+\S+\s+(\d+)\s+(\w{3})\s+(\d{1,2})\s+"
     r"(\d{1,2}:\d{2}|\d{4})\s(.+)$"
 )
 _DOS = re.compile(r"^(\d{2})-(\d{2})-(\d{2,4})\s+(\d{1,2}):(\d{2})(AM|PM)?\s+(<DIR>|\d+)\s+(.+)$")
@@ -57,7 +59,7 @@ def parse_list_line(line: str, now: datetime | None = None) -> RemoteEntry | Non
     now = now or datetime.now(UTC)
     m = _UNIX.match(line)
     if m:
-        kind, size, mon, day, when, name = m.groups()
+        kind, perms, size, mon, day, when, name = m.groups()
         if kind == "l":
             name = name.split(" -> ", 1)[0]
         month = _MONTHS.get(mon.lower(), 1)
@@ -72,7 +74,7 @@ def parse_list_line(line: str, now: datetime | None = None) -> RemoteEntry | Non
         except ValueError:
             mtime = None
         is_dir = kind == "d"
-        return RemoteEntry(name, is_dir, 0 if is_dir else int(size), mtime)
+        return RemoteEntry(name, is_dir, 0 if is_dir else int(size), mtime, _mode(perms))
     m = _DOS.match(line)
     if m:
         mo, dd, yy, hh, mi, ampm, size, name = m.groups()
@@ -85,6 +87,18 @@ def parse_list_line(line: str, now: datetime | None = None) -> RemoteEntry | Non
         is_dir = size == "<DIR>"
         return RemoteEntry(name, is_dir, 0 if is_dir else int(size), mtime)
     return None
+
+
+def _mode(perms: str) -> int:
+    """rwxr-xr-x → 0o755."""
+    return sum(1 << (8 - i) for i, c in enumerate(perms) if c not in "-ST")
+
+
+def _octal(value: str | None) -> int | None:
+    try:
+        return int(value, 8) & 0o777 if value else None
+    except ValueError:
+        return None
 
 
 def _mlsd_time(value: str | None) -> datetime | None:
@@ -113,6 +127,8 @@ class _TofuFtpTls(ftplib.FTP_TLS):
 
 
 class FtpBackend(Backend):
+    can_chmod = True
+
     def __init__(
         self, host: str, port: int, username: str, password: str, tls: bool, host_key: str = ""
     ) -> None:
@@ -179,16 +195,24 @@ class FtpBackend(Backend):
         if self._mlsd:
             try:
                 out = []
-                for name, facts in self.ftp.mlsd(path, ["type", "size", "modify"]):
+                for name, facts in self.ftp.mlsd(path, ["type", "size", "modify", "unix.mode"]):
                     kind = facts.get("type", "file").lower()
                     if kind in ("cdir", "pdir") or name in (".", ".."):
                         continue
                     is_dir = kind == "dir"
                     size = 0 if is_dir else int(facts.get("size") or 0)
-                    out.append(RemoteEntry(name, is_dir, size, _mlsd_time(facts.get("modify"))))
+                    out.append(
+                        RemoteEntry(
+                            name,
+                            is_dir,
+                            size,
+                            _mlsd_time(facts.get("modify")),
+                            _octal(facts.get("unix.mode")),
+                        )
+                    )
                 return out
             except ftplib.error_perm as e:
-                if not str(e).startswith(("500", "501", "502", "504")):
+                if not str(e).startswith(_NO_COMMAND):
                     raise
                 self._mlsd = False
         lines: list[str] = []
@@ -244,7 +268,7 @@ class FtpBackend(Backend):
                     self.ftp.retrbinary(f"RETR {path}", put, blocksize=CHUNK, rest=offset or None)
                 except ftplib.error_perm as e:
                     # Een server zonder REST: van het begin lezen en overslaan
-                    if not offset or not str(e).startswith(("500", "501", "502", "504")):
+                    if not offset or not str(e).startswith(_NO_COMMAND):
                         raise
                     skip[0] = offset
                     self.ftp.retrbinary(f"RETR {path}", skipping, blocksize=CHUNK)
@@ -273,12 +297,39 @@ class FtpBackend(Backend):
                 except Exception:  # noqa: BLE001 - al gemeld
                     pass
 
-    def _write(self, path: str, src: Path) -> None:
-        with open(src, "rb") as f:
-            self.ftp.storbinary(f"STOR {path}", f, blocksize=CHUNK)
+    def _write(self, path: str, src: Path, offset: int, progress: Progress | None) -> None:
+        def sent(chunk: bytes) -> None:
+            if progress:
+                progress(len(chunk))
 
-    async def write(self, path: str, src: Path) -> None:
-        await self._run(self._write, path, src)
+        with open(src, "rb") as f:
+            f.seek(offset)
+            try:
+                self.ftp.storbinary(f"STOR {path}", f, CHUNK, sent, rest=offset or None)
+            except ftplib.error_perm as e:
+                # A server without REST: from the start
+                if not offset or f.tell() != offset or not str(e).startswith(_NO_COMMAND):
+                    raise
+                f.seek(0)
+                if progress:
+                    progress(-offset)
+                self.ftp.storbinary(f"STOR {path}", f, CHUNK, sent)
+
+    def _chmod(self, path: str, mode: int) -> None:
+        try:
+            self.ftp.sendcmd(f"SITE CHMOD {mode:03o} {path}")
+        except ftplib.error_perm as e:
+            if str(e).startswith(_NO_COMMAND):
+                raise ExternError("unsupported", "chmod") from None
+            raise
+
+    async def chmod(self, path: str, mode: int) -> None:
+        await self._run(self._chmod, path, mode)
+
+    async def write(
+        self, path: str, src: Path, offset: int = 0, progress: Progress | None = None
+    ) -> None:
+        await self._run(self._write, path, src, offset, progress)
 
     def _mkdir(self, path: str) -> None:
         try:

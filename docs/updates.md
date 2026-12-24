@@ -56,7 +56,10 @@ The app cannot drive Docker (and should not be able to). Therefore:
    releases. The code always comes from the server's git remote, never from an address from the
    app. A tag is checked with `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$` (no options or paths).
 3. `zelfupdate.sh`:
-   1. **prepare**: `git fetch --tags`; the tag must exist, otherwise *aborted* (nothing changed);
+   1. **prepare**: `git fetch --tags`; the tag must exist and build on the current version (never an older
+      one), otherwise *aborted* (nothing changed). With a file `$PLATFORM_ROOT/update-signers`
+      (owned by root, the `allowed_signers` format of `ssh-keygen`) the tag or its commit must
+      also be signed with one of those keys;
    2. **backup**: `.env` and the current commit to `$PLATFORM_ROOT/backup/zelfupdate-<time>/`
       (owned by root), a full copy of `platform.db` (sqlite3 backup via the running app) to
       `<data>/backup/zelfupdate-<time>/`; the last 3 are kept. The script reads and writes

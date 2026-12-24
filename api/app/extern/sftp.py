@@ -18,6 +18,7 @@ from app.extern.base import (
     TIMEOUT,
     Backend,
     ExternError,
+    Progress,
     RemoteEntry,
     file_chunks,
     from_timestamp,
@@ -35,6 +36,8 @@ def _err(e: Exception) -> ExternError:
             asyncssh.sftp.FX_NOT_A_DIRECTORY: "not_dir",
             asyncssh.sftp.FX_FILE_IS_A_DIRECTORY: "is_dir",
             asyncssh.sftp.FX_OP_UNSUPPORTED: "unsupported",
+            asyncssh.sftp.FX_NO_CONNECTION: "unreachable",
+            asyncssh.sftp.FX_CONNECTION_LOST: "unreachable",
         }.get(e.code, "server")
         return ExternError(code, f"sftp {e.code}")
     if isinstance(e, asyncssh.HostKeyNotVerifiable):
@@ -47,6 +50,8 @@ def _err(e: Exception) -> ExternError:
 
 
 class SftpBackend(Backend):
+    can_chmod = True
+
     def __init__(
         self,
         host: str,
@@ -125,7 +130,9 @@ class SftpBackend(Backend):
         if attrs.type is not None and attrs.type == asyncssh.FILEXFER_TYPE_DIRECTORY:
             is_dir = True
         return RemoteEntry(name, is_dir, 0 if is_dir else int(attrs.size or 0),
-                           from_timestamp(attrs.mtime))  # fmt: skip
+                           from_timestamp(attrs.mtime),
+                           None if attrs.permissions is None
+                           else statmod.S_IMODE(attrs.permissions))  # fmt: skip
 
     async def list(self, path: str) -> list[RemoteEntry]:
         try:
@@ -165,11 +172,17 @@ class SftpBackend(Backend):
         except asyncssh.SFTPError as e:
             raise _err(e) from None
 
-    async def write(self, path: str, src: Path) -> None:
+    async def write(
+        self, path: str, src: Path, offset: int = 0, progress: Progress | None = None
+    ) -> None:
         try:
-            async with self.sftp.open(path, "wb") as f:
-                async for chunk in file_chunks(src, CHUNK):
+            async with self.sftp.open(path, "r+b" if offset else "wb") as f:
+                if offset:
+                    await f.seek(offset)
+                async for chunk in file_chunks(src, CHUNK, offset):
                     await f.write(chunk)
+                    if progress:
+                        progress(len(chunk))
         except asyncssh.SFTPError as e:
             raise _err(e) from None
 
@@ -179,6 +192,12 @@ class SftpBackend(Backend):
         except asyncssh.SFTPError as e:
             if await self._exists(path):
                 raise ExternError("exists") from None
+            raise _err(e) from None
+
+    async def chmod(self, path: str, mode: int) -> None:
+        try:
+            await self.sftp.chmod(path, mode)
+        except asyncssh.SFTPError as e:
             raise _err(e) from None
 
     async def _exists(self, path: str) -> bool:

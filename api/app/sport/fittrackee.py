@@ -50,6 +50,7 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app import netguard
 from app.config import Settings
 from app.db import get_engine
 from app.models import SportActivity, SportGear, User
@@ -64,6 +65,7 @@ PER_PAGE = 100
 MAX_WORKOUTS = 50_000
 MAX_PHOTO = 50 * 1024 * 1024
 MAX_ERRORS = 100
+REFUSED = "alleen een beheerder kan overnemen van een server in het eigen netwerk"
 
 # FitTrackee: soorten uitrusting → die van Sport (app/sport/gear.KINDS)
 GEAR_KIND = {
@@ -92,8 +94,19 @@ class NotThere(Exception):
 
 
 def check_base(base: str) -> str:
-    parts = urlsplit(base.strip())
-    if parts.scheme not in ("http", "https") or not parts.hostname or parts.query:
+    try:
+        parts = urlsplit(base.strip())
+        host = parts.hostname
+        _ = parts.port  # a wrong port is an error too
+    except ValueError:
+        raise FtError("ongeldig adres van FitTrackee") from None
+    # Only a plain address: a login, a query or a fragment would change what is asked for
+    if (
+        parts.scheme not in ("http", "https")
+        or not host
+        or any(c in base for c in "?#@\\")
+        or any(ord(c) < 33 for c in base.strip())
+    ):
         raise FtError("ongeldig adres van FitTrackee")
     out = base.strip().rstrip("/")
     if out.endswith("/api"):
@@ -101,9 +114,9 @@ def check_base(base: str) -> str:
     return out
 
 
-def transport() -> httpx.AsyncBaseTransport | None:
-    """Tests vervangen deze functie."""
-    return None
+def transport(allow_lan: bool) -> httpx.AsyncBaseTransport:
+    """Only an admin may take over from a server in the own network. Tests replace this."""
+    return netguard.transport(allow_lan)
 
 
 _COOKIE = re.compile(r"(?:^|;\s*|,\s*)access_token_cookie=([^;,\s]+)")
@@ -135,6 +148,8 @@ class Ft:
             )
         except httpx.TimeoutException as exc:
             raise FtError("FitTrackee antwoordt niet op tijd") from exc
+        except netguard.Refused as exc:
+            raise FtError(REFUSED) from exc
         except httpx.HTTPError as exc:
             raise FtError("FitTrackee is niet bereikbaar") from exc
         self._take_cookie(resp)
@@ -197,6 +212,8 @@ class Ft:
                 return bytes(out)
         except httpx.TimeoutException as exc:
             raise FtError("FitTrackee antwoordt niet op tijd") from exc
+        except netguard.Refused as exc:
+            raise FtError(REFUSED) from exc
         except httpx.HTTPError as exc:
             raise FtError("FitTrackee is niet bereikbaar") from exc
 
@@ -322,17 +339,27 @@ def running(user_id: uuid.UUID) -> bool:
     return j is not None and j.state == "running"
 
 
-def start(settings: Settings, user_id: uuid.UUID, url: str, email: str, password: str) -> Job:
+def start(
+    settings: Settings,
+    user_id: uuid.UUID,
+    url: str,
+    email: str,
+    password: str,
+    *,
+    allow_lan: bool = False,
+) -> Job:
     check_base(url)
     job = Job(user_id=user_id)
     JOBS[user_id] = job
-    job.task = asyncio.create_task(run(settings, job, url, email, password))
+    job.task = asyncio.create_task(run(settings, job, url, email, password, allow_lan))
     return job
 
 
-async def run(settings: Settings, job: Job, url: str, email: str, password: str) -> None:
+async def run(
+    settings: Settings, job: Job, url: str, email: str, password: str, allow_lan: bool
+) -> None:
     try:
-        async with httpx.AsyncClient(transport=transport()) as client:
+        async with httpx.AsyncClient(transport=transport(allow_lan)) as client:
             ft = Ft(client, url)
             await ft.login(email, password)
             await take_over(settings, job, ft)

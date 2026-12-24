@@ -16,6 +16,7 @@ from app.db import get_engine
 from app.main import app
 from app.models import User
 from app.routers import auth
+from app.routers.auth import BAD_CREDENTIALS
 from app.security import SecurityPolicy, login_limiter
 from tests.conftest import ADMIN, database_env
 from tests.factories import message_of
@@ -228,7 +229,7 @@ async def test_na_5_foute_codes_geblokkeerd(client, admin, settings):
     assert r.status_code == 429 and r.json()["detail"]["code"] == "totp_locked"
     assert 55 <= int(r.headers["retry-after"]) <= 60
     r = await login(client, {**LOGIN, "password": "fout-wachtwoord"})
-    assert r.status_code == 401 and message_of(r) == "E-mailadres of wachtwoord klopt niet"
+    assert r.status_code == 401 and message_of(r) == BAD_CREDENTIALS
     assert (await user_row(settings)).totp_failures == 5
 
     # Na de wachttijd weer een fout: nu 2 minuten
@@ -385,7 +386,7 @@ async def test_onbekend_adres_draait_ook_argon2(client, admin, monkeypatch):
     monkeypatch.setattr(PasswordHasher, "verify", spy)
     r = await login(client, {"email": "niemand@example.nl", "password": ADMIN["password"]})
     assert r.status_code == 401
-    assert message_of(r) == "E-mailadres of wachtwoord klopt niet"
+    assert message_of(r) == BAD_CREDENTIALS
     assert len(hashes) == 1 and hashes[0].startswith("$argon2id$")
     assert not await security.check_password(None, ADMIN["password"])
 

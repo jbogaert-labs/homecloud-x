@@ -12,12 +12,15 @@ import { confirm } from "../ui/dialogs";
 import { Field } from "../ui/Field";
 import { Skeleton } from "../ui/Spinner";
 import { toast } from "../ui/toast";
+import { CameraExtra } from "./CameraExtra";
 import { BRANDS, brandFromManufacturer, brandOf, exampleUrl } from "./brands";
 import {
   type CameraConfig,
+  cameras as listCameras,
   discover,
   type Found,
   getConfig,
+  hasExtra,
   type Mode,
   newCamera,
   type Profile,
@@ -25,6 +28,7 @@ import {
   putConfig,
   type Status,
   status as loadStatus,
+  testWebhook,
   withoutLogin,
 } from "./api";
 
@@ -162,12 +166,26 @@ function Onvif({ cam, onChange }: { cam: CameraConfig; onChange: (c: CameraConfi
   );
 }
 
+async function tryWebhook(): Promise<void> {
+  try {
+    await testWebhook();
+    toast(t("camera.extra.webhookOk"));
+  } catch (e) {
+    toast(errorText(e), { kind: "error" });
+  }
+}
+
 function CameraForm({
   cam,
+  extra,
+  mediaKey,
   onChange,
   onRemove,
 }: {
   cam: CameraConfig;
+  /** Opnemer 1.3.0: maskers, schema, timelapse en webhook */
+  extra: boolean;
+  mediaKey: string | null;
   onChange: (c: CameraConfig) => void;
   onRemove: () => void;
 }): JSX.Element {
@@ -253,6 +271,7 @@ function CameraForm({
           {t("camera.admin.remove")}
         </Button>
       </div>
+      {extra && <CameraExtra cam={cam} mediaKey={mediaKey} onChange={onChange} onTestWebhook={() => void tryWebhook()} />}
     </fieldset>
   );
 }
@@ -296,6 +315,7 @@ function StatusBlock({ status }: { status: Status | null }): JSX.Element | null 
 function CameraAdmin({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }): JSX.Element {
   const [cams, setCams] = useState<CameraConfig[] | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
+  const [mediaKey, setMediaKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<Found[] | null>(null);
@@ -307,6 +327,11 @@ function CameraAdmin({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
       (e: unknown) => setError(errorText(e)),
     );
     loadStatus().then(setStatus, () => {});
+    // De sleutel voor het beeld onder de maskers
+    listCameras().then(
+      (l) => setMediaKey(l.key),
+      () => {},
+    );
   }, []);
 
   const ids = cams?.map((c) => c.id) ?? [];
@@ -365,11 +390,14 @@ function CameraAdmin({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
     >
       <StatusBlock status={status} />
       {error && <p role="alert">{error}</p>}
+      {status && !hasExtra(status.version) && <p className="muted">{t("camera.extra.old")}</p>}
       {cams === null && !error && <Skeleton lines={3} />}
       {cams?.map((cam, i) => (
         <CameraForm
           key={`${i}-${cam.id}`}
           cam={cam}
+          extra={hasExtra(status?.version)}
+          mediaKey={mediaKey}
           onChange={(c) => setCams((all) => all?.map((x, j) => (j === i ? c : x)) ?? null)}
           onRemove={() => void remove(cam.id)}
         />

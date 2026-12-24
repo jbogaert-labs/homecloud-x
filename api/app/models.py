@@ -234,9 +234,7 @@ class DavCollection(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    owner_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("user.id", ondelete="CASCADE"), index=True
-    )
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(12))
     slug: Mapped[str] = mapped_column(String(100))
     name: Mapped[str] = mapped_column(String(200))
@@ -245,6 +243,9 @@ class DavCollection(Base):
     # Voor een agenda: welke onderdelen erin mogen (VEVENT,VTODO)
     components: Mapped[str] = mapped_column(String(64), default="VEVENT,VTODO")
     seq: Mapped[int] = mapped_column(Integer, default=0)
+    # Tot en met deze stand zijn grafstenen opgeruimd (app/retention.py, 0081): een client met een
+    # oudere sync-token moet opnieuw beginnen, anders houdt hij wat intussen gewist werd
+    pruned_seq: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Een abonnement (BACKLOG punt 34): het iCal-adres; dan alleen lezen (app.subscriptions)
     source_url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -278,7 +279,7 @@ class DavShare(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     collection_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("dav_collection.id", ondelete="CASCADE"), index=True
+        ForeignKey("dav_collection.id", ondelete="CASCADE")
     )
     grantee_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("user.id", ondelete="CASCADE"), nullable=True, index=True
@@ -371,6 +372,21 @@ class RecoveryCode(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class UsageCounter(Base):
+    """What a user stores (files, also in the trash, plus earlier versions), kept by database
+    triggers (migration 0075, app/usage_counter.py). No foreign key: the trigger on user removes
+    the row."""
+
+    __tablename__ = "user_usage"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    # As usage.UserUsage: files outside the trash (bytes, count), in the trash, and versions
+    files_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    trash_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    versions_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    file_count: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+
+
 class Setting(Base):
     """Instellingen die je in /beheer aanpast, zoals het domein voor https."""
 
@@ -395,7 +411,8 @@ class RefreshToken(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     device: Mapped[str] = mapped_column(String(200), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Met index: app/retention.py ruimt op wat al een tijd verlopen is
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Vanaf welk IP-adres dit token werd uitgegeven (voor het sessie-overzicht)
@@ -629,9 +646,7 @@ class Share(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    node_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("node.id", ondelete="CASCADE"), index=True
-    )
+    node_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("node.id", ondelete="CASCADE"))
     owner_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("user.id", ondelete="CASCADE"), index=True
     )
@@ -678,13 +693,24 @@ class Job(Base):
 
     __tablename__ = "job"
     # jobs.claim: de eerste wachtende taak van deze soorten, op volgorde (0009)
-    __table_args__ = (Index("ix_job_queue", "status", "type", "run_after", "created_at"),)
+    # ux_job_key_queued: per key hooguit één wachtende taak (jobs.enqueue, 0081). Een lopende
+    # taak telt niet mee: die mag zijn opvolger klaarzetten (jobs.chain)
+    __table_args__ = (
+        Index("ix_job_queue", "status", "type", "run_after", "created_at"),
+        Index(
+            "ux_job_key_queued",
+            "key",
+            unique=True,
+            sqlite_where=text("status = 'queued'"),
+            postgresql_where=text("status = 'queued'"),
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     type: Mapped[str] = mapped_column(String(32), index=True)
     # Om dubbel werk te voorkomen, bijv. "preview:<sha256>"
     key: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
-    status: Mapped[str] = mapped_column(String(16), default="queued", index=True)
+    status: Mapped[str] = mapped_column(String(16), default="queued")
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     attempts: Mapped[int] = mapped_column(default=0)
     max_attempts: Mapped[int] = mapped_column(default=3)
@@ -949,7 +975,7 @@ class ArrWanted(Base):
     year: Mapped[int | None] = mapped_column(Integer, nullable=True)
     runtime_min: Mapped[int | None] = mapped_column(Integer, nullable=True)
     library_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("media_library.id", ondelete="CASCADE"), index=True
+        ForeignKey("media_library.id", ondelete="CASCADE")
     )
     profile: Mapped[str] = mapped_column(String(32), default="hd-1080p")
     seasons: Mapped[list | None] = mapped_column(JSON, nullable=True)
@@ -2372,6 +2398,14 @@ class WebWatch(Base):
     last_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
     seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Migration 0076. kind: "text" or "product" (price and stock); browser: open it in the page
+    # browser; private: the headers and steps, encrypted; rules: when to notify; facts: the last
+    # price and stock
+    kind: Mapped[str] = mapped_column(String(10), default="text", server_default="text")
+    browser: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    private: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    rules: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    facts: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
 class WebSnapshot(Base):
@@ -2386,6 +2420,9 @@ class WebSnapshot(Base):
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     sha256: Mapped[str] = mapped_column(String(64))
     text: Mapped[str] = mapped_column(Text, default="")
+    facts: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # A JPEG of the page (only with the page browser); not read along with the text
+    shot: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True, deferred=True)
 
 
 class Transfer(Base):
@@ -2510,6 +2547,39 @@ class HomeItem(Base):
     source: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class HomeShare(Base):
+    """Iets van Thuis (een voertuig of plant) gedeeld met een gebruiker of een groep (migratie
+    0077): bekijken (read) of samen bijhouden (write). notify: de herinneringen ook aan hen
+    melden. file_share_id: de deling van de map in Bestanden die er samen mee kwam."""
+
+    __tablename__ = "home_share"
+    __table_args__ = (
+        UniqueConstraint("item_id", "grantee_id", name="uq_home_share_user"),
+        UniqueConstraint("item_id", "group_id", name="uq_home_share_group"),
+        CheckConstraint("permission IN ('read', 'write')", name="ck_home_share_permission"),
+        CheckConstraint(
+            "(grantee_id IS NULL) <> (group_id IS NULL)", name="ck_home_share_one_target"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("home_item.id", ondelete="CASCADE"), index=True
+    )
+    grantee_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    group_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user_group.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    file_share_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("share.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    permission: Mapped[str] = mapped_column(String(8), default="read", server_default="read")
+    notify: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
 class HomeLog(Base):
@@ -2926,9 +2996,7 @@ class SyncDevice(Base):
     __table_args__ = (UniqueConstraint("user_id", "device_id", name="uq_sync_device_user"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("user.id", ondelete="CASCADE"), index=True
-    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     device_id: Mapped[str] = mapped_column(String(63), index=True)
     name: Mapped[str] = mapped_column(String(200), default="")
     addresses: Mapped[list] = mapped_column(JSON, default=list)
@@ -2937,6 +3005,9 @@ class SyncDevice(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     last_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_address: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # KiB per seconde naar en van dit apparaat; 0 = geen limiet
+    send_kib: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    recv_kib: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class SyncFolder(Base):
@@ -2968,6 +3039,8 @@ class SyncFolder(Base):
     order: Mapped[str] = mapped_column(String(16), default="random", server_default="random")
     index_id: Mapped[int] = mapped_column(BigInteger, default=0)
     requested: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # Apparaten die deze map alleen versleuteld krijgen: apparaat-ID → wachtwoord (verzegeld)
+    passwords: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -3169,10 +3242,7 @@ class BookAuthor(Base):
     photo: de sha van de foto in de eigen opslag (app/boeken/covers.py)."""
 
     __tablename__ = "book_author"
-    __table_args__ = (
-        Index("ix_book_author_library", "library_id"),
-        UniqueConstraint("library_id", "ol_key", name="uq_book_author_ol"),
-    )
+    __table_args__ = (UniqueConstraint("library_id", "ol_key", name="uq_book_author_ol"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     library_id: Mapped[uuid.UUID] = mapped_column(
@@ -3207,7 +3277,6 @@ class Book(Base):
 
     __tablename__ = "book"
     __table_args__ = (
-        Index("ix_book_library", "library_id"),
         Index("ix_book_author", "author_id"),
         UniqueConstraint("library_id", "ol_key", name="uq_book_ol"),
     )
@@ -3318,9 +3387,7 @@ class FindDevice(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("user.id", ondelete="CASCADE"), index=True
-    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     install_id: Mapped[str] = mapped_column(String(64))
     name: Mapped[str] = mapped_column(String(80))
     model: Mapped[str] = mapped_column(String(120), default="")
@@ -3555,7 +3622,11 @@ class MeldingBericht(Base):
     hetzelfde bericht nooit twee keer binnen, ook niet als elke node van het cluster ophaalt."""
 
     __tablename__ = "melding_bericht"
-    __table_args__ = (UniqueConstraint("kanaal", "ntfy_id", name="uq_melding_bericht_ntfy_id"),)
+    __table_args__ = (
+        UniqueConstraint("kanaal", "ntfy_id", name="uq_melding_bericht_ntfy_id"),
+        # meldingen._since en last_received: het laatste bericht per kanaal
+        Index("ix_melding_bericht_kanaal_at", "kanaal", "at"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     probleem_id: Mapped[uuid.UUID] = mapped_column(
@@ -3603,7 +3674,9 @@ class DlPackage(Base):
     """Een pakket van de downloader (plugin downloader, migratie 0062; vervangt pyLoad): een of
     meer links die samen naar één plek gaan. target "cloud": in de map folder_id in Bestanden;
     "pc": de server houdt het bestand even bij, en de gebruiker haalt het met de browser op.
-    scan: elk bestand eerst door ClamAV (plugin virusscan); extract: archieven uitpakken."""
+    scan: elk bestand eerst door ClamAV (plugin virusscan); extract: archieven uitpakken.
+    passwords: om te proberen op de archieven, versleuteld (service.seal_passwords; migratie 0079);
+    start_now: niet wachten op de downloaduren (opties from en to)."""
 
     __tablename__ = "dl_package"
     __table_args__ = (Index("ix_dl_package_user", "user_id"),)
@@ -3615,6 +3688,8 @@ class DlPackage(Base):
     folder_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     scan: Mapped[bool] = mapped_column(Boolean, default=False)
     extract: Mapped[bool] = mapped_column(Boolean, default=False)
+    passwords: Mapped[str | None] = mapped_column(Text, nullable=True)
+    start_now: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
@@ -3815,9 +3890,7 @@ class PodcastFeed(Base):
     __table_args__ = (UniqueConstraint("owner_id", "url", name="uq_podcast_feed_owner_url"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    owner_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("user.id", ondelete="CASCADE"), index=True
-    )
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     url: Mapped[str] = mapped_column(String(2000))
     title: Mapped[str] = mapped_column(String(300), default="")
     author: Mapped[str] = mapped_column(String(200), default="")
@@ -3879,9 +3952,7 @@ class PhoneLink(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("user.id", ondelete="CASCADE"), index=True
-    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     install_id: Mapped[str] = mapped_column(String(64))
     name: Mapped[str] = mapped_column(String(80))
     model: Mapped[str] = mapped_column(String(120), default="")
@@ -3895,3 +3966,87 @@ class PhoneLink(Base):
     network: Mapped[str] = mapped_column(String(20), default="")
     # Meldingen van de telefoon doorsturen (de telefoon zegt of hij toegang heeft)
     notifications: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class PlayLog(Base):
+    """One time someone played something (0082, plugin kijkstatistieken, app/kijkstatistieken.py).
+    title and show are copies: the history stays when the file is gone."""
+
+    __tablename__ = "play_log"
+    __table_args__ = (
+        Index("ix_play_log_started", "started_at"),
+        Index("ix_play_log_user", "user_id", "started_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
+    profile: Mapped[str] = mapped_column(String(36), default="", server_default="")
+    node_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    kind: Mapped[str] = mapped_column(String(16), default="", server_default="")
+    title: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    show: Mapped[str] = mapped_column(String(500), default="", server_default="")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    ended_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # Really played: without pauses and without what was skipped
+    played_ms: Mapped[int] = mapped_column(BIGINT_PG, default=0, server_default="0")
+    position_ms: Mapped[int] = mapped_column(BIGINT_PG, default=0, server_default="0")
+    duration_ms: Mapped[int] = mapped_column(BIGINT_PG, default=0, server_default="0")
+    watched: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    mode: Mapped[str] = mapped_column(String(16), default="", server_default="")
+    reasons: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    # Container, video and audio of the file, e.g. "matroska · hevc 2160p · eac3"
+    source: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    client: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    ip: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    public: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # The administrators were told that it started
+    told: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class ExternTransfer(Base):
+    """One file or folder in the transfer queue of External storage (plugin extern, migration
+    0078, app/extern/queue.py). path: on the server, from the start folder of the connection.
+    up: node_id (or a staged upload from the browser) goes to path. down: path goes to folder_id."""
+
+    __tablename__ = "extern_transfer"
+    __table_args__ = (
+        CheckConstraint("direction IN ('up', 'down')", name="ck_extern_transfer_direction"),
+        Index("ix_extern_transfer_state", "state", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    connection_id: Mapped[str] = mapped_column(String(64))
+    # Everything that was added at the same time, with what was found in its folders
+    batch: Mapped[uuid.UUID] = mapped_column(Uuid)
+    direction: Mapped[str] = mapped_column(String(4))
+    path: Mapped[str] = mapped_column(Text)
+    is_dir: Mapped[bool] = mapped_column(Boolean, default=False)
+    node_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    folder_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("node.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    staged: Mapped[bool] = mapped_column(Boolean, default=False)
+    # How deep below what was added; for a staged upload the number of folders to make for it
+    depth: Mapped[int] = mapped_column(Integer, default=0)
+    # overwrite, skip, different (only when size differs or the source is newer), rename
+    on_exists: Mapped[str] = mapped_column(String(12), default="overwrite")
+    # receiving (from the browser), waiting, running, paused, failed, done, skipped
+    state: Mapped[str] = mapped_column(String(12), default="waiting")
+    size: Mapped[int] = mapped_column(BigInteger, default=0)
+    done: Mapped[int] = mapped_column(BigInteger, default=0)
+    # What the source was at the start: continue only if it still is
+    source_tag: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # What stood on the server before the upload began ("" = nothing), to recognise a partial file
+    target_tag: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    error: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    tries: Mapped[int] = mapped_column(Integer, default=0)
+    next_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

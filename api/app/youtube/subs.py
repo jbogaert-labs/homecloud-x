@@ -21,12 +21,12 @@ import time
 import uuid
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
 from app.db import get_engine
-from app.models import Setting, User
+from app.models import Setting, User, now
 from app.youtube import service
 
 log = logging.getLogger("platform.youtube")
@@ -45,8 +45,18 @@ def key(user: User | uuid.UUID) -> str:
     return PREFIX + str(user.id if isinstance(user, User) else user)
 
 
-async def load(session: AsyncSession, user: User) -> list[dict[str, Any]]:
-    row = await session.get(Setting, key(user))
+async def load(session: AsyncSession, user: User, *, change: bool = False) -> list[dict[str, Any]]:
+    """change: om daarna te wijzigen (store). De rij blijft dan van deze transactie tot de commit,
+    zodat een gelijktijdige wijziging niet verloren gaat. Een UPDATE en geen FOR UPDATE: dat
+    werkt ook op SQLite."""
+    if change:
+        await session.execute(
+            update(Setting)
+            .where(Setting.key == key(user))
+            .values(updated_at=now())
+            .execution_options(synchronize_session=False)
+        )
+    row = await session.get(Setting, key(user), populate_existing=change)
     subs = row.value.get("subs") if row is not None and isinstance(row.value, dict) else None
     return [s for s in subs if isinstance(s, dict) and s.get("channel")] if subs else []
 
@@ -80,22 +90,34 @@ def public(sub: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-async def check_user(settings: Settings, session: AsyncSession, row: Setting, user: User) -> int:
-    """Zet de taken klaar voor de nieuwe video's van één gebruiker; het aantal taken."""
-    subs = [dict(s) for s in (row.value or {}).get("subs", []) if isinstance(s, dict)]
-    made = 0
-    for sub in subs:
-        if sub.get("auto") not in ("mp3", "mp4") or not sub.get("folder"):
-            continue
+def _automatic(sub: dict[str, Any]) -> bool:
+    return sub.get("auto") in ("mp3", "mp4") and bool(sub.get("folder"))
+
+
+async def _fetch(settings: Settings, subs: list[dict[str, Any]]) -> dict[str, list[dict]]:
+    """De video's van elk kanaal met automatisch bewaren, oudste eerst: zo komen ze in volgorde
+    van uploaden binnen. Zonder database: dit is het netwerk, en dat kan lang duren."""
+    found: dict[str, list[dict]] = {}
+    for sub in filter(_automatic, subs):
         try:
             data = await service.channel(settings, sub["channel"])
         except service.YoutubeError as exc:
             log.warning("youtube: feed of %s: %s", sub["channel"], exc)
             continue
         _cache[sub["channel"]] = (time.monotonic(), data)
+        found[sub["channel"]] = list(reversed(data["videos"]))
+    return found
+
+
+async def _enqueue_new(session: AsyncSession, user: User, found: dict[str, list[dict]]) -> int:
+    """Zet de taken klaar voor de nieuwe video's van één gebruiker; het aantal taken. De
+    abonnementen worden hier opnieuw gelezen: tijdens het ophalen kan er een bijgekomen,
+    gewijzigd of weggehaald zijn."""
+    subs = [dict(s) for s in await load(session, user, change=True)]
+    made = 0
+    for sub in filter(_automatic, subs):
         seen = list(sub.get("seen") or [])
-        # Oudste eerst klaarzetten, zodat ze in volgorde van uploaden binnenkomen
-        for video in reversed(data["videos"]):
+        for video in found.get(sub["channel"], []):
             vid = str(video.get("id", ""))
             if not vid or vid in seen:
                 continue
@@ -113,7 +135,7 @@ async def check_user(settings: Settings, session: AsyncSession, row: Setting, us
             made += 1
         sub["seen"] = seen[-SEEN_MAX:]
     if made:
-        row.value = {"subs": subs}
+        await store(session, user, subs)
     return made
 
 
@@ -122,14 +144,20 @@ async def tick(settings: Settings) -> int:
     made = 0
     async with maker() as session:
         rows = (await session.scalars(select(Setting).where(Setting.key.like(PREFIX + "%")))).all()
-        for row in rows:
-            try:
-                user = await session.get(User, uuid.UUID(row.key[len(PREFIX) :]))
-            except ValueError:
-                continue
+        everyone = [(row.key, (row.value or {}).get("subs") or []) for row in rows]
+    for name, subs in everyone:
+        try:
+            user_id = uuid.UUID(name[len(PREFIX) :])
+        except ValueError:
+            continue
+        found = await _fetch(settings, [s for s in subs if isinstance(s, dict)])
+        if not found:
+            continue
+        async with maker() as session:
+            user = await session.get(User, user_id)
             if user is None or user.disabled_at is not None:
                 continue
-            made += await check_user(settings, session, row, user)
+            made += await _enqueue_new(session, user, found)
             await session.commit()
     if made:
         log.info("youtube: %d new videos from subscriptions queued", made)

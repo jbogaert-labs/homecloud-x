@@ -13,31 +13,36 @@ function safeUrl(url: string): string | null {
   return null;
 }
 
-/** De inline-opmaak van één stuk tekst. */
+/** De inline-opmaak van één stuk tekst. Wat klaar is (code, de tags van links en afbeeldingen) gaat
+ * opzij en komt er pas op het eind weer in: zo past geen latere stap iets aan binnen een attribuut. */
 export function inline(text: string): string {
-  const codes: string[] = [];
+  const held: { html: string; plain: string }[] = [];
+  const hold = (html: string, plain = ""): string => {
+    held.push({ html, plain });
+    return `\u0000${held.length - 1}\u0000`;
+  };
+  const HELD = /\u0000(\d+)\u0000/g;
+  const plain = (s: string): string => s.replace(HELD, (_, i: string) => held[Number(i)].plain);
   // Eerst code: daarin geldt niets
-  let s = text.replace(/`([^`]+)`/g, (_, c: string) => {
-    codes.push(`<code>${escapeHtml(c)}</code>`);
-    return `\u0000${codes.length - 1}\u0000`;
-  });
+  let s = text.replace(/\u0000/g, "").replace(/`([^`]+)`/g, (_, c: string) => hold(`<code>${escapeHtml(c)}</code>`, escapeHtml(c)));
   s = escapeHtml(s);
-  s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt: string, url: string) => {
+  s = s.replace(/!\[([^\]]*)\]\(([^)\s\u0000]+)\)/g, (m, alt: string, url: string) => {
     const u = safeUrl(url.replace(/&amp;/g, "&"));
-    return u ? `<img src="${u}" alt="${alt}">` : m;
+    return u ? hold(`<img src="${u}" alt="${plain(alt)}">`, plain(alt)) : m;
   });
-  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label: string, url: string) => {
+  s = s.replace(/\[([^\]]+)\]\(([^)\s\u0000]+)\)/g, (m, label: string, url: string) => {
     const u = safeUrl(url.replace(/&amp;/g, "&"));
-    return u ? `<a href="${u}">${label}</a>` : m;
+    // Een adres in de tekst van een link is geen link in een link
+    return u ? hold(`<a href="${u}">`) + label.replace(/https?:\/\//g, (x) => hold(x, x)) + hold("</a>") : m;
   });
-  s = s.replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g, (_, pre: string, url: string) => `${pre}<a href="${url}">${url}</a>`);
+  s = s.replace(/(^|[\s(])(https?:\/\/[^\s<\u0000]+[^\s<\u0000.,;:!?)])/g, (_, pre: string, url: string) => `${pre}${hold(`<a href="${url}">${url}</a>`)}`);
   s = s.replace(/\*\*(.+?)\*\*|__(.+?)__/g, (_, a?: string, b?: string) => `<strong>${a ?? b}</strong>`);
   s = s.replace(/(^|[^*\w])\*(?!\s)(.+?)\*(?!\w)|(^|[^_\w])_(?!\s)(.+?)_(?!\w)/g, (_, p1?: string, a?: string, p2?: string, b?: string) =>
     a !== undefined ? `${p1}<em>${a}</em>` : `${p2}<em>${b}</em>`,
   );
   s = s.replace(/~~(.+?)~~/g, "<del>$1</del>");
   s = s.replace(/ {2,}\n|\\\n/g, "<br>\n");
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => codes[Number(i)]);
+  return s.replace(HELD, (_, i: string) => held[Number(i)].html);
 }
 
 type Item = { indent: number; ordered: boolean; text: string[] };

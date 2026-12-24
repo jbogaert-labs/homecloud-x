@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     data_dir: Path = Path("data")
     # Leeg = SQLite in data_dir; anders bijv. postgresql+asyncpg://user:pw@host/db
     database_url: str = ""
+    # Verbindingen per proces: zoveel blijven open, en zoveel komen er hooguit bij als het druk is
+    db_pool_size: int = Field(5, ge=1)
+    db_pool_overflow: int = Field(10, ge=0)
+    # PostgreSQL: zo lang (seconden) mag één statement duren, ook als de server niets meer zegt
+    # (een node die wegvalt zonder de verbinding te sluiten). 0 = geen enkele tijdslimiet
+    db_command_timeout: float = Field(120, ge=0)
     # Plugins (docs/plugins.md): leeg = de stand uit /beheer; "uit" of "aan" = alle plugins uit of
     # aan, ongeacht de stand (voor het perf-budget in CI, e2e/perf/plugins_budget.py)
     plugins_force: str = ""
@@ -50,7 +56,7 @@ class Settings(BaseSettings):
     # (apps/webos in het repo); een gebouwde app (bijv. android.apk) in data_dir/apps
     clients_dir: Path = Path("clients")
     # Waar GitHub de gebouwde apps zet (release "clients"); leeg: niet ophalen (app.client_fetch)
-    clients_repo: str = "Jonasz1996/alles-in-1-file-office-media-platform"
+    clients_repo: str = "jbogaert-labs/media"
     # De YouTube-module (fixlijst 26-11, punt 7): het adres van de helper (container youtube, met
     # yt-dlp en ffmpeg, zonder /data; app/youtube/helper.py) en zijn gedeelde sleutel. Leeg: uit
     youtube_url: str = ""
@@ -146,6 +152,22 @@ class Settings(BaseSettings):
     # Live gebeurtenissen (SSE) en de map-ETags van WebDAV ook naar de andere nodes en processen,
     # via LISTEN/NOTIFY van PostgreSQL (app/livebridge.py). Alleen op PostgreSQL; op SQLite niets
     live_cluster: bool = True
+    # Systeemwacht (app/systeemwacht.py), alleen standalone; in het cluster meldt ClusterForge.
+    # Aan: elke minuut de systeemstatus van /beheer, en een melding (belletje, push, mail) aan de
+    # beheerders als een probleem alert_confirm_s blijft, en nog eens als het weer weg is.
+    alert_watch: bool = False
+    alert_confirm_s: int = 180
+    # Codes zonder melding (komma's): disk_full meldt notify.disk al, de afscherming van media zet
+    # je zelf uit
+    alert_ignore: str = "disk_full,media_sandbox_off"
+    # Ook zonder database (de database is net het probleem): deze adressen krijgen elk probleem
+    # rechtstreeks per mail, via alert_smtp ("host:poort", leeg = de relay van de plugin mail).
+    alert_mail: str = ""
+    alert_smtp: str = ""
+    alert_mail_from: str = ""
+    # Een adres dat elke ronde een GET krijgt (healthchecks.io, Uptime Kuma "push"): valt de hele
+    # server weg, dan blijven de pings uit en meldt die dienst het. Leeg = geen ping.
+    alert_heartbeat_url: str = ""
     # Waar toestellen in het LAN het platform rechtstreeks bereiken, zonder Nginx Proxy Manager:
     # in het cluster het VIP (ClusterForge: PLATFORM_LAN_ADDRESS={{ .params.vip }}). Plugins met
     # een eigen poort (Synchroniseren, NAS-shares) vullen er hun adres mee in (plugins.lan_host).

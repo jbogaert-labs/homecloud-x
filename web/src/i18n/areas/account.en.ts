@@ -47,6 +47,8 @@ const en: Translation<typeof nl> = {
     repeat: "New password once more",
     code: "Code from your app (or a recovery code)",
     submit: "Change password",
+    revokeKeys: "Also disconnect apps and devices",
+    revokeKeysText: "App passwords, linked phones, private calendar and feed addresses and phone notifications stop working. You then link them again.",
     mismatch: "The two new passwords are not the same.",
     done: "Your password has been changed.",
     doneText: "You have been signed out on your other devices.",

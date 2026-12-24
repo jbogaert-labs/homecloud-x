@@ -148,8 +148,8 @@ _RULES: list[tuple[str, str]] = [
     (r"Controle mislukt \(sha256\) voor (.+)", r"Check failed (sha256) for \1"),
     (r"Ongeldig pad in het zip-bestand: (.+)", r"Invalid path in the zip file: \1"),
     (
-        r"Deze server wordt niet ondersteund \(alleen x86_64\)",
-        "This server is not supported (x86_64 only)",
+        r"Deze server wordt niet ondersteund \(alleen x86_64 en arm64\)",
+        "This server is not supported (x86_64 and arm64 only)",
     ),
     (
         r"Het model mist model\.bin of sentencepiece\.model",
@@ -201,6 +201,7 @@ _RULES: list[tuple[str, str]] = [
     (r"(.+): ONVIF-adres ongeldig", r"\1: invalid ONVIF address"),
     (r"(.+): stand moet een van (.+) zijn", r"\1: mode must be one of \2"),
     (r"id (.+) staat er twee keer", r"id \1 is there twice"),
+    (r"(.+): schema: dagen en uren nodig", r"\1: schedule: pick days and times"),
     (r"hoogstens 64 camera's", "at most 64 cameras"),
     (r"ONVIF: gebruiker of wachtwoord klopt niet", "ONVIF: user name or password is wrong"),
     (

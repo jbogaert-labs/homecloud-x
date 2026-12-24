@@ -10,6 +10,9 @@ Beheer: /api/v1/admin/camera/config|status|onvif/probe|onvif/discover, en per ca
 (vastzetten: niet opruimen), pins/{pid} (losmaken) en delete (een stuk verwijderen; vastgezette
 stukken blijven). Opnames beheren vraagt opnemer 1.2.0 (camera.NEEDS); de lijst zegt het met
 "manage" (Jonas 8-12).
+Opnemer 1.3.0 (camera.STREAM; de lijst zegt het met "stream"): …/live.mp4 (video in plaats van een
+beeld per seconde), …/timelapse (dagen) en …/timelapse/{dag}.mp4, en voor de beheerder een timelapse
+verwijderen en de webhook proberen (…/webhook/test).
 """
 
 from __future__ import annotations
@@ -19,20 +22,22 @@ import math
 import re
 import time
 import uuid
+from collections.abc import AsyncIterable, AsyncIterator
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import httpx
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from starlette.background import BackgroundTask
 
 from app import camera, camera_clip, disposition, errors, logtext, plugins, vertaal
 from app.config import Settings, get_settings
-from app.db import Session
+from app.db import Session, get_engine
 from app.models import User
-from app.security import AdminUser, CurrentUser
+from app.security import AdminUser, CurrentUser, TokenFamily
 
 log = logging.getLogger("platform.camera")
 
@@ -41,12 +46,13 @@ media_router = APIRouter(prefix="/api/v1/camera/media", tags=["camera"])
 admin_router = APIRouter(prefix="/api/v1/admin/camera", tags=["camera"])
 Config = Annotated[Settings, Depends(get_settings)]
 
-DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-SEGMENT = re.compile(r"^\d{6}\.mp4$")
-CAMERA_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+DAY = re.compile(r"^\d{4}-\d{2}-\d{2}\Z")
+SEGMENT = re.compile(r"^\d{6}\.mp4\Z")
+CAMERA_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}\Z")
 # Zoals de opnemer: een clip hoogstens een dag, vastzetten en verwijderen hoogstens 31 dagen
 CLIP_MAX_S = camera_clip.MAX_S
 MANAGE_MAX_S = 31 * 86400.0
+RECHECK_S = 30.0
 
 
 class PeriodIn(BaseModel):
@@ -85,7 +91,9 @@ async def _state(session) -> dict[str, dict[str, Any]]:
 
 
 @router.get("/cameras")
-async def cameras(user: CurrentUser, session: Session, settings: Config) -> dict[str, Any]:
+async def cameras(
+    user: CurrentUser, family: TokenFamily, session: Session, settings: Config
+) -> dict[str, Any]:
     """De camera's die je mag zien, met hun stand, en een sleutel voor de beelden."""
     state = await _state(session)
     conf = await camera.config(state)
@@ -113,6 +121,9 @@ async def cameras(user: CurrentUser, session: Session, settings: Config) -> dict
                 "mode": c["mode"],
                 "recording": bool(s.get("recording")),
                 "motion": bool(s.get("motion")),
+                # Buiten zijn schema: neemt nu niet op en let niet op beweging
+                "paused": bool(s.get("paused")),
+                "timelapse": bool((c.get("timelapse") or {}).get("enabled")),
                 "live_at": s.get("live_at"),
                 "first": s.get("first"),
                 # Geen beeld meer (sinds, als bekend): "onbereikbaar sinds …" op de pagina
@@ -123,7 +134,7 @@ async def cameras(user: CurrentUser, session: Session, settings: Config) -> dict
                 "retention_days": c.get("retention_days"),
             }
         )
-    key = camera.media_key(settings, user.id, [c["id"] for c in out])
+    key = camera.media_key(settings, user.id, family)
     disk = status.get("disk") if isinstance(status.get("disk"), dict) else None
     return {
         "cameras": out,
@@ -133,6 +144,8 @@ async def cameras(user: CurrentUser, session: Session, settings: Config) -> dict
         "disk": {"total": disk.get("total"), "free": disk.get("free")} if disk else None,
         # Opnames beheren (per dag, downloaden, naar Bestanden, vastzetten, verwijderen)
         "manage": camera.supports(status.get("version")),
+        # Vloeiend live beeld en timelapse
+        "stream": camera.supports(status.get("version"), camera.STREAM),
     }
 
 
@@ -201,6 +214,13 @@ async def hours(cam: str, user: CurrentUser, session: Session) -> dict[str, Any]
     stukken en de bewaartijd. De web-app maakt er dagen van in de tijdzone van de kijker."""
     state = await _mine(session, user, cam)
     return await camera.call(state, "GET", f"/cameras/{cam}/hours", timeout=30)
+
+
+@router.get("/cameras/{cam}/timelapse")
+async def timelapse_days(cam: str, user: CurrentUser, session: Session) -> dict[str, Any]:
+    """De dagen met een timelapse, de nieuwste eerst: {day, images, bytes, ready}."""
+    state = await _mine(session, user, cam)
+    return await camera.call(state, "GET", f"/cameras/{cam}/timelapse", timeout=30)
 
 
 @router.post("/cameras/{cam}/copy", status_code=202)
@@ -274,22 +294,79 @@ async def _proxy(
     )
 
 
-def _allowed(settings: Settings, key: str, cam: str) -> None:
-    if not CAMERA_ID.match(cam) or cam not in camera.read_media_key(settings, key):
-        raise errors.fail(404, "camera_not_found", "Onbekende camera")
+async def _allowed(session, settings: Settings, key: str, cam: str) -> None:
+    await camera.check_media_key(session, settings, key, _known(cam))
 
 
 @media_router.get("/{key}/{cam}/live.jpg")
 async def live(key: str, cam: str, request: Request, session: Session, settings: Config):
-    _allowed(settings, key, cam)
+    await _allowed(session, settings, key, cam)
     return await _proxy(await _state(session), f"/cameras/{cam}/live.jpg", request)
+
+
+@media_router.get("/{key}/{cam}/live.mp4")
+async def live_video(
+    key: str,
+    cam: str,
+    request: Request,
+    session: Session,
+    settings: Config,
+    quality: Literal["main", "sub"] = "sub",
+):
+    """De stream van de camera als mp4 zonder einde. Om de RECHECK_S wordt opnieuw gekeken of deze
+    login de camera nog mag zien; anders, of als de sleutel verloopt, houdt de video op."""
+    await _allowed(session, settings, key, cam)
+    state = await _state(session)
+    # Een kijker houdt geen databaseverbinding vast
+    await session.close()
+    answer = await _proxy(state, f"/cameras/{cam}/live.mp4", request, {"quality": quality})
+    answer.body_iterator = _while_allowed(answer.body_iterator, settings, key, cam)
+    return answer
+
+
+async def _while_allowed(
+    body: AsyncIterable[Any], settings: Settings, key: str, cam: str
+) -> AsyncIterator[Any]:
+    maker = async_sessionmaker(get_engine(settings), expire_on_commit=False)
+    checked = time.monotonic()
+    try:
+        async for chunk in body:
+            if time.monotonic() - checked >= RECHECK_S:
+                checked = time.monotonic()
+                async with maker() as session:
+                    await _allowed(session, settings, key, cam)
+            yield chunk
+    except (HTTPException, httpx.HTTPError):
+        return  # de speler begint opnieuw, met een verse sleutel als dat mag
+
+
+@media_router.get("/{key}/{cam}/timelapse/{name}")
+async def timelapse_video(
+    key: str,
+    cam: str,
+    name: str,
+    request: Request,
+    session: Session,
+    settings: Config,
+    download: bool = False,
+):
+    await _allowed(session, settings, key, cam)
+    if not name.endswith(".mp4") or not DAY.match(name[:-4]):
+        raise errors.fail(404, "camera_media", "Niet gevonden")
+    state = await _state(session)
+    extra = {}
+    if download:
+        names = {c["id"]: c.get("name") for c in (await camera.config(state))["cameras"]}
+        title = camera_clip.safe_name(str(names.get(cam) or cam))
+        extra["Content-Disposition"] = disposition.attachment(f"{title} {name}", "timelapse.mp4")
+    return await _proxy(state, f"/cameras/{cam}/timelapse/{name}", request, extra=extra)
 
 
 @media_router.get("/{key}/{cam}/segments/{day}/{name}")
 async def segment(
     key: str, cam: str, day: str, name: str, request: Request, session: Session, settings: Config
 ):
-    _allowed(settings, key, cam)
+    await _allowed(session, settings, key, cam)
     if not DAY.match(day) or not SEGMENT.match(name):
         raise errors.fail(404, "camera_media", "Niet gevonden")
     return await _proxy(await _state(session), f"/cameras/{cam}/segments/{day}/{name}", request)
@@ -299,7 +376,7 @@ async def segment(
 async def event_image(
     key: str, cam: str, eid: int, request: Request, session: Session, settings: Config
 ):
-    _allowed(settings, key, cam)
+    await _allowed(session, settings, key, cam)
     return await _proxy(await _state(session), f"/cameras/{cam}/events/{eid}.jpg", request)
 
 
@@ -316,7 +393,7 @@ async def clip(
 ):
     """Een stuk (hoogstens een dag) als één mp4; met download=1 als bestand met een naam als
     "Voordeur 08-12-2026 08.10-08.20.mp4"."""
-    _allowed(settings, key, cam)
+    await _allowed(session, settings, key, cam)
     frm, to = _period(frm, to, CLIP_MAX_S)
     state = await _state(session)
     extra = {}
@@ -337,8 +414,12 @@ async def get_config(admin: AdminUser, session: Session) -> dict[str, Any]:
 
 
 @admin_router.put("/config")
-async def put_config(body: dict[str, Any], admin: AdminUser, session: Session) -> dict[str, Any]:
-    """Alle camera's in één keer (de opnemer controleert; een leeg wachtwoord houdt het oude)."""
+async def put_config(
+    body: dict[str, Any], admin: AdminUser, session: Session, settings: Config
+) -> dict[str, Any]:
+    """Alle camera's in één keer (de opnemer controleert; een leeg wachtwoord houdt het oude). De
+    tijdzone gaat mee: de uren van een schema en de dagen van een timelapse zijn die van de app."""
+    body = {**body, "timezone": settings.timezone}
     out = await camera.call(await _state(session), "PUT", "/config", json=body, timeout=30)
     camera.forget()
     return out
@@ -394,6 +475,26 @@ async def pin(cam: str, body: PinIn, admin: AdminUser, session: Session) -> dict
 @admin_router.delete("/cameras/{cam}/pins/{pid}")
 async def unpin(cam: str, pid: int, admin: AdminUser, session: Session) -> dict[str, Any]:
     return await camera.call(await _state(session), "DELETE", f"/cameras/{_known(cam)}/pins/{pid}")
+
+
+@admin_router.delete("/cameras/{cam}/timelapse/{day}")
+async def delete_timelapse(
+    cam: str, day: str, admin: AdminUser, session: Session
+) -> dict[str, Any]:
+    if not DAY.match(day):
+        raise errors.fail(404, "camera_no_recording", "Geen opnames in dat stuk")
+    return await camera.call(
+        await _state(session), "DELETE", f"/cameras/{_known(cam)}/timelapse/{day}"
+    )
+
+
+@admin_router.post("/webhook/test")
+async def test_webhook(admin: AdminUser, session: Session) -> dict[str, Any]:
+    """Stuurt één proefbericht (event "test") naar de webhook."""
+    now = time.time()
+    body = camera.motion_payload({"id": "test", "name": "Test"}, {"id": 0, "start": now})
+    await camera.send_webhook(await _state(session), {**body, "event": "test", "path": "/camera"})
+    return {"ok": True}
 
 
 @admin_router.post("/cameras/{cam}/delete")

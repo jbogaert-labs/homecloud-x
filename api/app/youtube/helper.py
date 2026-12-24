@@ -31,17 +31,20 @@ livestream of iets langer dan `MAX_SECONDS` weigert hij. Hooguit `PARALLEL` tege
 `/kanaal` geeft de nieuwste video's van een kanaal uit de RSS-feed van YouTube (geen account
 nodig); een @naam zoekt hij eerst op met yt-dlp.
 
-Dit pakket importeert niets van de rest van de app: de helper heeft geen database, geen
-geheimen van de app en geen bestanden van gebruikers.
+Dit pakket importeert van de rest van de app enkel app/netguard.py: de helper heeft geen
+database, geen geheimen van de app en geen bestanden van gebruikers.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hmac
 import os
 import re
 import shutil
+import socket
+import threading
 import uuid
 from pathlib import Path
 from typing import Any, Literal
@@ -81,8 +84,7 @@ def _out() -> Path:
 
 
 def _refused(key: str | None) -> JSONResponse | None:
-    """Een antwoord 401 als de sleutel niet klopt (de helper gebruikt geen app.errors: hij
-    importeert niets van de rest van de app)."""
+    """Een antwoord 401 als de sleutel niet klopt (de helper gebruikt geen app.errors)."""
     want = os.environ.get("YOUTUBE_KEY", "")
     if want and not hmac.compare_digest(want, key or ""):
         return _error(401, "sleutel")
@@ -356,18 +358,56 @@ def fetch(video: str, job: str, kind: str = "mp3", sponsor: bool = False) -> dic
 
 def _private_host(host: str) -> bool:
     """Wijst de naam naar het eigen netwerk (192.168.…, localhost, …)?"""
-    import ipaddress
-    import socket
+    from app import netguard
 
     try:
-        infos = socket.getaddrinfo(host, None)
+        infos = _resolve(host, None)
     except OSError:
         return False
-    for info in infos:
-        ip = ipaddress.ip_address(str(info[4][0]).split("%")[0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
-            return True
-    return False
+    return any(not netguard.public(str(info[4][0])) for info in infos)
+
+
+_here = threading.local()  # .internet: deze thread mag enkel het internet op
+_resolve = socket.getaddrinfo
+
+
+def _getaddrinfo(host, *args, **kwargs):
+    """socket.getaddrinfo; in een thread met `_internet_only` enkel publieke adressen. yt-dlp
+    verbindt met het adres dat hier uitkomt, dus ook na een doorverwijzing of een ander antwoord
+    van DNS komt hij niet in het eigen netwerk."""
+    from app import netguard
+
+    infos = _resolve(host, *args, **kwargs)
+    if getattr(_here, "internet", False):
+        if any(not netguard.public(str(info[4][0])) for info in infos):
+            raise socket.gaierror(socket.EAI_NONAME, "adres in het eigen netwerk")
+    return infos
+
+
+@contextlib.contextmanager
+def _internet_only(on: bool):
+    """yt-dlp in deze thread: geen adressen in het eigen netwerk, en geen ffmpeg dat zelf
+    downloadt (die zoekt namen buiten Python op)."""
+    if not on:
+        yield
+        return
+    from yt_dlp.downloader.external import FFmpegFD
+
+    if not getattr(FFmpegFD, "_platform", False):
+        real = FFmpegFD._call_downloader
+
+        def call(self, tmpfilename, info_dict):
+            if getattr(_here, "internet", False):
+                raise ValueError("deze stroom kan alleen de beheerder toestaan (eigen netwerk)")
+            return real(self, tmpfilename, info_dict)
+
+        FFmpegFD._call_downloader, FFmpegFD._platform = call, True
+    socket.getaddrinfo = _getaddrinfo
+    _here.internet = True
+    try:
+        yield
+    finally:
+        _here.internet = False
 
 
 def fetch_url(url: str, job: str, kind: str = "video", lan: bool = False) -> dict[str, Any]:
@@ -407,6 +447,8 @@ def fetch_url(url: str, job: str, kind: str = "video", lan: bool = False) -> dic
         "windowsfilenames": True,
         "max_filesize": MAX_BYTES * 8,
         "match_filter": check,
+        "hls_prefer_native": True,
+        "concurrent_fragment_downloads": 1,  # alles in deze thread (_internet_only)
         "postprocessors": (
             [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "0"}]
             if audio
@@ -415,7 +457,7 @@ def fetch_url(url: str, job: str, kind: str = "video", lan: bool = False) -> dic
     }
     if not audio:
         opts["merge_output_format"] = "mp4/mkv"
-    with YoutubeDL(opts) as ydl:
+    with _internet_only(not lan), YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=True) or {}
     files = sorted(
         (f for f in target.iterdir() if f.is_file() and not f.name.endswith((".part", ".ytdl"))),

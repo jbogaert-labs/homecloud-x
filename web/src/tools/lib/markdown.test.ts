@@ -30,4 +30,17 @@ describe("markdownToHtml", () => {
     expect(markdownToHtml("![logo](img/logo.png)")).toBe('<p><img src="img/logo.png" alt="logo"></p>');
     expect(markdownToHtml("zie https://example.be.")).toBe('<p>zie <a href="https://example.be">https://example.be</a>.</p>');
   });
+
+  it("niets binnen een attribuut wordt opmaak of een link", () => {
+    expect(markdownToHtml("![een `<b>` en **vet** en https://a.be x](p.png)")).toBe(
+      '<p><img src="p.png" alt="een &lt;b&gt; en **vet** en https://a.be x"></p>',
+    );
+    expect(markdownToHtml('![x" onerror=alert(1) `" onload="a`](p.png)')).toBe(
+      '<p><img src="p.png" alt="x&quot; onerror=alert(1) &quot; onload=&quot;a"></p>',
+    );
+    expect(markdownToHtml("[**vet** https://b.be](https://a.be/_x_/*y*)")).toBe(
+      '<p><a href="https://a.be/_x_/*y*"><strong>vet</strong> https://b.be</a></p>',
+    );
+    expect(markdownToHtml("\u00000\u0000 `a`")).toBe("<p>0 <code>a</code></p>");
+  });
 });

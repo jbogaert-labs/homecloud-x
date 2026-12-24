@@ -19,6 +19,7 @@ from app import cli
 from app.db import get_engine
 from app.models import Node, User
 from app.search import bench, schema
+from app.usage_counter import TRIGGER_NAMES
 from tests.search import motoren
 from tests.search import wereld as W
 from tests.search.test_spike_triggers import klopt, pad
@@ -66,7 +67,7 @@ async def test_check_dan_triggers_dan_weer_goed(client, settings):
     with sqlite3.connect(pad(settings)) as con:
         triggers = dict(con.execute("SELECT name, sql FROM sqlite_master WHERE type = 'trigger'"))
         cursor = con.execute("SELECT cursor FROM search_state").fetchone()[0]
-    assert triggers == schema.TRIGGERS
+    assert {k: v for k, v in triggers.items() if k not in TRIGGER_NAMES} == schema.TRIGGERS
     assert cursor is None
     await klopt(settings)
     weer = await run_cli(settings, "search-check", "--n", "5000", "--volledig")

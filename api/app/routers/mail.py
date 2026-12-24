@@ -29,7 +29,7 @@ from app import mail, netguard, plugins
 from app.config import Settings, get_settings
 from app.db import Session
 from app.disposition import attachment as disposition
-from app.errors import fail
+from app.errors import fail, secret_again
 from app.security import CurrentUser
 
 router = APIRouter(prefix="/api/v1/mail", tags=["mail"])
@@ -146,7 +146,7 @@ async def add_account(body: AccountIn, user: Me, session: Session, settings: Cfg
         raise fail(422, "invalid_input", "Wachtwoord nodig", field="password")
     data = body.model_dump()
     await _reachable(session, user, body.email, body.imap_host, body.smtp_host)
-    probe = mail.Account(id="test", **{**data})
+    probe = mail.Account(id="test", **data, **await mail.reach(session, user.id))
     await _run(mail.folders, probe)  # eerst testen: wie niet kan inloggen, bewaart niets
     try:
         return (await mail.save(session, settings, user.id, data)).public()
@@ -163,8 +163,15 @@ async def update_account(
     except mail.MailError as e:
         raise _fail(e) from None
     data = body.model_dump()
+    servers = ("imap_host", "imap_port", "smtp_host", "smtp_port", "smtp_security")
+    if not body.password and any(getattr(old, k) != data[k] for k in servers):
+        raise secret_again("password")
     await _reachable(session, user, body.email, body.imap_host, body.smtp_host)
-    probe = mail.Account(id=old.id, **{**data, "password": body.password or old.password})
+    probe = mail.Account(
+        id=old.id,
+        **{**data, "password": body.password or old.password},
+        **await mail.reach(session, user.id),
+    )
     await _run(mail.folders, probe)
     try:
         return (await mail.save(session, settings, user.id, data, account_id)).public()

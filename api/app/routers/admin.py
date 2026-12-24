@@ -29,7 +29,7 @@ from app.models import Blob, Node, Upload, User, Version
 from app.office import monitor as office_monitor
 from app.office.state import office_state
 from app.routers import trash
-from app.security import AdminUser, Policy, SecurityConfig, security_policy
+from app.security import AdminUser, Policy, SecurityConfig, proxy_says_https, security_policy
 from app.usage import NodeStorage
 
 router = APIRouter(prefix="/api/v1/admin", tags=["beheer"])
@@ -128,13 +128,6 @@ class Counts(ClusterStatus):
     system: SystemInfo | None = None
 
 
-def via_https(request: Request) -> bool:
-    """Kwam deze vraag via https binnen bij een proxy ervoor (X-Forwarded-Proto, Forwarded)?"""
-    proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
-    forwarded = request.headers.get("forwarded", "").lower()
-    return proto == "https" or "proto=https" in forwarded
-
-
 async def system_info(
     request: Request, session: AsyncSession, settings: Settings
 ) -> tuple[SystemInfo, list[Notice]]:
@@ -158,13 +151,22 @@ async def system_info(
             )
         )
     certs: CertManager | None = getattr(request.app.state, "certs", None)
-    https = HttpsSummary(state=None, expires_at=None, days_left=None, proxy=via_https(request))
+    proxy = proxy_says_https(request)
+    https = HttpsSummary(state=None, expires_at=None, days_left=None, proxy=proxy)
+    if proxy and request.url.scheme != "https":
+        # The app sees the proxy as the client: limits per address and the log are then wrong
+        peer = request.client.host if request.client else ""
+        notices.append(
+            notice(
+                "proxy_untrusted",
+                f"De reverse proxy ({peer}) staat niet in TRUSTED_PROXIES.",
+                address=peer,
+            )
+        )
     if certs is not None:
         expires = certs.not_after
         days = int((expires - now).total_seconds() // 86400) if expires else None
-        https = HttpsSummary(
-            state=certs.state, expires_at=expires, days_left=days, proxy=via_https(request)
-        )
+        https = HttpsSummary(state=certs.state, expires_at=expires, days_left=days, proxy=proxy)
         # params: error is de code van de fout (zie HttpsStatus), plus zijn eigen params
         if certs.state == "fout" and certs.error:
             params = {**certs.error_params, "error": certs.error_code or "unexpected"}

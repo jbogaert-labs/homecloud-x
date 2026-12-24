@@ -5,7 +5,7 @@
 //   het archief bovenaan maar één map of bestand, dan zet de server dat er rechtstreeks in.
 
 import type { JSX } from "react";
-import { api, type FileNode } from "../api";
+import { ApiError, api, type FileNode } from "../api";
 import { FolderPicker } from "../FolderPicker";
 import { errorText, t } from "../i18n";
 import { canWrite, permissionOf } from "../sharing";
@@ -73,12 +73,24 @@ export function ExtractPicker({
       onPick={(_id, folder) => {
         onClose();
         void (async () => {
-          try {
-            const made = await api.request<FileNode>("POST", "/api/v1/tools/archive/extract", { id: node.id, folder_id: folder.id });
-            onDone(made, folder);
-            toast(t("browser.actions.extractedTo", { folder: folder.name || t("browser.picker.mine"), name: made.name }));
-          } catch (e) {
-            onError(errorText(e));
+          const passwords: string[] = [];
+          for (;;) {
+            try {
+              const made = await api.request<FileNode>("POST", "/api/v1/tools/archive/extract", { id: node.id, folder_id: folder.id, passwords });
+              onDone(made, folder);
+              toast(t("browser.actions.extractedTo", { folder: folder.name || t("browser.picker.mine"), name: made.name }));
+              return;
+            } catch (e) {
+              if (!(e instanceof ApiError && e.code === "archive_password")) return onError(errorText(e));
+              const typed = await prompt({
+                title: t("browser.actions.archivePasswordTitle", { name: node.name }),
+                label: passwords.length > 0 ? t("browser.actions.archivePasswordAgain") : t("browser.actions.archivePassword"),
+                type: "password",
+                confirm: t("browser.actions.extract"),
+              });
+              if (!typed) return;
+              passwords.splice(0, 1, typed);
+            }
           }
         })();
       }}

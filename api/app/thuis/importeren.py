@@ -2,8 +2,10 @@
 
 LubeLogger (voertuigen): via zijn API (adres + gebruiker + wachtwoord, of een API-sleutel):
 /api/vehicles en per voertuig gasrecords, servicerecords, repairrecords, upgraderecords,
-taxrecords, odometerrecords en reminders. Of uit een CSV-export (per soort record; de kolommen
-zoals LubeLogger ze kent: Date, Odometer, FuelConsumed, Cost, IsFillToFull, Description, Notes).
+taxrecords, odometerrecords, reminders, planrecords en supplyrecords, met de bijlagen van de
+records (/documents/…). Bij een elektrisch voertuig zijn gasrecords laadbeurten (kWh). Of
+uit een CSV-export (per soort record; de kolommen zoals LubeLogger ze kent: Date, Odometer,
+FuelConsumed, Cost, IsFillToFull, Description, Notes).
 
 Plant-it (planten, server 0.x): via zijn API (adres + API-sleutel, kop "Key"): /api/plant (met
 status, einddatum, prijs, winkel), /api/botanical-info/{id} (Latijnse naam, familie, geslacht,
@@ -175,6 +177,100 @@ def lube_log(log_kind: str, r: dict[str, Any], order: str) -> tuple[str | None, 
     }
 
 
+LUBE_STATES = {"backlog": "gepland", "inprogress": "bezig", "testing": "testen"}
+LUBE_PRIORITIES = {"critical": "hoog", "normal": "normaal", "low": "laag"}
+LUBE_WORK = {"repairrecord": "herstelling", "upgraderecord": "upgrade"}
+MAX_FILE = 50 * 1024 * 1024
+
+
+def as_charge(data: dict[str, Any]) -> dict[str, Any]:
+    """Een tankbeurt van LubeLogger bij een elektrisch voertuig → een laadbeurt."""
+    names = {"liters": "kwh", "vol": "peil"}
+    return {names.get(k, k): v for k, v in data.items()}
+
+
+async def _lube_files(
+    client: httpx.AsyncClient,
+    base: str,
+    session: AsyncSession,
+    settings: Any,
+    user: User,
+    item: HomeItem,
+    x: HomeLog,
+    files: Any,
+) -> int:
+    """De bijlagen van een record naar de map van het voertuig, aan dezelfde log."""
+    ids: list[str] = []
+    for f in files if isinstance(files, list) else []:
+        where = str(f.get("location") or "") if isinstance(f, dict) else ""
+        # Alleen een pad op LubeLogger zelf, nooit een adres ergens anders
+        if not where.startswith("/") or where.startswith("//") or ".." in where:
+            continue
+        try:
+            r = await client.get(f"{base}{where}")
+        except httpx.HTTPError:
+            continue
+        # Een pagina in plaats van het bestand: het aanmeldscherm
+        page = r.headers.get("content-type", "").startswith("text/html")
+        if r.status_code != 200 or not r.content or len(r.content) > MAX_FILE or page:
+            continue
+        name = str(f.get("name") or where.rsplit("/", 1)[-1])
+        folder = await store.folder_of(session, user, item)
+        node = await store.save_file(
+            session, settings, user, folder, store.safe_name(name), r.content
+        )
+        ids.append(str(node.id))
+    if ids:
+        x.data = {**(x.data or {}), store.FILES: ids[: store.MAX_FILES]}
+    return len(ids)
+
+
+def _lube_task(r: dict[str, Any], vehicle: HomeItem) -> dict[str, Any] | None:
+    """Een planrecord; wat al klaar is, staat al bij de records."""
+    state = LUBE_STATES.get(str(r.get("progress") or "").lower())
+    if state is None or not str(r.get("description") or "").strip():
+        return None
+    return {
+        "voertuig": str(vehicle.id),
+        "status": state,
+        "soort": LUBE_WORK.get(str(r.get("type") or "").lower(), "onderhoud"),
+        "prioriteit": LUBE_PRIORITIES.get(str(r.get("priority") or "").lower(), "normaal"),
+        "kost": K.number(r.get("cost")) or None,
+        "notities": r.get("notes") or None,
+    }
+
+
+def _lube_part(r: dict[str, Any], vehicle: HomeItem | None) -> dict[str, Any] | None:
+    """Een supplyrecord: LubeLogger kent de prijs van alles samen, wij die per stuk."""
+    if not str(r.get("description") or "").strip():
+        return None
+    n, cost = K.number(r.get("partQuantity")) or 0, K.number(r.get("cost"))
+    return {
+        "voertuig": str(vehicle.id) if vehicle is not None else None,
+        "artikelnummer": r.get("partNumber") or None,
+        "leverancier": r.get("partSupplier") or None,
+        "aantal": n,
+        "prijs": round(cost / n, 2) if cost and n > 0 else cost,
+        "notities": r.get("notes") or None,
+    }
+
+
+async def _lube_plan(
+    session: AsyncSession, user: User, kind: str, seen: set[str], rows: Any, make: Any
+) -> int:
+    """Planrecords of supplyrecords als klussen of onderdelen; wat er al is, blijft."""
+    n = 0
+    for r in rows if isinstance(rows, list) else []:
+        source = f"lubelogger:{kind}:{r.get('id')}" if isinstance(r, dict) else ""
+        if not source or source in seen or (data := make(r)) is None:
+            continue
+        seen.add(source)
+        title = str(r.get("description")).strip()
+        await store.create(session, user.id, kind, title, data, source=source, commit=False)
+        n += 1
+    return n
+
+
 async def _get(client: httpx.AsyncClient, url: str, **params: Any) -> Any:
     r = await client.get(url, params=params)
     if r.status_code in (401, 403):
@@ -189,6 +285,7 @@ async def _get(client: httpx.AsyncClient, url: str, **params: Any) -> Any:
 
 async def lubelogger(
     session: AsyncSession,
+    settings: Any,
     user: User,
     url: str,
     username: str = "",
@@ -202,7 +299,9 @@ async def lubelogger(
         headers["x-api-key"] = api_key
     auth = httpx.BasicAuth(username, password) if username else None
     stats = {"vehicles": 0, "logs": 0, "reminders": 0, "skipped": 0}
+    stats |= {"tasks": 0, "parts": 0, "files": 0}
     items, seen = await _existing_sources(session, user.id, "lubelogger:")
+    planned = set(items)
     async with httpx.AsyncClient(
         timeout=TIMEOUT, headers=headers, auth=auth, transport=transport, follow_redirects=True
     ) as client:
@@ -242,6 +341,7 @@ async def lubelogger(
                 )
                 items[source] = item
                 stats["vehicles"] += 1
+            electric = (item.data or {}).get("brandstof") == "elektrisch"
             records: list[tuple[str, dict]] = []
             for path, log_kind in LUBE_TYPES.items():
                 rows = await _get(client, f"{base}/api/vehicle/{path}", vehicleId=vid)
@@ -255,8 +355,13 @@ async def lubelogger(
                     stats["skipped"] += 1
                     continue
                 seen.add(key)
-                await store.add_log(
+                if log_kind == "tank" and electric:
+                    log_kind, data = "laad", as_charge(data)
+                x = await store.add_log(
                     session, item, log_kind, day, data, source=key, commit=False, sync=False
+                )
+                stats["files"] += await _lube_files(
+                    client, base, session, settings, user, item, x, r.get("files")
                 )
                 stats["logs"] += 1
             rems = await _get(client, f"{base}/api/vehicle/reminders", vehicleId=vid)
@@ -265,7 +370,32 @@ async def lubelogger(
                 if isinstance(rems, list)
                 else "dmy"
             )
+            # Op een kilometerstand: een geplande klus, die de dag zelf schat
+            on_km = [
+                r
+                for r in (rems if isinstance(rems, list) else [])
+                if str(r.get("metric") or "") == "Odometer" and K.number(r.get("dueOdometer"))
+            ]
+            stats["tasks"] += await _lube_plan(
+                session,
+                user,
+                "vehicle_task",
+                planned,
+                [
+                    {**r, "id": f"reminder-{r.get('id') or _key(vid, r['description'])}"}
+                    for r in on_km
+                ],
+                lambda r, item=item: {
+                    "voertuig": str(item.id),
+                    "status": "gepland",
+                    "soort": "onderhoud",
+                    "km": K.number(r["dueOdometer"]),
+                    "notities": r.get("notes") or None,
+                },
+            )
             for r in rems if isinstance(rems, list) else []:
+                if r in on_km:
+                    continue
                 due = K.parse_date(r.get("dueDate") or "", rorder)
                 title = str(r.get("description") or "").strip()
                 if due is None or not title or due.year < 2000:
@@ -292,8 +422,33 @@ async def lubelogger(
                     )
                 )
                 stats["reminders"] += 1
+            # Oudere versies van LubeLogger kennen deze twee niet
+            plans = await _try(client, f"{base}/api/vehicle/planrecords", vehicleId=vid)
+            stats["tasks"] += await _lube_plan(
+                session,
+                user,
+                "vehicle_task",
+                planned,
+                plans,
+                lambda r, item=item: _lube_task(r, item),
+            )
+            supplies = await _try(client, f"{base}/api/vehicle/supplyrecords", vehicleId=vid)
+            stats["parts"] += await _lube_plan(
+                session,
+                user,
+                "vehicle_part",
+                planned,
+                supplies,
+                lambda r, item=item: _lube_part(r, item),
+            )
             await store.sync_auto(session, item)
             await session.commit()
+        # De voorraad die bij geen voertuig hoort ("shop supplies"), als die aan staat
+        shop = await _try(client, f"{base}/api/vehicle/supplyrecords", vehicleId=0)
+        stats["parts"] += await _lube_plan(
+            session, user, "vehicle_part", planned, shop, lambda r: _lube_part(r, None)
+        )
+        await session.commit()
     return stats
 
 
@@ -330,7 +485,12 @@ async def lubelogger_csv(
             stats["skipped"] += 1
             continue
         seen.add(key)
-        await store.add_log(session, item, kind, day, data, source=key, commit=False, sync=False)
+        log_kind = kind
+        if kind == "tank" and (item.data or {}).get("brandstof") == "elektrisch":
+            log_kind, data = "laad", as_charge(data)
+        await store.add_log(
+            session, item, log_kind, day, data, source=key, commit=False, sync=False
+        )
         stats["logs"] += 1
     await store.sync_auto(session, item)
     await session.commit()
@@ -404,10 +564,10 @@ async def _pages(client: httpx.AsyncClient, url: str, size: int = 100) -> list[d
     return out
 
 
-async def _try(client: httpx.AsyncClient, url: str) -> Any:
+async def _try(client: httpx.AsyncClient, url: str, **params: Any) -> Any:
     """Een GET die mag mislukken (oudere Plant-it zonder dat adres): None."""
     try:
-        return await _get(client, url)
+        return await _get(client, url, **params)
     except (ImportError_, httpx.HTTPError, ValueError):
         return None
 

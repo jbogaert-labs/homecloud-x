@@ -3,8 +3,6 @@ SFTP-server tegen een echte asyncssh-client op 127.0.0.1."""
 
 from __future__ import annotations
 
-import socket
-
 import asyncssh
 import pytest
 
@@ -12,6 +10,7 @@ from app.main import app
 from app.nas import sftp
 from app.plugins import runtime
 from tests.factories import PASSWORD
+from tests.live import free_port
 
 pytestmark = pytest.mark.anyio
 
@@ -26,12 +25,6 @@ async def rt(settings, client):
     yield r
     await r.stop()
     del app.state.plugins
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 async def app_password(client, headers) -> tuple[str, str]:

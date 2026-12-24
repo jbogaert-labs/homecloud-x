@@ -207,9 +207,23 @@ const en: Translation<typeof nl> = {
     websites: {
       title: "Website changes",
       what: "The server fetches the websites you follow every so often and keeps a version when the text changed (like changedetection.io).",
-      how: "Only the text of the page remains (or the part your filter picks).\nWhen it differs from the previous version, a new version is added and you get a notification (also via ntfy or mail when those plugins are on).\nThe changedetection.io Chrome extension talks directly to the platform with your API key.",
-      where: "Websites → Chrome extension (key); Admin → Plugins → Website changes.",
-      trouble: "Error on a website: unreachable, an error from the site, or your filter finds nothing.\nPages that only show their content with JavaScript look empty to the server (no browser runs).",
+      how: "Only the text of the page remains (or the part your filter picks).\nWhen it differs from the previous version, a new version is added and you get a notification (also via ntfy or mail when those plugins are on), or only when your condition is met.\nFor a product the server follows the price and stock.\nThe changedetection.io Chrome extension talks directly to the platform with your API key.",
+      where: "Websites → Chrome extension (key); Admin → Plugins → Website changes (page browser).",
+      trouble: "Error on a website: unreachable, an error from the site, or your filter finds nothing.\nPages that only show their content with JavaScript look empty to the server, unless an administrator sets up the page browser.",
+    },
+    kijkstatistieken: {
+      title: "Watch statistics",
+      what: "Shows who watched what, when and on which device, like Tautulli: charts, the most watched titles and the full history.",
+      how: "The server follows the open streams of films, shows and videos and keeps every time someone watches for at least half a minute.\nThe time watched is the real time, without pauses and without what you skipped. Going on within ten minutes counts as the same time.\nAdministrators see everyone; others only see themselves, without IP addresses.",
+      where: "Watch statistics in the main menu (Media); Admin → Plugins → Watch statistics (how long to keep, IP address, notifications).",
+      trouble: "Empty: the history starts at the moment the plugin is switched on.\nMusic is not in here; use the Statistics tab of Music for that.",
+    },
+    schijfgebruik: {
+      title: "Disk usage",
+      what: "Shows what takes up the space, like QDirStat: a map, the largest files and folders, and the usage per type and age.",
+      how: "The server adds up the sizes per folder along your whole tree; every block on the map is as large as its share.\nYour own files count with their real size, as for your storage space. What is in the trash does not count here.\nThe Server tab (administrators) reads the disk itself: hard links count once, other disks are left out.",
+      where: "Disk usage in the main menu (Files); Admin → Plugins → Disk usage.",
+      trouble: "The space is not freed: empty the trash first.\nReading the server stops after 25 seconds; open a folder to read it separately.",
     },
     budget: {
       title: "Budget",

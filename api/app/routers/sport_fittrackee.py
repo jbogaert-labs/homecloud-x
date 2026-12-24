@@ -78,7 +78,14 @@ async def ft_start(
     if fittrackee.running(user.id):
         raise errors.fail(409, "sport_ft_running", "Het overnemen uit FitTrackee loopt al")
     try:
-        job = fittrackee.start(settings, user.id, body.url, body.email, body.password)
+        job = fittrackee.start(
+            settings,
+            user.id,
+            body.url,
+            body.email,
+            body.password,
+            allow_lan=user.role == "admin",
+        )
     except fittrackee.FtError as exc:
         raise errors.fail(422, "sport_ft_url", f"FitTrackee: {exc}") from None
     return _state(request, job.view())

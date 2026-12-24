@@ -28,7 +28,7 @@ from app import notify, vertaal
 from app.config import Settings
 from app.db import get_engine
 from app.models import DavCollection, DavObject, HomeReminder, User
-from app.thuis import store
+from app.thuis import delen, store
 
 log = logging.getLogger("platform.thuis")
 
@@ -50,6 +50,8 @@ PATHS = {
 
 def link_of(r: HomeReminder) -> str:
     base = PATHS.get(r.plugin, "/thuis")
+    if r.key == "planning":
+        return f"{base}/planning"
     return f"{base}/{r.item_id}" if r.item_id and r.plugin != "thuis" else base
 
 
@@ -113,7 +115,7 @@ async def run_round(settings: Settings, day: date | None = None) -> int:
                 continue
             await notify.add(
                 session,
-                [r.user_id],
+                {r.user_id, *await delen.receivers(session, r.item_id)},
                 "thuis",
                 {
                     "title": r.title,

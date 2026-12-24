@@ -5,8 +5,8 @@ de opnames op zijn eigen schijf: niet in SeaweedFS. De app bewaart zelf niets va
 instellingen staan bij de opnemer, en de app geeft door (met het token uit Beheer → Plugins).
 
 - `call`: een verzoek aan de opnemer; onbereikbaar = 503 camera_offline.
-- `media_key` / `read_media_key`: een ondertekende sleutel voor <img> en <video> (die kunnen
-  geen Authorization-kop sturen), voor één gebruiker en de camera's die hij mag zien.
+- `media_key` / `check_media_key`: een ondertekende, kortlevende sleutel voor <img> en <video> (die
+  kunnen geen Authorization-kop sturen), voor één gebruiker en één login.
 - `watch`: de taak van de plugin. Volgt nieuwe bewegingen en geeft een melding (belletje, en via
   de haken ook ntfy en mail) voor camera's met "melding" aan, hoogstens één per camera per
   COOLDOWN_S. Elke STATUS_EVERY_S kijkt ze ook of elke camera nog beeld geeft (`track`): een
@@ -16,6 +16,9 @@ instellingen staan bij de opnemer, en de app geeft door (met het token uit Behee
 - Opnames beheren (Jonas 8-12, opnemer 1.2.0): per uur, downloaden en vastzetten/verwijderen gaan
   via de routers; een clip naar Bestanden is de taak camera.clip (app/camera_clip.py). Een oudere
   opnemer kent die routes niet: dan 502 camera_old ("werk de opnemer bij").
+- Opnemer 1.3.0 (STREAM): vloeiend live beeld, maskers, een schema, timelapse en een webhook. De
+  webhook gaat van hier uit (de opnemer kent het platform niet): `send_webhook`, naar het adres uit
+  Beheer → Plugins, voor camera's met "webhook" aan, bij elke nieuwe beweging.
 """
 
 from __future__ import annotations
@@ -25,11 +28,12 @@ import logging
 import re
 import time
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import httpx
+import jwt
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -38,7 +42,7 @@ from app import errors, notify, plugins, vertaal
 from app.config import Settings
 from app.db import get_engine
 from app.models import Setting, User
-from app.security import _decode, _encode
+from app.security import _decode, family_revoked
 
 log = logging.getLogger("platform.camera")
 
@@ -46,7 +50,7 @@ PLUGIN = "camera"
 CURSOR_KEY = "camera_events"
 POLL_S = 5.0
 COOLDOWN_S = 300.0
-KEY_MINUTES = 12 * 60
+KEY_BLOCK_S = 15 * 60
 CONFIG_TTL_S = 10.0
 # Een opnemer 1.0 zegt niet zelf wie onbereikbaar is: zo lang geen nieuw live beeld = weg
 DOWN_AFTER_S = 120.0
@@ -56,6 +60,10 @@ STATUS_EVERY_S = 30.0
 RECORDER = ""  # de sleutel van de opnemer zelf in cursor["down"]
 # De opnemer die opnames beheren kent (per uur, clip, vastzetten, verwijderen; Jonas 8-12)
 NEEDS = "1.2.0"
+# De opnemer met live video, maskers, schema, timelapse en webhook
+STREAM = "1.3.0"
+# Een beweging van langer geleden (het platform lag stil) gaat niet meer naar de webhook
+WEBHOOK_FRESH_S = 600.0
 
 _config: tuple[float, dict[str, Any]] | None = None
 _status_at = 0.0
@@ -149,18 +157,32 @@ def visible(cams: list[dict[str, Any]], user: User) -> list[dict[str, Any]]:
     return [c for c in cams if c.get("visible_to_all")]
 
 
-def media_key(settings: Settings, user_id: uuid.UUID, cams: list[str]) -> str:
-    claims = {"sub": str(user_id), "typ": "camera", "cams": cams}
-    return _encode(settings, claims, KEY_MINUTES)
+def media_key(settings: Settings, user_id: uuid.UUID, family: uuid.UUID | None) -> str:
+    """Voor deze gebruiker en deze login. Binnen een blok van KEY_BLOCK_S steeds dezelfde sleutel
+    (anders laadt de pagina bij elke verversing alle beelden opnieuw); hij geldt nog minstens een
+    blok lang."""
+    start = int(time.time()) // KEY_BLOCK_S * KEY_BLOCK_S
+    claims = {"sub": str(user_id), "typ": "camera", "fam": str(family) if family else None}
+    claims |= {"iat": start, "exp": start + 2 * KEY_BLOCK_S}
+    return jwt.encode(claims, settings.secret(), algorithm="HS256")
 
 
-def read_media_key(settings: Settings, key: str) -> list[str]:
+async def check_media_key(session: AsyncSession, settings: Settings, key: str, cam: str) -> None:
+    """Mag deze sleutel deze camera nu zien? Bij elk verzoek opnieuw: na uitloggen, blokkeren of
+    een camera die niet meer voor iedereen is, houdt het meteen op."""
     try:
         claims = _decode(settings, key, "camera")
+        user_id = uuid.UUID(str(claims["sub"]))
+        family = uuid.UUID(claims["fam"]) if claims.get("fam") else None
     except Exception as e:  # noqa: BLE001 - verlopen of vervalst
         raise errors.fail(403, "camera_key", "Sleutel verlopen; laad de pagina opnieuw") from e
-    cams = claims.get("cams")
-    return [str(c) for c in cams] if isinstance(cams, list) else []
+    user = await session.get(User, user_id)
+    gone = user is None or user.disabled_at is not None
+    if gone or (family is not None and await family_revoked(session, family)):
+        raise errors.fail(403, "camera_key", "Sleutel verlopen; laad de pagina opnieuw")
+    cams = visible((await config(await plugins.read(session)))["cameras"], user)
+    if not any(c["id"] == cam and c.get("enabled", True) for c in cams):
+        raise errors.fail(404, "camera_not_found", "Onbekende camera")
 
 
 # --- meldingen ---------------------------------------------------------------------------------
@@ -175,9 +197,13 @@ async def recipients(session: AsyncSession, cam: dict[str, Any]) -> list[uuid.UU
 
 
 async def notify_new(
-    session: AsyncSession, state: dict[str, dict[str, Any]], cursor: dict[str, Any]
+    session: AsyncSession,
+    state: dict[str, dict[str, Any]],
+    cursor: dict[str, Any],
+    hooks: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Eén ronde: nieuwe bewegingen sinds cursor["after"]. Geeft de nieuwe cursor."""
+    """Eén ronde: nieuwe bewegingen sinds cursor["after"]. Geeft de nieuwe cursor; wat naar de
+    webhook moet, komt in hooks (versturen na de commit)."""
     after = int(cursor.get("after") or 0)
     body = await call(state, "GET", "/events", params={"after": after, "limit": 200})
     last = int(body.get("last") or 0)
@@ -190,7 +216,11 @@ async def notify_new(
     for ev in body.get("events", []):
         after = max(after, int(ev["id"]))
         cam = cams.get(ev["camera"])
-        if not cam or not cam.get("notify"):
+        if not cam or ev.get("quiet"):
+            continue  # onbekend, of buiten het schema van de camera
+        if hooks is not None and cam.get("webhook") and now - float(ev["start"]) < WEBHOOK_FRESH_S:
+            hooks.append(motion_payload(cam, ev))
+        if not cam.get("notify"):
             continue
         if now - float(sent.get(cam["id"], 0)) < COOLDOWN_S:
             continue
@@ -201,6 +231,59 @@ async def notify_new(
             session, to, "camera", params, f"/camera?c={cam['id']}&t={int(ev['start'])}"
         )
     return {"after": after, "sent": sent}
+
+
+# --- webhook -----------------------------------------------------------------------------------
+
+
+def motion_payload(cam: dict[str, Any], ev: dict[str, Any]) -> dict[str, Any]:
+    at = datetime.fromtimestamp(float(ev["start"]), UTC).isoformat("T", "seconds")
+    return {
+        "event": "motion",
+        "camera": {"id": cam["id"], "name": cam["name"]},
+        "id": ev.get("id"),
+        "at": at,
+        "path": f"/camera?c={cam['id']}&t={int(ev['start'])}",
+    }
+
+
+async def send_webhook(state: dict[str, dict[str, Any]], body: dict[str, Any]) -> None:
+    """Eén POST met JSON naar het adres dat de beheerder instelde. Geen omleidingen volgen: het
+    token is alleen voor dat adres. Een fout noemt het adres niet (dat is vaak zelf geheim)."""
+    opts = plugins.options_of(state, PLUGIN)
+    url, token = str(opts.get("webhook_url") or ""), str(opts.get("webhook_token") or "")
+    if not url:
+        raise errors.fail(
+            409,
+            "camera_webhook_missing",
+            "Vul eerst het adres van de webhook in (Beheer → Plugins)",
+        )
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    try:
+        async with httpx.AsyncClient(timeout=8.0) as client:
+            r = await client.post(url, json=body, headers=headers)
+    except (httpx.HTTPError, httpx.InvalidURL) as e:
+        raise errors.fail(502, "camera_webhook_offline", "De webhook is niet bereikbaar") from e
+    if not r.is_success:
+        raise errors.fail(
+            502,
+            "camera_webhook_status",
+            f"De webhook antwoordt {r.status_code}",
+            answer=r.status_code,
+        )
+
+
+async def send_webhooks(state: dict[str, dict[str, Any]], bodies: list[dict[str, Any]]) -> None:
+    """De bewegingen van één ronde; wat niet lukt, staat in het log en gaat niet opnieuw."""
+    if not bodies or not plugins.options_of(state, PLUGIN).get("webhook_url"):
+        return
+    done = await asyncio.gather(
+        *(send_webhook(state, b) for b in bodies[-20:]), return_exceptions=True
+    )
+    failed = [e for e in done if isinstance(e, Exception)]
+    if failed:
+        why = _code(failed[0]) if isinstance(failed[0], HTTPException) else type(failed[0]).__name__
+        log.warning("camera: %s van %s webhooks niet afgeleverd (%s)", len(failed), len(done), why)
 
 
 # --- onbereikbaar ------------------------------------------------------------------------------
@@ -331,11 +414,12 @@ async def poll_once(settings: Settings) -> None:
         cursor = dict(row.value) if row is not None else {}
         new = dict(cursor)
         failed: Exception | None = None
+        hooks: list[dict[str, Any]] = []
         if time.monotonic() - _status_at >= STATUS_EVERY_S:
             _status_at = time.monotonic()
             new["down"] = await check_offline(session, state, settings, cursor.get("down") or {})
         try:
-            new.update(await notify_new(session, state, cursor))
+            new.update(await notify_new(session, state, cursor, hooks))
         except HTTPException as e:
             failed = e  # de opnemer is weg: de stand hierboven toch bewaren
         if new != cursor:
@@ -344,6 +428,7 @@ async def poll_once(settings: Settings) -> None:
             else:
                 row.value = new
         await session.commit()
+        await send_webhooks(state, hooks)
         if failed is not None:
             raise failed
 

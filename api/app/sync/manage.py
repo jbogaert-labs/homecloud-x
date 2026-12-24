@@ -10,11 +10,13 @@ from __future__ import annotations
 import secrets
 import string
 import uuid
+from collections.abc import Callable
 
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app import sealbox
 from app.config import Settings
 from app.db import get_engine
 from app.models import Node, SyncFolder, User
@@ -24,6 +26,23 @@ from app.sync import store
 DEFAULT_PARENT = "Synchroniseren"
 TYPES = ("sendreceive", "sendonly", "receiveonly")
 ORDERS = ("random", "alphabetic", "smallestFirst", "largestFirst", "oldestFirst", "newestFirst")
+
+
+SEAL = "sync"  # het doel bij het verzegelen van een wachtwoord (app/sealbox.py)
+
+
+def seal_password(settings: Settings, row: SyncFolder, device_id: str, password: str) -> str:
+    return sealbox.seal_text(SEAL, f"{row.id}:{device_id}", password.encode(), settings)
+
+
+def passwords_of(settings: Settings, row: SyncFolder) -> dict[str, str]:
+    """Apparaat-ID → wachtwoord. "" = het is niet meer te openen (een ander app-geheim): dan
+    krijgt dat apparaat niets, zeker niet onversleuteld."""
+    out = {}
+    for device_id, text in (row.passwords or {}).items():
+        raw = sealbox.unseal_text(SEAL, f"{row.id}:{device_id}", str(text), settings)
+        out[device_id] = raw.decode() if raw else ""
+    return out
 
 
 class ManageError(Exception):
@@ -94,6 +113,7 @@ async def create_folder(
     node_id: uuid.UUID | None,
     devices: list[str],
     type: str = "sendreceive",
+    prepare: Callable[[SyncFolder], None] | None = None,
     **extra,
 ) -> SyncFolder:
     folder_id = clean_folder_id(folder_id)
@@ -110,6 +130,7 @@ async def create_folder(
         if used is not None:
             raise ManageError("sync_folder_used", "Deze map synchroniseert al")
     row = SyncFolder(
+        id=uuid.uuid4(),
         user_id=user.id,
         folder_id=folder_id,
         label=(label or folder_id)[:200],
@@ -119,6 +140,8 @@ async def create_folder(
         index_id=new_index_id(),
         **extra,
     )
+    if prepare is not None:
+        prepare(row)  # vóór de motor hem ziet
     session.add(row)
     await session.commit()
     return row

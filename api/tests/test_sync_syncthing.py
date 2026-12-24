@@ -257,3 +257,157 @@ async def _offered(st: Syncthing, folder_id: str) -> bool:
 async def _not_connected(st: Syncthing, device_id: str) -> bool:
     c = (await st.connections()).get(device_id) or {}
     return not c.get("connected")
+
+
+async def _share_encrypted(platform, client, st: Syncthing, password: str) -> tuple[str, str]:
+    """Een map die het platform alleen versleuteld met deze Syncthing deelt: (map-ID, node)."""
+    h = platform.headers
+    pid = (await client.get(API, headers=h)).json()["device_id"]
+    r = await client.post(f"{API}/devices", headers=h, json={
+        "device_id": st.id, "name": "buiten", "addresses": [f"tcp://127.0.0.1:{st.port}"],
+    })  # fmt: skip
+    assert r.status_code == 201, r.text
+    await st.add_device(pid, f"tcp://127.0.0.1:{platform.port}")
+    r = await client.post(f"{API}/folders", headers=h, json={
+        "label": "Geheim", "devices": [st.id], "rescan_s": 10, "passwords": {st.id: password},
+    })  # fmt: skip
+    assert r.status_code == 201, r.text
+    ov = (await client.get(API, headers=h)).json()
+    assert ov["folders"][0]["encrypted"] == [st.id] and password not in str(ov)
+    return r.json()["folder_id"], ov["folders"][0]["node_id"]
+
+
+async def test_encrypted_with_an_untrusted_device(platform, client, settings, tmp_path):
+    """Platform -> versleuteld apparaat -> een derde, vertrouwd apparaat met hetzelfde wachtwoord,
+    en terug. Het platform en het derde apparaat kennen elkaar niet."""
+    h = platform.headers
+    outside, trusted = Syncthing(tmp_path / "buiten"), Syncthing(tmp_path / "thuis")
+    await outside.start()
+    await trusted.start()
+    try:
+        fid, root = await _share_encrypted(platform, client, outside, "een geheim")
+        pid = (await client.get(API, headers=h)).json()["device_id"]
+        big = os.urandom(3 * 1024 * 1024 + 5)
+        await upload(client, h, root, "geheime naam.txt", b"geheime inhoud")
+        await upload(client, h, root, "leeg.txt", b"")
+        await upload(client, h, root, "groot é.bin", big)
+
+        await outside.add_device(trusted.id, f"tcp://127.0.0.1:{trusted.port}")
+        await trusted.add_device(outside.id, f"tcp://127.0.0.1:{outside.port}")
+        far = tmp_path / "versleuteld"
+        await outside.add_folder(fid, far, [pid, trusted.id], type="receiveencrypted")
+        home = tmp_path / "open"
+        await trusted.add_folder(fid, home, [], devices=[
+            {"deviceID": outside.id, "encryptionPassword": "een geheim"},
+        ])  # fmt: skip
+
+        def arrived() -> bool:
+            t = local(home)
+            return t.get("geheime naam.txt") == b"geheime inhoud" and t.get("groot é.bin") == big
+
+        await until(arrived, 90, what="ontsleuteld op het derde apparaat")
+        await until(lambda: local(home).get("leeg.txt") == b"", 30, what="leeg bestand")
+        stored = local(far)
+        assert any(".syncthing-enc" in p for p in stored)
+        assert not any("geheime" in p or "groot" in p for p in stored)
+        assert not any(b"geheime inhoud" in (d or b"") or big[:64] in (d or b"") for d in
+                       stored.values())  # fmt: skip
+
+        async def complete() -> bool:
+            ov = (await client.get(API, headers=h)).json()
+            f = ov["folders"][0]["status"]
+            return bool(f) and f["refused"] == {} and ov["devices"][0]["completion"] == {fid: 100.0}
+
+        await until(complete, 30, what="het platform ziet dat alles er staat")
+
+        # Terug: nieuw, gewijzigd en verwijderd op het derde apparaat
+        (home / "sub").mkdir()
+        back = os.urandom(300_000)
+        (home / "sub" / "terug.bin").write_bytes(back)
+        (home / "geheime naam.txt").write_text("gewijzigd")
+        (home / "leeg.txt").unlink()
+        await trusted.scan(fid)
+
+        async def returned() -> bool:
+            t = await tree(settings, platform.me["id"], root)
+            return (
+                t.get("sub/terug.bin", (0, None))[1] == back
+                and t.get("geheime naam.txt", (0, None))[1] == b"gewijzigd"
+                and "leeg.txt" not in t
+            )
+
+        await until(returned, 90, what="terug op het platform")
+        assert not any(".syncthing-enc" in p for p in await tree(settings, platform.me["id"], root))
+    finally:
+        await outside.stop()
+        await trusted.stop()
+
+
+async def test_encrypted_folder_never_goes_out_in_the_clear(platform, client, settings, tmp_path):
+    """Heeft het andere apparaat de map gewoon (niet versleuteld), of met een ander wachtwoord, dan
+    gaat er niets over de lijn en staat de reden in het overzicht."""
+    h = platform.headers
+    st = Syncthing(tmp_path / "st")
+    await st.start()
+    try:
+        fid, root = await _share_encrypted(platform, client, st, "een geheim")
+        pid = (await client.get(API, headers=h)).json()["device_id"]
+        await upload(client, h, root, "geheim.txt", b"geheime inhoud")
+        await st.add_folder(fid, tmp_path / "gewoon", [pid])
+
+        async def refused(why: str) -> bool:
+            f = (await client.get(API, headers=h)).json()["folders"][0]["status"]
+            return bool(f) and f["refused"] == {st.id: why}
+
+        await until(lambda: refused("plain"), 40, what="geweigerd")
+        await asyncio.sleep(4)
+        assert local(tmp_path / "gewoon") == {}
+        assert (await st.status(fid)).get("globalFiles") == 0
+
+        # Zonder wachtwoord mag het wel: dan is het een gewone map
+        ov = (await client.get(API, headers=h)).json()
+        pk = ov["folders"][0]["id"]
+        r = await client.put(f"{API}/folders/{pk}", headers=h, json={"passwords": {st.id: ""}})
+        assert r.status_code == 200, r.text
+        await until(lambda: local(tmp_path / "gewoon").get("geheim.txt") == b"geheime inhoud", 60,
+                    what="gewoon gedeeld")  # fmt: skip
+    finally:
+        await st.stop()
+
+
+async def test_speed_limit(platform, client, settings, tmp_path):
+    """Met een limiet per apparaat duurt het zo lang als het moet, in twee richtingen."""
+    h = platform.headers
+    st = Syncthing(tmp_path / "st")
+    await st.start()
+    try:
+        pid = (await client.get(API, headers=h)).json()["device_id"]
+        r = await client.post(f"{API}/devices", headers=h, json={
+            "device_id": st.id, "name": "laptop", "addresses": [f"tcp://127.0.0.1:{st.port}"],
+            "send_kib": 200, "recv_kib": 200,
+        })  # fmt: skip
+        assert r.status_code == 201, r.text
+        await st.add_device(pid, f"tcp://127.0.0.1:{platform.port}")
+        r = await client.post(
+            f"{API}/folders", headers=h, json={"label": "Traag", "devices": [st.id]}
+        )
+        fid = r.json()["folder_id"]
+        root = (await client.get(API, headers=h)).json()["folders"][0]["node_id"]
+        up, down = os.urandom(1_000_000), os.urandom(1_000_000)
+        await upload(client, h, root, "op.bin", up)
+        await st.add_folder(fid, tmp_path / "data", [pid])
+        start = asyncio.get_running_loop().time()
+        await until(lambda: local(tmp_path / "data").get("op.bin") == up, 60, 0.1, "verstuurd")
+        assert asyncio.get_running_loop().time() - start > 4
+        start = asyncio.get_running_loop().time()
+        (tmp_path / "data" / "neer.bin").write_bytes(down)
+        await st.scan(fid)
+
+        async def there() -> bool:
+            t = await tree(settings, platform.me["id"], root)
+            return t.get("neer.bin", (0, None))[1] == down
+
+        await until(there, 60, 0.2, "ontvangen")
+        assert asyncio.get_running_loop().time() - start > 4
+    finally:
+        await st.stop()

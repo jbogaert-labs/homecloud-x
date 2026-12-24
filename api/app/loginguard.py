@@ -6,23 +6,21 @@ failover wist hem niet):
 
 - Na `FREE` foute wachtwoorden op rij is het account op slot: eerst 1 minuut, dan 2, 4, ... tot
   hooguit `MAX_LOCK`. Een goed wachtwoord zet de teller op nul.
-- Op slot geldt ook het juiste wachtwoord niet: dan 429 login_locked. Met een fout wachtwoord
-  blijft het antwoord 401 bad_credentials, net als voor een adres zonder account. Zo verraadt het
-  slot niet dat een account bestaat; alleen wie het wachtwoord kent, hoort dat het op slot is.
-- Fouten tijdens het slot tellen niet mee (het slot loopt niet steeds verder op); zo kan iemand
-  anders je hooguit `MAX_LOCK` buitensluiten, niet voor altijd.
+- Op slot geldt ook het juiste wachtwoord niet, en het antwoord is altijd hetzelfde als bij een
+  fout wachtwoord of een adres zonder account. Zo verraadt het slot niets: niet dat het account
+  bestaat, en niet welk wachtwoord het juiste was.
+- Pogingen tijdens het slot tellen mee voor het volgende slot, maar schuiven het einde van dit
+  slot niet op; zo kan iemand anders je niet aan één stuk buitensluiten.
 """
 
 from __future__ import annotations
 
 import logging
-import math
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import errors
 from app.models import LoginGuard, User
 
 log = logging.getLogger("platform.auth")
@@ -40,21 +38,6 @@ def _aware(v: datetime | None) -> datetime | None:
     return v if v is None or v.tzinfo else v.replace(tzinfo=UTC)
 
 
-def locked_error(until: datetime) -> Exception:
-    now = datetime.now(UTC)
-    seconds = max(1, math.ceil((until - now).total_seconds()))
-    minutes = math.ceil(seconds / 60)
-    wait = "1 minuut" if minutes == 1 else f"{minutes} minuten"
-    return errors.fail(
-        429,
-        "login_locked",
-        f"Te veel foute wachtwoorden voor dit account. Probeer het over {wait} opnieuw.",
-        headers={"Retry-After": str(seconds)},
-        until=until.isoformat(),
-        seconds=seconds,
-    )
-
-
 async def locked_until(session: AsyncSession, user: User) -> datetime | None:
     row = await session.get(LoginGuard, user.id)
     until = _aware(row.locked_until) if row is not None else None
@@ -62,7 +45,8 @@ async def locked_until(session: AsyncSession, user: User) -> datetime | None:
 
 
 async def failed(session: AsyncSession, user: User, ip: str) -> int:
-    """Een fout wachtwoord: de teller omhoog en, vanaf FREE, op slot. Commit zelf."""
+    """Een fout wachtwoord, of een poging tijdens het slot: de teller omhoog en, vanaf FREE, op
+    slot. Commit zelf."""
     now = datetime.now(UTC)
     row = await session.get(LoginGuard, user.id, with_for_update=True)
     if row is None:
@@ -71,7 +55,10 @@ async def failed(session: AsyncSession, user: User, ip: str) -> int:
     row.failures = (row.failures or 0) + 1
     row.last_ip = ip[:64]
     row.updated_at = now
-    if row.failures >= FREE:
+    until = _aware(row.locked_until)
+    if until is not None and until > now:
+        log.warning("inloggen: poging voor %s tijdens het slot, vanaf %s", user.id, ip)
+    elif row.failures >= FREE:
         row.locked_until = now + lock_time(row.failures)
         log.error(
             "sign-in: account %s locked for %d min after %d wrong passwords (last from %s)",

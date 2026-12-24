@@ -740,7 +740,7 @@ async def test_login_tijdens_nieuw_wachtwoord_overleeft_het_niet(
     release.set()
     r = await pending
     assert r.status_code == 401
-    assert message_of(r) == "E-mailadres of wachtwoord klopt niet"
+    assert message_of(r).startswith("E-mailadres of wachtwoord klopt niet")
     expected = [] if by == "beheerder" else [uuid.UUID(family(an))]
     assert [t.family for t in await live_tokens(settings, AN["email"])] == expected
 

@@ -76,8 +76,7 @@ plugin in *Admin → Plugins*. `VIRUSSCAN=uit` removes the container again.
 
 The messages follow the system language (Dutch on a Dutch system, English otherwise);
 `INSTALL_LANG=nl` or `INSTALL_LANG=en` chooses. With Dutch the new `.env` gets
-`DEFAULT_LOCALE=nl`. The image exists for amd64 and arm64 (Raspberry Pi 4/5 with a 64-bit OS);
-on arm64 the plugin *Translate (own engine)* is not available yet.
+`DEFAULT_LOCALE=nl`. The image exists for amd64 and arm64 (Raspberry Pi 4/5 with a 64-bit OS).
 
 If the image cannot be downloaded (no internet, a proxy, or GitHub's registry is briefly
 unreachable), the installer says so: check the connection and run the same command again.

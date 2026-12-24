@@ -27,8 +27,10 @@ Deze poort zet de schrijvers van het proces in een rij, vóór SQLite:
   FG_STREAK. Anders kreeg de achtergrond de poort na elke upload, en wachtte de volgende upload
   achter het slot op die hele schrijfactie (vier uploaders: tot drie na elkaar, de review van
   de schrijfpoort).
-- Wachten op de poort duurt hooguit TIMEOUT (5 s, zoals busy_timeout); daarna dezelfde fout als
-  nu: OperationalError "database is locked".
+- Wachten op de poort duurt hooguit TIMEOUT; daarna dezelfde fout als bij SQLite zelf:
+  OperationalError "database is locked", in een verzoek een 503 (db.unavailable). Langer dan
+  busy_timeout (5 s): een map met 10.000 bestanden kopiëren schrijft in één transactie en duurt
+  8 s of meer, en wie intussen een map maakte, kreeg een kale 500.
 - Eindigt de taak die de poort heeft zonder hem terug te geven, dan gaat hij alsnog door; zit
   zijn verbinding nog in een schrijftransactie, dan pas bij de commit, rollback of de pool (zo
   lang heeft SQLite het slot ook).
@@ -66,7 +68,7 @@ from sqlalchemy.util.concurrency import await_, in_greenlet
 
 log = logging.getLogger("platform.dbgate")
 
-TIMEOUT = 5.0  # s: zo lang als busy_timeout; daarna "database is locked", zoals nu
+TIMEOUT = 30.0  # s: langer dan de langste schrijver van de app; daarna "database is locked"
 FG_STREAK = 8  # zoveel verzoeken op rij, dan een wachtende achtergrondschrijver
 SLOW_HOLD = 2.0  # s: een waarschuwing als iemand de poort langer heeft
 HOLD_BACK = 0.2  # s: zo lang hooguit blijft een vrije poort vrij voor een verzoek dat eraan komt

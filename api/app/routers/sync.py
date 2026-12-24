@@ -130,10 +130,11 @@ async def overview(user: Me, session: Session, settings: Cfg, request: Request) 
         out_devices.append({
             "id": str(d.id), "device_id": d.device_id, "name": d.name,
             "addresses": d.addresses or ["dynamic"], "paused": d.paused,
-            "auto_accept": d.auto_accept, "connection": conns.get(d.device_id),
+            "auto_accept": d.auto_accept, "send_kib": d.send_kib, "recv_kib": d.recv_kib,
+            "connection": conns.get(d.device_id),
             "last_seen": d.last_seen.isoformat() if d.last_seen else None,
             "last_address": d.last_address,
-            "dial_error": (status.get("dial_errors") or {}).get(d.device_id) if running else None,
+            "dial_error": _dial_error(user, status, d.device_id) if running else None,
             "completion": completion,
         })  # fmt: skip
     out_folders = []
@@ -148,6 +149,7 @@ async def overview(user: Me, session: Session, settings: Cfg, request: Request) 
             "id": str(f.id), "folder_id": f.folder_id, "label": f.label,
             "node_id": str(f.node_id) if f.node_id else None, "path": path, "type": f.type,
             "devices": [x for x in (f.devices or []) if x in mine], "paused": f.paused,
+            "encrypted": sorted(d for d in (f.passwords or {}) if d in mine),
             "rescan_s": f.rescan_s, "ignore_delete": f.ignore_delete, "ignore": f.ignore,
             "max_conflicts": f.max_conflicts, "order": f.order,
             "status": _english(request, folder_status.get(f.folder_id)),
@@ -170,6 +172,7 @@ async def overview(user: Me, session: Session, settings: Cfg, request: Request) 
                 "device_id": dev_id, "device_name": name, "folder_id": folder_id,
                 "label": info.get("label") or folder_id, "time": info.get("time"),
                 "existing": str(own.id) if own is not None else None,
+                "encrypted": bool(info.get("encrypted")),
             })  # fmt: skip
     nearby = sorted(k for k in (status.get("discovered") or {}) if k not in mine)
     return {
@@ -202,6 +205,9 @@ async def qr_svg(user: Me, settings: Cfg) -> Response:
 # -- apparaten -------------------------------------------------------------------------------------
 
 
+Speed = Annotated[int, Field(ge=0, le=100_000_000)]  # KiB per seconde; 0 = geen limiet
+
+
 class DeviceIn(BaseModel):
     device_id: str = Field(min_length=52, max_length=80)
     name: str = Field("", max_length=200)
@@ -210,6 +216,8 @@ class DeviceIn(BaseModel):
     )
     paused: bool = False
     auto_accept: bool = False
+    send_kib: Speed = 0
+    recv_kib: Speed = 0
 
 
 class DeviceChange(BaseModel):
@@ -219,6 +227,15 @@ class DeviceChange(BaseModel):
     )
     paused: bool | None = None
     auto_accept: bool | None = None
+    send_kib: Speed | None = None
+    recv_kib: Speed | None = None
+
+
+def _dial_error(user: User, status: dict, device_id: str) -> str | None:
+    """Waarom verbinden niet lukt: de precieze fout enkel voor een beheerder, anders "" (die zegt
+    anders wat er in het eigen netwerk antwoordt)."""
+    error = (status.get("dial_errors") or {}).get(device_id)
+    return error if error is None or user.role == "admin" else ""
 
 
 async def _own_device(session, user: User, device_pk: uuid.UUID) -> SyncDevice:
@@ -248,6 +265,8 @@ async def add_device(body: DeviceIn, user: Me, session: Session, settings: Cfg) 
         addresses=body.addresses or ["dynamic"],
         paused=body.paused,
         auto_accept=body.auto_accept,
+        send_kib=body.send_kib,
+        recv_kib=body.recv_kib,
     )
     session.add(row)
     await session.commit()
@@ -267,6 +286,10 @@ async def change_device(
         row.paused = body.paused
     if body.auto_accept is not None:
         row.auto_accept = body.auto_accept
+    if body.send_kib is not None:
+        row.send_kib = body.send_kib
+    if body.recv_kib is not None:
+        row.recv_kib = body.recv_kib
     await session.commit()
     return {"id": str(row.id)}
 
@@ -278,6 +301,7 @@ async def remove_device(device_pk: uuid.UUID, user: Me, session: Session) -> Non
     for f in folders:
         if row.device_id in (f.devices or []):
             f.devices = [d for d in f.devices if d != row.device_id]
+            f.passwords = {d: p for d, p in (f.passwords or {}).items() if d != row.device_id}
     await session.delete(row)
     await session.commit()
 
@@ -306,6 +330,11 @@ async def ignore_device(body: IgnoreDevice, user: Me, session: Session) -> None:
 # -- mappen ----------------------------------------------------------------------------------------
 
 
+# Apparaat-ID → wachtwoord: dat apparaat krijgt de map alleen versleuteld. Leeg = niet (meer)
+# versleuteld; een apparaat dat er niet in staat, blijft zoals het was.
+Passwords = Annotated[dict[str, Annotated[str, Field(max_length=500)]], Field(max_length=100)]
+
+
 class FolderIn(BaseModel):
     label: str = Field(min_length=1, max_length=200)
     folder_id: str | None = Field(None, max_length=64)
@@ -318,6 +347,7 @@ class FolderIn(BaseModel):
     ignore: str = Field("", max_length=50_000)
     max_conflicts: int = Field(10, ge=-1, le=1000)
     order: Order = "random"
+    passwords: Passwords = Field(default_factory=dict)
 
 
 class FolderChange(BaseModel):
@@ -330,6 +360,7 @@ class FolderChange(BaseModel):
     ignore: str | None = Field(None, max_length=50_000)
     max_conflicts: int | None = Field(None, ge=-1, le=1000)
     order: Order | None = None
+    passwords: Passwords | None = None
 
 
 async def _own_folder(session, user: User, folder_pk: uuid.UUID) -> SyncFolder:
@@ -353,8 +384,18 @@ async def _devices_of(session, user: User, wanted: list[str]) -> list[str]:
     return sorted(ids)
 
 
+def _set_passwords(settings: Settings, row: SyncFolder, wanted: dict[str, str]) -> None:
+    current = {d: p for d, p in (row.passwords or {}).items() if d in (row.devices or [])}
+    for raw, password in wanted.items():
+        dev_id = _device_id(raw)
+        current.pop(dev_id, None)
+        if password and dev_id in (row.devices or []):
+            current[dev_id] = manage.seal_password(settings, row, dev_id, password)
+    row.passwords = current
+
+
 @router.post("/folders", status_code=201)
-async def add_folder(body: FolderIn, user: Me, session: Session) -> dict:
+async def add_folder(body: FolderIn, user: Me, session: Session, settings: Cfg) -> dict:
     devices = await _devices_of(session, user, body.devices)
     try:
         row = await manage.create_folder(
@@ -362,6 +403,7 @@ async def add_folder(body: FolderIn, user: Me, session: Session) -> dict:
             label=body.label.strip(), node_id=body.node_id, devices=devices, type=body.type,
             paused=body.paused, rescan_s=body.rescan_s, ignore_delete=body.ignore_delete,
             ignore=body.ignore, max_conflicts=body.max_conflicts, order=body.order,
+            prepare=lambda row: _set_passwords(settings, row, body.passwords),
         )  # fmt: skip
     except manage.ManageError as e:
         raise _manage(e) from None
@@ -370,11 +412,14 @@ async def add_folder(body: FolderIn, user: Me, session: Session) -> dict:
 
 @router.put("/folders/{folder_pk}")
 async def change_folder(
-    folder_pk: uuid.UUID, body: FolderChange, user: Me, session: Session
+    folder_pk: uuid.UUID, body: FolderChange, user: Me, session: Session, settings: Cfg
 ) -> dict:
     row = await _own_folder(session, user, folder_pk)
     if body.devices is not None:
         row.devices = await _devices_of(session, user, body.devices)
+    if body.passwords is not None or body.devices is not None:
+        # In dezelfde keer: een nieuw apparaat krijgt de map nooit eerst gewoon
+        _set_passwords(settings, row, body.passwords or {})
     for key in ("type", "paused", "rescan_s", "ignore_delete", "ignore", "max_conflicts", "order"):
         value = getattr(body, key)
         if value is not None:

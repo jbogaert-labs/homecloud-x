@@ -27,10 +27,10 @@ from sqlalchemy import func, select
 from app import plugins, vertaal
 from app.db import Session
 from app.models import HomeItem, HomeReminder
+from app.thuis import delen, store
 from app.thuis import herinneringen as H
 from app.thuis import kinds as K
-from app.thuis import store
-from app.thuis.crud import Cfg, Me, invalid, not_found
+from app.thuis.crud import Cfg, Me, forbidden, invalid, not_found
 
 router = APIRouter(prefix="/api/v1/thuis", tags=["thuis"], dependencies=[Depends(vertaal.taal)])
 
@@ -78,16 +78,14 @@ async def overview(user: Me, session: Session) -> dict[str, Any]:
     if kinds:
         rows = await session.execute(
             select(HomeItem.kind, func.count())
-            .where(
-                HomeItem.user_id == user.id, HomeItem.kind.in_(kinds), HomeItem.archived.is_(False)
-            )
+            .where(delen.visible(user.id), HomeItem.kind.in_(kinds), HomeItem.archived.is_(False))
             .group_by(HomeItem.kind)
         )
         counts = {k: int(n) for k, n in rows.all()}
     day = store.today()
     rems = [
         r
-        for r in await store.reminders(session, user.id, on)
+        for r in await store.reminders(session, user.id, on, shared=True)
         if r.active and r.due <= day + timedelta(days=60)
     ]
     costs = None
@@ -112,35 +110,51 @@ async def overview(user: Me, session: Session) -> dict[str, Any]:
 
 @router.get("/herinneringen")
 async def list_reminders(user: Me, session: Session, alles: bool = False) -> dict[str, Any]:
-    rows = await store.reminders(session, user.id, on_plugins())
+    rows = await store.reminders(session, user.id, on_plugins(), shared=True)
     day = store.today()
     return {"items": [store.reminder_out(r, day) for r in rows if alles or r.active]}
 
 
 async def _own(session, user, reminder_id: uuid.UUID) -> HomeReminder:
+    """Een eigen herinnering, of die van een ding dat je mee mag bijhouden."""
     r = await session.get(HomeReminder, reminder_id)
-    if r is None or r.user_id != user.id:
+    if r is None:
         raise not_found()
+    if r.user_id != user.id:
+        await _writable(session, user, r.item_id)
     return r
+
+
+async def _writable(session, user, item_id: uuid.UUID | None) -> HomeItem:
+    i = await session.get(HomeItem, item_id) if item_id else None
+    if i is None:
+        raise not_found()
+    # Een geplande klus volgt het recht op zijn voertuig
+    on = await store.vehicle_of(session, i) if i.kind == "vehicle_task" else i
+    level = await delen.level(session, user.id, on or i)
+    if level is None:
+        raise not_found()
+    if level == "read":
+        raise forbidden()
+    return i
 
 
 @router.post("/herinneringen", status_code=201)
 async def add_reminder(
     body: ReminderIn, user: Me, session: Session, settings: Cfg
 ) -> dict[str, Any]:
-    plugin = "thuis"
+    plugin, owner = "thuis", user.id
     if body.item_id is not None:
-        i = await session.get(HomeItem, body.item_id)
-        if i is None or i.user_id != user.id:
-            raise not_found()
+        i = await _writable(session, user, body.item_id)
+        owner = i.user_id
         plugin = K.KINDS[i.kind].plugin
     count = await session.scalar(
-        select(func.count()).select_from(HomeReminder).where(HomeReminder.user_id == user.id)
+        select(func.count()).select_from(HomeReminder).where(HomeReminder.user_id == owner)
     )
     if (count or 0) >= 5000:
         raise invalid(K.Invalid("Te veel herinneringen"))
     r = HomeReminder(
-        user_id=user.id,
+        user_id=owner,
         item_id=body.item_id,
         plugin=plugin,
         title=body.title.strip(),
@@ -153,7 +167,7 @@ async def add_reminder(
     )
     session.add(r)
     await session.commit()
-    await H.sync_agenda_soon(settings, user.id)
+    await H.sync_agenda_soon(settings, owner)
     return store.reminder_out(r)
 
 
@@ -162,6 +176,7 @@ async def change_reminder(
     reminder_id: uuid.UUID, body: ReminderPatch, user: Me, session: Session, settings: Cfg
 ) -> dict[str, Any]:
     r = await _own(session, user, reminder_id)
+    owner = r.user_id
     changes = body.model_dump(exclude_unset=True)
     if r.key and set(changes) - {"active", "notes", "lead_days"}:
         raise invalid(K.Invalid("Deze herinnering volgt het ding zelf; wijzig het ding"))
@@ -173,7 +188,7 @@ async def change_reminder(
     if "due" in changes:
         r.notified_for = None
     await session.commit()
-    await H.sync_agenda_soon(settings, user.id)
+    await H.sync_agenda_soon(settings, owner)
     return store.reminder_out(r)
 
 
@@ -182,11 +197,12 @@ async def remove_reminder(
     reminder_id: uuid.UUID, user: Me, session: Session, settings: Cfg
 ) -> Response:
     r = await _own(session, user, reminder_id)
+    owner = r.user_id
     if r.key:
         raise invalid(K.Invalid("Deze herinnering volgt het ding zelf; wijzig het ding"))
     await session.delete(r)
     await session.commit()
-    await H.sync_agenda_soon(settings, user.id)
+    await H.sync_agenda_soon(settings, owner)
     return Response(status_code=204)
 
 
@@ -195,8 +211,9 @@ async def done(
     reminder_id: uuid.UUID, body: DoneIn, user: Me, session: Session, settings: Cfg
 ) -> dict[str, Any]:
     r = await _own(session, user, reminder_id)
+    owner = r.user_id
     after = await store.done(session, r, body.on)
-    await H.sync_agenda_soon(settings, user.id)
+    await H.sync_agenda_soon(settings, owner)
     if after is None:
         return {"id": str(reminder_id), "gone": True}
     return store.reminder_out(after)
@@ -207,10 +224,11 @@ async def snooze(
     reminder_id: uuid.UUID, body: SnoozeIn, user: Me, session: Session, settings: Cfg
 ) -> dict[str, Any]:
     r = await _own(session, user, reminder_id)
+    owner = r.user_id
     r.due = max(r.due, store.today()) + timedelta(days=body.days)
     r.notified_for = None
     await session.commit()
-    await H.sync_agenda_soon(settings, user.id)
+    await H.sync_agenda_soon(settings, owner)
     return store.reminder_out(r)
 
 

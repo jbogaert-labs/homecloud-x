@@ -13,6 +13,9 @@ export default {
   camera_no_recording: { en: "No recordings in that stretch" },
   camera_pin_not_found: { en: "That stretch is not pinned (any more)" },
   camera_clip_failed: { en: "Making the clip did not work" },
+  camera_webhook_missing: { en: "Enter the webhook address first (Admin → Plugins)" },
+  camera_webhook_offline: { en: "The webhook cannot be reached" },
+  camera_webhook_status: { en: "The webhook answers {answer}" },
   // {detail}: de reden van de opnemer, door de server vertaald (app/vertaal.py)
   camera_invalid: { en: "The camera recorder did not accept that: {detail}" },
   camera_onvif: { en: "{detail}" },

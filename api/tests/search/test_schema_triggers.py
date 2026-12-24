@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from app.search import schema
+from app.usage_counter import TRIGGER_NAMES
 from tests.search import motoren
 from tests.search.migratie import check_fts
 
@@ -49,7 +50,10 @@ async def master(settings, kind: str) -> dict[str, str]:
 @pytest.mark.anyio
 @motoren.fts5
 async def test_triggers_in_de_database_zijn_schema_triggers(settings):
-    assert await master(settings, "trigger") == schema.TRIGGERS
+    # The storage counter's triggers (migration 0075) are not search triggers; their own
+    # test is tests/test_usage_counter.py
+    triggers = await master(settings, "trigger")
+    assert {k: v for k, v in triggers.items() if k not in TRIGGER_NAMES} == schema.TRIGGERS
 
 
 @pytest.mark.anyio

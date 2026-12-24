@@ -39,10 +39,10 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from app import dbgate
+from app import dbgate, usage_counter
 from app.search import schema
 from app.search.query import parse
 
@@ -291,6 +291,7 @@ async def restore_triggers(engine: AsyncEngine) -> Restored:
         if conn.dialect.name != "sqlite":
             found = json.loads((await conn.exec_driver_sql("SELECT fase6_fill()::text")).scalar())
             out.numbered, out.tree, out.photo_rows = found["num"], found["tree"], found["photo_geo"]
+            await _recount_usage(conn)  # fase6_fill may have changed node.dead
             if await _has_fts(conn):
                 # De index van 0014 ook opnieuw, zoals op SQLite
                 await conn.exec_driver_sql("UPDATE search_state SET cursor = NULL WHERE id = 1")
@@ -306,6 +307,8 @@ async def restore_triggers(engine: AsyncEngine) -> Restored:
             ).all()
         )
         for name, sql in have.items():
+            if name in usage_counter.TRIGGER_NAMES:
+                continue  # the storage counter (0074), not search: leave it alone
             if want.get(name) != sql:
                 await conn.exec_driver_sql(f'DROP TRIGGER "{name}"')
                 out.dropped.append(name)
@@ -339,7 +342,17 @@ async def restore_triggers(engine: AsyncEngine) -> Restored:
             # De herbouw begint hier, ook als er al een liep: alles opnieuw
             await conn.exec_driver_sql("UPDATE search_state SET cursor = NULL WHERE id = 1")
             await _start(conn, "triggers")
+        await _recount_usage(conn)  # node.dead may have been repaired above
     return out
+
+
+async def _recount_usage(conn: AsyncConnection) -> None:
+    """The storage counter (0074) follows node.dead for the trash: count it again after a
+    repair that may have changed dead without its triggers."""
+    tables = await conn.run_sync(lambda c: inspect(c).get_table_names())
+    if "user_usage" in tables:
+        for sql in usage_counter.RECOUNT:
+            await conn.exec_driver_sql(sql)
 
 
 # --- Controleren -------------------------------------------------------------------------------

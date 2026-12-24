@@ -77,7 +77,14 @@ from app.routers.auth import (
     second_factor,
     start_attempt,
 )
-from app.security import AdminUser, LoggedInUser, check_password, client_ip, login_limiter
+from app.security import (
+    AdminUser,
+    LoggedInUser,
+    check_password,
+    client_ip,
+    login_limiter,
+    secure_cookie,
+)
 from app.useragent import device_label
 
 log = logging.getLogger("platform.oidc")
@@ -608,7 +615,7 @@ async def start(request: Request, session: Session, settings: Config) -> Respons
         _state_cookie(settings, state, nonce, verifier, app, link),
         max_age=STATE_S,
         httponly=True,
-        secure=settings.secure_cookies or request.url.scheme == "https",
+        secure=secure_cookie(request, settings),
         samesite="lax",  # de terugweg van de provider is een navigatie van een andere site
         path=COOKIE_PATH,
     )
@@ -829,7 +836,7 @@ async def link_start(
         browser,
         max_age=LINK_S,
         httponly=True,
-        secure=settings.secure_cookies or request.url.scheme == "https",
+        secure=secure_cookie(request, settings),
         samesite="strict",
         path=COOKIE_PATH,
     )

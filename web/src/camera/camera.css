@@ -263,3 +263,86 @@
   gap: 0.5rem 1rem;
   margin-top: 0.5rem;
 }
+
+/* Opnemer 1.3.0: live video, maskers, schema en timelapse */
+.camera-smooth .camera-video[hidden] {
+  display: none;
+}
+.camera-lapse {
+  margin: 1rem 0;
+}
+.camera-lapse a.icon-button {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--fg);
+}
+.camera-extra {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.camera-extra summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.camera-mask-image {
+  position: relative;
+  max-width: 40rem;
+  margin-bottom: 0.5rem;
+}
+.camera-mask-image img,
+.camera-mask-empty {
+  display: block;
+  width: 100%;
+}
+.camera-mask-empty {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  aspect-ratio: 16 / 9;
+  text-align: center;
+  background: var(--surface-2, rgba(127, 127, 127, 0.15));
+}
+.camera-mask-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: repeat(9, 1fr) / repeat(16, 1fr);
+  cursor: crosshair;
+  touch-action: none;
+}
+.camera-mask-grid > span {
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.camera-mask-grid > span[aria-checked="true"] {
+  background: rgba(217, 48, 37, 0.6);
+}
+.camera-mask-grid > span:focus-visible {
+  outline: 3px solid var(--accent, #1a73e8);
+  outline-offset: -3px;
+}
+.camera-schedule {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.camera-schedule > .button,
+.camera-schedule > button {
+  justify-self: start;
+}
+.camera-block {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.3));
+  border-radius: 8px;
+}
+.camera-block .camera-row {
+  align-items: center;
+}
+.camera-days-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  margin-bottom: 0.5rem;
+}

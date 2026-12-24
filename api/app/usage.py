@@ -26,13 +26,12 @@ import anyio.to_thread
 from pydantic import BaseModel
 from sqlalchemy import case, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy.orm import aliased
 
 from app import jobs
 from app.cluster import Disk
 from app.config import Settings
 from app.db import get_engine
-from app.models import Blob, Node, Version
+from app.models import Blob, Node, UsageCounter, User, Version
 
 log = logging.getLogger("platform.usage")
 
@@ -77,31 +76,55 @@ class UserUsage(BaseModel):
         return self.files_bytes + self.trash_bytes + self.versions_bytes
 
 
-def trashed_tree():
-    """Recursieve CTE met de id van alles wat in een prullenbak ligt: de weggegooide nodes en
-    alles eronder (UNION, zodat een weggegooid bestand in een weggegooide map één keer telt)."""
-    top = select(Node.id).where(Node.deleted_at.is_not(None))
-    found = top.cte("trashed", recursive=True)
-    child = aliased(Node)
-    return found.union(select(child.id).where(child.parent_id == found.c.id))
-
-
 async def user_usage(
     session: AsyncSession, user_ids: Collection[uuid.UUID] | None = None
 ) -> dict[uuid.UUID, UserUsage]:
+    """Het gebruik per gebruiker. user_ids: alleen deze; None: iedereen. Wie niets heeft,
+    ontbreekt. From the counter that triggers keep (migration 0075, app/usage_counter.py): one
+    row per user instead of a sum over all his files. A user without a row is counted."""
+    query = select(UsageCounter)
+    if user_ids is not None:
+        query = query.where(UsageCounter.user_id.in_(list(user_ids)))
+    result: dict[uuid.UUID, UserUsage] = {}
+    seen: set[uuid.UUID] = set()
+    for row in await session.scalars(query):
+        seen.add(row.user_id)
+        found = UserUsage(
+            files_bytes=row.files_bytes,
+            trash_bytes=row.trash_bytes,
+            versions_bytes=row.versions_bytes,
+            file_count=row.file_count,
+        )
+        if found.used_bytes or found.file_count:
+            result[row.user_id] = found
+    if user_ids is None:
+        no_row = ~select(UsageCounter.user_id).where(UsageCounter.user_id == User.id).exists()
+        missing = list((await session.scalars(select(User.id).where(no_row))).all())
+    else:
+        missing = [u for u in user_ids if u not in seen]
+    if missing:
+        # Users without a counter row (none after migration 0075): count their files
+        result.update(await count_usage(session, missing))
+    return result
+
+
+async def count_usage(
+    session: AsyncSession, user_ids: Collection[uuid.UUID] | None = None
+) -> dict[uuid.UUID, UserUsage]:
     """Het gebruik per gebruiker in twee query's, hoeveel gebruikers het ook zijn (geen query
-    per gebruiker). user_ids: alleen deze; None: iedereen. Wie niets heeft, ontbreekt."""
-    trashed = trashed_tree()
-    is_file = Node.kind == "file"
-    in_trash = trashed.c.id.is_not(None)
+    per gebruiker), counted from the files themselves (user_usage uses the counter).
+    user_ids: alleen deze; None: iedereen. Wie niets heeft, ontbreekt. In de prullenbak (zelf, of
+    onder een weggegooide map) is node.dead, dat triggers bijhouden: geen zoektocht door de
+    boom."""
+    live, trash = Node.dead == 0, Node.dead != 0
     query = (
         select(
             Node.owner_id,
-            func.coalesce(func.sum(case((is_file & ~in_trash, Node.size), else_=0)), 0),
-            func.coalesce(func.sum(case((is_file & in_trash, Node.size), else_=0)), 0),
-            func.count(case((is_file & ~in_trash, 1))),
+            func.coalesce(func.sum(case((live, Node.size), else_=0)), 0),
+            func.coalesce(func.sum(case((trash, Node.size), else_=0)), 0),
+            func.count(case((live, 1))),
         )
-        .outerjoin(trashed, trashed.c.id == Node.id)
+        .where(Node.kind == "file")
         .group_by(Node.owner_id)
     )
     versions = (

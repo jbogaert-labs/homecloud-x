@@ -4,12 +4,13 @@
 // voertuig, ingrediënten van een recept, overnemen uit LubeLogger/Plant-it/Homebox) staat in
 // Extras.tsx. Recepten heeft er tabbladen bij: boodschappenlijst en weekmenu (Recipes.tsx).
 
-import { type FormEvent, type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type JSX, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
-import { errorText, fmt, locale, type MessageKey, t } from "../i18n";
+import { errorText, loadAreas, locale, type MessageKey, t } from "../i18n";
 import { Link } from "../links";
 import { navigate, type RouteProps, useLocation } from "../router";
 import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
 import { confirm } from "../ui/dialogs";
 import { EmptyState } from "../ui/EmptyState";
 import { Field } from "../ui/Field";
@@ -22,12 +23,16 @@ import {
   choiceLabel,
   dateText,
   dueText,
-  type FieldDef,
+  type FileRef,
   formData,
   formValues,
   type Item,
   label,
+  type LogEntry,
+  logFiles,
   logLabel,
+  logText,
+  reminderTitle,
   SECTIONS,
   type Section,
   show,
@@ -35,12 +40,16 @@ import {
   today,
   uploadTo,
 } from "./api";
+import { FieldInput } from "./FieldInput";
 import { ImportButton, ItemExtra, ListExtra, ListLine } from "./Extras";
 import { ReminderList } from "./Reminders";
 import { usePlugins } from "../plugins";
 import { exportPlants, GuidePicker, guideFields, PlantDiary, PlantOverview } from "./Planten";
 import { GroceryList, MealPlan } from "./Recipes";
+import { PART_LOGS, PartsPage, PlanningBoard, Report, UsePartDialog } from "./Voertuigen";
 import "./thuis.css";
+
+const ShareDialog = lazy(() => Promise.all([import("./ShareDialog"), loadAreas(["sharing"])]).then(([m]) => m));
 
 export default function ItemsPage({ params }: RouteProps): JSX.Element {
   const { path } = useLocation();
@@ -53,9 +62,13 @@ export default function ItemsPage({ params }: RouteProps): JSX.Element {
       ? parts[2]
       : id === "planten" && (parts[2] === "dagboek" || parts[2] === "overzicht")
         ? parts[2]
-        : id === "planten"
-          ? "planten"
-          : "recepten";
+        : id === "voertuigen"
+          ? parts[2] === "planning" || parts[2] === "onderdelen"
+            ? parts[2]
+            : "voertuigen"
+          : id === "planten"
+            ? "planten"
+            : "recepten";
 
   return (
     <main className="thuis-page wide">
@@ -68,6 +81,17 @@ export default function ItemsPage({ params }: RouteProps): JSX.Element {
             label: t(`thuis.recipe.tabs.${x}`),
             // Met de plugin boodschappen: zijn eigen pagina (gedeelde lijsten per afdeling)
             href: x === "recepten" ? "/thuis/recepten" : x === "boodschappen" && shop ? "/boodschappen" : `/thuis/recepten/${x}`,
+          }))}
+        />
+      )}
+      {id === "voertuigen" && (
+        <Tabs
+          label={t("thuis.sections.voertuigen")}
+          current={tab}
+          tabs={(["voertuigen", "planning", "onderdelen"] as const).map((x) => ({
+            id: x,
+            label: t(x === "voertuigen" ? "thuis.sections.voertuigen" : x === "planning" ? "thuis.plan.title" : "thuis.parts.title"),
+            href: x === "voertuigen" ? "/thuis/voertuigen" : `/thuis/voertuigen/${x}`,
           }))}
         />
       )}
@@ -86,6 +110,10 @@ export default function ItemsPage({ params }: RouteProps): JSX.Element {
         <PlantDiary />
       ) : tab === "overzicht" ? (
         <PlantOverview />
+      ) : tab === "planning" ? (
+        <PlanningBoard />
+      ) : tab === "onderdelen" ? (
+        <PartsPage />
       ) : tab === "boodschappen" ? (
         <GroceryList />
       ) : tab === "menu" ? (
@@ -256,10 +284,11 @@ function Items({ section, current }: { section: Section; current: string | null 
                     <span className="thuis-name">{i.title}</span>
                     <span className="muted thuis-sub">
                       <ListLine section={section} item={i} />
+                      {i.shared && ` · ${t("thuis.share.from", { name: i.shared.owner })}`}
                       {i.next && (
                         <span className={i.next.days_left < 0 ? "thuis-late" : i.next.days_left <= 7 ? "thuis-soon" : undefined}>
                           {" "}
-                          · {i.next.title}: {dueText(i.next)}
+                          · {reminderTitle(i.next)}: {dueText(i.next)}
                         </span>
                       )}
                     </span>
@@ -268,9 +297,7 @@ function Items({ section, current }: { section: Section; current: string | null 
               ))}
             </ul>
           </nav>
-          <section className="thuis-main">
-            {current ? <Detail key={current} section={section} id={current} onChanged={load} /> : <p className="muted">{t("thuis.pick")}</p>}
-          </section>
+          <section className="thuis-main">{current ? <Detail key={current} section={section} id={current} onChanged={load} /> : <p className="muted">{t("thuis.pick")}</p>}</section>
         </div>
       )}
     </>
@@ -280,6 +307,8 @@ function Items({ section, current }: { section: Section; current: string | null 
 function Detail({ section, id, onChanged }: { section: Section; id: string; onChanged: () => void }): JSX.Element {
   const [item, setItem] = useState<Item | null | "gone">(null);
   const [editing, setEditing] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [report, setReport] = useState(false);
   const url = `${section.api}/${id}`;
   const load = useCallback(() => {
     api.request<Item>("GET", url).then(setItem, () => setItem("gone"));
@@ -311,6 +340,11 @@ function Detail({ section, id, onChanged }: { section: Section; id: string; onCh
     changed();
   }
 
+  // Met jou gedeeld: wijzigen als dat mag; archiveren, delen en weghalen is van de eigenaar
+  const mine = !item.shared;
+  const write = mine || !!item.shared?.write;
+  if (report) return <Report item={item} onClose={() => setReport(false)} />;
+
   return (
     <article className="thuis-detail">
       <header className="thuis-head">
@@ -318,15 +352,30 @@ function Detail({ section, id, onChanged }: { section: Section; id: string; onCh
           {item.title} {item.archived && <span className="muted">({t("thuis.archived")})</span>}
         </h2>
         <span>
-          <Button onClick={() => setEditing(true)}>{t("thuis.edit")}</Button>{" "}
-          <Button variant="ghost" onClick={() => void archive()}>
-            {item.archived ? t("thuis.fromArchive") : t("thuis.toArchive")}
-          </Button>{" "}
-          <Button variant="danger" onClick={() => void remove()}>
-            {t("thuis.remove")}
-          </Button>
+          {write && <Button onClick={() => setEditing(true)}>{t("thuis.edit")}</Button>} {section.kind === "vehicle" && <Button onClick={() => setReport(true)}>{t("thuis.report.open")}</Button>}{" "}
+          {mine && (
+            <>
+              {(section.kind === "vehicle" || section.kind === "plant") && (
+                <Button icon="share" onClick={() => setSharing(true)}>
+                  {t("thuis.share.open")}
+                </Button>
+              )}{" "}
+              <Button variant="ghost" onClick={() => void archive()}>
+                {item.archived ? t("thuis.fromArchive") : t("thuis.toArchive")}
+              </Button>{" "}
+              <Button variant="danger" onClick={() => void remove()}>
+                {t("thuis.remove")}
+              </Button>
+            </>
+          )}
         </span>
       </header>
+      {item.shared && <p className="muted">{t(write ? "thuis.share.sharedWrite" : "thuis.share.sharedRead", { name: item.shared.owner })}</p>}
+      {sharing && (
+        <Suspense fallback={null}>
+          <ShareDialog url={url} item={item} onClose={() => setSharing(false)} />
+        </Suspense>
+      )}
       {editing ? (
         <ItemForm
           section={section}
@@ -343,38 +392,26 @@ function Detail({ section, id, onChanged }: { section: Section; id: string; onCh
             .map((d) => (
               <div key={d.key} className={d.wide ? "wide" : undefined}>
                 <dt>{label(d.key)}</dt>
-                <dd>{d.type === "url" ? <a href={String(item.data[d.key])} target="_blank" rel="noreferrer noopener">{String(item.data[d.key])}</a> : show(d, item.data[d.key])}</dd>
+                <dd>
+                  {d.type === "url" ? (
+                    <a href={String(item.data[d.key])} target="_blank" rel="noreferrer noopener">
+                      {String(item.data[d.key])}
+                    </a>
+                  ) : (
+                    show(d, item.data[d.key])
+                  )}
+                </dd>
               </div>
             ))}
         </dl>
       )}
-      <ItemExtra section={section} item={item} onChanged={changed} />
+      <ItemExtra section={section} item={item} onChanged={changed} write={write} />
       <h3>{t("thuis.reminders.title")}</h3>
-      <ReminderList items={item.reminders ?? []} onChanged={changed} itemId={item.id} />
-      {Object.keys(section.logs).length > 0 && <LogPanel section={section} item={item} onChanged={changed} />}
-      {section.files && <FilesPanel section={section} item={item} onChanged={changed} />}
+      <ReminderList items={item.reminders ?? []} onChanged={changed} itemId={item.id} showAdd={write} readOnly={!write} />
+      {Object.keys(section.logs).length > 0 && <LogPanel section={section} item={item} onChanged={changed} write={write} />}
+      {section.files && <FilesPanel section={section} item={item} onChanged={changed} write={write} />}
     </article>
   );
-}
-
-export function FieldInput({ def, value, onChange, id, ...aria }: { def: FieldDef; value: string | boolean; onChange: (v: string | boolean) => void; id: string }): JSX.Element {
-  if (def.type === "bool") return <input id={id} {...aria} type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} />;
-  if (def.type === "long" || def.type === "list") return <textarea id={id} {...aria} rows={def.type === "list" ? 5 : 4} value={String(value)} onChange={(e) => onChange(e.target.value)} />;
-  if (def.type === "choice" && def.choices) {
-    return (
-      <select id={id} {...aria} value={String(value)} onChange={(e) => onChange(e.target.value)}>
-        <option value="">—</option>
-        {(CHOICES[def.choices] ?? []).map((c) => (
-          <option key={c} value={c}>
-            {choiceLabel(def.choices!, c)}
-          </option>
-        ))}
-        {value !== "" && !(CHOICES[def.choices] ?? []).includes(String(value)) && <option value={String(value)}>{String(value)}</option>}
-      </select>
-    );
-  }
-  const type = def.type === "number" ? "number" : def.type === "date" ? "date" : def.type === "url" ? "url" : "text";
-  return <input id={id} {...aria} type={type} step={def.type === "number" ? "any" : undefined} value={String(value)} onChange={(e) => onChange(e.target.value)} />;
 }
 
 function ItemForm({ section, item, onDone }: { section: Section; item: Item | null; onDone: (saved: Item | null) => void }): JSX.Element {
@@ -386,9 +423,7 @@ function ItemForm({ section, item, onDone }: { section: Section; item: Item | nu
     setBusy(true);
     try {
       const body = { title, data: formData(section.fields, values) };
-      const saved = item
-        ? await api.request<Item>("PATCH", `${section.api}/${item.id}`, body)
-        : await api.request<Item>("POST", section.api, { ...body, kind: section.kind });
+      const saved = item ? await api.request<Item>("PATCH", `${section.api}/${item.id}`, body) : await api.request<Item>("POST", section.api, { ...body, kind: section.kind });
       onDone(saved);
     } catch (err) {
       toast(errorText(err), { kind: "error" });
@@ -430,7 +465,7 @@ function ItemForm({ section, item, onDone }: { section: Section; item: Item | nu
   );
 }
 
-function LogPanel({ section, item, onChanged }: { section: Section; item: Item; onChanged: () => void }): JSX.Element {
+function LogPanel({ section, item, onChanged, write }: { section: Section; item: Item; onChanged: () => void; write: boolean }): JSX.Element {
   const kinds = Object.keys(section.logs);
   const [kind, setKind] = useState(kinds[0]);
   const [at, setAt] = useState(today());
@@ -443,6 +478,13 @@ function LogPanel({ section, item, onChanged }: { section: Section; item: Item; 
   const [editId, setEditId] = useState<string | null>(null);
   const [editAt, setEditAt] = useState("");
   const [editNote, setEditNote] = useState("");
+  // De andere onderdelen: alle velden in een venster, en bij voertuigen bijlagen en onderdelen
+  const [open, setOpen] = useState<{ what: "edit" | "files" | "part"; log: LogEntry } | null>(null);
+  const closed = (done: boolean) => {
+    setOpen(null);
+    if (done) onChanged();
+  };
+  const names = new Map((item.files ?? []).map((x) => [x.id, x.name]));
   async function saveEdit(logId: string) {
     try {
       await api.request("PATCH", `${section.api}/${item.id}/log/${logId}`, { at: editAt, data: { notitie: editNote } });
@@ -473,30 +515,32 @@ function LogPanel({ section, item, onChanged }: { section: Section; item: Item; 
   return (
     <>
       <h3>{t("thuis.log")}</h3>
-      <form className="thuis-form thuis-logform" onSubmit={(e) => void submit(e)}>
-        <div className="thuis-grid">
-          <Field label={t("thuis.kind")}>
-            {(p) => (
-              <select {...p} value={kind} onChange={(e) => setKind(e.target.value)}>
-                {kinds.map((k) => (
-                  <option key={k} value={k}>
-                    {logLabel(k)}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Field label={t("thuis.date")}>{(p) => <input {...p} type="date" required value={at} onChange={(e) => setAt(e.target.value)} />}</Field>
-          {defs.map((d) => (
-            <Field key={d.key} label={label(d.key)}>
-              {(p) => <FieldInput def={d} {...p} value={values[d.key] ?? ""} onChange={(v) => setValues((old) => ({ ...old, [d.key]: v }))} />}
+      {write && (
+        <form className="thuis-form thuis-logform" onSubmit={(e) => void submit(e)}>
+          <div className="thuis-grid">
+            <Field label={t("thuis.kind")}>
+              {(p) => (
+                <select {...p} value={kind} onChange={(e) => setKind(e.target.value)}>
+                  {kinds.map((k) => (
+                    <option key={k} value={k}>
+                      {logLabel(k)}
+                    </option>
+                  ))}
+                </select>
+              )}
             </Field>
-          ))}
-        </div>
-        <Button type="submit" busy={busy}>
-          {t("thuis.addLog")}
-        </Button>
-      </form>
+            <Field label={t("thuis.date")}>{(p) => <input {...p} type="date" required value={at} onChange={(e) => setAt(e.target.value)} />}</Field>
+            {defs.map((d) => (
+              <Field key={d.key} label={label(d.key)}>
+                {(p) => <FieldInput def={d} {...p} value={values[d.key] ?? ""} onChange={(v) => setValues((old) => ({ ...old, [d.key]: v }))} />}
+              </Field>
+            ))}
+          </div>
+          <Button type="submit" busy={busy}>
+            {t("thuis.addLog")}
+          </Button>
+        </form>
+      )}
       {logs.length === 0 ? (
         <p className="muted">{t("thuis.noLog")}</p>
       ) : (
@@ -507,7 +551,7 @@ function LogPanel({ section, item, onChanged }: { section: Section; item: Item; 
                 <th>{t("thuis.date")}</th>
                 <th>{t("thuis.kind")}</th>
                 <th>{t("thuis.details")}</th>
-                <th />
+                {write && <th />}
               </tr>
             </thead>
             <tbody>
@@ -529,46 +573,181 @@ function LogPanel({ section, item, onChanged }: { section: Section; item: Item; 
                     </td>
                   </tr>
                 ) : (
-                <tr key={x.id}>
-                  <td>{dateText(x.at)}</td>
-                  <td>{logLabel(x.kind)}</td>
-                  <td>
-                    {Object.entries(x.data)
-                      .filter(([k]) => k !== "node")
-                      .map(([k, v]) => `${label(k)}: ${typeof v === "boolean" ? (v ? "✓" : "✗") : typeof v === "number" ? fmt.number(v) : v}`)
-                      .join(" · ")}
-                  </td>
-                  <td>
-                    {section.kind === "plant" && (
-                      <Button
-                        variant="ghost"
-                        aria-label={t("thuis.plant.editLog")}
-                        title={t("thuis.plant.editLog")}
-                        onClick={() => {
-                          setEditId(x.id);
-                          setEditAt(x.at.slice(0, 10));
-                          setEditNote(String(x.data.notitie ?? ""));
-                        }}
-                      >
-                        ✎
-                      </Button>
+                  <tr key={x.id}>
+                    <td>{dateText(x.at)}</td>
+                    <td>{logLabel(x.kind)}</td>
+                    <td>
+                      {logText(x)}
+                      {logFiles(x)
+                        .filter((id) => names.has(id))
+                        .map((id) => (
+                          <Link key={id} to={`/map/${item.folder_id}`} className="thuis-attachment" title={t("thuis.openFolder")}>
+                            📎 {names.get(id)}
+                          </Link>
+                        ))}
+                    </td>
+                    {write && (
+                      <td className="thuis-rowactions">
+                        {section.kind === "vehicle" && (
+                          <>
+                            <Button variant="ghost" onClick={() => setOpen({ what: "files", log: x })}>
+                              {t("thuis.attach.button")}
+                            </Button>
+                            {PART_LOGS.includes(x.kind) && (
+                              <Button variant="ghost" onClick={() => setOpen({ what: "part", log: x })}>
+                                {t("thuis.parts.use")}
+                              </Button>
+                            )}
+                          </>
+                        )}
+                        {section.kind !== "plant" && section.logs[x.kind] && (
+                          <Button variant="ghost" aria-label={t("thuis.plant.editLog")} title={t("thuis.plant.editLog")} onClick={() => setOpen({ what: "edit", log: x })}>
+                            ✎
+                          </Button>
+                        )}
+                        {section.kind === "plant" && (
+                          <Button
+                            variant="ghost"
+                            aria-label={t("thuis.plant.editLog")}
+                            title={t("thuis.plant.editLog")}
+                            onClick={() => {
+                              setEditId(x.id);
+                              setEditAt(x.at.slice(0, 10));
+                              setEditNote(String(x.data.notitie ?? ""));
+                            }}
+                          >
+                            ✎
+                          </Button>
+                        )}
+                        <Button variant="ghost" aria-label={t("thuis.logRemove")} title={t("thuis.logRemove")} onClick={() => void remove(x.id)}>
+                          ✕
+                        </Button>
+                      </td>
                     )}
-                    <Button variant="ghost" aria-label={t("thuis.logRemove")} title={t("thuis.logRemove")} onClick={() => void remove(x.id)}>
-                      ✕
-                    </Button>
-                  </td>
-                </tr>
+                  </tr>
                 ),
               )}
             </tbody>
           </table>
         </div>
       )}
+      {open?.what === "edit" && <LogDialog section={section} item={item} log={open.log} onClose={closed} />}
+      {open?.what === "files" && <AttachDialog section={section} item={item} log={open.log} onClose={closed} />}
+      {open?.what === "part" && <UsePartDialog item={item} log={open.log} onClose={closed} />}
     </>
   );
 }
 
-function FilesPanel({ section, item, onChanged }: { section: Section; item: Item; onChanged: () => void }): JSX.Element {
+/** Een regel van de log wijzigen: datum en alle velden van zijn soort. */
+function LogDialog({ section, item, log, onClose }: { section: Section; item: Item; log: LogEntry; onClose: (saved: boolean) => void }): JSX.Element {
+  const defs = section.logs[log.kind] ?? [];
+  const [at, setAt] = useState(log.at.slice(0, 10));
+  const [values, setValues] = useState(() => formValues(defs, log.data));
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api.request("PATCH", `${section.api}/${item.id}/log/${log.id}`, { at: at === log.at.slice(0, 10) ? null : at, data: formData(defs, values) });
+      onClose(true);
+    } catch (err) {
+      toast(errorText(err), { kind: "error" });
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog title={logLabel(log.kind)} onClose={() => onClose(false)}>
+      <form className="thuis-dialogform" onSubmit={(e) => void submit(e)}>
+        <div className="thuis-grid">
+          <Field label={t("thuis.date")}>{(p) => <input {...p} type="date" required value={at} onChange={(e) => setAt(e.target.value)} />}</Field>
+          {defs.map((d) => (
+            <Field key={d.key} label={label(d.key)}>
+              {(p) => <FieldInput def={d} {...p} value={values[d.key] ?? ""} onChange={(v) => setValues((old) => ({ ...old, [d.key]: v }))} />}
+            </Field>
+          ))}
+        </div>
+        <div className="thuis-actions">
+          <Button type="submit" variant="primary" busy={busy}>
+            {t("thuis.save")}
+          </Button>
+          <Button onClick={() => onClose(false)}>{t("thuis.cancel")}</Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** De bijlagen van een beurt: een factuur uploaden, of kiezen uit de map van het voertuig. */
+function AttachDialog({ section, item, log, onClose }: { section: Section; item: Item; log: LogEntry; onClose: (saved: boolean) => void }): JSX.Element {
+  const [files, setFiles] = useState<FileRef[]>(item.files ?? []);
+  const [picked, setPicked] = useState(() => new Set(logFiles(log)));
+  const [busy, setBusy] = useState(false);
+  const url = `${section.api}/${item.id}`;
+  async function run(work: () => Promise<void>) {
+    setBusy(true);
+    try {
+      await work();
+    } catch (e) {
+      toast(errorText(e), { kind: "error" });
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function upload(list: FileList | null) {
+    if (!list?.length) return;
+    const chosen = Array.from(list);
+    await run(async () => {
+      const { folder_id } = await api.request<{ folder_id: string }>("POST", `${url}/map`);
+      const before = new Set(files.map((x) => x.id));
+      await uploadTo(folder_id, chosen);
+      const now = (await api.request<{ items: FileRef[] }>("GET", `${url}/bestanden`)).items;
+      setFiles(now);
+      setPicked((old) => new Set([...old, ...now.filter((x) => !before.has(x.id)).map((x) => x.id)]));
+    });
+  }
+  const save = () =>
+    run(async () => {
+      await api.request("PUT", `${url}/log/${log.id}/bestanden`, { ids: files.map((x) => x.id).filter((x) => picked.has(x)) });
+      onClose(true);
+    });
+  return (
+    <Dialog title={t("thuis.attach.title")} onClose={() => onClose(false)}>
+      <div className="thuis-dialogform">
+        <Field label={t("thuis.upload")}>{(p) => <input {...p} type="file" multiple disabled={busy} onChange={(e) => void upload(e.target.files)} />}</Field>
+        {files.length === 0 ? (
+          <p className="muted">{t("thuis.noFiles")}</p>
+        ) : (
+          <fieldset className="thuis-picks">
+            <legend>{t("thuis.attach.pick")}</legend>
+            {files.map((x) => (
+              <label key={x.id} className="check">
+                <input
+                  type="checkbox"
+                  checked={picked.has(x.id)}
+                  onChange={(e) => {
+                    const next = new Set(picked);
+                    if (e.target.checked) next.add(x.id);
+                    else next.delete(x.id);
+                    setPicked(next);
+                  }}
+                />
+                {x.name}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        <div className="thuis-actions">
+          <Button variant="primary" busy={busy} onClick={() => void save()}>
+            {t("thuis.save")}
+          </Button>
+          <Button onClick={() => onClose(false)}>{t("thuis.cancel")}</Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function FilesPanel({ section, item, onChanged, write }: { section: Section; item: Item; onChanged: () => void; write: boolean }): JSX.Element {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [urls, setUrls] = useState<Record<string, string | null>>({});
@@ -603,9 +782,11 @@ function FilesPanel({ section, item, onChanged }: { section: Section; item: Item
       <h3>{t("thuis.files")}</h3>
       <div className="thuis-actions">
         <input ref={input} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} />
-        <Button icon="upload" busy={busy} onClick={() => input.current?.click()}>
-          {t("thuis.upload")}
-        </Button>{" "}
+        {write && (
+          <Button icon="upload" busy={busy} onClick={() => input.current?.click()}>
+            {t("thuis.upload")}
+          </Button>
+        )}{" "}
         {item.folder_id && (
           <Link to={`/map/${item.folder_id}`} className="btn ghost">
             {t("thuis.openFolder")}
@@ -621,7 +802,7 @@ function FilesPanel({ section, item, onChanged }: { section: Section; item: Item
               <a href={`/map/${item.folder_id}`} title={f.name}>
                 {urls[f.id] ? <img src={urls[f.id]!} alt={f.name} loading="lazy" /> : <span className="thuis-file">{f.name}</span>}
               </a>
-              {(f.mime ?? "").startsWith("image/") && (section.kind === "plant" || section.kind === "thing" || section.kind === "recipe" || section.kind === "vehicle") && (
+              {write && (f.mime ?? "").startsWith("image/") && (section.kind === "plant" || section.kind === "thing" || section.kind === "recipe" || section.kind === "vehicle") && (
                 <Button variant="link" onClick={() => void setPhoto(f.id)}>
                   {t("thuis.setPhoto")}
                 </Button>

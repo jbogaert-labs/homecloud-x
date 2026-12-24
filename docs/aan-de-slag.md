@@ -8,6 +8,7 @@ knowledge needed. The address is **https://media.example.com**.
 1. Open https://media.example.com in your browser.
 2. Log in with the e-mail address and the password you got from the admin.
 3. Choose your own password right away: **Account → Change password**.
+   Changing it later also disconnects your apps and linked devices, unless you untick that.
 4. Extra safe (recommended): turn on **two-step verification** under **Account**. You scan a QR
    code with an app such as Google Authenticator, Microsoft Authenticator or Aegis.
 

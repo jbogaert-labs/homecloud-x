@@ -543,8 +543,9 @@ async def source(job_id: uuid.UUID, conf: Worker, session: Session, settings: Co
     node = await session.get(Node, row.node_id)
     if node is None or not node.blob_id:
         raise fail(404, "not_found", "Het origineel is weg")
-    path = BlobStore(settings.blob_dir).path(node.blob_id)
-    return FileResponse(path, media_type="application/octet-stream", filename=node.name)
+    path, name = BlobStore(settings.blob_dir).path(node.blob_id), node.name
+    await session.close()  # F1: zie files.download
+    return FileResponse(path, media_type="application/octet-stream", filename=name)
 
 
 @worker_router.post("/jobs/{job_id}/progress", response_model=WindowOut)

@@ -6,13 +6,14 @@
 //   "Sync API Access" aan het platform koppelt.
 // Een eigen chunk, alleen als de plugin aan staat.
 
-import { type FormEvent, type JSX, useCallback, useEffect, useMemo, useState } from "react";
+import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { useReloadOn } from "../events";
 import { errorText, fmt, t } from "../i18n";
 import { Link } from "../links";
 import { navigate, type RouteProps } from "../router";
 import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
 import { confirm } from "../ui/dialogs";
 import { EmptyState } from "../ui/EmptyState";
 import { Field } from "../ui/Field";
@@ -20,10 +21,12 @@ import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
 import "./websites.css";
-import { type DiffLine, errorKey, INTERVALS, intervalLabel, safeUrl, hostOf } from "./util";
+import { ImportDialog } from "./ImportDialog";
+import { type DiffLine, errorOf, type Facts, factsText, intervalLabel, safeUrl, hostOf, type Step } from "./util";
+import { WatchForm } from "./WatchForm";
 import { ToolsTabs } from "../tools/ToolsTabs";
 
-const API = "/api/v1/websites";
+export const API = "/api/v1/websites";
 const STORE = "https://chromewebstore.google.com/detail/changedetectionio-website/kefcfmgmlhmankjmnbijimhofdjekbop";
 
 export interface Watch {
@@ -42,11 +45,23 @@ export interface Watch {
   last_error: string | null;
   unseen: boolean;
   changes: number;
+  kind: "text" | "product";
+  browser: boolean;
+  headers: Record<string, string>;
+  steps: Step[];
+  words: string;
+  gone: string;
+  below: number | null;
+  above: number | null;
+  stock: boolean;
+  facts: Facts | null;
 }
 interface Snap {
   id: string;
   at: string;
   size: number;
+  facts: Facts | null;
+  shot: boolean;
 }
 interface Diff {
   from: { id: string; at: string } | null;
@@ -62,12 +77,15 @@ export default function WebsitesPage({ params }: RouteProps): JSX.Element {
   const [tags, setTags] = useState<string[]>([]);
   const [tag, setTag] = useState("");
   const [form, setForm] = useState<"new" | Watch | null>(null);
+  const [browser, setBrowser] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const load = useCallback(() => {
-    api.request<{ items: Watch[]; tags: string[] }>("GET", API).then(
+    api.request<{ items: Watch[]; tags: string[]; browser: boolean }>("GET", API).then(
       (r) => {
         setItems(r.items);
         setTags(r.tags);
+        setBrowser(r.browser);
       },
       (e) => toast(errorText(e), { kind: "error" }),
     );
@@ -86,6 +104,7 @@ export default function WebsitesPage({ params }: RouteProps): JSX.Element {
         actions={
           <>
             <Button onClick={() => setForm("new")}>{t("websites.add")}</Button>{" "}
+            <Button onClick={() => setImporting(true)}>{t("websites.import")}</Button>{" "}
             <Button onClick={() => navigate("/websites/settings#api")}>{t("websites.extension")}</Button>
           </>
         }
@@ -93,8 +112,18 @@ export default function WebsitesPage({ params }: RouteProps): JSX.Element {
         {t("websites.title")}
       </PageTitle>
       <ToolsTabs current="websites" />
+      {importing && (
+        <ImportDialog
+          onClose={(done) => {
+            setImporting(false);
+            if (done) load();
+          }}
+        />
+      )}
       {form && (
         <WatchForm
+          key={form === "new" ? "new" : form.id}
+          browser={browser}
           watch={form === "new" ? null : form}
           tags={tags}
           onDone={(saved) => {
@@ -106,7 +135,11 @@ export default function WebsitesPage({ params }: RouteProps): JSX.Element {
       )}
       {items === null && <Spinner />}
       {items?.length === 0 && !form && (
-        <EmptyState icon="list" title={t("websites.title")} action={<Button onClick={() => setForm("new")}>{t("websites.add")}</Button>}>
+        <EmptyState
+          icon="list"
+          title={t("websites.title")}
+          action={<Button onClick={() => setForm("new")}>{t("websites.add")}</Button>}
+        >
           {t("websites.empty")}
         </EmptyState>
       )}
@@ -139,10 +172,12 @@ export default function WebsitesPage({ params }: RouteProps): JSX.Element {
                       {w.paused
                         ? t("websites.paused")
                         : w.last_error
-                          ? t(errorKey(w.last_error))
-                          : w.last_changed_at
-                            ? t("websites.changedAt", { at: fmt.dateTime(w.last_changed_at) })
-                            : hostOf(w.url)}
+                          ? errorOf(w.last_error)
+                          : w.facts
+                            ? factsText(w.facts)
+                            : w.last_changed_at
+                              ? t("websites.changedAt", { at: fmt.dateTime(w.last_changed_at) })
+                              : hostOf(w.url)}
                     </span>
                   </Link>
                 </li>
@@ -164,12 +199,21 @@ export default function WebsitesPage({ params }: RouteProps): JSX.Element {
   );
 }
 
-function Detail({ watch, onChanged, onEdit }: { watch: Watch; onChanged: () => void; onEdit: () => void }): JSX.Element {
+function Detail({
+  watch,
+  onChanged,
+  onEdit,
+}: {
+  watch: Watch;
+  onChanged: () => void;
+  onEdit: () => void;
+}): JSX.Element {
   const [snaps, setSnaps] = useState<Snap[] | null>(null);
   const [from, setFrom] = useState<string>("");
   const [to, setTo] = useState<string>("");
   const [diff, setDiff] = useState<Diff | null>(null);
   const [full, setFull] = useState<string | null>(null);
+  const [shot, setShot] = useState<{ url: string; at: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const base = `${API}/${watch.id}`;
 
@@ -213,6 +257,16 @@ function Detail({ watch, onChanged, onEdit }: { watch: Watch; onChanged: () => v
     }
   }
 
+  async function showShot(s: Snap) {
+    try {
+      const res = await api.rawRequest(`${base}/snapshots/${s.id}/shot`);
+      setShot({ url: URL.createObjectURL(await res.blob()), at: s.at });
+    } catch (e) {
+      toast(errorText(e), { kind: "error" });
+    }
+  }
+  useEffect(() => (shot ? () => URL.revokeObjectURL(shot.url) : undefined), [shot]);
+
   const link = safeUrl(watch.url);
   return (
     <div className="stack">
@@ -233,9 +287,10 @@ function Detail({ watch, onChanged, onEdit }: { watch: Watch; onChanged: () => v
           {watch.filter ? ` · ${t("websites.filterShort", { filter: watch.filter })}` : ""}
           {watch.last_checked_at ? ` · ${t("websites.checkedAt", { at: fmt.dateTime(watch.last_checked_at) })}` : ""}
         </p>
+        {watch.facts && <p className="websites-facts">{factsText(watch.facts)}</p>}
         {watch.last_error && (
           <p className="field-error" role="alert">
-            {t(errorKey(watch.last_error))}
+            {errorOf(watch.last_error)}
           </p>
         )}
       </div>
@@ -251,7 +306,14 @@ function Detail({ watch, onChanged, onEdit }: { watch: Watch; onChanged: () => v
           disabled={busy}
           onClick={() =>
             void act(async () => {
-              if (!(await confirm({ title: t("websites.remove"), message: t("websites.removeText"), confirm: t("websites.remove"), danger: true })))
+              if (
+                !(await confirm({
+                  title: t("websites.remove"),
+                  message: t("websites.removeText"),
+                  confirm: t("websites.remove"),
+                  danger: true,
+                }))
+              )
                 return;
               await api.request("DELETE", base);
               navigate("/websites");
@@ -301,7 +363,8 @@ function Detail({ watch, onChanged, onEdit }: { watch: Watch; onChanged: () => v
         <section aria-label={t("websites.changes")}>
           <h3>
             {t("websites.diffTitle", { from: fmt.dateTime(diff.from.at), to: diff.to ? fmt.dateTime(diff.to.at) : "" })}{" "}
-            <span className="websites-count add">+{diff.added}</span> <span className="websites-count del">−{diff.removed}</span>
+            <span className="websites-count add">+{diff.added}</span>{" "}
+            <span className="websites-count del">−{diff.removed}</span>
           </h3>
           {diff.lines.length === 0 ? (
             <p className="muted">{t("websites.same")}</p>
@@ -324,124 +387,30 @@ function Detail({ watch, onChanged, onEdit }: { watch: Watch; onChanged: () => v
           <ul>
             {snaps.map((s) => (
               <li key={s.id}>
-                {fmt.dateTime(s.at)} <span className="muted">({fmt.bytes(s.size)})</span>{" "}
+                {fmt.dateTime(s.at)} <span className="muted">({s.facts ? factsText(s.facts) : fmt.bytes(s.size)})</span>{" "}
                 <button type="button" className="link" onClick={() => void showFull(s.id)}>
                   {t("websites.showText")}
                 </button>
+                {s.shot && (
+                  <>
+                    {" "}
+                    <button type="button" className="link" onClick={() => void showShot(s)}>
+                      {t("websites.showShot")}
+                    </button>
+                  </>
+                )}
               </li>
             ))}
           </ul>
           {full !== null && <pre className="websites-text">{full}</pre>}
+          {shot && (
+            <Dialog title={t("websites.shot", { at: fmt.dateTime(shot.at) })} size="l" onClose={() => setShot(null)}>
+              <img className="websites-shot" src={shot.url} alt={t("websites.shot", { at: fmt.dateTime(shot.at) })} />
+            </Dialog>
+          )}
         </details>
       )}
     </div>
-  );
-}
-
-function WatchForm({ watch, tags, onDone }: { watch: Watch | null; tags: string[]; onDone: (saved: Watch | null) => void }): JSX.Element {
-  const [v, setV] = useState({
-    url: watch?.url ?? "",
-    title: watch?.title ?? "",
-    tag: watch?.tag ?? "",
-    interval_min: watch?.interval_min ?? 60,
-    filter: watch?.filter ?? "",
-    ignore: watch?.ignore ?? "",
-    notify: watch?.notify ?? true,
-  });
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{ title: string; text: string; error: string | null } | null>(null);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const saved = watch ? await api.request<Watch>("PATCH", `${API}/${watch.id}`, v) : await api.request<Watch>("POST", API, v);
-      onDone(saved);
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function test() {
-    setBusy(true);
-    setError(null);
-    try {
-      setPreview(await api.request("POST", `${API}/test`, { url: v.url, filter: v.filter, ignore: v.ignore }));
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const intervals = INTERVALS.includes(v.interval_min) ? INTERVALS : [...INTERVALS, v.interval_min].sort((a, b) => a - b);
-  return (
-    <form className="stack websites-form" onSubmit={submit}>
-      <h2>{watch ? t("websites.edit") : t("websites.add")}</h2>
-      <Field label={t("websites.url")}>
-        {(p) => <input {...p} type="url" required value={v.url} onChange={(e) => setV({ ...v, url: e.target.value })} placeholder={t("websites.urlHint")} />}
-      </Field>
-      <Field label={t("websites.name")} hint={t("websites.nameHint")}>
-        {(p) => <input {...p} value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} />}
-      </Field>
-      <Field label={t("websites.tag")}>
-        {(p) => (
-          <>
-            <input {...p} list="websites-tags" value={v.tag} onChange={(e) => setV({ ...v, tag: e.target.value })} />
-            <datalist id="websites-tags">
-              {tags.map((x) => (
-                <option key={x} value={x} />
-              ))}
-            </datalist>
-          </>
-        )}
-      </Field>
-      <Field label={t("websites.interval")}>
-        {(p) => (
-          <select {...p} value={v.interval_min} onChange={(e) => setV({ ...v, interval_min: Number(e.target.value) })}>
-            {intervals.map((m) => (
-              <option key={m} value={m}>
-                {intervalLabel(m)}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      <Field label={t("websites.filter")} hint={t("websites.filterHint")}>
-        {(p) => <input {...p} value={v.filter} onChange={(e) => setV({ ...v, filter: e.target.value })} placeholder={t("websites.filterExample")} />}
-      </Field>
-      <Field label={t("websites.ignore")} hint={t("websites.ignoreHint")}>
-        {(p) => <textarea {...p} rows={2} value={v.ignore} onChange={(e) => setV({ ...v, ignore: e.target.value })} />}
-      </Field>
-      <label className="websites-check">
-        <input type="checkbox" checked={v.notify} onChange={(e) => setV({ ...v, notify: e.target.checked })} /> {t("websites.notify")}
-      </label>
-      {error && (
-        <p className="field-error" role="alert">
-          {error}
-        </p>
-      )}
-      <p>
-        <Button type="submit" disabled={busy}>
-          {t("websites.save")}
-        </Button>{" "}
-        <Button disabled={busy || !v.url} onClick={() => void test()}>
-          {t("websites.preview")}
-        </Button>{" "}
-        <Button onClick={() => onDone(null)}>{t("websites.cancel")}</Button>
-      </p>
-      {preview && (
-        <div>
-          {preview.error && <p className="field-error">{t(errorKey(preview.error))}</p>}
-          {preview.title && <p className="muted">{preview.title}</p>}
-          <pre className="websites-text">{preview.text || t("websites.previewEmpty")}</pre>
-        </div>
-      )}
-    </form>
   );
 }
 
@@ -456,7 +425,15 @@ function ExtensionPage(): JSX.Element {
   }, []);
 
   async function renew() {
-    if (!(await confirm({ title: t("websites.renew"), message: t("websites.renewText"), confirm: t("websites.renew"), danger: true }))) return;
+    if (
+      !(await confirm({
+        title: t("websites.renew"),
+        message: t("websites.renewText"),
+        confirm: t("websites.renew"),
+        danger: true,
+      }))
+    )
+      return;
     try {
       setKey((await api.request<{ key: string }>("POST", `${API}/key`)).key);
     } catch (e) {
@@ -466,11 +443,7 @@ function ExtensionPage(): JSX.Element {
 
   return (
     <main className="websites-page">
-      <PageTitle
-        actions={
-          <Button onClick={() => navigate("/websites")}>{t("websites.back")}</Button>
-        }
-      >
+      <PageTitle actions={<Button onClick={() => navigate("/websites")}>{t("websites.back")}</Button>}>
         {t("websites.extension")}
       </PageTitle>
       <div className="stack websites-form">

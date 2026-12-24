@@ -4,7 +4,7 @@
 
 import { type JSX, useEffect, useState } from "react";
 import { assist, type BridgeMsg, listen } from "../assistent/bridge";
-import { t } from "../i18n";
+import { errorText, t } from "../i18n";
 import { Icon } from "../ui/Icon";
 import { jarvis, type Snapshot } from "./engine";
 import { useJarvis } from "./useJarvis";
@@ -53,7 +53,7 @@ export default function JarvisPage(): JSX.Element {
   const { question, answer } = useLastTurn();
   const [typed, setTyped] = useState("");
   const e = jarvis();
-  const problem = errorLine(s) ?? (s.status?.error && s.status.error.code !== "jarvis_starting" ? s.status.error.message : null);
+  const problem = errorLine(s) ?? (s.status?.error && s.status.error.code !== "jarvis_starting" ? errorText(s.status.error) : null);
   // ?praat=1: meteen luisteren (de assistent-knop van de Android-app, 0.8.0), zodra de assistent er is
   const [autoTalk, setAutoTalk] = useState(() => new URLSearchParams(window.location.search).get("praat") === "1");
   useEffect(() => {

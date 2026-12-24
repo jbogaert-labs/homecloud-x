@@ -307,7 +307,7 @@ function AdminSection({ tick, onChanged }: { tick: number; onChanged(): void }):
         <>
           <p className={st.cups ? "printers-ok" : "printers-warn"}>
             <Icon name={st.cups ? "check" : "warning"} size={16} />{" "}
-            {st.cups ? t("printers.admin.cupsOk") : `${t("printers.admin.cupsDown")}: ${st.cups_error}`}
+            {st.cups ? t("printers.admin.cupsOk") : `${t("printers.admin.cupsDown")}${st.cups_error ? `: ${st.cups_error}` : ""}`}
           </p>
           {ports.length > 0 && (
             <p className="muted">

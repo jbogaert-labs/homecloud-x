@@ -47,7 +47,7 @@ from sqlalchemy import Integer, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import aliased
 
-from app import access
+from app import access, bloblock
 from app.config import Settings
 from app.db import get_engine
 from app.models import MediaLibrary, Node, Version
@@ -273,6 +273,9 @@ async def _move(
             # Intussen weggegooid, al verhuisd, of hoort ze nu ergens anders?
             if folder_of(blobs, await target_of(session, sha, default), default) != folder:
                 return False
+            # Only now, because target_of commits: from here until the commit in finally no other
+            # node cleans up this content or puts it back in blobs/ (app/bloblock.py)
+            await bloblock.hold(session, sha)
             if tmp is not None:
                 if not srcs[0].is_file() or dest.exists():
                     return False
@@ -289,6 +292,7 @@ async def _move(
     finally:
         if tmp is not None:
             tmp.unlink(missing_ok=True)
+        await session.commit()
 
 
 def _listed(folder: Path) -> set[str]:

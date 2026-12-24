@@ -16,6 +16,11 @@ from __future__ import annotations
 
 import json
 
+from starlette.requests import Request
+
+from app import errors
+from app.config import get_settings
+
 MB = 1024 * 1024
 PREFIX = "/api/v1/tools/"
 LIMITS = (  # langste voorvoegsel eerst
@@ -121,3 +126,84 @@ class ToolsBodyLimit:
             await send(message)
 
         await self.app(scope, counted, guarded_send)
+
+
+# Every other route: what Starlette holds in memory (request.body(), so every JSON body) or
+# parses as a form before a dependency can refuse the caller. Routes that read request.stream()
+# themselves (uploads) keep their own limits. Without a valid access token a few MB is plenty,
+# also for clients with an app password or a share link; the largest JSON body of the web app is
+# a question to the assistant with images.
+ANONYMOUS = 4 * MB
+LOGGED_IN = 256 * MB
+
+
+def _logged_in(request: Request) -> bool:
+    """Only the signature and the expiry: the route itself still checks the account."""
+    from app.security import valid_access_token
+
+    kind, _, token = request.headers.get("authorization", "").partition(" ")
+    if kind.lower() != "bearer" or not token:
+        return False
+    overrides = getattr(request.scope.get("app"), "dependency_overrides", {})
+    return valid_access_token(overrides.get(get_settings, get_settings)(), token.strip())
+
+
+def _too_large():
+    return errors.fail(413, "too_large", "Te groot", headers={"Connection": "close"})
+
+
+class _Capped:
+    """Counts what comes in; past the small limit only a valid login may go on."""
+
+    def __init__(self, request: Request, logged_in: int | None):
+        self.request = request
+        self.receive = request._receive
+        self.limit = ANONYMOUS
+        self.logged_in = logged_in
+        self.checked = False
+        self.seen = 0
+        length = request.headers.get("content-length", "")
+        if length.isdecimal():
+            self.check(int(length))
+
+    def check(self, size: int) -> None:
+        if self.limit is None or size <= self.limit:
+            return
+        if not self.checked:
+            self.checked = True
+            if _logged_in(self.request):
+                self.limit = self.logged_in
+                return self.check(size)
+        raise _too_large()
+
+    async def __call__(self):
+        message = await self.receive()
+        if message["type"] == "http.request":
+            self.seen += len(message.get("body", b""))
+            self.check(self.seen)
+        return message
+
+
+_body_of = Request.body
+_form_of = Request._get_form
+
+
+async def _limited_body(self: Request) -> bytes:
+    if not hasattr(self, "_body"):
+        self._receive = _Capped(self, LOGGED_IN)
+    return await _body_of(self)
+
+
+async def _limited_form(self: Request, **options):
+    if self._form is None and not hasattr(self, "_body"):
+        kind = self.headers.get("content-type", "").partition(";")[0].strip().lower()
+        # Files of a multipart form go to disk, and the route (or LIMITS) bounds them
+        self._receive = _Capped(self, None if kind == "multipart/form-data" else ANONYMOUS)
+    return await _form_of(self, **options)
+
+
+def install() -> None:
+    """On Request itself: FastAPI reads the body before it runs any dependency, so there is no
+    later point where a route or router could still refuse it."""
+    Request.body = _limited_body
+    Request._get_form = _limited_form

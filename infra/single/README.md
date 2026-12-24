@@ -173,7 +173,7 @@ PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 PLATFORM_SRC_REF=ae163ac6947
 ```
 
 If the second and third lines don't both say "ok", stop. `db-backup` first makes a fresh copy
-(`platform-0082-<tijd>.db`). `db-downgrade` lists what goes away (comments, passkeys, calendars
+(`platform-0083-<tijd>.db`). `db-downgrade` lists what goes away (comments, passkeys, calendars
 and address books, the Torrents page, live TV, all sport activities, the per-library copies
 choice, the account reset log and the followed films and series of 0.8.3; on SQLite 0013 and 0014
 do nothing) and asks for "ja". If it ends with `De WAL is niet leeg` (exit code 3), run
@@ -196,7 +196,7 @@ PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 PLATFORM_SRC_REF=59e0250ba63
 ```
 
 If the second and third lines don't both say "ok", stop. `db-backup` first makes a fresh copy
-(`platform-0082-<tijd>.db`). `db-downgrade` lists what goes away (comments, passkeys, calendars and
+(`platform-0083-<tijd>.db`). `db-downgrade` lists what goes away (comments, passkeys, calendars and
 address books, the Torrents page, app passwords, live TV, Sport, what 0.8.3 added, the image
 index, the faces and who uploaded which file; if the analysis was never on, only that last one)
 and asks for "ja". If it ends with `De WAL is niet leeg` (exit code 3), run
@@ -229,7 +229,7 @@ PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 PLATFORM_SRC_REF=80d5bb8ce9c
 If the second and third lines don't both say "ok", stop: the rest only once the commit and the
 script are there. The script comes from the 0.7.1 commit itself, not from the branch: that way
 the old script runs with the old image. `db-backup` first makes a fresh copy of the database as it
-is now (`platform-0082-<tijd>.db`). `db-downgrade` lists what goes away (comments, passkeys,
+is now (`platform-0083-<tijd>.db`). `db-downgrade` lists what goes away (comments, passkeys,
 calendars and address books, the Torrents page, app passwords, live TV, Sport, what 0.8.3 added,
 the image index, the faces, who uploaded which file, the search index, the places of photos, the
 hashes for duplicates, the people you named by hand and the rules of smart albums) and asks for
@@ -655,12 +655,12 @@ password. An unknown, expired or already used code, or a login without an accoun
 without changing anything. Instead of the code, an admin can also give the email address.
 
 That switches 2FA off (with the recovery codes and a block after wrong codes), signs the account
-out everywhere and shows a **temporary password** that works for one hour (`--minuten 30` for
-shorter, at most 1440). When logging in, the user first picks their own password and then sets up
-2FA again; until then the account can do nothing else. Files, folders, versions, shares and
-settings stay as they were. Every reset goes into the log: `python -m app.cli reset-log` shows the
-last 50, with when the temporary password was used and replaced. If it expired, the login page
-says so, and the user asks for a new code.
+out everywhere, removes its passkeys, app passwords and linked devices, and shows a **temporary
+password** that works for one hour (`--minuten 30` for shorter, at most 1440). When logging in, the
+user first picks their own password and then sets up 2FA again; until then the account can do
+nothing else. Files, folders, versions, shares and settings stay as they were. Every reset goes
+into the log: `python -m app.cli reset-log` shows the last 50, with when the temporary password was
+used and replaced. If it expired, the login page says so, and the user asks for a new code.
 
 If only 2FA is gone and you still know your password, `reset-2fa` also works (without a temporary
 password), or another admin on `/beheer`. The same helps if your 2FA is blocked after too many

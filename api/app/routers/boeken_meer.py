@@ -47,7 +47,7 @@ from sqlalchemy import select
 
 from app import ical, vertaal
 from app.arr import settings as arr_settings
-from app.boeken import engine, lists, manage, usenet
+from app.boeken import FEED_SETTING, engine, lists, manage, usenet
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -59,7 +59,6 @@ from app.security import AdminUser, CurrentUser
 router = APIRouter(prefix="/api/v1/boeken", tags=["boeken"], dependencies=[Depends(vertaal.taal)])
 Config = Annotated[Settings, Depends(get_settings)]
 Want = Literal["ebook", "audiobook", "both"]
-FEED_SETTING = "boeken_kalender"
 
 
 async def _library(session, library_id: uuid.UUID) -> MediaLibrary:

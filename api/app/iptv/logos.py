@@ -42,7 +42,7 @@ def url(settings: Settings, logo_key: str | None) -> str | None:
 
 
 def valid(settings: Settings, logo_key: str, sig: str) -> bool:
-    return hmac.compare_digest(sign(settings, logo_key), sig)
+    return hmac.compare_digest(sign(settings, logo_key).encode(), sig.encode())
 
 
 def sniff(data: bytes) -> str | None:

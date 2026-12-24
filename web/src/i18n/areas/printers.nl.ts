@@ -69,7 +69,7 @@ const nl = {
     applied: "Alles gaat opnieuw naar CUPS.",
     settings: "Poorten, adres en toestellen zonder login: Beheer → Plugins → Printserver",
     cupsOk: "CUPS draait",
-    cupsDown: "CUPS draait niet",
+    cupsDown: "CUPS draait niet (container printserver)",
     listening: "Luistert op: {ports}",
     tls: "ipps (TLS) aan",
     edit: "Wijzigen",

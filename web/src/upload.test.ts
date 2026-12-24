@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import { discardUpload, type SendChunk, STOP, type TusApi, uploadFile, xhrSend } from "./upload";
+import { answerWait, discardUpload, type SendChunk, SEND_STALL_MS, STOP, type TusApi, uploadFile, xhrSend } from "./upload";
 import { UploadQueue } from "./uploadQueue";
 
 /** Nep-server: houdt bij hoeveel bytes er binnen zijn, zoals de echte tus-server. */
@@ -452,6 +452,40 @@ describe("xhrSend", () => {
     await expect(ok).resolves.toEqual({ offset: 1, nodeId: "n1" });
     controller.abort(); // de volgende upload gebruikt dit signaal nog; dit verzoek is al klaar
     expect(xhr.aborted).toBe(0);
+  });
+});
+
+describe("xhrSend on a silent connection", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("gives up as a network error, so the upload resumes", async () => {
+    const result = expect(xhrSend("/u", 0, new Blob(["xy"]), "A1", () => {})).rejects.toMatchObject({ code: "network" });
+    const xhr = FakeXhr.last;
+    await vi.advanceTimersByTimeAsync(SEND_STALL_MS - 1000);
+    xhr.upload.onprogress?.({ loaded: 1 }); // still moving: the wait starts again
+    await vi.advanceTimersByTimeAsync(SEND_STALL_MS - 1000);
+    expect(xhr.aborted).toBe(0);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(xhr.aborted).toBe(1);
+    await result;
+  });
+
+  it("waits longer for the answer to a large file", async () => {
+    const size = 100e9;
+    const sent = xhrSend("/u", size, new Blob(["x"]), "A1", () => {});
+    const xhr = FakeXhr.last;
+    xhr.upload.onprogress?.({ loaded: 1 });
+    await vi.advanceTimersByTimeAsync(answerWait(size) - 1000);
+    expect(xhr.aborted).toBe(0);
+    xhr.respond(204, "", { "Upload-Offset": String(size + 1), "Platform-Node-Id": "n" });
+    await expect(sent).resolves.toMatchObject({ nodeId: "n" });
   });
 });
 

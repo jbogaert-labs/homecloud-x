@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import ipaddress
 import math
 import secrets
 import time
@@ -84,6 +85,14 @@ def _decode(settings: Settings, token: str, typ: str) -> dict:
     if claims.get("typ") != typ:
         raise errors.fail(401, "wrong_token_type", "Verkeerd soort token")
     return claims
+
+
+def valid_access_token(settings: Settings, token: str) -> bool:
+    try:
+        _decode(settings, token, "access")
+    except errors.HTTPException:
+        return False
+    return True
 
 
 def access_token(settings: Settings, user: User, family: uuid.UUID) -> str:
@@ -308,6 +317,28 @@ def secure_cookie(request: Request, settings: Settings) -> bool:
     return settings.secure_cookies or request.url.scheme == "https" or proxy_says_https(request)
 
 
+def _group(key: str) -> str:
+    """An IPv6 client usually owns a whole /64 and can use a new address for every request, so
+    limits count per /64. IPv4 (also written as ::ffff:1.2.3.4) counts per address."""
+    prefix, address = "", key
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        prefix, _, address = key.partition(":")  # "flow:<address>"
+        try:
+            ip = ipaddress.ip_address(address)
+        except ValueError:
+            return key
+        prefix += ":"
+    if ip.version == 4:
+        return key
+    if ip.ipv4_mapped is not None:
+        return f"{prefix}{ip.ipv4_mapped}"
+    if ip.is_link_local:  # every device in the own network shares fe80::/64
+        return key
+    return f"{prefix}{ipaddress.ip_network((int(ip), 64), strict=False)}"
+
+
 class RateLimiter:
     """Eenvoudige limiet per sleutel (bijv. IP) binnen een tijdvenster, in het geheugen. 429
     met Retry-After: over zoveel seconden mag het weer.
@@ -335,12 +366,13 @@ class RateLimiter:
         if not RateLimiter.enabled:
             return
         self.refuse(key)
-        self._hits[key].append(time.monotonic())
+        self.add(key)
 
     def refuse(self, key: str) -> None:
         """429 als de limiet bereikt is, zonder deze poging te tellen (zie add)."""
         if not RateLimiter.enabled:
             return
+        key = _group(key)
         now = time.monotonic()
         if len(self._hits) > 10_000:
             self.prune()
@@ -359,7 +391,7 @@ class RateLimiter:
 
     def add(self, key: str) -> None:
         """Telt een poging, bijv. alleen de mislukte."""
-        self._hits[key].append(time.monotonic())
+        self._hits[_group(key)].append(time.monotonic())
 
     def reset(self) -> None:
         self._hits.clear()

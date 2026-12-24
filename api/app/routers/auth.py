@@ -346,6 +346,7 @@ async def issue_tokens(
     # vorige token niet verbruikt en werkt het gewoon nog (testronde 8/12)
     out = await user_out(session, user, await security_config(request, session))
     await session.commit()
+    response.headers["Cache-Control"] = "no-store"  # the tokens are in the body
     response.set_cookie(
         REFRESH_COOKIE,
         refresh,
@@ -1506,8 +1507,9 @@ async def admin_set_password(
     session: Session,
 ) -> None:
     """Voor wie het wachtwoord kwijt is: de beheerder stelt een nieuw in. Alle sessies van
-    die gebruiker worden beëindigd, en app-wachtwoorden en apparaatsleutels ingetrokken. Je
-    eigen wachtwoord wijzig je op je accountpagina, met het huidige wachtwoord en je 2FA."""
+    die gebruiker worden beëindigd, en app-wachtwoorden, apparaatsleutels en passkeys
+    ingetrokken. Je eigen wachtwoord wijzig je op je accountpagina, met het huidige wachtwoord en
+    je 2FA."""
     if user_id == admin.id:
         raise errors.fail(
             422,
@@ -1531,7 +1533,7 @@ async def admin_set_password(
         await session.rollback()
         raise errors.fail(404, "user_not_found", "Gebruiker niet gevonden")
     await revoke_other_logins(session, user_id, None)
-    await devicekeys.revoke_all(session, user_id, email)
+    await devicekeys.revoke_all(session, user_id, email, passkeys=True)
     await session.commit()
     log.warning(
         "Beheerder %s heeft een nieuw wachtwoord ingesteld voor gebruiker %s (vanaf %s)",

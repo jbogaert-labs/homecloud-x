@@ -820,7 +820,7 @@ async def test_de_wekelijkse_controle_vindt_en_herstelt(settings, caplog):
     [(nodes,)] = await rows(settings, "SELECT count(*) FROM node")
     assert found.sampled == nodes
     await nalopen(settings)
-    assert re.search(r"2 verschil\(len\) met de bron, hersteld", caplog.text)
+    assert re.search(r"2 difference\(s\) with the source, repaired", caplog.text)
     assert "kapot" not in caplog.text
     # Pas na een week weer
     assert await weekcheck.run(settings) is None

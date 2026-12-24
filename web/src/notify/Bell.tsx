@@ -16,16 +16,24 @@ import "./notify.css";
 // gebruiker laadt en de eerste lading zo niet groeit (crashreporter/listen.ts)
 installCrashListener();
 
+/** "connected" within this time of the last request does not ask again. */
+const FRESH_MS = 5000;
+
 function useNotices(): [Notices | null, () => void] {
   const [data, setData] = useState<Notices | null>(null);
+  const started = useRef(0);
   const reload = useCallback(() => {
+    started.current = Date.now();
     list().then(setData, () => {
       /* geen verbinding: het belletje blijft zoals het was */
+      started.current = 0;
     });
   }, []);
   useEffect(reload, [reload]);
   useServerEvents((e) => {
-    if (e.type === "notification" || e.type === "connected") reload();
+    // The stream usually connects right after the page opens: the list is on its way already
+    const fresh = Date.now() - started.current < FRESH_MS;
+    if (e.type === "notification" || (e.type === "connected" && !fresh)) reload();
   });
   return [data, reload];
 }

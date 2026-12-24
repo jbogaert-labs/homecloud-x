@@ -154,6 +154,46 @@ describe("Api", () => {
     expect(api.loggedIn).toBe(true);
   });
 
+  it("a refresh without an answer ends after a while, and the session stays", async () => {
+    vi.useFakeTimers();
+    try {
+      const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+        const c = new AbortController();
+        setTimeout(() => c.abort(), ms);
+        return c.signal;
+      });
+      const api = new Api(
+        (_input, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(new DOMException("x", "TimeoutError")));
+          }),
+      );
+      api.onLoggedOut = vi.fn();
+      const result = expect(api.refresh()).rejects.toMatchObject({ status: 0, code: "network" });
+      await vi.advanceTimersByTimeAsync(20_000);
+      await result;
+      expect(api.onLoggedOut).not.toHaveBeenCalled();
+      timeout.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("too many requests while refreshing does not log out", async () => {
+    let limited = false;
+    const api = new Api(async (input) => {
+      if (String(input).endsWith("/refresh") && limited)
+        return json({ detail: { message: "x", code: "rate_limited" } }, 429);
+      return json(tokens);
+    });
+    api.onLoggedOut = vi.fn();
+    await api.login("j@x.nl", "p");
+    limited = true;
+    await expect(api.refresh()).rejects.toMatchObject({ status: 429 });
+    expect(api.loggedIn).toBe(true);
+    expect(api.onLoggedOut).not.toHaveBeenCalled();
+  });
+
   it("zonder sessie (bij het openen van de pagina) is een mislukte refresh geen uitloggen", async () => {
     let loggedOut = false;
     const api = new Api(async () => json({ detail: "Geen refresh-token" }, 401));

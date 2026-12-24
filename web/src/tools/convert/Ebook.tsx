@@ -7,11 +7,16 @@ import { errorText, locale, t } from "../../i18n";
 import { Button } from "../../ui/Button";
 import { docToHtml, type Doc, formatOf, MIME, type OutFormat, readDoc, writeDoc } from "../lib/ebook";
 import { DrmError } from "../lib/mobi";
+import { printPage } from "../lib/print";
 import { downloadBlob, FilePicker, Pick, Row, TextBox } from "../parts";
 
 type Target = OutFormat | "pdf";
 
 const ACCEPT = ".epub,.mobi,.azw,.azw3,.prc,.docx,.fb2,.md,.markdown,.html,.htm,.xhtml,.txt";
+
+const PRINT_CSS =
+  "body{font:12pt/1.5 Georgia,serif;max-width:40rem;margin:2rem auto}img{max-width:100%}" +
+  "h1{page-break-before:always}h1:first-child{page-break-before:avoid}@page{margin:2cm}";
 
 export function Ebook(): JSX.Element {
   const [doc, setDoc] = useState<Doc | null>(null);
@@ -42,14 +47,7 @@ export function Ebook(): JSX.Element {
   async function convert(): Promise<void> {
     if (!doc) return;
     if (target === "pdf") {
-      const w = window.open("", "_blank");
-      if (!w) return;
-      w.document.open();
-      // i18n-ignore: een eigen venster om af te drukken, geen stijl van de app
-      w.document.write(docToHtml(doc).replace("</head>", "<style>body{font:12pt/1.5 Georgia,serif;max-width:40rem;margin:2rem auto}h1{page-break-before:always}h1:first-child{page-break-before:avoid}@page{margin:2cm}</style></head>"));
-      w.document.close();
-      w.focus();
-      w.print();
+      printPage(docToHtml(doc), PRINT_CSS);
       return;
     }
     setBusy(true);

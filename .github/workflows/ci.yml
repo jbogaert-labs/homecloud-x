@@ -84,8 +84,9 @@ jobs:
     runs-on: ubuntu-24.04
     # De hele suite: lokaal 42,6 min (4 cores), in CI geschat ±30 min (docs/fase-6/i3/w2.md).
     # Het doel blijft < 45 min. Met een volle wachtrij (6/12) duurde hij 46-59 min en liep hij
-    # tegen 60 aan; 90 is de grens van de job zelf, met marge (geen poort voor tests)
-    timeout-minutes: 90
+    # tegen 60 aan. On 24/12 the suite (9,567 tests) took 74 to 87 minutes and two runs were cut off
+    # at 90 without a failed test; 120 is the limit of the job itself (not a gate for tests)
+    timeout-minutes: 120
     services:
       postgres:
         image: postgres:17-alpine

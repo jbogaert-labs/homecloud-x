@@ -84,8 +84,16 @@ export default function DownloaderPage(): JSX.Element {
   }, [given]);
   const fast = data ? busy(data.packages) : false;
   useEffect(() => {
-    const timer = setInterval(() => void reload(), fast ? FAST_MS : SLOW_MS);
-    return () => clearInterval(timer);
+    // Hidden: only while a download for this computer runs, because the page has to fetch it
+    const tick = () => {
+      if (!document.hidden || watching.current.size > 0) void reload();
+    };
+    const timer = setInterval(tick, fast ? FAST_MS : SLOW_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
   }, [fast, reload]);
 
   async function act(path: string, method = "POST") {

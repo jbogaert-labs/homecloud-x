@@ -374,10 +374,10 @@ async def test_mislukt_vervangen_verandert_niets(client, admin, settings, monkey
     real_adopt, real_commit = BlobStore.adopt, AsyncSession.commit
     armed = False
 
-    async def adopt(self, path, sha):
+    async def adopt(self, path, sha, **kw):
         nonlocal armed
         armed = True
-        return await real_adopt(self, path, sha)
+        return await real_adopt(self, path, sha, **kw)
 
     async def commit(self):
         nonlocal armed

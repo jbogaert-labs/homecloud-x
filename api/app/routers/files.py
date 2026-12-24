@@ -37,11 +37,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from sqlalchemy.orm.util import identity_key
 
-from app import access, activity, errors, events, origin, photodate, previews
+from app import access, activity, bloblock, errors, events, origin, photodate, previews
 from app.access import Grant, Step
 from app.config import Settings, get_settings
 from app.db import Session
 from app.dbgate import BoostLock
+from app.etag import matches as etag_matches
 from app.media import hooks as media_hooks
 from app.mime import read_head, served, sniff
 from app.models import (
@@ -65,6 +66,10 @@ from app.text import CONTROL, fold
 router = APIRouter(prefix="/api/v1", tags=["bestanden"])
 FORBIDDEN = re.compile(r"[/\\]")
 MAX_NAME = 255
+# collect_garbage on PostgreSQL: this many blobs per transaction, and this many rounds if another
+# transaction held one of them
+COLLECT_CHUNK = 100
+COLLECT_TRIES = 3
 # Zoveel eerdere versies van een bestand blijven bewaard; de oudste gaan eerst
 MAX_VERSIONS = 20
 # Zoveel mappen en bestanden kopieert één verzoek hooguit: de kopie gebeurt in één transactie
@@ -1026,7 +1031,7 @@ async def add_ref(
     pdf_state: str | None = None,
     owner: uuid.UUID | None = None,
     needs_preview: bool = True,
-) -> None:
+) -> bool:
     """needs_preview False (previews.needs_job): a new blob gets "no preview" at once and no
     preview job. ref_count + 1 in de database zelf, of een nieuwe blob-rij (en dan een taak voor de
     preview, die begint zodra de aanroeper commit). pdf_state geldt alleen voor een nieuwe
@@ -1036,7 +1041,10 @@ async def add_ref(
     Nieuwe inhoud gaat na de commit naar search.hooks.blob_added (fase 6, §3.5): owner is wie
     het bestand bezit, voor de grenzen per gebruiker van Z2 en X1. Een inhoud die er al was,
     gaat na de commit naar search.hooks.blob_reused (0.8.2: OCR van een foto voor de nieuwe
-    eigenaar). Alleen onder BlobStore.lock."""
+    eigenaar). Alleen onder BlobStore.lock.
+    Takes the lock on this content for every node (app/bloblock.py), until the end of the
+    transaction. True: the database did not know this content yet."""
+    await bloblock.hold(session, sha)
     unknown = or_(Blob.mime.is_(None), Blob.mime == "application/octet-stream")
     result = await session.execute(
         update(Blob)
@@ -1049,6 +1057,7 @@ async def add_ref(
     if result.rowcount:
         await previews.requeue(session, sha)
         search_hooks.blob_reused_after_commit(session, sha, owner)
+        return False
     elif not needs_preview:
         session.add(
             Blob(
@@ -1073,6 +1082,7 @@ async def add_ref(
         )
         await previews.queue(session, sha)
         search_hooks.blob_added_after_commit(session, sha, owner)
+    return True
 
 
 async def drop_ref(session: AsyncSession, sha: str) -> None:
@@ -1179,7 +1189,7 @@ async def place_file(
     needs_preview = previews.needs_job(mime, head, name)
     tz = tz or get_settings().timezone
     pdf_state = "ask" if actor is None else None
-    moved, created = False, False
+    moved, created, fresh = False, False, False
     await session.commit()
     async with user_lock(owner.id) if upload is None else nullcontext(), blobs.lock:
         try:
@@ -1219,7 +1229,9 @@ async def place_file(
             new_content = not replacing or existing.blob_id != sha
             if replacing:
                 if existing.blob_id != sha:
-                    await add_ref(session, sha, size, mime, pdf_state, owner.id, needs_preview)
+                    fresh = await add_ref(
+                        session, sha, size, mime, pdf_state, owner.id, needs_preview
+                    )
                     if squashing:
                         await drop_ref(session, existing.blob_id)
                     elif existing.blob_id:
@@ -1229,7 +1241,7 @@ async def place_file(
                 existing.modified_at = now
                 node = existing
             else:
-                await add_ref(session, sha, size, mime, pdf_state, owner.id, needs_preview)
+                fresh = await add_ref(session, sha, size, mime, pdf_state, owner.id, needs_preview)
                 if existing:
                     name = await free_name(session, parent.id, name)
                 node = Node(
@@ -1254,18 +1266,24 @@ async def place_file(
                 # Wie deze inhoud neerzette (fase 6, Keuze 69); zonder actor via een link
                 await origin.placed(session, node_id, actor.id if actor else None)
             # Pas nu de schijf; wat hierna nog misgaat, draait give_back() terug
-            moved = await blobs.adopt(source, sha)
+            moved = await blobs.adopt(source, sha, fresh=fresh)
             await session.commit()
         except BaseException:
             with anyio.CancelScope(shield=True):
                 await session.rollback()
+                if moved:
+                    await bloblock.hold(session, sha)
                 # Terug waar het stond, tenzij de commit toch doorkwam (dan wijst dit bestand
                 # naar die inhoud). Niet op de blob-rij afgaan: die kan er al zijn geweest
                 # terwijl de inhoud op schijf ontbrak.
                 if moved and not await session.scalar(
                     select(Node.id).where(Node.id == node_id, Node.blob_id == sha)
                 ):
-                    await blobs.give_back(source, sha)
+                    # Our new row is gone. If there is one now, another node placed the same
+                    # content after the rollback and relies on the file that we moved
+                    keep = fresh and await session.get(Blob, sha) is not None
+                    await blobs.give_back(source, sha, keep=keep)
+                await session.rollback()  # frees the lock on the content
             raise
     # Bestond hij al, dan is dit nieuwe inhoud: een nieuwe versie (voor media)
     await notify(
@@ -1625,6 +1643,60 @@ async def drop_versions(session: AsyncSession, node_ids: list[uuid.UUID]) -> Cou
     return refs
 
 
+async def _delete_unused(session: AsyncSession, sha: str) -> bool:
+    """Delete the blob row if no file or version refers to it. True: it is gone (not committed)."""
+    result = await session.execute(
+        delete(Blob)
+        .where(
+            Blob.sha256 == sha,
+            Blob.ref_count <= 0,
+            ~select(Node.id).where(Node.blob_id == sha).exists(),
+            ~select(Version.id).where(Version.blob_id == sha).exists(),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    return bool(result.rowcount)
+
+
+async def _collect_shared(session: AsyncSession, blobs: BlobStore) -> None:
+    """collect_garbage on PostgreSQL, where other nodes may be adding the same content.
+
+    The content leaves the disk before the commit, while this transaction holds the lock on that
+    content (app/bloblock.py) and its row. Another node that receives the same content waits for
+    the commit, then finds neither row nor file and keeps its own copy. If the commit fails, a row
+    without references and without a file is left: the next upload of that content brings the file
+    back, and otherwise the next round removes the row.
+
+    Never waits for another transaction: content that is locked is skipped. Whoever holds it is
+    using it or cleaning it up, or is busy with a derived row (a preview, text); a few short
+    retries cover that last case, and after that the next round does."""
+    for attempt in range(COLLECT_TRIES):
+        if attempt:
+            await asyncio.sleep(0.1 * attempt)
+        todo = (await session.scalars(select(Blob.sha256).where(Blob.ref_count <= 0))).all()
+        await session.commit()
+        skipped = False
+        for chunk in batched(todo, COLLECT_CHUNK):
+            async with blobs.lock:
+                free = (
+                    await session.scalars(
+                        select(Blob.sha256)
+                        .where(Blob.sha256.in_(chunk), Blob.ref_count <= 0)
+                        .with_for_update(skip_locked=True)
+                    )
+                ).all()
+                skipped = skipped or len(free) < len(chunk)
+                for sha in free:
+                    if not await bloblock.try_hold(session, sha):
+                        skipped = True
+                    elif await _delete_unused(session, sha):
+                        await blobs.delete(sha)
+                        await previews.discard(blobs, sha)
+                await session.commit()
+        if not skipped:
+            return
+
+
 async def collect_garbage(session: AsyncSession, blobs: BlobStore) -> None:
     """Verwijdert blobs waar niemand meer naar verwijst. De database beslist: alleen een rij
     met ref_count 0 waar ook echt geen bestand of versie naar wijst, gaat weg, en pas als dat
@@ -1637,22 +1709,12 @@ async def collect_garbage(session: AsyncSession, blobs: BlobStore) -> None:
     if (await session.scalar(select(Blob.sha256).where(Blob.ref_count <= 0).limit(1))) is None:
         await session.commit()  # de leestransactie dicht (PostgreSQL); in SQLite niets
         return
+    if bloblock.shared(session):
+        await _collect_shared(session, blobs)
+        return
     async with blobs.lock:
         orphans = (await session.scalars(select(Blob.sha256).where(Blob.ref_count <= 0))).all()
-        gone = []
-        for sha in orphans:
-            result = await session.execute(
-                delete(Blob)
-                .where(
-                    Blob.sha256 == sha,
-                    Blob.ref_count <= 0,
-                    ~select(Node.id).where(Node.blob_id == sha).exists(),
-                    ~select(Version.id).where(Version.blob_id == sha).exists(),
-                )
-                .execution_options(synchronize_session=False)
-            )
-            if result.rowcount:
-                gone.append(sha)
+        gone = [sha for sha in orphans if await _delete_unused(session, sha)]
         await session.commit()
         for sha in gone:
             await blobs.delete(sha)
@@ -1820,7 +1882,7 @@ async def send_file(
         raise errors.fail(422, "not_a_file", "Geen bestand")
     sha = version.blob_id if version is not None else node.blob_id
     etag = f'"{sha}"'
-    if if_none_match and etag in [t.strip() for t in if_none_match.split(",")]:
+    if etag_matches(if_none_match, etag):
         return Response(status_code=304, headers={"ETag": etag})
     path = BlobStore(settings.blob_dir).path(sha)
     headers = {"ETag": etag, "Cache-Control": "private, max-age=0, must-revalidate"}

@@ -40,4 +40,4 @@ async def test_een_mislukt_sjabloon_blijft_niet_staan(monkeypatch):
             await conftest._pg_make_template(name)
         assert not await _bestaat(name)
     finally:
-        await conftest._pg_exec(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+        await conftest._pg_drop(name)

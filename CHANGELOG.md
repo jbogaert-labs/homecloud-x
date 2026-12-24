@@ -9,6 +9,12 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Fixed
+
+- Playlists, podcast feeds, recipe pages, documents and task imports with very long texts are read faster.
+
+## [0.11.0] - 2026-12-24
+
 ### Added
 
 - **`python -m app.cli blobs-check`** compares the database with the files on disk, for example after a restore. `--opzij` moves files without a reference aside; it deletes nothing.
@@ -28,7 +34,7 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   links and borders reach a contrast of at least 4.5:1 against the page and panels. A color that
   is already readable is used as chosen, and without a custom color nothing changes.
 - **Disk usage** (plugin `schijfgebruik`): see what takes up the space, like QDirStat. A map in which every block is as large as the folder or file, the largest files and folders, usage per type, format and age, and cleaning up: move to the trash or remove older versions. Administrators can also look at the disk of the server (read only). See `docs/schijfgebruik.md`.
-- **Watch statistics** (plugin `kijkstatistieken`): who watched what, when and on which device, like Tautulli. Charts per day and hour, the most watched films and shows, direct or transcoded and why, and the full history with search and export. Administrators see everyone and can get a notification when someone starts or stops; others only see themselves. See `docs/kijkstatistieken.md`.
+- **Watch statistics** (plugin `kijkstatistieken`, migration 0082): who watched what, when and on which device, like Tautulli. Charts per day and hour, the most watched films and shows, direct or transcoded and why, and the full history with search and export. Administrators see everyone and can get a notification when someone starts or stops; others only see themselves. See `docs/kijkstatistieken.md`.
 - **Website changes: more of changedetection.io.** Follow the price and stock of a product; only get a notification when words appear or disappear, an amount passes a value or a product is back in stock; send your own headers; and import a backup of changedetection.io or a list of addresses. Pages that need JavaScript open in the optional page browser (`infra/page-browser`), with steps and a picture. Migration 0076. See `docs/websites.md`.
 - **Vehicles: more of LubeLogger.** A reminder for service by odometer, a planning board, parts in stock, attachments per entry, charging of electric vehicles in kWh/100 km, editing of log entries, and a maintenance report to print or save as PDF. The import from LubeLogger now also brings attachments, the planner and supplies. See `docs/thuis.md`.
 - **Share a vehicle or plant** with a person or a group, to look at or to keep up together, with its folder and reminders. Migration 0077.
@@ -69,21 +75,12 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **The status address on the LAN** (plugin `statusadres`, an address without a login) is off on a
   new installation.
 - **About & updates** shows the commit a build was made from, instead of only the tag.
-- **Heavy or unknown input is read in a separate process** with limits on time and memory: web scraper pages, website changes, Actual Budget imports and archives (zip, 7z, rar, tar). A slow page or a large file no longer slows down the rest of the platform.
-- **Outgoing connections** of mail, notifications, live TV, wger, downloads and remote storage all use one shared path. Live TV channels on your own network need a playlist that is a file or comes from your own network.
+- **Live TV channels on your own network** need a playlist that is a file or comes from your own network.
 - **Changing a server address asks for the password again** (plugins, remote storage, mail). Clearing the address also removes the stored password.
-- **Signing in** gives the same message for every failed attempt.
 - **Account reset by an admin.** A new password set by an admin and the command `reset-account` now
   also remove the passkeys, app passwords and linked devices of the account. The user adds them
   again afterwards.
-- **Account keys** are handled the same way in every part of the app.
-- **NAS connections** (SMB, SFTP, FTP) end when the account, app password or share behind them ends, and have a limit per address.
-- **Camera**: the key of a stream follows your sign-in.
-- **Transfers**: the download counter also follows resumed downloads.
-- **Notification topics** and the passwords of network transfers are stored encrypted.
-- **Cookies** are `Secure` behind every https proxy, also without `SECURE_COOKIES=true`.
 - **Client apps** are fetched from the releases of this repository.
-- **Containers** of the platform run with `no-new-privileges`, and mail needs TLS 1.2 or newer.
 - **One English vocabulary.** The English texts of the web app and the Android app use American
   spelling (color, favorite, recognize, center, license), "sign in" instead of a mix of "log in",
   "login" and "sign in", "movies and shows" as in the menu, "two-factor" and "manually". Option
@@ -109,14 +106,14 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   promised. Before, Movies, Series, Music and Live TV showed "Page not found" and text
   recognition of scanned PDFs waited forever.
 - **Docs for the one-line install**: what is on after a new install, a backup and restore of the
-  Docker volume, how to update and how to pin a version (image tags have no `v`). The privacy
+  Docker volume, how to update and how to pin a version. The privacy
   page now lists the GitHub connection of the plugin Client apps.
 - **Admin → About & updates** tells a one-line install how to update, instead of pointing at
   `install.sh`.
 - **Installers**: "Install Docker now?" defaults to yes (`[Y/n]`); before, pressing Enter stopped
   the installation.
 - **SECURITY.md** states that no human third party has audited the project yet.
-- Internal notes (`CLAUDE.md`, `BACKLOG.md`) left the repository root, and the docs no longer
+- Internal notes left the repository root, and the docs no longer
   name the maintainer.
 - **English loads as fast as Dutch.** The English error texts (56 small catalogs) are now one chunk that loads in the background instead of 56 requests the first screen waited for. Until it is there, errors show the server's text, which is already English. Before, the English first screen took about twice as long as the Dutch one.
 - **Indexes on every foreign key (migration 0073).** 65 foreign-key columns had no index, so deleting a file, a user or a blob made the database scan whole tables per row. Emptying the trash with 200 files went from 10.2 s to 38 ms on a database with 600,000 plays; collecting unused content no longer scans `version` per blob. A test keeps new foreign keys from coming in without an index.
@@ -129,6 +126,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Old rows are cleaned up.** An hourly job removes expired sessions (after 7 days), failed jobs and find-my-device commands (90 days), and closed problem reports, the transfer log and the markers of deleted calendar items (180 days). A calendar app that has been away longer than that syncs everything again.
 - **Migration 0081**: one queued job per key, indexes for the clean-up and for the notification overview, and eleven indexes removed that another index already covered.
 - **Backup docs**: how to copy a running platform safely, what a database copy leaves out, how to check a restore, and what to copy in a cluster.
+
+### Security
+
+- Several security improvements across the platform. Updating is recommended.
 
 ### Fixed
 
@@ -169,7 +170,6 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
   *Search by image* under Account says so when the server does not have it.
 - **Docs**: HTTPS is under *Admin → Security*, where the logs of a one-line install are, which
   subtitle sites are asked by default, and which plugins start on.
-- Playlists, podcast feeds, recipe pages, documents and task imports with very long texts are read faster.
 - Sync: the port in the address for your devices no longer has a thousands separator.
 - **Text fields** no longer stick out of the page on a phone.
 - **Home:** fixed reminders are shown in the language of the app, and pages with a wide log no longer run off the screen on a phone.

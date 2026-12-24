@@ -283,6 +283,30 @@ async def on_preview_ready(maker: async_sessionmaker[AsyncSession], sha: str, da
                 )
             )
         ).first()
+        if row is not None and row.state == "busy":
+            # De lopende batch keek misschien net vóór de preview er was en legt straks no_preview
+            # vast; dan kwam de foto nooit meer aan de beurt. Terug op wait: record() laat deze rij
+            # dan met rust, en de pomp pakt hem na de batch opnieuw
+            back = await db.execute(
+                update(Analysis)
+                .where(
+                    Analysis.blob_sha == sha,
+                    Analysis.step == Step.EMBED.value,
+                    Analysis.state == "busy",
+                )
+                .values(state="wait", updated_at=now())
+            )
+            await db.commit()
+            if back.rowcount:
+                return
+            # De batch was net klaar: kijk opnieuw wat hij vastlegde
+            row = (
+                await db.execute(
+                    select(Analysis.state, Analysis.code).where(
+                        Analysis.blob_sha == sha, Analysis.step == Step.EMBED.value
+                    )
+                )
+            ).first()
         if row is None or (row.state == "none" and row.code == "no_preview"):
             await analysis.queue(db, sha, [Step.EMBED], owner=None, again=True)
             await db.commit()

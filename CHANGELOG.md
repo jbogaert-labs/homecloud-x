@@ -9,6 +9,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Fixed
+
+- **Photos:** searching by what is in a photo no longer misses a photo whose thumbnail was finished at the same moment it was looked at.
+
 ## [0.11.0] - 2026-12-24
 
 ### Added

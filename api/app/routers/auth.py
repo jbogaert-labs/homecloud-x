@@ -89,7 +89,7 @@ async def password_verified(session, user: User, password: str) -> None:
 
 router = APIRouter(prefix="/api/v1", tags=["login"])
 REFRESH_COOKIE = "platform_refresh"
-ISSUER = "Platform"  # naam in de authenticator-app; wordt de projectnaam zodra die er is
+ISSUER = "HomeCloud-X"  # naam in de authenticator-app
 # Foute pogingen voor de tweede factor: de eerste 5 op rij mogen direct achter elkaar. Na
 # de 5e is de gebruiker 1 minuut geblokkeerd, na elke volgende fout dubbel zo lang, tot
 # hooguit een dag. Raden komt zo al snel neer op één poging per dag.

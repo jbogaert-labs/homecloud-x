@@ -34,10 +34,10 @@ Samsung-certificaat:
    ```sh
    tizen package -t wgt -s <je-profiel> -- apps/tizen
    sdb connect <ip-van-de-tv>
-   tizen install -n apps/tizen/Platform.wgt -t <naam-van-de-tv>
+   tizen install -n apps/tizen/HomeCloud-X.wgt -t <naam-van-de-tv>
    ```
    (`sdb devices` toont de naam van de tv.)
-4. Start **Platform** op de tv. De eerste keer: vul het adres in en log in zoals in de browser.
+4. Start **HomeCloud-X** op de tv. De eerste keer: vul het adres in en log in zoals in de browser.
 
 Een ander adres kiezen: druk op de **rode knop** terwijl de app start.
 

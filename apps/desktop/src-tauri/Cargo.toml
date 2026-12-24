@@ -1,7 +1,7 @@
 [package]
 name = "platform-desktop"
-version = "0.7.0"
-description = "Platform voor Windows en Linux: bestanden synchroniseren en media kijken"
+version = "0.7.1"
+description = "HomeCloud-X voor Windows en Linux: bestanden synchroniseren en media kijken"
 edition = "2021"
 license = "AGPL-3.0-only"
 publish = false

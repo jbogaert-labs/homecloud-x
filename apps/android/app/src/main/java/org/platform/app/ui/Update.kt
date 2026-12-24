@@ -142,7 +142,7 @@ private suspend fun download(app: PlatformApp, context: Context, version: String
         }.getOrNull()
         val request = DownloadManager.Request(Uri.parse(app.api.url("/api/v1/apps/file/platform-android.apk?kanaal=$kanaal")))
             .addRequestHeader("Authorization", "Bearer $token")
-            .setTitle("Platform $version")
+            .setTitle("HomeCloud-X $version")
             .setMimeType("application/vnd.android.package-archive")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "platform-android-$version.apk")

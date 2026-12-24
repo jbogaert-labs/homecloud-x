@@ -3,11 +3,10 @@
 // groter/kleiner, opties (snelkoppelingen, notitie) en weghalen. De indeling bewaart de server
 // per gebruiker (GET/PUT /api/v1/dashboard).
 import { type JSX, lazy, type ReactNode, Suspense, useEffect, useState } from "react";
-import type { AdminStatus } from "../admin/api";
-import { api } from "../api";
+import { api, type SystemStatus } from "../api";
 import { type AgendaEvent, tasks } from "../agenda/api";
 import { isGuest, useCurrentUser } from "../currentUser";
-import { errorText, fmt, loadAreas, t } from "../i18n";
+import { errorText, fmt, lazyWithAreas, loadAreas, t } from "../i18n";
 import { Link } from "../links";
 import { getHome } from "../media/api";
 import { cardHref } from "../media/grid";
@@ -39,9 +38,11 @@ import {
 } from "./layout";
 import "./dashboard.css";
 
+/** The notices of the tile System, with the texts of Admin (only an admin has this tile). */
+const SystemNotices = lazyWithAreas(() => import("../admin/SystemNotices"), ["admin"]);
+
 const API = "/api/v1/dashboard";
 // De tegel Weer (plugin weer): een eigen chunk, alleen als hij op je Start staat
-const SystemMessages = lazy(() => Promise.all([import("./SystemMessages"), loadAreas(["admin"])]).then(([m]) => m));
 const WeerTile = lazy(() => Promise.all([import("../weer/WeerTile"), loadAreas(["weer"])]).then(([m]) => m));
 
 type Loaded<T> = { data: T } | { error: string } | null;
@@ -239,7 +240,7 @@ function Storage(): JSX.Element {
 }
 
 function System(): JSX.Element {
-  const status = useLoad<AdminStatus>(() => api.adminStatus(), 60_000);
+  const status = useLoad<SystemStatus>(() => api.adminStatus(), 60_000);
   return (
     <Show state={status}>
       {(s) => (
@@ -249,9 +250,11 @@ function System(): JSX.Element {
             {t("dashboard.nodes", { n: s.nodes.length })} · {t("dashboard.users", { n: s.users })} ·{" "}
             {fmt.bytes(s.stored_bytes)}
           </p>
-          <Suspense fallback={null}>
-            <SystemMessages notices={s.notices ?? s.messages.map((text) => ({ code: "", params: {}, text }))} />
-          </Suspense>
+          {s.messages.length > 0 && (
+            <Suspense fallback={null}>
+              <SystemNotices status={s} />
+            </Suspense>
+          )}
           <Link to="/beheer">{t("dashboard.toAdmin")}</Link>
         </div>
       )}

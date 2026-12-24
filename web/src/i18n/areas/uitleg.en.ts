@@ -80,7 +80,7 @@ const en: Translation<typeof nl> = {
     },
     upscale: {
       title: "AI upscaling",
-      what: "The upscaler is a separate container on the node with the RTX 3060 Ti. It sharpens videos and photos within a fixed GPU window.",
+      what: "The upscaler is a separate container on a machine with an NVIDIA card. It sharpens videos and photos within a fixed GPU window.",
       how: "You queue a movie, episode or whole season.\nThe upscaler asks for work every minute, only within the window and when Whisper is not using the card.\nThe result is stored as a new version next to the original.",
       where: "Admin → Media → AI upscaling (queue, window, token).",
       trouble: "Queue does not move: outside the window, the upscaler does not check in (token or address), or Whisper is busy.",

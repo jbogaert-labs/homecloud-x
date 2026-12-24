@@ -91,7 +91,7 @@ pub fn title(kind: &str) -> &'static str {
         "download" | "request" | "task" => taal::t("Media", "Media"),
         "new_device" | "virus" => taal::t("Beveiliging", "Security"),
         "todo" => taal::t("Taak", "Task"),
-        _ => "Platform",
+        _ => "HomeCloud-X",
     }
 }
 
@@ -355,7 +355,7 @@ mod tests {
     #[test]
     fn titels_en_menu() {
         assert_eq!(title("chat"), "Bericht");
-        assert_eq!(title("iets"), "Platform");
+        assert_eq!(title("iets"), "HomeCloud-X");
         assert_eq!(menu_text(0), "Meldingen");
         assert_eq!(menu_text(3), "Meldingen (3)");
         assert_eq!(menu_text(120), "Meldingen (99+)");

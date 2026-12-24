@@ -331,7 +331,7 @@ describe("de tab Zoeken en foto's (Z7)", () => {
 
   it("zonder plaatsnamen en zonder meting: wat Jonas kan doen", () => {
     const html = view(state({ places: { loaded: false, source: null, date: null }, bench: null }));
-    expect(field(html, "places")).toContain("Niet geladen. install.sh haalt ze op (PLAATSEN in .env)");
+    expect(field(html, "places")).toContain("Niet geladen: de volledige installatie haalt ze op (PLAATSEN=aan)");
     expect(field(html, "bench")).toBe("Nog niet gemeten op deze machine.");
     expect(html).toContain("python -m app.cli bench --los");
   });

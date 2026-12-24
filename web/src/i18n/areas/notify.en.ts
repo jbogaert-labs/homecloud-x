@@ -81,7 +81,7 @@ const en: Translation<typeof nl> = {
     ended: "Transfer “{title}” has ended (used up or expired)",
   },
   // System watch: a problem from /beheer (admins only), or back to normal
-  systeem: { open: "System: {text}", down: "Platform down: {text}", resolved: "System back to normal: {text}" },
+  systeem: { open: "System: {text}", down: "HomeCloud-X is down: {text}", resolved: "System back to normal: {text}" },
   weer: { open: "{title}: {text}", resolved: "Over: {title}" },
   thuis: { today: "Today: {title}", soon: "{title} on {due}", late: "Overdue: {title} (since {due})" },
   chat: { one: "{from}: {text}", group: "{from} in {group}: {text}" },

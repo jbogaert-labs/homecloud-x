@@ -4,7 +4,7 @@ import type nl from "./public.nl";
 const en: Translation<typeof nl> = {
   title: "Shared link",
   pageTitle: "{name} · shared",
-  brand: "Platform",
+  brand: "HomeCloud-X",
   gone: "This link does not exist (anymore)",
   expired: "This link has expired",
   askNew: "Ask whoever sent the link for a new one.",

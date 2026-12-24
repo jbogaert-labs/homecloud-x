@@ -32,7 +32,7 @@ opnieuw te installeren. Het is geen Jellyfin- of Plex-app; die werken niet met h
      ares-novacom --device tv --getkey   # de Passphrase uit de Developer Mode-app
      ares-install --device tv platform-webos.ipk
      ```
-4. Start **Platform** op de tv. De eerste keer: log in zoals in de browser.
+4. Start **HomeCloud-X** op de tv. De eerste keer: log in zoals in de browser.
 
 Ander adres kiezen: houd bij het starten van de app de **rode knop** ingedrukt.
 

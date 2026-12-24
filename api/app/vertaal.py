@@ -312,6 +312,29 @@ async def taal(request: Request) -> None:
     ENGLISH.set(wants_english(request))
 
 
+# The language of the request, for a name that is stored once (the first calendar, task list and
+# address book). None: no request that set it (a CalDAV client, a background job).
+ASKED: ContextVar[bool | None] = ContextVar("vertaal_asked", default=None)
+
+
+async def asked(request: Request) -> None:
+    from app.errors import wants_english
+
+    ASKED.set(wants_english(request))
+
+
+def english_for(locale: str | None) -> bool:
+    """English for this user? Their own choice, else the request, else the installation."""
+    if locale:
+        return locale != "nl"
+    found = ASKED.get()
+    if found is not None:
+        return found
+    from app.errors import default_is_english
+
+    return default_is_english()
+
+
 def here(text: str | None) -> str | None:
     """english(text) als het huidige verzoek Engels wil (dependency taal), anders de tekst."""
     return english(text) if ENGLISH.get() else text

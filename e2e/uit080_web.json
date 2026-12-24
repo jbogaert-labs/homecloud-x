@@ -2,7 +2,7 @@
  "bron": "3fca440",
  "paginas": {
   "niemand /": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/",
    "boom": [
     "- main:",
@@ -22,7 +22,7 @@
    ]
   },
   "niemand /map/{map}": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/map/<id>",
    "boom": [
     "- main:",
@@ -42,7 +42,7 @@
    ]
   },
   "niemand /zoeken": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/zoeken",
    "boom": [
     "- main:",
@@ -62,7 +62,7 @@
    ]
   },
   "niemand /zoeken?q=strand": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/zoeken?q=strand",
    "boom": [
     "- main:",
@@ -82,7 +82,7 @@
    ]
   },
   "niemand /zoeken?q=strand&mode=image": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/zoeken?q=strand&mode=image",
    "boom": [
     "- main:",
@@ -102,7 +102,7 @@
    ]
   },
   "niemand /gedeeld": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/gedeeld",
    "boom": [
     "- main:",
@@ -122,7 +122,7 @@
    ]
   },
   "niemand /gedeeld/door-mij": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/gedeeld/door-mij",
    "boom": [
     "- main:",
@@ -142,7 +142,7 @@
    ]
   },
   "niemand /prullenbak": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/prullenbak",
    "boom": [
     "- main:",
@@ -162,7 +162,7 @@
    ]
   },
   "niemand /fotos": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/fotos",
    "boom": [
     "- main:",
@@ -182,7 +182,7 @@
    ]
   },
   "niemand /albums": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/albums",
    "boom": [
     "- main:",
@@ -202,7 +202,7 @@
    ]
   },
   "niemand /album/{album}": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/album/<id>",
    "boom": [
     "- main:",
@@ -222,7 +222,7 @@
    ]
   },
   "niemand /fotos/kaart": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/fotos/kaart",
    "boom": [
     "- main:",
@@ -242,7 +242,7 @@
    ]
   },
   "niemand /fotos/personen": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/fotos/personen",
    "boom": [
     "- main:",
@@ -262,7 +262,7 @@
    ]
   },
   "niemand /fotos/personen/{persoon}": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/fotos/personen/<id>",
    "boom": [
     "- main:",
@@ -282,7 +282,7 @@
    ]
   },
   "niemand /dubbel": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/dubbel",
    "boom": [
     "- main:",
@@ -302,7 +302,7 @@
    ]
   },
   "niemand /beheer": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/beheer",
    "boom": [
     "- main:",
@@ -322,7 +322,7 @@
    ]
   },
   "niemand /beheer/gebruikers": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/beheer/gebruikers",
    "boom": [
     "- main:",
@@ -342,7 +342,7 @@
    ]
   },
   "niemand /beheer/opslag": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/beheer/opslag",
    "boom": [
     "- main:",
@@ -362,7 +362,7 @@
    ]
   },
   "niemand /beheer/taken": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/beheer/taken",
    "boom": [
     "- main:",
@@ -382,7 +382,7 @@
    ]
   },
   "niemand /beheer/groepen": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/beheer/groepen",
    "boom": [
     "- main:",
@@ -402,7 +402,7 @@
    ]
   },
   "niemand /beheer/beveiliging": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/beheer/beveiliging",
    "boom": [
     "- main:",
@@ -422,7 +422,7 @@
    ]
   },
   "niemand /beheer/office": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/beheer/office",
    "boom": [
     "- main:",
@@ -442,7 +442,7 @@
    ]
   },
   "niemand /beheer/media": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/beheer/media",
    "boom": [
     "- main:",
@@ -462,7 +462,7 @@
    ]
   },
   "niemand /beheer/zoeken": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/beheer/zoeken",
    "boom": [
     "- main:",
@@ -482,7 +482,7 @@
    ]
   },
   "niemand /account": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/account",
    "boom": [
     "- main:",
@@ -502,7 +502,7 @@
    ]
   },
   "niemand /media": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/media",
    "boom": [
     "- main:",
@@ -522,7 +522,7 @@
    ]
   },
   "niemand /muziek": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/muziek",
    "boom": [
     "- main:",
@@ -542,7 +542,7 @@
    ]
   },
   "niemand /bestaat-niet": {
-   "titel": "Inloggen · Platform",
+   "titel": "Inloggen · HomeCloud-X",
    "pad": "/bestaat-niet",
    "boom": [
     "- main:",
@@ -562,13 +562,13 @@
    ]
   },
   "eva /": {
-   "titel": "Bestanden · Platform",
+   "titel": "Bestanden · HomeCloud-X",
    "pad": "/",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -644,13 +644,13 @@
    ]
   },
   "eva /map/{map}": {
-   "titel": "Vakantie · Platform",
+   "titel": "Vakantie · HomeCloud-X",
    "pad": "/map/<id>",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -692,13 +692,13 @@
    ]
   },
   "eva /zoeken": {
-   "titel": "Zoeken · Platform",
+   "titel": "Zoeken · HomeCloud-X",
    "pad": "/zoeken",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -734,13 +734,13 @@
    ]
   },
   "eva /zoeken?q=strand": {
-   "titel": "Zoeken · Platform",
+   "titel": "Zoeken · HomeCloud-X",
    "pad": "/zoeken?q=strand",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -798,13 +798,13 @@
    ]
   },
   "eva /zoeken?q=strand&mode=image": {
-   "titel": "Zoeken · Platform",
+   "titel": "Zoeken · HomeCloud-X",
    "pad": "/zoeken?q=strand&mode=image",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -840,13 +840,13 @@
    ]
   },
   "eva /gedeeld": {
-   "titel": "Gedeeld met mij · Platform",
+   "titel": "Gedeeld met mij · HomeCloud-X",
    "pad": "/gedeeld",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -876,13 +876,13 @@
    ]
   },
   "eva /gedeeld/door-mij": {
-   "titel": "Gedeeld door mij · Platform",
+   "titel": "Gedeeld door mij · HomeCloud-X",
    "pad": "/gedeeld/door-mij",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -913,13 +913,13 @@
    ]
   },
   "eva /prullenbak": {
-   "titel": "Prullenbak · Platform",
+   "titel": "Prullenbak · HomeCloud-X",
    "pad": "/prullenbak",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -945,13 +945,13 @@
    ]
   },
   "eva /fotos": {
-   "titel": "Foto's · Platform",
+   "titel": "Foto's · HomeCloud-X",
    "pad": "/fotos",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1008,13 +1008,13 @@
    ]
   },
   "eva /albums": {
-   "titel": "Albums · Platform",
+   "titel": "Albums · HomeCloud-X",
    "pad": "/albums",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1047,13 +1047,13 @@
    ]
   },
   "eva /album/{album}": {
-   "titel": "Zomer · Platform",
+   "titel": "Zomer · HomeCloud-X",
    "pad": "/album/<id>",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1089,13 +1089,13 @@
    ]
   },
   "eva /fotos/kaart": {
-   "titel": "Kaart · Platform",
+   "titel": "Kaart · HomeCloud-X",
    "pad": "/fotos/kaart",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1123,13 +1123,13 @@
    ]
   },
   "eva /fotos/personen": {
-   "titel": "Personen · Platform",
+   "titel": "Personen · HomeCloud-X",
    "pad": "/fotos/personen",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1167,13 +1167,13 @@
    ]
   },
   "eva /fotos/personen/{persoon}": {
-   "titel": "Anna · Platform",
+   "titel": "Anna · HomeCloud-X",
    "pad": "/fotos/personen/<id>",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1212,13 +1212,13 @@
    ]
   },
   "eva /dubbel": {
-   "titel": "Dubbele bestanden · Platform",
+   "titel": "Dubbele bestanden · HomeCloud-X",
    "pad": "/dubbel",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1249,13 +1249,13 @@
    ]
   },
   "eva /beheer": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1281,13 +1281,13 @@
    ]
   },
   "eva /beheer/gebruikers": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/gebruikers",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1313,13 +1313,13 @@
    ]
   },
   "eva /beheer/opslag": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/opslag",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1345,13 +1345,13 @@
    ]
   },
   "eva /beheer/taken": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/taken",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1377,13 +1377,13 @@
    ]
   },
   "eva /beheer/groepen": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/groepen",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1409,13 +1409,13 @@
    ]
   },
   "eva /beheer/beveiliging": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/beveiliging",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1441,13 +1441,13 @@
    ]
   },
   "eva /beheer/office": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/office",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1473,13 +1473,13 @@
    ]
   },
   "eva /beheer/media": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/media",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1505,13 +1505,13 @@
    ]
   },
   "eva /beheer/zoeken": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/zoeken",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1537,13 +1537,13 @@
    ]
   },
   "eva /account": {
-   "titel": "Account · Platform",
+   "titel": "Account · HomeCloud-X",
    "pad": "/account",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1590,7 +1590,7 @@
     "    - checkbox \"Gezichten herkennen\"",
     "    - text: Gezichten herkennen Nog niet beschikbaar op deze server.",
     "    - checkbox \"Zoeken op beeld\"",
-    "    - text: Zoeken op beeld Je foto's worden op de achtergrond bekeken, zodat je ze kunt vinden op wat erop staat ('strand', 'hond'). Dat gebeurt op deze server; er gaat niets naar buiten.",
+    "    - text: Zoeken op beeld Nog niet beschikbaar op deze server.",
     "  - region \"Tweestapsverificatie (#FA)\":",
     "    - heading \"Tweestapsverificatie (#FA)\" [level=#]",
     "    - paragraph: Met #FA heb je bij het inloggen naast je wachtwoord ook een code uit een app op je telefoon nodig, zoals Aegis, Google Authenticator of #Password. Zet dit aan voordat het platform van buiten bereikbaar is.",
@@ -1641,13 +1641,13 @@
    ]
   },
   "eva /media": {
-   "titel": "Pagina niet gevonden · Platform",
+   "titel": "Pagina niet gevonden · HomeCloud-X",
    "pad": "/media",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1673,13 +1673,13 @@
    ]
   },
   "eva /muziek": {
-   "titel": "Pagina niet gevonden · Platform",
+   "titel": "Pagina niet gevonden · HomeCloud-X",
    "pad": "/muziek",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1705,13 +1705,13 @@
    ]
   },
   "eva /bestaat-niet": {
-   "titel": "Pagina niet gevonden · Platform",
+   "titel": "Pagina niet gevonden · HomeCloud-X",
    "pad": "/bestaat-niet",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -1796,13 +1796,13 @@
    ]
   },
   "gijs /": {
-   "titel": "Gedeeld met mij · Platform",
+   "titel": "Gedeeld met mij · HomeCloud-X",
    "pad": "/gedeeld",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -1823,13 +1823,13 @@
    ]
   },
   "gijs /map/{map}": {
-   "titel": "Bestanden · Platform",
+   "titel": "Bestanden · HomeCloud-X",
    "pad": "/map/<id>",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -1853,13 +1853,13 @@
    ]
   },
   "gijs /zoeken": {
-   "titel": "Zoeken · Platform",
+   "titel": "Zoeken · HomeCloud-X",
    "pad": "/zoeken",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -1883,13 +1883,13 @@
    ]
   },
   "gijs /zoeken?q=strand": {
-   "titel": "Zoeken · Platform",
+   "titel": "Zoeken · HomeCloud-X",
    "pad": "/zoeken?q=strand",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -1914,13 +1914,13 @@
    ]
   },
   "gijs /zoeken?q=strand&mode=image": {
-   "titel": "Zoeken · Platform",
+   "titel": "Zoeken · HomeCloud-X",
    "pad": "/zoeken?q=strand&mode=image",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -1944,13 +1944,13 @@
    ]
   },
   "gijs /gedeeld": {
-   "titel": "Gedeeld met mij · Platform",
+   "titel": "Gedeeld met mij · HomeCloud-X",
    "pad": "/gedeeld",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -1970,13 +1970,13 @@
    ]
   },
   "gijs /gedeeld/door-mij": {
-   "titel": "Gedeeld door mij · Platform",
+   "titel": "Gedeeld door mij · HomeCloud-X",
    "pad": "/gedeeld/door-mij",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2000,13 +2000,13 @@
    ]
   },
   "gijs /prullenbak": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/prullenbak",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2026,13 +2026,13 @@
    ]
   },
   "gijs /fotos": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/fotos",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2052,13 +2052,13 @@
    ]
   },
   "gijs /albums": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/albums",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2078,13 +2078,13 @@
    ]
   },
   "gijs /album/{album}": {
-   "titel": "Album · Platform",
+   "titel": "Album · HomeCloud-X",
    "pad": "/album/<id>",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2106,13 +2106,13 @@
    ]
   },
   "gijs /fotos/kaart": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/fotos/kaart",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2132,13 +2132,13 @@
    ]
   },
   "gijs /fotos/personen": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/fotos/personen",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2158,13 +2158,13 @@
    ]
   },
   "gijs /fotos/personen/{persoon}": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/fotos/personen/<id>",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2184,13 +2184,13 @@
    ]
   },
   "gijs /dubbel": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/dubbel",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2210,13 +2210,13 @@
    ]
   },
   "gijs /beheer": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2236,13 +2236,13 @@
    ]
   },
   "gijs /beheer/gebruikers": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/gebruikers",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2262,13 +2262,13 @@
    ]
   },
   "gijs /beheer/opslag": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/opslag",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2288,13 +2288,13 @@
    ]
   },
   "gijs /beheer/taken": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/taken",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2314,13 +2314,13 @@
    ]
   },
   "gijs /beheer/groepen": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/groepen",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2340,13 +2340,13 @@
    ]
   },
   "gijs /beheer/beveiliging": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/beveiliging",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2366,13 +2366,13 @@
    ]
   },
   "gijs /beheer/office": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/office",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2392,13 +2392,13 @@
    ]
   },
   "gijs /beheer/media": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/media",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2418,13 +2418,13 @@
    ]
   },
   "gijs /beheer/zoeken": {
-   "titel": "Geen toegang · Platform",
+   "titel": "Geen toegang · HomeCloud-X",
    "pad": "/beheer/zoeken",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2444,13 +2444,13 @@
    ]
   },
   "gijs /account": {
-   "titel": "Account · Platform",
+   "titel": "Account · HomeCloud-X",
    "pad": "/account",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2522,13 +2522,13 @@
    ]
   },
   "gijs /media": {
-   "titel": "Pagina niet gevonden · Platform",
+   "titel": "Pagina niet gevonden · HomeCloud-X",
    "pad": "/media",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2548,13 +2548,13 @@
    ]
   },
   "gijs /muziek": {
-   "titel": "Pagina niet gevonden · Platform",
+   "titel": "Pagina niet gevonden · HomeCloud-X",
    "pad": "/muziek",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2574,13 +2574,13 @@
    ]
   },
   "gijs /bestaat-niet": {
-   "titel": "Pagina niet gevonden · Platform",
+   "titel": "Pagina niet gevonden · HomeCloud-X",
    "pad": "/bestaat-niet",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Gedeeld met mij\":",
     "      - /url: /gedeeld",
@@ -2600,13 +2600,13 @@
    ]
   },
   "jonas /": {
-   "titel": "Bestanden · Platform",
+   "titel": "Bestanden · HomeCloud-X",
    "pad": "/",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -2648,13 +2648,13 @@
    ]
   },
   "jonas /map/{map}": {
-   "titel": "Bestanden · Platform",
+   "titel": "Bestanden · HomeCloud-X",
    "pad": "/map/<id>",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -2689,13 +2689,13 @@
    ]
   },
   "jonas /zoeken": {
-   "titel": "Zoeken · Platform",
+   "titel": "Zoeken · HomeCloud-X",
    "pad": "/zoeken",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -2733,13 +2733,13 @@
    ]
   },
   "jonas /zoeken?q=strand": {
-   "titel": "Zoeken · Platform",
+   "titel": "Zoeken · HomeCloud-X",
    "pad": "/zoeken?q=strand",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -2782,13 +2782,13 @@
    ]
   },
   "jonas /zoeken?q=strand&mode=image": {
-   "titel": "Zoeken · Platform",
+   "titel": "Zoeken · HomeCloud-X",
    "pad": "/zoeken?q=strand&mode=image",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -2826,13 +2826,13 @@
    ]
   },
   "jonas /gedeeld": {
-   "titel": "Gedeeld met mij · Platform",
+   "titel": "Gedeeld met mij · HomeCloud-X",
    "pad": "/gedeeld",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -2864,13 +2864,13 @@
    ]
   },
   "jonas /gedeeld/door-mij": {
-   "titel": "Gedeeld door mij · Platform",
+   "titel": "Gedeeld door mij · HomeCloud-X",
    "pad": "/gedeeld/door-mij",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -2903,13 +2903,13 @@
    ]
   },
   "jonas /prullenbak": {
-   "titel": "Prullenbak · Platform",
+   "titel": "Prullenbak · HomeCloud-X",
    "pad": "/prullenbak",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -2937,13 +2937,13 @@
    ]
   },
   "jonas /fotos": {
-   "titel": "Foto's · Platform",
+   "titel": "Foto's · HomeCloud-X",
    "pad": "/fotos",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -2981,13 +2981,13 @@
    ]
   },
   "jonas /albums": {
-   "titel": "Albums · Platform",
+   "titel": "Albums · HomeCloud-X",
    "pad": "/albums",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -3018,13 +3018,13 @@
    ]
   },
   "jonas /album/{album}": {
-   "titel": "Album · Platform",
+   "titel": "Album · HomeCloud-X",
    "pad": "/album/<id>",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -3054,13 +3054,13 @@
    ]
   },
   "jonas /fotos/kaart": {
-   "titel": "Kaart · Platform",
+   "titel": "Kaart · HomeCloud-X",
    "pad": "/fotos/kaart",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -3090,13 +3090,13 @@
    ]
   },
   "jonas /fotos/personen": {
-   "titel": "Personen · Platform",
+   "titel": "Personen · HomeCloud-X",
    "pad": "/fotos/personen",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -3126,13 +3126,13 @@
    ]
   },
   "jonas /fotos/personen/{persoon}": {
-   "titel": "Persoon · Platform",
+   "titel": "Persoon · HomeCloud-X",
    "pad": "/fotos/personen/<id>",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -3163,13 +3163,13 @@
    ]
   },
   "jonas /dubbel": {
-   "titel": "Dubbele bestanden · Platform",
+   "titel": "Dubbele bestanden · HomeCloud-X",
    "pad": "/dubbel",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -3202,13 +3202,13 @@
    ]
   },
   "jonas /beheer": {
-   "titel": "Beheer · Platform",
+   "titel": "Beheer · HomeCloud-X",
    "pad": "/beheer",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -3293,13 +3293,13 @@
    ]
   },
   "jonas /beheer/gebruikers": {
-   "titel": "Beheer · Platform",
+   "titel": "Beheer · HomeCloud-X",
    "pad": "/beheer/gebruikers",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -3385,13 +3385,13 @@
    ]
   },
   "jonas /beheer/opslag": {
-   "titel": "Beheer · Platform",
+   "titel": "Beheer · HomeCloud-X",
    "pad": "/beheer/opslag",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -3503,13 +3503,13 @@
    ]
   },
   "jonas /beheer/taken": {
-   "titel": "Beheer · Platform",
+   "titel": "Beheer · HomeCloud-X",
    "pad": "/beheer/taken",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -3608,13 +3608,13 @@
    ]
   },
   "jonas /beheer/groepen": {
-   "titel": "Beheer · Platform",
+   "titel": "Beheer · HomeCloud-X",
    "pad": "/beheer/groepen",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -3665,13 +3665,13 @@
    ]
   },
   "jonas /beheer/beveiliging": {
-   "titel": "Beheer · Platform",
+   "titel": "Beheer · HomeCloud-X",
    "pad": "/beheer/beveiliging",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -3731,13 +3731,13 @@
    ]
   },
   "jonas /beheer/office": {
-   "titel": "Beheer · Platform",
+   "titel": "Beheer · HomeCloud-X",
    "pad": "/beheer/office",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -3822,13 +3822,13 @@
    ]
   },
   "jonas /beheer/media": {
-   "titel": "Beheer · Platform",
+   "titel": "Beheer · HomeCloud-X",
    "pad": "/beheer/media",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -3913,13 +3913,13 @@
    ]
   },
   "jonas /beheer/zoeken": {
-   "titel": "Beheer · Platform",
+   "titel": "Beheer · HomeCloud-X",
    "pad": "/beheer/zoeken",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -4002,7 +4002,7 @@
     "      - paragraph: \"OCR: niet geïnstalleerd. De mediaworker meldt geen OCR: media staat uit, of het image is ouder. Scans wachten tot OCR er is.\"",
     "    - region \"Plaatsnamen\":",
     "      - heading \"Plaatsnamen\" [level=#]",
-    "      - paragraph: Niet geladen. install.sh haalt ze op (PLAATSEN in .env); zonder plaatsnamen staan foto's alleen op de kaart. Zie docs/runbooks/zoeken.md.",
+    "      - paragraph: \"Niet geladen: de volledige installatie haalt ze op (PLAATSEN=aan), de installatie met één regel heeft ze niet. Zonder plaatsnamen staan foto's alleen op de kaart.\"",
     "    - region \"Zoekbench\":",
     "      - heading \"Zoekbench\" [level=#]",
     "      - paragraph: Nog niet gemeten op deze machine.",
@@ -4024,13 +4024,13 @@
    ]
   },
   "jonas /account": {
-   "titel": "Account · Platform",
+   "titel": "Account · HomeCloud-X",
    "pad": "/account",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -4079,7 +4079,7 @@
     "    - checkbox \"Gezichten herkennen\"",
     "    - text: Gezichten herkennen Nog niet beschikbaar op deze server.",
     "    - checkbox \"Zoeken op beeld\"",
-    "    - text: Zoeken op beeld Je foto's worden op de achtergrond bekeken, zodat je ze kunt vinden op wat erop staat ('strand', 'hond'). Dat gebeurt op deze server; er gaat niets naar buiten.",
+    "    - text: Zoeken op beeld Nog niet beschikbaar op deze server.",
     "  - region \"Tweestapsverificatie (#FA)\":",
     "    - heading \"Tweestapsverificatie (#FA)\" [level=#]",
     "    - paragraph: Met #FA heb je bij het inloggen naast je wachtwoord ook een code uit een app op je telefoon nodig, zoals Aegis, Google Authenticator of #Password. Zet dit aan voordat het platform van buiten bereikbaar is.",
@@ -4130,13 +4130,13 @@
    ]
   },
   "jonas /media": {
-   "titel": "Pagina niet gevonden · Platform",
+   "titel": "Pagina niet gevonden · HomeCloud-X",
    "pad": "/media",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -4164,13 +4164,13 @@
    ]
   },
   "jonas /muziek": {
-   "titel": "Pagina niet gevonden · Platform",
+   "titel": "Pagina niet gevonden · HomeCloud-X",
    "pad": "/muziek",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -4198,13 +4198,13 @@
    ]
   },
   "jonas /bestaat-niet": {
-   "titel": "Pagina niet gevonden · Platform",
+   "titel": "Pagina niet gevonden · HomeCloud-X",
    "pad": "/bestaat-niet",
    "boom": [
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",
@@ -4236,7 +4236,7 @@
     "- link \"Naar inhoud\":",
     "  - /url: \"#inhoud\"",
     "- banner:",
-    "  - strong: Platform",
+    "  - strong: HomeCloud-X",
     "  - navigation \"Hoofdmenu\":",
     "    - link \"Bestanden\":",
     "      - /url: /",

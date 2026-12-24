@@ -30,7 +30,7 @@ push notifications, even when the web app is closed.
 - Topics are in setting `ntfy_topics` (`{topic: user_id}`), no migration. The topic is the key
   (128 bit random); a new one invalidates the old one.
 - Why also in the root (8/12): the ntfy app accepts no path in the address of its own server, and
-  an ntfy link (`ntfy://<host>/<topic>?display=Platform`, plus `secure=false` with http) only
+  an ntfy link (`ntfy://<host>/<topic>?display=HomeCloud-X`, plus `secure=false` with http) only
   knows host and port. The route in the root only catches `p` + 32 hex (own path converter
   `ntfytopic`), so it does not get in the way of any app page. The QR code contains that link; if
   the address for the app (own ntfy server, below) has a path, there is no QR code.

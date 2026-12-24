@@ -36,7 +36,7 @@ fn window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
         return Some(w);
     }
     WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("status.html".into()))
-        .title("Platform")
+        .title("HomeCloud-X")
         .inner_size(WIDTH, HEIGHT)
         .resizable(false)
         .decorations(false)

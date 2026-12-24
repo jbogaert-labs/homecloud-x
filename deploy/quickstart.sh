@@ -15,7 +15,7 @@ if ! command -v docker >/dev/null; then
 fi
 mkdir -p "$DIR"
 curl -fsSL "$RAW/deploy/compose.yaml" -o "$DIR/compose.yaml"
-[ -f "$DIR/.env" ] || curl -fsSL "$RAW/deploy/.env.example" -o "$DIR/.env"
+[ -f "$DIR/.env" ] || install -m 600 /dev/null "$DIR/.env"  # settings: docs, Configuration
 cd "$DIR"
 docker compose pull
 docker compose up -d

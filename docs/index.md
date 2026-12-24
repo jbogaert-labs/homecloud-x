@@ -1,4 +1,4 @@
-# All-in-one Platform
+# HomeCloud-X
 
 One self-hosted platform for **files, office and media**: the role of Nextcloud, OnlyOffice and
 Plex together, plus photos, calendar, notes, tools and more as plugins. It runs on a single

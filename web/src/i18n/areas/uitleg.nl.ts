@@ -78,7 +78,7 @@ const nl = {
     },
     upscale: {
       title: "AI-upscaling",
-      what: "De upscaler is een losse container op de node met de RTX 3060 Ti. Hij maakt video's en foto's scherper binnen een vast GPU-venster.",
+      what: "De upscaler is een losse container op een machine met een NVIDIA-kaart. Hij maakt video's en foto's scherper binnen een vast GPU-venster.",
       how: "Je zet een film, aflevering of heel seizoen in de rij.\nDe upscaler vraagt elke minuut werk, alleen binnen het venster en als Whisper de kaart niet gebruikt.\nHet resultaat komt als nieuwe versie naast het origineel.",
       where: "Beheer → Media → AI-upscaling (rij, venster, token).",
       trouble: "Rij beweegt niet: buiten het venster, de upscaler meldt zich niet (token of adres) of Whisper is bezig.",

@@ -276,8 +276,21 @@ STABLE: frozenset[str] = frozenset(
 # automation, yt-dlp, music downloads) and IPTV are opt-in, so a fresh install only brings
 # files, photos, calendar and media playback. An admin turns them on in Admin → Plugins.
 OFF_ON_NEW_INSTALL: frozenset[str] = frozenset(
-    {"tpb", "mediabeheer", "lidarr", "youtube", "iptv", "downloader"}
+    {
+        "tpb",
+        "mediabeheer",
+        "lidarr",
+        "youtube",
+        "iptv",
+        "downloader",
+        # An address without a login, for a homepage of your own: only when asked for
+        "statusadres",
+    }
 )
+
+# Built-in plugins that did not exist in 0.10.1: an update has nothing to keep on for them, so
+# they start off there too, like on a new installation (plugins.keep_old_defaults).
+NEW_SINCE_0_10_1: frozenset[str] = frozenset({"kijkstatistieken", "schijfgebruik"})
 
 # Experimental, but on for a new installation: About & updates tells the admin about new
 # (security) releases, which a fresh install should not miss.
@@ -937,7 +950,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 key="name",
                 label="Naam op de tv",
                 label_en="Name on the TV",
-                default="Platform",
+                default="HomeCloud-X",
             ),
             Option(
                 key="account",
@@ -1391,13 +1404,15 @@ PLUGINS: tuple[Plugin, ...] = (
         menu="media",
         name="AI-upscaling",
         name_en="AI upscaling",
-        description="Foto's en video's vergroten met AI op de grafische kaart (RTX 3060 Ti), "
+        description="Foto's en video's vergroten met AI op de grafische kaart, "
         "binnen een vast venster. Rechtsklik → AI-vergroten in Bestanden en een knop bij films. "
-        "Vraagt de container upscaler op de GPU-node. Uit: geen nieuw werk; de rij en de "
+        "Vraagt de container upscaler op een machine met een NVIDIA-kaart. Uit: geen nieuw "
+        "werk; de rij en de "
         "vergrote bestanden blijven.",
-        description_en="Enlarge photos and videos with AI on the graphics card (RTX 3060 Ti), "
+        description_en="Enlarge photos and videos with AI on the graphics card, "
         "within a fixed window. Right-click → AI upscale in Files and a button on movies. Needs "
-        "the upscaler container on the GPU node. Off: no new work; the queue and upscaled files "
+        "the upscaler container on a machine with an NVIDIA card. Off: no new work; the queue "
+        "and upscaled files "
         "are kept.",
         routers=(
             "app.routers.arr_upscale:router",
@@ -1540,12 +1555,14 @@ PLUGINS: tuple[Plugin, ...] = (
         name="Ondertitels met Whisper",
         name_en="Subtitles with Whisper",
         description="Ondertitels maken of naar het Nederlands vertalen met Whisper op de "
-        "grafische kaart (RTX 3060 Ti), binnen een vast venster; ook automatisch voor films "
-        "zonder ondertitels. Vraagt de container ondertitelaar op de GPU-node. Uit: geen nieuw "
+        "grafische kaart, binnen een vast venster; ook automatisch voor films "
+        "zonder ondertitels. Vraagt de container ondertitelaar op een machine met een "
+        "NVIDIA-kaart. Uit: geen nieuw "
         "werk; gemaakte ondertitels blijven.",
-        description_en="Create or translate subtitles with Whisper on the graphics card (RTX "
-        "3060 Ti), within a fixed window; also automatically for movies without subtitles. "
-        "Needs the subtitler container on the GPU node. Off: no new work; created subtitles "
+        description_en="Create or translate subtitles with Whisper on the graphics card, "
+        "within a fixed window; also automatically for movies without subtitles. "
+        "Needs the subtitler container on a machine with an NVIDIA card. Off: no new work; "
+        "created subtitles "
         "are kept.",
         routers=(
             "app.routers.arr_whisper:router",
@@ -3788,7 +3805,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 key="device_name",
                 label="Naam van het platform op je apparaten",
                 label_en="Name of the platform on your devices",
-                default="Platform",
+                default="HomeCloud-X",
             ),
             Option(
                 key="addresses",

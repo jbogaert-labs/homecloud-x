@@ -694,12 +694,12 @@ fn failure_note(previous: Option<&str>, error: &str) -> Option<(String, String)>
         .collect();
     if taal::en() {
         return Some((
-            "Platform: sync failed".to_owned(),
+            "HomeCloud-X: sync failed".to_owned(),
             format!("{short}. The app tries again in the next round."),
         ));
     }
     Some((
-        "Platform: synchroniseren mislukt".to_owned(),
+        "HomeCloud-X: synchroniseren mislukt".to_owned(),
         format!("{short}. De app probeert het bij de volgende ronde opnieuw."),
     ))
 }
@@ -723,7 +723,7 @@ fn conflict_note(paths: &[String]) -> Option<(String, String)> {
         return match paths {
             [] => None,
             [one] => Some((
-                "Platform: conflict".to_owned(),
+                "HomeCloud-X: conflict".to_owned(),
                 format!(
                     "{one} changed here and on the platform. Both versions are kept: the one from this computer is on the platform as a copy (conflict)."
                 ),
@@ -732,7 +732,7 @@ fn conflict_note(paths: &[String]) -> Option<(String, String)> {
                 let shown: Vec<&str> = many.iter().take(3).map(String::as_str).collect();
                 let more = if many.len() > 3 { ", …" } else { "" };
                 Some((
-                    format!("Platform: {} conflicts", many.len()),
+                    format!("HomeCloud-X: {} conflicts", many.len()),
                     format!(
                         "{}{more}: both versions were kept each time (copy with \"conflict\" on the platform).",
                         shown.join(", ")
@@ -744,7 +744,7 @@ fn conflict_note(paths: &[String]) -> Option<(String, String)> {
     match paths {
         [] => None,
         [one] => Some((
-            "Platform: conflict".to_owned(),
+            "HomeCloud-X: conflict".to_owned(),
             format!(
                 "{one} was hier en op het platform veranderd. Beide versies zijn bewaard: die van deze computer staat als kopie (conflict) op het platform."
             ),
@@ -753,7 +753,7 @@ fn conflict_note(paths: &[String]) -> Option<(String, String)> {
             let shown: Vec<&str> = many.iter().take(3).map(String::as_str).collect();
             let more = if many.len() > 3 { ", …" } else { "" };
             Some((
-                format!("Platform: {} conflicten", many.len()),
+                format!("HomeCloud-X: {} conflicten", many.len()),
                 format!(
                     "{}{more}: beide versies zijn telkens bewaard (kopie met \"conflict\" op het platform).",
                     shown.join(", ")
@@ -777,9 +777,9 @@ fn tray_text(state: Tray) -> String {
         return tray_text_en(state);
     }
     match state {
-        Tray::Idle => "Platform".to_owned(),
-        Tray::Paused => "Platform: synchroniseren gepauzeerd".to_owned(),
-        Tray::Running => "Platform: bezig met synchroniseren…".to_owned(),
+        Tray::Idle => "HomeCloud-X".to_owned(),
+        Tray::Paused => "HomeCloud-X: synchroniseren gepauzeerd".to_owned(),
+        Tray::Running => "HomeCloud-X: bezig met synchroniseren…".to_owned(),
         Tray::Done(c) => {
             let mut parts = Vec::new();
             if c.up > 0 {
@@ -795,24 +795,24 @@ fn tray_text(state: Tray) -> String {
                 parts.push(format!("{} conflict(en)", c.conflicts));
             }
             if parts.is_empty() {
-                "Platform: gesynchroniseerd, niets veranderd".to_owned()
+                "HomeCloud-X: gesynchroniseerd, niets veranderd".to_owned()
             } else {
-                format!("Platform: gesynchroniseerd ({})", parts.join(", "))
+                format!("HomeCloud-X: gesynchroniseerd ({})", parts.join(", "))
             }
         }
         Tray::Failed(e) => {
             // Een tooltip is kort: de eerste regel, hooguit 100 tekens
             let first: String = e.lines().next().unwrap_or("").chars().take(100).collect();
-            format!("Platform: synchroniseren mislukt: {first}")
+            format!("HomeCloud-X: synchroniseren mislukt: {first}")
         }
     }
 }
 
 fn tray_text_en(state: Tray) -> String {
     match state {
-        Tray::Idle => "Platform".to_owned(),
-        Tray::Paused => "Platform: sync paused".to_owned(),
-        Tray::Running => "Platform: syncing…".to_owned(),
+        Tray::Idle => "HomeCloud-X".to_owned(),
+        Tray::Paused => "HomeCloud-X: sync paused".to_owned(),
+        Tray::Running => "HomeCloud-X: syncing…".to_owned(),
         Tray::Done(c) => {
             let mut parts = Vec::new();
             if c.up > 0 {
@@ -828,21 +828,21 @@ fn tray_text_en(state: Tray) -> String {
                 parts.push(format!("{} conflict(s)", c.conflicts));
             }
             if parts.is_empty() {
-                "Platform: synced, nothing changed".to_owned()
+                "HomeCloud-X: synced, nothing changed".to_owned()
             } else {
-                format!("Platform: synced ({})", parts.join(", "))
+                format!("HomeCloud-X: synced ({})", parts.join(", "))
             }
         }
         Tray::Failed(e) => {
             let first: String = e.lines().next().unwrap_or("").chars().take(100).collect();
-            format!("Platform: sync failed: {first}")
+            format!("HomeCloud-X: sync failed: {first}")
         }
     }
 }
 
 /// Een telefoon met Linux (Droidian, postmarketOS: Phosh of Plasma Mobile). Daar is geen
 /// systeemvak: sluiten stopt de app, en de instellingen opent een eigen snelkoppeling
-/// ("Platform-instellingen", met --instellingen). PLATFORM_MOBIEL=1 forceert het.
+/// ("HomeCloud-X instellingen", met --instellingen). PLATFORM_MOBIEL=1 forceert het.
 fn mobile() -> bool {
     if std::env::var_os("PLATFORM_MOBIEL").is_some() {
         return true;
@@ -925,7 +925,7 @@ fn main() {
             let open = MenuItem::with_id(
                 app,
                 "open",
-                taal::t("Platform openen", "Open Platform"),
+                taal::t("HomeCloud-X openen", "Open HomeCloud-X"),
                 true,
                 None::<&str>,
             )?;
@@ -1031,7 +1031,7 @@ fn main() {
             let tray_app = shared.clone();
             let tray = TrayIconBuilder::with_id("tray")
                 .icon(app.default_window_icon().cloned().expect("icoon"))
-                .tooltip("Platform")
+                .tooltip("HomeCloud-X")
                 .menu(&menu)
                 .on_menu_event(move |handle, event| match event.id().as_ref() {
                     "open" => {
@@ -1172,7 +1172,7 @@ mod tests {
         };
         assert_eq!(
             tray_text(Tray::Done(&c)),
-            "Platform: gesynchroniseerd (2 naar het platform, 1 conflict(en))"
+            "HomeCloud-X: gesynchroniseerd (2 naar het platform, 1 conflict(en))"
         );
         let none = sync::Counts {
             up: 0,
@@ -1224,14 +1224,14 @@ mod tests {
         };
         assert_eq!(
             tray_text(Tray::Done(&c)),
-            "Platform: gesynchroniseerd (1 naar het platform, 2 binnengehaald, 3 weg)"
+            "HomeCloud-X: gesynchroniseerd (1 naar het platform, 2 binnengehaald, 3 weg)"
         );
-        assert_eq!(tray_text(Tray::Idle), "Platform");
+        assert_eq!(tray_text(Tray::Idle), "HomeCloud-X");
         assert!(tray_text(Tray::Paused).contains("gepauzeerd"));
         assert!(tray_text(Tray::Running).contains("bezig"));
         assert_eq!(
             tray_text(Tray::Failed("")),
-            "Platform: synchroniseren mislukt: "
+            "HomeCloud-X: synchroniseren mislukt: "
         );
     }
 
@@ -1239,11 +1239,11 @@ mod tests {
     fn melding_bij_conflicten() {
         assert!(conflict_note(&[]).is_none());
         let (title, body) = conflict_note(&["Docs/plan.odt".to_owned()]).unwrap();
-        assert_eq!(title, "Platform: conflict");
+        assert_eq!(title, "HomeCloud-X: conflict");
         assert!(body.starts_with("Docs/plan.odt was hier"));
         let many: Vec<String> = (1..=5).map(|i| format!("f{i}.txt")).collect();
         let (title, body) = conflict_note(&many).unwrap();
-        assert_eq!(title, "Platform: 5 conflicten");
+        assert_eq!(title, "HomeCloud-X: 5 conflicten");
         assert!(body.starts_with("f1.txt, f2.txt, f3.txt, …: beide"));
         assert!(!body.contains("f4.txt"));
     }

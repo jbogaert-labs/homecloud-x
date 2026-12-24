@@ -28,6 +28,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import vertaal
 from app.config import Settings
 from app.errors import fail
 from app.models import DavCollection, DavObject, Node, Setting, User
@@ -36,6 +37,7 @@ from app.taken import vtodo
 
 DEFAULT_SLUG = "taken"
 DEFAULT_NAME = "Taken"
+DEFAULT_NAME_EN = "Tasks"
 DEFAULT_COLOR = "#2563eb"
 LIST_SLUG = "taken-"
 MAX_OBJECTS = 5000
@@ -133,7 +135,7 @@ async def ensure_default(session: AsyncSession, user: User) -> DavCollection:
         owner_id=user.id,
         kind="calendar",
         slug=DEFAULT_SLUG,
-        name=DEFAULT_NAME,
+        name=DEFAULT_NAME_EN if vertaal.english_for(user.locale) else DEFAULT_NAME,
         color=DEFAULT_COLOR,
         components="VTODO",
         seq=0,

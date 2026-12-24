@@ -57,7 +57,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
-from app import agenda_takeover, ical, notify, recur, subscriptions
+from app import agenda_takeover, ical, notify, recur, subscriptions, vertaal
 from app.config import Settings, get_settings
 from app.db import Session
 from app.errors import fail
@@ -65,7 +65,7 @@ from app.models import DavCollection, DavObject, DavShare, Group, GroupMember, U
 from app.routers import caldav
 from app.security import CurrentUser
 
-router = APIRouter(prefix="/api/v1/agenda", tags=["agenda"])
+router = APIRouter(prefix="/api/v1/agenda", tags=["agenda"], dependencies=[Depends(vertaal.asked)])
 Config = Annotated[Settings, Depends(get_settings)]
 MAX_SPAN = timedelta(days=62)
 MAX_EVENTS = 1000

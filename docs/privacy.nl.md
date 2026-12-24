@@ -8,7 +8,8 @@ als opt-in: standaard uit, en vermeld in de changelog en op deze pagina.
 ## Uitgaande verbindingen
 
 Het platform maakt alleen verbinding met internet voor functies die je gebruikt. Elke hoort bij
-een plugin of instelling die je kunt uitzetten:
+een plugin of instelling die je kunt uitzetten. Een nieuwe installatie zonder bibliotheken praat
+alleen met GitHub, voor de client-apps:
 
 | Functie | Dienst |
 |---|---|
@@ -16,7 +17,7 @@ een plugin of instelling die je kunt uitzetten:
 | Client-apps (de Android-, desktop- en tv-apps op de pagina *Apps*) | GitHub-API en downloads van releases (`api.github.com`, `github.com`), bij de start en elke 6 uur |
 | HTTPS-certificaten | Let's Encrypt |
 | Info over films, series en muziek | TMDB, MusicBrainz, Cover Art Archive, Open Library |
-| Ondertitels | OpenSubtitles en andere bronnen die je aanzet |
+| Ondertitels | OpenSubtitles (met je eigen sleutel); Podnapisi en Addic7ed (via Gestdown) voor films en series in een bibliotheek, tot je de plugin *Extra ondertitelbronnen* uitzet |
 | Weer | Open-Meteo, RainViewer, MeteoAlarm |
 | Kaarten en navigatie | OpenStreetMap-tegels/regio's die je ophaalt |
 | Plugins met een download | het vaste downloadadres van die plugin (nagekeken met sha256) |

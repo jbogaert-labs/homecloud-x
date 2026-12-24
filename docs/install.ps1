@@ -152,9 +152,10 @@ function Install-Platform {
     }
     # The one-time setup code for the first admin account (none if an admin already exists)
     Push-Location $dir
-    try { $code = (docker compose exec -T platform python -m app.cli setup-code 2>$null); $codeOk = $LASTEXITCODE -eq 0 } finally { Pop-Location }
+    try { $code = (docker compose exec -T platform python -m app.cli setup-code 2>$null); $codeRc = $LASTEXITCODE; $codeOk = $codeRc -eq 0 } finally { Pop-Location }
     Write-Host ""
-    Write-Host (T "Done. Open $url and create the admin account (keep an authenticator app at hand)." "Klaar. Open $url en maak het beheerdersaccount (houd een authenticator-app bij de hand).") -ForegroundColor Green
+    if ($codeRc -eq 3) { Write-Host (T "Done: HomeCloud-X is up to date. Open $url and sign in as before." "Klaar: HomeCloud-X is bijgewerkt. Open $url en log in zoals altijd.") -ForegroundColor Green }
+    else { Write-Host (T "Done. Open $url and create the admin account (keep an authenticator app at hand)." "Klaar. Open $url en maak het beheerdersaccount (houd een authenticator-app bij de hand).") -ForegroundColor Green }
     if ($codeOk -and $code) { Write-Host (T "Setup code (needed once, for the admin account): $code" "Setupcode (eenmalig nodig, voor het beheerdersaccount): $code") -ForegroundColor Yellow }
     if ($virusscan) { Write-Host (T "Virus scan: ClamAV first downloads its virus definitions (a few minutes); then turn on the plugin in Admin -> Plugins -> Virus scan." "Virusscan: ClamAV haalt eerst zijn virusdefinities op (enkele minuten); zet daarna de plugin aan in Beheer -> Plugins -> Virusscan.") }
     Write-Host (T "Documentation: $docs" "Documentatie: $docs")

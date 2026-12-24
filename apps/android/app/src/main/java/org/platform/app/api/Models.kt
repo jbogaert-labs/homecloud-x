@@ -468,7 +468,7 @@ data class SmartTrack(
 data class SmartList(val kind: String, val items: List<SmartTrack> = emptyList())
 
 // Muziek zoeken (19-12): GET /api/v1/media/music/search?q= (api/app/media/music_search.py), voor
-// "speel X op Platform" in Android Auto en de Assistent (music/VoiceSearch.kt)
+// "speel X op HomeCloud-X" in Android Auto en de Assistent (music/VoiceSearch.kt)
 @Serializable
 data class MusicArtist(val key: String, val name: String, val album_count: Int = 0)
 

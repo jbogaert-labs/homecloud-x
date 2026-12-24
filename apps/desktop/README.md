@@ -86,7 +86,7 @@ GitHub builds on every push to `apps/desktop` (workflow **Desktop-app**):
 - `platform-linux-arm64.deb` (step 12): the same app for arm64, built on a GitHub arm runner. For
   phones with Droidian or postmarketOS (Phosh, Plasma Mobile) and e.g. a Raspberry Pi. On a phone
   (recognised by `XDG_CURRENT_DESKTOP`, or with `PLATFORM_MOBIEL=1`) there is no system tray:
-  closing stops the app, and the shortcut **Platform settings** (`platform-desktop
+  closing stops the app, and the shortcut **HomeCloud-X settings** (`platform-desktop
   --instellingen`) opens the settings. The window fits from 320 px wide; the platform's web app
   is already suited to a phone.
 - `platform-macos.dmg` (step 12): for macOS 11+, Intel and Apple silicon in one app. Only ad-hoc

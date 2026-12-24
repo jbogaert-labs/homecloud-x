@@ -137,7 +137,7 @@ def test_service_worker_neemt_over_en_manifest(site: PwaSite):
     assert r.ok
     assert r.headers["content-type"].startswith("application/manifest+json")
     manifest = r.json()
-    assert manifest["name"] == "Platform"
+    assert manifest["name"] == "HomeCloud-X"
     assert manifest["start_url"] == "/" and manifest["scope"] == "/"
     assert manifest["display"] == "standalone"
     assert manifest["lang"] == "en"  # standaard Engels (installatietest 14/12)

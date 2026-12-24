@@ -80,7 +80,7 @@ FEATURE_LIST = (
 @dataclass(frozen=True)
 class Conf:
     port: int = 8200
-    name: str = "Platform"
+    name: str = "HomeCloud-X"
     account: str = ""
     address: str = ""
     networks: tuple[str, ...] = ()
@@ -102,7 +102,7 @@ def conf_of(state: dict) -> Conf:
             nets.append(str(ipaddress.ip_network(part.strip(), strict=False)))
     return Conf(
         port=port,
-        name=str(o.get("name") or "").strip()[:64] or "Platform",
+        name=str(o.get("name") or "").strip()[:64] or "HomeCloud-X",
         account=str(o.get("account") or "").strip().lower(),
         address=address,
         networks=tuple(nets),

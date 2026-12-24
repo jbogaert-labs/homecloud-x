@@ -87,7 +87,7 @@ object MusicTree {
             )
             .build()
 
-    fun root(): MediaItem = folder(ROOT, "Platform", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+    fun root(): MediaItem = folder(ROOT, "HomeCloud-X", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
 
     fun artist(key: String, name: String, albums: Int): MediaItem =
         folder(ARTIST + key, name, MediaMetadata.MEDIA_TYPE_ARTIST, albums.takeIf { it > 0 }?.toString())

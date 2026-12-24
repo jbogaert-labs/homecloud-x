@@ -2,8 +2,11 @@
 // demo-gegevens (nooit echte data). Normaal via tools/demo/demo.sh, dat een lege server start.
 //   node tools/demo/maak.mjs http://127.0.0.1:18080 docs/assets/screenshots
 //   node tools/demo/maak.mjs http://127.0.0.1:18080 /tmp/video --video
-import { mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 
 // Playwright zoals het op de machine staat (globaal of in web/node_modules)
@@ -117,6 +120,128 @@ for (const [i, [a, b]] of colours.entries()) {
 
 const browser = await chromium.launch();
 
+// De vijf schermen bovenaan README.md: dashboard, bestanden, foto's, films en thuis, met de
+// plugins die daarbij horen aan. Na de andere schermen, want die tonen een verse installatie.
+async function readmeShots() {
+  const post = (path, body) => api(path, { method: "POST", body: JSON.stringify(body ?? {}) }, token);
+  for (const id of [
+    "dashboard", "agenda", "taken", "thuis", "thuis-voertuigen", "thuis-planten", "thuis-inventaris",
+    "thuis-onderhoud", "thuis-kosten", "thuis-recepten", "thuis-documenten", "thuis-verbruik",
+  ]) {
+    await post(`/api/v1/admin/plugins/${id}/enable`).catch((e) => console.error(`plugin ${id}: ${e.message}`));
+  }
+
+  // Tekeningen: een landschap of een affiche als SVG, door Chromium omgezet naar JPEG
+  const canvas = await browser.newPage();
+  let seed = 7;
+  const rnd = (a, b) => a + ((seed = (seed * 16807) % 2147483647) / 2147483647) * (b - a);
+  const draw = async (w, h, svg) => {
+    await canvas.setViewportSize({ width: w, height: h });
+    await canvas.setContent(
+      `<style>*{margin:0}</style><svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${svg}</svg>`,
+    );
+    return canvas.screenshot({ type: "jpeg", quality: 88 });
+  };
+  const sky = (id, hue) =>
+    `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="hsl(${hue} 60% 50%)"/>` +
+    `<stop offset="1" stop-color="hsl(${hue + 15} 70% 78%)"/></linearGradient>`;
+  const landscape = (w, h) => {
+    const hills = [0.5, 0.65, 0.8].map((top, i) => {
+      const points = Array.from({ length: 11 }, (_, x) => `${(x * w) / 10},${h * (top + rnd(-0.07, 0.07))}`);
+      return `<polygon fill="hsl(${rnd(95, 150)} 45% ${24 + i * 9}%)" points="0,${h} ${points.join(" ")} ${w},${h}"/>`;
+    });
+    const hue = [12, 25, 195, 210, 225, 250][Math.floor(rnd(0, 6))];
+    return (
+      `${sky("s", hue)}<rect width="${w}" height="${h}" fill="url(#s)"/>` +
+      `<circle cx="${rnd(0.2, 0.8) * w}" cy="${rnd(0.14, 0.4) * h}" r="${h * 0.075}" fill="#ffedc8"/>${hills.join("")}`
+    );
+  };
+
+  // Verzonnen films: een testbeeld van enkele seconden, elk in een eigen map met een affiche
+  const films = await folder(root, "Films");
+  const tmp = mkdtempSync(join(tmpdir(), "demo-film-"));
+  try {
+    for (const [i, title] of [
+      "Ashes and Embers (2013)", "Clockwork Garden (1994)", "Copper Sky (2005)", "Glass Mountain (2015)",
+      "Hidden Frequencies (2012)", "Midnight in the Orchard (1987)", "Rooftop Summer (2021)", "The False Port (2001)",
+      "The Ninth Bridge (2010)", "The Paper Harbour (1999)", "Tide Tables (2018)", "Winter's Lantern (2016)",
+    ].entries()) {
+      const file = join(tmp, `${i}.mp4`);
+      execFileSync("ffmpeg", [
+        "-loglevel", "error", "-f", "lavfi", "-i", `color=c=0x${(0x203040 + i * 0x0b0703).toString(16)}:s=640x360:d=4`,
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", file,
+      ]);
+      const map = await folder(films, title);
+      await upload(map, `${title}.mp4`, readFileSync(file), "video/mp4");
+      const words = title.replace(/ \(\d+\)$/, "").toUpperCase().split(" ");
+      const half = Math.ceil(words.length / 2);
+      const line = (text, y) =>
+        `<text x="300" y="${y}" text-anchor="middle" font-family="sans-serif" font-size="54" fill="#fff">${text}</text>`;
+      const poster =
+        `<linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop stop-color="hsl(${i * 47} 50% 24%)"/>` +
+        `<stop offset="1" stop-color="hsl(${i * 47 + 60} 55% 42%)"/></linearGradient><rect width="600" height="900" fill="url(#p)"/>` +
+        `<circle cx="${rnd(180, 420)}" cy="300" r="150" fill="#ffedc8"/>` +
+        line(words.slice(0, half).join(" "), 670) +
+        line(words.slice(half).join(" "), 740);
+      await upload(map, "poster.jpg", await draw(600, 900, poster), "image/jpeg");
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  // De foto's na de films: het nieuwste staat bovenaan
+  for (let i = 0; i < 32; i++) {
+    await upload(holiday ?? photos, `DSC_${3400 + i}.jpg`, await draw(1200, 1200, landscape(1200, 1200)), "image/jpeg");
+  }
+  await post("/api/v1/media/libraries", { name: "Films", kind: "movies", root_id: films });
+
+  // Agenda, taken en thuis
+  const now = new Date();
+  const day = (n) => new Date(now.getTime() + n * 86_400_000).toISOString().slice(0, 10);
+  const { calendars } = await api("/api/v1/agenda", { headers: { "accept-language": "en" } }, token);
+  for (const [summary, hour] of [["Dentist", 9], ["Team stand-up", 11], ["Football training", 18], ["Dinner with friends", 20]]) {
+    const at = (h) => `${day(0)}T${String(h).padStart(2, "0")}:00:00Z`;
+    await post("/api/v1/agenda/events", { calendar_id: calendars[0].id, summary, start: at(hour), end: at(hour + 1) });
+  }
+  for (const title of ["Book summer holiday", "Pay the energy bill", "Water the garden"]) await post("/api/v1/taken/tasks", { title, due: day(0) });
+  for (const [kind, titles] of Object.entries({
+    voertuigen: ["Family car", "Cargo bike"],
+    planten: ["Monstera", "Basil", "Lemon tree"],
+    inventaris: ["Washing machine", "Television"],
+    onderhoud: ["Boiler"],
+    kosten: ["Internet"],
+    recepten: ["Tomato soup"],
+  })) {
+    for (const title of titles) await post(`/api/v1/thuis/${kind}`, { title }).catch((e) => console.error(e.message));
+  }
+  for (const [title, days] of [["Water the plants", 2], ["Car inspection", 10], ["Replace smoke alarm battery", 21], ["Boiler service", 35]]) {
+    await post("/api/v1/thuis/herinneringen", { title, due: day(days), lead_days: 3 });
+  }
+
+  // De affiches en miniaturen maakt de server op de achtergrond
+  await canvas.waitForTimeout(30_000);
+  await canvas.close();
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: "en", colorScheme: "light" });
+  await ctx.addInitScript(() => localStorage.setItem("platform-locale", "en"));
+  const page = await ctx.newPage();
+  await page.goto(base + "/login");
+  await page.getByLabel(/e-?mail/i).fill(EMAIL);
+  await page.getByLabel(/password/i).first().fill(PASSWORD);
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(2500);
+  for (const [name, path] of [
+    ["dashboard", "/dashboard"],
+    ["files", "/"],
+    ["photos", "/fotos"],
+    ["films", "/media/films"],
+    ["home", "/thuis"],
+  ]) {
+    await page.goto(base + path);
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: `${out}/${name}.png` });
+  }
+  await ctx.close();
+}
+
 if (video) {
   // Een korte rondleiding (±20 s): inloggen, bestanden, foto's, beheer, plugins, over & updates
   const ctx = await browser.newContext({
@@ -154,6 +279,8 @@ for (const locale of ["en", "nl"]) {
   await ctx.addInitScript(([l]) => localStorage.setItem("platform-locale", l), [locale]);
   const page = await ctx.newPage();
   await page.goto(base + "/login");
+  await page.getByLabel(/e-?mail/i).waitFor();
+  await page.waitForTimeout(500);
   await page.screenshot({ path: `${out}/login-${locale}.png` });
   await page.getByLabel(/e-?mail/i).fill(EMAIL);
   await page.getByLabel(/wachtwoord|password/i).first().fill(PASSWORD);
@@ -177,5 +304,6 @@ for (const locale of ["en", "nl"]) {
   }
   await ctx.close();
 }
+await readmeShots();
 await browser.close();
 console.log("klaar:", out);

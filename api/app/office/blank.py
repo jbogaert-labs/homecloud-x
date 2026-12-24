@@ -256,7 +256,7 @@ def _theme() -> str:
         return f'<a:srgbClr val="{value}"/>'
 
     colors = (
-        '<a:clrScheme name="Platform">'
+        '<a:clrScheme name="HomeCloud-X">'
         '<a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>'
         '<a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1>'
         f"<a:dk2>{rgb('44546A')}</a:dk2><a:lt2>{rgb('E7E6E6')}</a:lt2>"
@@ -267,7 +267,7 @@ def _theme() -> str:
         "</a:clrScheme>"
     )
     fonts = (
-        '<a:fontScheme name="Platform">'
+        '<a:fontScheme name="HomeCloud-X">'
         '<a:majorFont><a:latin typeface="Calibri Light"/><a:ea typeface=""/><a:cs typeface=""/>'
         "</a:majorFont>"
         '<a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/>'
@@ -277,13 +277,13 @@ def _theme() -> str:
     line = f'<a:ln w="6350">{fill}</a:ln>'
     effect = "<a:effectStyle><a:effectLst/></a:effectStyle>"
     formats = (
-        '<a:fmtScheme name="Platform">'
+        '<a:fmtScheme name="HomeCloud-X">'
         f"<a:fillStyleLst>{fill * 3}</a:fillStyleLst><a:lnStyleLst>{line * 3}</a:lnStyleLst>"
         f"<a:effectStyleLst>{effect * 3}</a:effectStyleLst>"
         f"<a:bgFillStyleLst>{fill * 3}</a:bgFillStyleLst></a:fmtScheme>"
     )
     return (
-        f'{XML}<a:theme xmlns:a="{A}" name="Platform">'
+        f'{XML}<a:theme xmlns:a="{A}" name="HomeCloud-X">'
         f"<a:themeElements>{colors}{fonts}{formats}</a:themeElements></a:theme>"
     )
 

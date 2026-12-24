@@ -171,7 +171,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * "Speel X op Platform" via de Google Assistent (19-12): MEDIA_PLAY_FROM_SEARCH met de tekst
+     * "Speel X op HomeCloud-X" via de Google Assistent (19-12): MEDIA_PLAY_FROM_SEARCH met de tekst
      * in SearchManager.QUERY. MusicService zoekt en speelt (music/VoiceSearch.kt), net als in de auto.
      */
     private fun playFromSearch(intent: android.content.Intent?) {

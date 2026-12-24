@@ -1331,7 +1331,7 @@ class Connection:
 
     async def fs_info(self, cls: int) -> bytes:
         if cls == 1:  # FileFsVolumeInformation
-            label = _utf16("Platform")
+            label = _utf16("HomeCloud-X")
             return struct.pack("<QIIBB", _filetime(STARTED), 0x504C4154, len(label), 0,
                                0) + label  # fmt: skip
         if cls in (3, 7):

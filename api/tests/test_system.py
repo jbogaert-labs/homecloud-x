@@ -16,7 +16,7 @@ async def test_info(client):
 @pytest.mark.anyio
 async def test_openapi(client):
     r = await client.get("/api/openapi.json")
-    assert r.json()["info"]["title"] == "Platform API"
+    assert r.json()["info"]["title"] == "HomeCloud-X API"
 
 
 @pytest.mark.anyio

@@ -9,6 +9,7 @@ export default {
   never: "nog niet bijgewerkt",
   updated: "laatst bijgewerkt om {time}",
   warningsUpdated: "waarschuwingen om {time}",
+  dataBy: "Weerdata",
   warningsBy: "Waarschuwingen: MeteoAlarm",
   today: "Vandaag",
   tomorrow: "Morgen",

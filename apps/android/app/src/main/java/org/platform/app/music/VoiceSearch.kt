@@ -11,13 +11,13 @@ import java.text.Normalizer
 import java.util.Locale
 
 /**
- * "Speel X op Platform" (19-12): spraak in Android Auto en de Google Assistent. Media3 maakt van
+ * "Speel X op HomeCloud-X" (19-12): spraak in Android Auto en de Google Assistent. Media3 maakt van
  * playFromSearch een MediaItem zonder id met requestMetadata.searchQuery (en de extra's van de
  * Assistent, zoals EXTRA_MEDIA_FOCUS); MusicService.onAddMediaItems geeft dat hier door. De
  * Assistent op de telefoon stuurt MEDIA_PLAY_FROM_SEARCH naar MainActivity, die hetzelfde doet.
  *
  * Wat we spelen (pick, puur, getest in PureTest):
- * - geen tekst ("speel muziek op Platform"): de slimme lijst Meest gespeeld, anders Nieuw toegevoegd;
+ * - geen tekst ("speel muziek op HomeCloud-X"): de slimme lijst Meest gespeeld, anders Nieuw toegevoegd;
  * - de Assistent zegt dat het een album of artiest is (focus): dat album of die artiest;
  * - een nummer, album of artiest met precies die naam, in die volgorde;
  * - anders de nummers die passen, dan het eerste album, dan de eerste artiest.

@@ -8,7 +8,8 @@ off by default and announced in the changelog and on this page.
 ## Outgoing connections
 
 The platform only connects to the internet for features you use. Each belongs to a plugin or
-setting that you can turn off:
+setting that you can turn off. A new installation without libraries only contacts GitHub, for the
+client apps:
 
 | Feature | Service |
 |---|---|
@@ -16,7 +17,7 @@ setting that you can turn off:
 | Client apps (Android, desktop and TV apps on the *Apps* page) | GitHub API and release downloads (`api.github.com`, `github.com`), at startup and every 6 hours |
 | HTTPS certificates | Let's Encrypt |
 | Film, series and music information | TMDB, MusicBrainz, Cover Art Archive, Open Library |
-| Subtitles | OpenSubtitles and other subtitle sources you enable |
+| Subtitles | OpenSubtitles (with your own key); Podnapisi and Addic7ed (through Gestdown) for films and series in a library, until you turn off the plugin *Extra subtitle sources* |
 | Weather | Open-Meteo, RainViewer, MeteoAlarm |
 | Maps and navigation | OpenStreetMap tiles/regions you download |
 | Plugins with a download | the fixed download address of that plugin (checked with sha256) |

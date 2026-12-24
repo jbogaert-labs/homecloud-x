@@ -95,7 +95,7 @@ export default function PhotoSettingsBlock(): JSX.Element {
             fallback={
               <Check
                 label={t("photos_people.settings.beeld")}
-                hint={t("photos_people.settings.beeldHint")}
+                hint={t(s.beeld_available ? "photos_people.settings.beeldHint" : "photos_people.settings.notYet")}
                 error={refused.beeld}
                 checked={s.beeld === "aan"}
                 onChange={(on) => void change({ beeld: on ? "aan" : "uit" }, "beeld")}

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" alt="Media platform" width="96">
+  <img src="docs/assets/logo.svg" alt="HomeCloud-X" width="96">
 </p>
 
-<h1 align="center">Media platform</h1>
+<h1 align="center">HomeCloud-X</h1>
 
 <p align="center">
   <b>Een snelle self-hosted cloud voor je bestanden, foto's, films en muziek, met plugins voor je huis, studio en meer.</b><br>
@@ -27,7 +27,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/screenshots/dashboard.png" alt="Dashboard van Media platform" width="900">
+  <img src="docs/assets/screenshots/dashboard.png" alt="Dashboard van HomeCloud-X" width="900">
 </p>
 
 <details>
@@ -67,7 +67,7 @@ Op een minimale Debian: eerst `apt install curl`; als root laat je sudo weg.
 irm https://docs.jbogaert.be/media/install.ps1 | iex
 ```
 
-Het script controleert je systeem, biedt aan Docker te installeren, maakt een `.env` met willekeurige geheimen en start Media platform.
+Het script controleert je systeem, biedt aan Docker te installeren, maakt een `.env` met willekeurige geheimen en start HomeCloud-X.
 Hetzelfde commando opnieuw draaien werkt het bij; je `.env` wordt nooit overschreven.
 Open daarna het adres dat het toont en maak het eerste beheerdersaccount aan met de eenmalige setup-code die het toont.
 
@@ -107,7 +107,7 @@ Een kwetsbaarheid gevonden? Open **geen** publiek issue. Meld het privé zoals b
 
 ## Het project steunen
 
-Media platform is gratis. Heb je er iets aan, dan kun je me [💖 sponsoren op GitHub](https://github.com/sponsors/Jonasz1996) of [☕ een koffie kopen](https://buymeacoffee.com/jbogaertlabs). Zo blijven de updates komen.
+HomeCloud-X is gratis. Heb je er iets aan, dan kun je me [💖 sponsoren op GitHub](https://github.com/sponsors/Jonasz1996) of [☕ een koffie kopen](https://buymeacoffee.com/jbogaertlabs). Zo blijven de updates komen.
 
 ## Over dit project
 

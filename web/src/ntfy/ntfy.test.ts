@@ -7,12 +7,12 @@ describe("Meldingen op je telefoon: QR-code", () => {
   });
 
   it("een link ntfy://<host>/<onderwerp> die de ntfy-app opent en volgt", () => {
-    expect(deepLink("https://media.example.org", "p0123")).toBe("ntfy://media.example.org/p0123?display=Platform");
+    expect(deepLink("https://media.example.org", "p0123")).toBe("ntfy://media.example.org/p0123?display=HomeCloud-X");
     // http: secure=false, de poort blijft erbij
     expect(deepLink("http://192.168.1.145:8080", "p0123")).toBe(
-      "ntfy://192.168.1.145:8080/p0123?display=Platform&secure=false",
+      "ntfy://192.168.1.145:8080/p0123?display=HomeCloud-X&secure=false",
     );
-    expect(deepLink("https://ntfy.voorbeeld.be/", "p0123")).toBe("ntfy://ntfy.voorbeeld.be/p0123?display=Platform");
+    expect(deepLink("https://ntfy.voorbeeld.be/", "p0123")).toBe("ntfy://ntfy.voorbeeld.be/p0123?display=HomeCloud-X");
   });
 
   it("een server met een pad kan niet (de app neemt alleen host en poort)", () => {

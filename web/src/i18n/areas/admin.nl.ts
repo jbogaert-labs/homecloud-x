@@ -1082,8 +1082,8 @@ export default {
       noGuide: "geen gids",
     },
     upscale: {
-      title: "AI-upscaling (RTX 3060 Ti)",
-      intro: "De upscaler op de GPU-node vergroot foto's en video's met AI en zet het resultaat naast het origineel (video: AI 4K, foto: AI 2x of 4x). Hij gebruikt de kaart alleen binnen het venster hieronder, zodat je AI-verslag en de security-analyse voorgaan. Kies een video met de knop AI-upscaling op zijn pagina, of een foto of video met AI-vergroten in Bestanden; ook gewone gebruikers kunnen dat.",
+      title: "AI-upscaling",
+      intro: "De upscaler, een container op een machine met een NVIDIA-kaart, vergroot foto's en video's met AI en zet het resultaat naast het origineel (video: AI 4K, foto: AI 2x of 4x). Hij gebruikt de kaart alleen binnen het venster hieronder, zodat de kaart de rest van de tijd vrij is voor ander werk. Kies een video met de knop AI-upscaling op zijn pagina, of een foto of video met AI-vergroten in Bestanden; ook gewone gebruikers kunnen dat.",
       kind: { image: "foto", video: "video" },
       preset: { natuurlijk: "natuurlijk", animatie: "animatie" },
       enabled: "Aan",
@@ -1112,8 +1112,8 @@ export default {
       },
     },
     whisper: {
-      title: "Automatische ondertitels (Whisper, RTX 3060 Ti)",
-      intro: "De ondertitelaar op de GPU-node luistert naar films en afleveringen en zet een ondertitel als <naam>.<taal>.whisper.srt naast de video. Alles gebeurt lokaal op de kaart, alleen binnen het venster hieronder, en nooit tegelijk met de upscaler. Kies een video met de knop Ondertitels maken op zijn pagina, of zet Automatisch aan.",
+      title: "Automatische ondertitels (Whisper)",
+      intro: "De ondertitelaar, een container op een machine met een NVIDIA-kaart, luistert naar films en afleveringen en zet een ondertitel als <naam>.<taal>.whisper.srt naast de video. Alles gebeurt lokaal op de kaart, alleen binnen het venster hieronder, en nooit tegelijk met de upscaler. Kies een video met de knop Ondertitels maken op zijn pagina, of zet Automatisch aan.",
       enabled: "Aan",
       auto: "Automatisch: films en afleveringen zonder ondertitel in de doeltaal (als de bronnen niets vonden)",
       target: "Doeltaal",
@@ -1558,7 +1558,7 @@ export default {
       title: "Plaatsnamen",
       loaded: "Geladen: {source}, gebouwd op {date}.",
       notLoaded:
-        "Niet geladen. install.sh haalt ze op (PLAATSEN in .env); zonder plaatsnamen staan foto's alleen op de kaart. Zie docs/runbooks/zoeken.md.",
+        "Niet geladen: de volledige installatie haalt ze op (PLAATSEN=aan), de installatie met één regel heeft ze niet. Zonder plaatsnamen staan foto's alleen op de kaart.",
     },
     bench: {
       title: "Zoekbench",

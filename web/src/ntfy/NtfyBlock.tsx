@@ -23,7 +23,7 @@ export function serverUrl(origin: string = window.location.origin): string {
 /** De link die de ntfy-app opent en meteen volgt (docs.ntfy.sh/subscribe/phone, "deep links"):
  * ntfy://<host>/<onderwerp>, met secure=false voor http. Een server met een pad kan zo niet
  * (de app neemt alleen host en poort): dan null. */
-export function deepLink(server: string, topic: string, display = "Platform"): string | null {
+export function deepLink(server: string, topic: string, display = "HomeCloud-X"): string | null {
   let url: globalThis.URL;
   try {
     url = new globalThis.URL(server);

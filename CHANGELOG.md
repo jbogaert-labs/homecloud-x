@@ -9,9 +9,12 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-25
+
 ### Changed
 
-- **New address of the project**: the source is now at `github.com/jbogaert-labs/homecloud-x` and the documentation at `docs.jbogaert.be/homecloud-x/`, including the one-line installers. The image stays `ghcr.io/jbogaert-labs/media` and the install folder stays `/opt/media`, so existing installs keep their data. Update with the command from the new address: `docs.jbogaert.be/media/` can stop working.
+- **New address of the project**: the source is now at `github.com/jbogaert-labs/homecloud-x` and the documentation at `docs.jbogaert.be/homecloud-x/`, including the one-line installers. The image stays `ghcr.io/jbogaert-labs/media` and the install folder stays `/opt/media`, so existing installs keep their data and nothing has to be moved. Use the install and update commands from the new address from now on.
+- **About & updates** treats the earlier repository name as the same source, so an existing install does not report a different source.
 
 ## [0.11.1] - 2026-12-24
 

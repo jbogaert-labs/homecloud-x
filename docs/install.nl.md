@@ -125,8 +125,8 @@ curl -fsSLO https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/main/dep
 docker compose up -d
 ```
 
-Een vaste versie: `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media:0.11.1` in `.env` (tags: `0.11.1`,
-`0.11` of `latest`, ook met een `v`, zoals `v0.11.1`). Bijwerken: `docker compose pull && docker compose up -d`.
+Een vaste versie: `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media:0.11.2` in `.env` (tags: `0.11.2`,
+`0.11` of `latest`, ook met een `v`, zoals `v0.11.2`). Bijwerken: `docker compose pull && docker compose up -d`.
 
 ## Cluster
 

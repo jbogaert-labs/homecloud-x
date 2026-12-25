@@ -4,8 +4,8 @@
 # Another language later: add a languages entry and <page>.<lang>.md files.
 site_name: HomeCloud-X
 site_description: Self-hosted files, office and media in one platform
-site_url: https://docs.jbogaert.be/media/
-repo_url: https://github.com/jbogaert-labs/media
+site_url: https://docs.jbogaert.be/homecloud-x/
+repo_url: https://github.com/jbogaert-labs/homecloud-x
 edit_uri: edit/main/docs/
 docs_dir: docs
 # docs/ also holds the internal design notes and runbooks (Dutch); only the pages below are part

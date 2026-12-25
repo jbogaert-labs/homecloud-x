@@ -2,7 +2,7 @@
 # GHCR, with its data in a Docker volume. For the full setup (office, media worker, faces,
 # self-update) use infra/single/install.sh instead.
 #
-#   curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
+#   curl -fsSL https://docs.jbogaert.be/homecloud-x/install.sh | bash
 #   or by hand: docker compose up -d   # then open http://<this machine>
 #
 # Settings go in a .env file next to this one (docs: Configuration).

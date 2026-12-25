@@ -10,9 +10,9 @@ const system: SystemInfo = {
   node: "local",
   python: "3.12.1",
   os: "Linux 6.1 (x86_64)",
-  repo: "jbogaert-labs/media",
+  repo: "jbogaert-labs/homecloud-x",
   install: "install.sh (single server)",
-  issues_url: "https://github.com/jbogaert-labs/media/issues/new",
+  issues_url: "https://github.com/jbogaert-labs/homecloud-x/issues/new",
 };
 
 const crash: Crash = {
@@ -31,7 +31,7 @@ const crash: Crash = {
 describe("crashreporter", () => {
   it("vult het formulier bug_report.yml in", () => {
     const url = new URL(issueUrl(system));
-    expect(url.origin + url.pathname).toBe("https://github.com/jbogaert-labs/media/issues/new");
+    expect(url.origin + url.pathname).toBe("https://github.com/jbogaert-labs/homecloud-x/issues/new");
     expect(url.searchParams.get("template")).toBe("bug_report.yml");
     expect(url.searchParams.get("version")).toBe("0.10.0 (abcdef1)");
     expect(url.searchParams.get("install")).toBe("install.sh (single server)");

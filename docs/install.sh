@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-line install (Linux, amd64 or arm64), also the update command:
-#   curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
+#   curl -fsSL https://docs.jbogaert.be/homecloud-x/install.sh | bash
 #
 # Checks the machine against the minimum requirements, installs Docker if you agree (or with
 # NONINTERACTIVE=1), puts compose.yaml in /opt/media, creates .env
@@ -19,9 +19,9 @@
 #                                    Dutch, else English); also INSTALL_LANG=en
 set -euo pipefail
 
-REPO=media
+REPO=homecloud-x
 ORG=jbogaert-labs
-DOCS="https://docs.jbogaert.be/media/"
+DOCS="https://docs.jbogaert.be/homecloud-x/"
 RAW=${PLATFORM_RAW:-https://raw.githubusercontent.com/$ORG/$REPO/main}
 # Fixed folder, not the repo name: Docker Compose names the project (and so the data volumes)
 # after this folder, so an update must always land in the same place

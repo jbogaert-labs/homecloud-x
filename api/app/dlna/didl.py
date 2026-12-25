@@ -41,7 +41,7 @@ def device_xml(*, udn: str, name: str, base: str, version: str) -> str:
         f"<deviceType>{DEVICE_TYPE}</deviceType>"
         f"<friendlyName>{escape(name)}</friendlyName>"
         "<manufacturer>platform</manufacturer>"
-        "<manufacturerURL>https://github.com/jbogaert-labs/media</manufacturerURL>"
+        "<manufacturerURL>https://github.com/jbogaert-labs/homecloud-x</manufacturerURL>"
         "<modelDescription>Media van het platform via DLNA</modelDescription>"
         "<modelName>Windows Media Connect compatible (platform)</modelName>"
         f"<modelNumber>{escape(version or '1')}</modelNumber>"

@@ -1,5 +1,5 @@
 # One-line install on Windows (PowerShell), also the update command:
-#   irm https://docs.jbogaert.be/media/install.ps1 | iex
+#   irm https://docs.jbogaert.be/homecloud-x/install.ps1 | iex
 #
 # Checks RAM and disk space, offers Docker Desktop (winget) when it is missing, puts
 # compose.yaml in %USERPROFILE%\media, creates .env with random
@@ -18,9 +18,9 @@
 
 function Install-Platform {
     $ErrorActionPreference = 'Stop'
-    $repo = 'media'
+    $repo = 'homecloud-x'
     $org = 'jbogaert-labs'
-    $docs = "https://docs.jbogaert.be/media/"
+    $docs = "https://docs.jbogaert.be/homecloud-x/"
     $raw = if ($env:PLATFORM_RAW) { $env:PLATFORM_RAW } else { "https://raw.githubusercontent.com/$org/$repo/main" }
     $dir = if ($env:PLATFORM_DIR) { $env:PLATFORM_DIR } else { Join-Path $env:USERPROFILE 'media' }
     # Language of the messages: INSTALL_LANG, else the language of Windows

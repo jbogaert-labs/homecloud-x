@@ -3,7 +3,7 @@
 ## Releases
 
 Versions follow [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`. Every release has
-notes on GitHub and in [`CHANGELOG.md`](https://github.com/jbogaert-labs/media/blob/main/CHANGELOG.md).
+notes on GitHub and in [`CHANGELOG.md`](https://github.com/jbogaert-labs/homecloud-x/blob/main/CHANGELOG.md).
 *Admin → About & updates* shows your version (with commit and build date), checks for new
 releases and shows their notes.
 
@@ -32,10 +32,10 @@ By hand, the same as before: run the install script again (newest version), or p
 Run the same command again; your `.env` and data are kept:
 
 ```bash
-curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
+curl -fsSL https://docs.jbogaert.be/homecloud-x/install.sh | bash
 ```
 
-On Windows: `irm https://docs.jbogaert.be/media/install.ps1 | iex`. By hand: `docker compose pull && docker compose up -d`
+On Windows: `irm https://docs.jbogaert.be/homecloud-x/install.ps1 | iex`. By hand: `docker compose pull && docker compose up -d`
 in the folder with `compose.yaml` (`/opt/media`). One-click updating in the app is part of the full
 install. To stay on one version, put `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media:0.10.1` in `.env`
 (from 0.10.2 on the tags also exist with a `v`, such as `v0.10.2`).

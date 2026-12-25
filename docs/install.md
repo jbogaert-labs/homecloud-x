@@ -37,7 +37,7 @@ parts uses about **400 MB RAM** and **2.5 GB disk**, plus your files.
 Linux (amd64 or arm64, as root or a user with sudo):
 
 ```bash
-curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
+curl -fsSL https://docs.jbogaert.be/homecloud-x/install.sh | bash
 ```
 
 On a minimal Debian: `apt install curl` first; as root, leave out sudo.
@@ -45,7 +45,7 @@ On a minimal Debian: `apt install curl` first; as root, leave out sudo.
 Windows (PowerShell, with Docker Desktop):
 
 ```powershell
-irm https://docs.jbogaert.be/media/install.ps1 | iex
+irm https://docs.jbogaert.be/homecloud-x/install.ps1 | iex
 ```
 
 The script checks the machine against the requirements above, offers to install Docker (Linux:
@@ -91,7 +91,7 @@ As root, in the console of the machine:
 
 ```bash
 apt update && apt install -y curl
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/main/infra/single/install.sh | bash
 ```
 
 The script installs Docker, builds the platform from source and starts it with OnlyOffice (office)
@@ -113,11 +113,11 @@ Options, put before `bash` (e.g. `curl … | PORT=8080 bash`); `aan`/`uit` may a
 
 ## By hand (Docker Compose, prebuilt image)
 
-With [`deploy/compose.yaml`](https://github.com/jbogaert-labs/media/blob/main/deploy/compose.yaml):
+With [`deploy/compose.yaml`](https://github.com/jbogaert-labs/homecloud-x/blob/main/deploy/compose.yaml):
 
 ```bash
 mkdir platform && cd platform
-curl -fsSLO https://raw.githubusercontent.com/jbogaert-labs/media/main/deploy/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/main/deploy/compose.yaml
 docker compose up -d
 ```
 

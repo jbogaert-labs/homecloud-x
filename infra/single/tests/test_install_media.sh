@@ -398,7 +398,7 @@ import sys
 
 SHA = "263abd74d914a9811901e7570ed410866364f4b5"
 BRANCH = "claude/stappenplan-uitwerken-lu4uv3"
-RAW = "https://raw.githubusercontent.com/jbogaert-labs/media"
+RAW = "https://raw.githubusercontent.com/jbogaert-labs/homecloud-x"
 FILE = "/root/platform-install.sh"
 WANT = [
     ("git fetch", re.escape("git -C /opt/platform/src fetch -q origin")),
@@ -459,7 +459,7 @@ import re
 import sys
 
 BRANCH = "claude/stappenplan-uitwerken-lu4uv3"
-RAW = "https://raw.githubusercontent.com/jbogaert-labs/media/"
+RAW = "https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/"
 URL = re.compile(re.escape(RAW) + r"(?P<ref>\S+?)/infra/single/install\.sh(?P<rest>.*)$")
 problems = []
 for path in sys.argv[1:]:
@@ -489,11 +489,11 @@ PY
   # De controle zelf: de regels van vóór I2 (main) en een branch zonder PLATFORM_BRANCH vallen op
   mkdir -p "$work/adres"
   {
-    echo "curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | bash"
-    echo "   curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | ANALYSE=uit bash"
-    echo "curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | ANALYSE=uit bash"
-    echo "curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/v0.8.0/infra/single/install.sh | bash"
-    echo "curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/59e0250ba63d31c41b92f7ec8430446810db8a74/infra/single/install.sh -o /root/platform-install-0.8.0.sh"
+    echo "curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/main/infra/single/install.sh | bash"
+    echo "   curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/main/infra/single/install.sh | ANALYSE=uit bash"
+    echo "curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | ANALYSE=uit bash"
+    echo "curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/v0.8.0/infra/single/install.sh | bash"
+    echo "curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/59e0250ba63d31c41b92f7ec8430446810db8a74/infra/single/install.sh -o /root/platform-install-0.8.0.sh"
   } >"$work/adres/oud.md"
   : >"$work/adres/leeg.md"
   out=$(python3 -I "$work/adres.py" "$work/adres/oud.md" "$work/adres/leeg.md") || out="(geen uitvoer)"

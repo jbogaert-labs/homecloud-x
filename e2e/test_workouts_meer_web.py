@@ -29,8 +29,9 @@ def test_workouts_deel_2(browsers, server: Server, user_factory) -> None:
 
     # Een schema uit een sjabloon: 5×5 met progressie
     page.get_by_role("button", name="Uit een sjabloon").click()
-    dialog = page.get_by_role("dialog", name="Kant-en-klare schema's")
-    dialog.get_by_role("button", name="Dit schema nemen").first.click()
+    dialog = page.get_by_role("dialog", name="Sjablonen")
+    ready = dialog.get_by_role("region", name="Kant-en-klare schema's")
+    ready.get_by_role("button", name="Dit schema nemen").first.click()
     expect(page).to_have_url(re.compile(r"/sport/workouts/schema/[0-9a-f-]{36}$"))
     expect(page.get_by_label("Progressie van Squat").first).to_have_value("linear:2.5")
     page.get_by_role("group", name="Op welke dagen").first.get_by_label("ma", exact=False).first.check()
@@ -67,9 +68,10 @@ def test_workouts_deel_2(browsers, server: Server, user_factory) -> None:
     page.get_by_role("link", name="Lichaam", exact=True).click()
     page.get_by_role("link", name="Maten", exact=True).click()
     page.get_by_role("button", name="Nieuwe maat").click()
-    page.get_by_role("dialog").get_by_role("textbox").fill("Taille")
-    page.get_by_role("dialog").get_by_role("button", name="Opslaan").click()
-    page.get_by_role("dialog").get_by_role("button", name="Opslaan").click()  # eenheid cm
+    measure = page.get_by_role("dialog", name="Nieuwe maat")
+    measure.get_by_label("Naam (bijv. Taille)").fill("Taille")
+    expect(measure.get_by_label("Eenheid (bijv. cm of %)")).to_have_value("cm")
+    measure.get_by_role("button", name="Opslaan").click()
     page.get_by_label("Waarde").fill("84")
     page.get_by_role("button", name="Bewaren").click()
     expect(page.locator(".wo-list")).to_contain_text("84 cm")

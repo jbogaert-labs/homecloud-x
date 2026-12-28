@@ -29,7 +29,7 @@ the shape `{"detail": {"code", "message"}}`; the web app translates `code`.
 | `GET /api/v1/tools/shortcuts` | | `{items, can_edit}` | |
 | `PUT /api/v1/tools/shortcuts` | `{items: [{name, url, description}]}`, at most 50, http(s) only | `{items, can_edit}` | 403 (not an administrator), 422 |
 | `POST /api/v1/tools/qr` | `{text}` (1 to 2000 characters) | SVG | 422 |
-| `POST /api/v1/tools/pdf/{op}` | multipart: `files` and/or `ids` (at most 100, 500 MB together), `opts` (JSON), `save` | PDF, zip or `201 {nodes}`; `info`/`inspect` return JSON | `pdf_unreadable`, `pdf_password`, `pdf_pages`, `pdf_too_many`, `pdf_image`, `pdf_ocr`, `pdf_ocr_locked`, `pdf_ocr_pages`, `pdf_no_images`, `pdf_no_bookmarks`, `pdf_no_attachments`, `pdf_no_text`, `pdf_redact_none`, `pdf_redact_many`, `pdf_timeout` (504) |
+| `POST /api/v1/tools/pdf/{op}` | multipart: `files` and/or `ids` (at most 100, 500 MB together), `opts` (JSON), `save` | PDF, zip or `201 {nodes}`; `info`, `inspect`, `thumbs` and `form_fields` return JSON | `pdf_unreadable`, `pdf_password`, `pdf_pages`, `pdf_too_many`, `pdf_image`, `pdf_ocr`, `pdf_ocr_locked`, `pdf_ocr_pages`, `pdf_no_images`, `pdf_no_bookmarks`, `pdf_no_attachments`, `pdf_no_text`, `pdf_redact_none`, `pdf_redact_many`, `pdf_redact_pattern`, `pdf_no_form`, `pdf_no_signatures`, `pdf_no_title`, `pdf_qr_long`, `pdf_timeout` (504) |
 | `GET/PUT /api/v1/tools/pdf-sequences` | `{items: [{name, steps: [{tool, op, opts}]}]}`: your own saved sequences, at most 50 | the same | 422 |
 | `POST /api/v1/tools/convert/image` | multipart: `file` or `id` (200 MB), `opts` (JSON), `mode` download/copy/replace, `logo` (an image, 20 MB, with `opts.logo`) | image or `201 NodeOut` | `convert_unreadable`, `convert_too_big`, `convert_failed`, `convert_ext`, `convert_logo` |
 | `POST /api/v1/tools/convert/info` | multipart: `file` or `id` | `{format, width, height, mode, frames, icc, icc_name, bits, alpha, dpi, exif, gps, place}` | `convert_unreadable`, `convert_too_big` |
@@ -89,55 +89,68 @@ an error code).
 ## PDF operations (`op`)
 
 A range (`spec`): `1-3, 5, 8-` (8- to the end), `5-1` (backwards), `r` (everything reversed),
-`even` and `oneven` (or `odd`). Empty is all pages.
+`even` and `oneven` (or `odd`), and a formula such as `2n`, `2n-1` or `3n+1` (every page a*n+b
+for n = 1, 2, 3, ... that exists). Empty is all pages.
 
 A password (`password`) applies to the (first) PDF in every operation. The table follows `OPS` in
 `app/routers/pdf_tools.py`; a test checks that every operation is in it.
 
 | `op` | What | Options |
 |------|------|---------|
-| `merge` | all sources one after the other (PDFs and images mixed) | `interleave` (exactly two PDFs, fronts and backs alternating), `reverse` (default `true`: backs from last to first) |
+| `merge` | all sources one after the other (PDFs and images mixed) | `interleave` (exactly two PDFs, fronts and backs alternating), `reverse` (default `true`: backs from last to first), `toc` (a bookmark per source, with its name) |
 | `insert` | the pages of the second PDF into the first | `after` (0 = at the front), `spec` (of the second) |
-| `pages` | only these pages, in this order (also reordering) | `spec` |
+| `pages` | only these pages, in this order (also reordering), or a ready-made order | `spec`; or `order` reverse/duplex/interleave/odd_even/remove_first/remove_last/remove_first_last/duplicate (`copies` 2 to 10) |
 | `remove` | remove these pages | `spec` |
-| `split` | one PDF per page, per count, per range or per bookmark (zip) | `mode` each/every/ranges/bookmarks, `n`, `spec`, `level` 1 to 3 (error `pdf_no_bookmarks`) |
+| `split` | one PDF per page, per count, per range, per bookmark, in equal parts or at every blank page (zip) | `mode` each/every/ranges/bookmarks/parts/blank, `n` (pages per part, or the number of parts), `spec`, `level` 1 to 3 for bookmarks (error `pdf_no_bookmarks`) or the blank level in % for blank, `ignore_text` |
 | `rotate` | rotate | `angle` 90/180/270 and `spec`, or `pages` (`{"3": 90}` per page) |
-| `images` | images to one PDF | `size` a4/letter/fit, `margin` (mm), `landscape` |
-| `to_images` | every page as an image (zip) | `format` png/jpg, `dpi`, `spec` |
-| `compress` | smaller: every page again as JPEG | `dpi`, `quality`, `gray` (greyscale) |
+| `images` | images to one PDF; a comic book (CBZ, CBR, CB7, CBT) gives a page per image in it | `size` a0 to a6/letter/legal/fit, `margin` (mm), `landscape` |
+| `to_images` | every page as an image (zip), one TIFF with all pages, or a comic book | `format` png/jpg/webp/tiff/gif/bmp, `color` color/gray/bw, `dpi`, `spec`, `one` (with tiff: one file), `archive` cbz |
+| `compress` | smaller: the images in the PDF re-encoded (text stays text), or every page as one JPEG | `mode` images (default) / pages, `dpi`, `quality`, `gray` (greyscale), `target_kb` (stronger step by step until the file fits) |
 | `unlock` | remove the password | `password` |
-| `stamp` | page numbers or a watermark | `kind` numbers/text, `text` (`{n}`, `{total}`, `{date}`), `position`, `size`, `opacity`, `start`, `spec` |
+| `stamp` | page numbers or a watermark | `kind` numbers/text, `text` (`{n}`, `{total}`, `{date}`, `{filename}`), `position` (also middle-left, middle-right), `margin` (mm), `size`, `opacity`, `start`, `digits` (000123), `color` (#rrggbb), `font` helvetica/times/courier, `bold`, `rotation` (degrees), `tile` (repeat over the page), `spec` |
 | `text` | the text out as .txt | |
-| `crop` | cut margins | `top`, `right`, `bottom`, `left` (mm), `spec` |
-| `nup` | 2, 4, 6 or 9 pages per sheet, or a booklet | `n` 2/4/6/9, `booklet` (only with 2: order for a stapled booklet, padded to a multiple of four) |
-| `scale` | every page to a size | `size` a4/letter, `landscape` |
-| `blank` | remove (nearly) blank pages | `level` (%) |
+| `crop` | cut margins | `top`, `right`, `bottom`, `left` (mm); or `auto` (the white around the content, except `margin` mm); or `box` (`{x, y, w, h}` as parts of the page); `spec` |
+| `nup` | 2, 4, 6 or 9 pages per sheet, a grid of your own, or a booklet | `n` 2/4/6/9 or `cols` and `rows` (1 to 8), `size` (a paper size), `border`, `booklet` (only with 2: order for a stapled booklet, padded to a multiple of four) |
+| `scale` | every page to a size | `size` a0 to a6/letter/legal, custom (`width`, `height` in mm) or keep; `landscape`; `zoom` (the content in %, 10 to 400) |
+| `blank` | remove (nearly) blank pages; a page with text always stays | `level` (%), `ignore_text` (text does not keep a page), `removed` (also the removed pages, as a second PDF) |
 | `add_blank` | insert blank pages | `spec` (after which, empty = after each), `count` 1 to 10; or `to_multiple` 2/4 (pad at the end to a multiple) |
 | `ocr` | an invisible text layer over scans (via the media worker) | `layers` |
 | `extract_images` | the images out (zip) | `spec` |
-| `add_image` | an image (logo, signature) on the pages; the second source is the image | `position`, `width` (mm), `margin` (mm), `opacity`, `spec` |
+| `add_image` | an image (logo, signature) on the pages; the second source is the image | `position`, `width` (mm), `margin` (mm), `opacity`, `rotation` (degrees), `spec` |
+| `add_qr` | a QR code on the pages | `qr` (the text or link, at most 1000 characters; error `pdf_qr_long`), and the options of `add_image` |
+| `add_text` | text anywhere on a page | `items` (`[{page, x, y, text}]`, x and y the top left corner as parts of the page, at most 200), `size`, `color`, `font`, `bold` |
 | `flatten` | form fields and comments fixed into the page | |
-| `redact` | redact (the page becomes an image) | `find`, `match_case`, `boxes`, `dpi` |
+| `redact` | redact (the page becomes an image) | `find`, `match_case`, `whole_words`, `regex` (each term a regular expression; error `pdf_redact_pattern`), `boxes`, `pages` (whole pages), `color`, `dpi` |
 | `strip_meta` | remove the metadata | |
 | `protect` | a password and/or permissions (AES-256) | `user_password` (to open), `owner_password` (without: a random one), `print`, `copy`, `modify`, `annotate`, `forms` (default `true`) |
-| `metadata` | change title, author and so on (also in the XMP) | `title`, `author`, `subject`, `keywords`, `creator`, `producer`; omitted = leave, `""` = remove |
+| `metadata` | change title, author and so on (also in the XMP) | `title`, `author`, `subject`, `keywords`, `creator`, `producer`, `created`, `modified` (ISO dates), `custom` (`{name: text}`); omitted = leave, `""` = remove |
 | `repair` | repair: rebuild; if that fails, the pages into a new PDF | |
-| `sanitize` | clean up | `js` (default `true`), `files` (attachments, default `true`), `links`, `xmp` |
+| `sanitize` | clean up | `js` (default `true`), `files` (attachments, default `true`), `links`, `xmp`, `fonts` (embedded fonts) |
 | `remove_annots` | remove all comments | `forms` (also the form fields) |
-| `overlay` | the pages of the second PDF over or under those of the first (letterhead) | `mode` over/under, `repeat` cycle/first/once |
+| `overlay` | the pages of the other PDFs (up to 10) over or under those of the first (letterhead) | `mode` over/under, `repeat` cycle/first/once, `order` sequence/interleave (with more than one layer file) |
 | `single_page` | all pages below each other on one long page | |
 | `split_size` | into parts of at most this many MB (zip) | `max_mb` 0.1 to 500 (default 10) |
-| `attach` | the other sources as attachments in the first PDF | (`names` is filled in by the route) |
+| `attach` | the other sources as attachments in the first PDF | `portfolio` (a reader opens on the list of files); `names` is filled in by the route |
 | `attachments` | the attachments out, each its own file (error `pdf_no_attachments`) | |
+| `remove_attachments` | take attachments out of the PDF (error `pdf_no_attachments`) | `remove` (names; without it all of them) |
 | `bookmarks` | replace the bookmarks (an empty list: all gone) | `toc` (`[{title, level, page}]`) |
-| `export` | to Word, Excel, CSV, HTML or Markdown (error `pdf_no_text` without a text layer: `ocr` first) | `format` docx/xlsx/csv/html/md |
-| `recolor` | adjust colours (the pages become images) | `mode` invert/gray/bw/sepia/contrast, `dpi`, `threshold` (for bw, 1 to 254) |
+| `export` | to Word, Excel, CSV, HTML, Markdown, RTF, OpenDocument or EPUB (error `pdf_no_text` without a text layer: `ocr` first) | `format` docx/xlsx/csv/html/md/rtf/odt/epub |
+| `recolor` | adjust colours (the pages become images) | `mode` invert/gray/bw/sepia/contrast/adjust/custom, `dpi`, `threshold` (for bw, 1 to 254); adjust: `brightness`, `contrast`, `saturation`, `red`, `green`, `blue` (percent); custom: `ink` and `paper` (#rrggbb) |
 | `scan` | make it look like a scan | `color`, `dpi`, `strength` licht/normaal/sterk |
 | `remove_images` | remove all images, text and shapes stay (error `pdf_no_images`) | |
 | `javascript` | all JavaScript in the PDF as text | |
-| `sequence` | several operations after each other, on the first source | `steps`: `[{op, opts}]`, at most 10; not `merge`, `images`, `insert`, `overlay`, `attach`, `add_image`, `protect` or `unlock`; what gives no PDF (`text`, `export`, `to_images`, …) only last. `password` opens a protected PDF; the result has none |
+| `auto_rotate` | turn pages upright: by the direction of their text, and scans through the text recognition (at most 100 pages) | `scans` (default `true`) |
+| `deskew` | straighten skewed scans (up to 12 degrees); the content turns, nothing becomes an image | `spec` |
+| `sections` | cut every page into equal parts, each a page of its own | `cols`, `rows` (1 to 8), `spec` |
+| `rename` | the same PDF under the name of its title (error `pdf_no_title`) | |
+| `form_fill` | fill in the fields of a form (error `pdf_no_form`) | `values` (`{field: text, true/false or an option}`), `flatten` |
+| `unlock_forms` | make read-only form fields fillable again (error `pdf_no_form`) | |
+| `remove_signatures` | take the certificate signatures out (error `pdf_no_signatures`) | |
+| `diff` | two PDFs compared as you see them: one PDF with what went in red and what is new in green | `dpi` (50 to 150) |
+| `sequence` | several operations after each other, on the first source | `steps`: `[{op, opts}]`, at most 10; not `merge`, `images`, `insert`, `overlay`, `attach`, `add_image`, `protect`, `unlock`, `diff` or `form_fill`; what gives no PDF (`text`, `export`, `to_images`, …) only last. `password` opens a protected PDF; the result has none |
 | `info` | number of pages and whether it has a password (JSON) | |
-| `inspect` | everything about the PDF (JSON) | |
+| `inspect` | everything about the PDF (JSON), with the size, rotation and counts per page (`page_details`, the first 200 pages) | |
+| `form_fields` | the fields of a form (JSON: name, type, value, options), for `form_fill` | |
 | `thumbs` | page previews as data URLs (JSON) | `height` 40 to 200, `start`, `count` (the web app asks for 12 first, then the rest) |
 
 ## Convert options (`opts` of convert/image)

@@ -9,6 +9,12 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Fixed
+
+- **Import from wger 2.6 and later brings everything along (migration 0085).** wger 2.6 replaced the numbers of its sessions, sets, measurements and everything in nutrition by UUIDs. The import skipped rows without a number, so body measurements, nutrition plans, meals and the food diary did not arrive, and no error was shown. Ids of wger are now kept as text. Importing again after the update adds what was missing and duplicates nothing.
+- **Workouts, import from wger**: on wger 2.7 and later the body weight is no longer imported a second time as a body measurement, and it still arrives from a wger without the weight endpoint. A set "until failure" keeps its repetitions (with RIR 0), a set in metres is a distance instead of repetitions, and the rest after a set and the routine day of a session come along. Sets logged at the same moment keep the order of wger. An exercise that is only logged in seconds or metres becomes a time or distance exercise, so its sets are no longer shown empty. "Squats" or "Chin-ups" in wger become the default exercise "Squat" or "Chin-up" instead of a second, own exercise. A routine keeps the unit of its repetitions ("60 s", "3 km"). On SQLite the start of an imported session is no longer shifted by the UTC offset; sessions imported earlier keep their time.
+- **Nutrition, import from wger**: the meals of a plan are in the order of their time, as in wger.
+
 ## [0.11.2] - 2026-12-25
 
 ### Changed

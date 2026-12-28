@@ -489,7 +489,15 @@ async def test_beheer_zet_de_wachtrijen_in_cups(client, admin, settings, rt, cup
     # Wat toegepast is, staat naast de socket; de aankondiging (mDNS) ook
     applied = json.loads((cups.folder / "platform" / "applied.json").read_text())
     assert set(applied) == {"Bureau", "Hal"}
-    announce = await until(lambda: _json(cups.folder / "platform" / "announce.json"))
+
+    # announce.json is written after applied.json in the same pass: wait for this pass, not for
+    # the file of the pass before it (which only had the first printer)
+    def announced() -> dict | None:
+        found = _json(cups.folder / "platform" / "announce.json")
+        names = {p["name"] for p in found["printers"]} if found else set()
+        return found if {"Bureau", "Hal"} <= names else None
+
+    announce = await until(announced)
     assert announce["address"] == "192.0.2.10" and announce["host"] == "printserver"
     by_name = {p["name"]: p for p in announce["printers"]}
     assert by_name["Bureau"]["auth"] is True and by_name["Hal"]["auth"] is False

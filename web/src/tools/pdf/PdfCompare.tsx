@@ -1,13 +1,17 @@
 // PDF's vergelijken (zoals "Compare" van Stirling PDF): de tekst van twee PDF's naast elkaar
 // gelegd, per pagina, met alleen de stukken die verschillen. De tekst haalt de server
-// (/api/v1/tools/pdf/text); vergelijken gebeurt in de browser (lib/pdfdiff.ts).
+// (/api/v1/tools/pdf/text); vergelijken gebeurt in de browser (lib/pdfdiff.ts). Or as you see
+// them: the server lays the pages over each other and gives a PDF with what went in red and
+// what is new in green (/api/v1/tools/pdf/diff).
 import { type JSX, useEffect, useState } from "react";
 import { api, errorFromBody, type FileNode } from "../../api";
 import { errorText, t } from "../../i18n";
 import { useLocation } from "../../router";
 import { Button } from "../../ui/Button";
 import { type Hunk, hunks, withPages } from "../lib/pdfdiff";
-import { FileButton, Row } from "../parts";
+import { downloadBlob, FileButton, Pick, Row } from "../parts";
+import { whenFree } from "../busy";
+import { fileName } from "./PdfTool";
 
 interface Side {
   name: string;
@@ -33,6 +37,9 @@ export function PdfCompare(): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Hunk[] | null | "big">(null);
+  const [mode, setMode] = useState<"text" | "visual">("text");
+  const [dpi, setDpi] = useState(72);
+  const [made, setMade] = useState<string | null>(null);
 
   // Twee PDF's uit Bestanden (?ids=a,b): hun namen ophalen
   useEffect(() => {
@@ -51,6 +58,33 @@ export function PdfCompare(): JSX.Element {
     next[i] = { name: file.name, file };
     setSides(next);
     setResult(null);
+    setMade(null);
+  }
+
+  /** As you see them: one PDF back, with the differences marked on every page. */
+  async function visual() {
+    const [a, b] = sides;
+    if (!a || !b) return;
+    setError(null);
+    setMade(null);
+    // The server puts uploads before files from Files: mixed, the two would change places
+    if (!!a.file !== !!b.file) return setError(t("tools.pdfCompare.mixed"));
+    setBusy(true);
+    const form = new FormData();
+    for (const side of [a, b]) if (side.file) form.append("files", side.file);
+    form.append("ids", [a, b].flatMap((side) => (side.id ? [side.id] : [])).join(","));
+    form.append("opts", JSON.stringify({ dpi }));
+    try {
+      const res = await whenFree(() => api.rawRequest("/api/v1/tools/pdf/diff", { method: "POST", body: form }));
+      if (!res.ok) throw errorFromBody(res.status, await res.json().catch(() => ({})));
+      const name = fileName(res, "vergelijking.pdf");
+      downloadBlob(await res.blob(), name);
+      setMade(name);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function compare() {
@@ -84,10 +118,33 @@ export function PdfCompare(): JSX.Element {
         ))}
       </div>
       <Row>
-        <Button variant="primary" icon="search" busy={busy} disabled={!sides[0] || !sides[1] || busy} onClick={() => void compare()}>
-          {t("tools.pdfCompare.run")}
+        <Pick
+          label={t("tools.pdfCompare.mode")}
+          value={mode}
+          options={[
+            ["text", t("tools.pdfCompare.modeText")],
+            ["visual", t("tools.pdfCompare.modeVisual")],
+          ]}
+          onChange={setMode}
+        />
+        {mode === "visual" && (
+          <Pick
+            label={t("tools.pdfCompare.detail")}
+            value={dpi}
+            options={[
+              [50, t("tools.pdfCompare.detailLow")],
+              [72, t("tools.pdfCompare.detailNormal")],
+              [150, t("tools.pdfCompare.detailHigh")],
+            ]}
+            onChange={setDpi}
+          />
+        )}
+        <Button variant="primary" icon={mode === "visual" ? "download" : "search"} busy={busy} disabled={!sides[0] || !sides[1] || busy} onClick={() => void (mode === "visual" ? visual() : compare())}>
+          {mode === "visual" ? t("tools.pdfCompare.runVisual") : t("tools.pdfCompare.run")}
         </Button>
       </Row>
+      {mode === "visual" && <p className="muted">{t("tools.pdfCompare.visualHint")}</p>}
+      {made && <p role="status">{t("tools.pdfCompare.made", { name: made })}</p>}
       {error && <p role="alert">{error}</p>}
       {result === "big" && <p role="alert">{t("tools.diff.tooBig")}</p>}
       {Array.isArray(result) &&

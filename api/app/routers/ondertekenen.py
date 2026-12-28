@@ -12,9 +12,13 @@ POST /api/v1/ondertekenen/eid/voorbereiden {file_id, certificate, algorithms?, i
      reason?, location?, lang?} → {token, hash, hash_function, signer}: de PDF klaarzetten met
      een handtekeningveld; de browser laat de kaart `hash` ondertekenen (Web eID)
 POST /api/v1/ondertekenen/eid/afronden {token, signature} → {node, timestamp, warning?}
-POST /api/v1/ondertekenen/certificaat {file_id, p12, password, image_id?, place?, reason?,
-     location?, lang?} → {node, signer, timestamp, warning?}: ondertekenen met een eigen
-     certificaat (.p12 of .pfx, base64). Het bestand en het wachtwoord worden nergens bewaard
+POST /api/v1/ondertekenen/certificaat {file_id, p12, password, cert_file?, image_id?, place?,
+     reason?, location?, lang?} → {node, signer, timestamp, warning?}: ondertekenen met een eigen
+     certificaat (base64): een .p12 of .pfx, of een sleutel als PEM-tekst met het certificaat in
+     hetzelfde bestand of in cert_file. Het bestand en het wachtwoord worden nergens bewaard
+POST /api/v1/ondertekenen/tijdstempel {file_id, lang?} → {node, time, service}: a document
+     timestamp from the timestamp service of the plugin, without a signature of your own, as
+     "<name> (tijdstempel).pdf" next to the file
 POST /api/v1/ondertekenen/controleren {file_id} → {signatures: [...]}
 
 Het werk met de PDF gebeurt in een eigen proces (app/ondertekenen/work.py). Tussen voorbereiden
@@ -108,7 +112,24 @@ WORK_ERRORS: dict[str, tuple[int, str, str]] = {
     "sign_p12": (
         422,
         "sign_p12",
-        "Het wachtwoord klopt niet, of dit is geen certificaat met een sleutel (.p12 of .pfx)",
+        "Het wachtwoord klopt niet, of dit is geen certificaat met een sleutel "
+        "(.p12, .pfx of .pem)",
+    ),
+    "sign_pem_cert": (
+        422,
+        "sign_pem_cert",
+        "Bij deze sleutel hoort een certificaat: kies ook het certificaatbestand "
+        "(.crt, .cer of .pem) dat erbij hoort",
+    ),
+    "sign_no_tsa": (
+        422,
+        "sign_no_tsa",
+        "Er is geen tijdstempeldienst ingesteld (Beheer → Plugins → Ondertekenen)",
+    ),
+    "sign_tsa": (
+        502,
+        "sign_tsa",
+        "De tijdstempeldienst gaf geen tijdstempel; probeer het later opnieuw",
     ),
     "sign_p12_expired": (
         422,
@@ -124,6 +145,7 @@ WORK_ERRORS: dict[str, tuple[int, str, str]] = {
 }
 
 NAMES = {"nl": "ondertekend", "en": "signed"}
+STAMPED = {"nl": "tijdstempel", "en": "timestamped"}
 LINES = {
     "nl": ("Digitaal ondertekend door {name}", "{when}"),
     "en": ("Digitally signed by {name}", "{when}"),
@@ -190,10 +212,17 @@ class CertificateIn(BaseModel):
     file_id: uuid.UUID
     p12: str = Field(min_length=100, max_length=350_000)
     password: str = Field("", max_length=1024)
+    # The certificate that belongs to a key as PEM text, when it is in a file of its own
+    cert_file: str = Field("", max_length=350_000)
     image_id: uuid.UUID | None = None
     place: Place | None = None
     reason: str = Field("", max_length=200)
     location: str = Field("", max_length=200)
+    lang: str | None = Field(None, max_length=10)
+
+
+class TimestampIn(BaseModel):
+    file_id: uuid.UUID
     lang: str | None = Field(None, max_length=10)
 
 
@@ -275,13 +304,22 @@ async def _png(session, user: User, blobs, node_id: uuid.UUID) -> Path:
     return blobs.path(blob.sha256)
 
 
-def _signed_name(name: str, lang: str) -> str:
+def _signed_name(name: str, lang: str, words: dict[str, str] = NAMES) -> str:
     stem = name[:-4] if name.lower().endswith(".pdf") else name
-    stem = re.sub(r" \((ondertekend|signed)\)$", "", stem)
-    return f"{stem[:200]} ({NAMES[lang]}).pdf"
+    stem = re.sub(rf" \(({'|'.join(words.values())})\)$", "", stem)
+    return f"{stem[:200]} ({words[lang]}).pdf"
 
 
-async def _place_result(session, blobs, settings, user: User, node: Node, path: Path, lang: str):
+async def _place_result(
+    session,
+    blobs,
+    settings,
+    user: User,
+    node: Node,
+    path: Path,
+    lang: str,
+    words: dict[str, str] = NAMES,
+):
     target = await copy_target(session, user, node)
 
     def digest() -> tuple[str, int]:
@@ -301,7 +339,7 @@ async def _place_result(session, blobs, settings, user: User, node: Node, path: 
         blobs,
         target.owner,
         target.parent,
-        _signed_name(node.name, lang),
+        _signed_name(node.name, lang, words),
         "rename",
         sha,
         size,
@@ -626,6 +664,8 @@ async def with_certificate(
 ) -> dict[str, Any]:
     _no_guest(user)
     _b64(body.p12, "sign_p12")
+    if body.cert_file:
+        _b64(body.cert_file, "sign_pem_cert")
     node, source = await _pdf(session, user, blobs, body.file_id)
     image = await _png(session, user, blobs, body.image_id) if body.image_id else None
     await copy_target(session, user, node)  # may a copy go next to it? (before the work)
@@ -642,6 +682,7 @@ async def with_certificate(
                 "out": str(out),
                 "p12": body.p12,
                 "password": body.password,
+                "cert_file": body.cert_file,
                 "place": body.place.model_dump() if body.place else None,
                 "image": str(image) if image else None,
                 # The work knows the name: it opens the certificate
@@ -662,6 +703,43 @@ async def with_certificate(
     if answer.get("tsa_error"):
         result["warning"] = "tsa_failed"
     return result
+
+
+# --- a timestamp without a signature -----------------------------------------------------------
+
+
+@router.post("/tijdstempel", status_code=201)
+async def timestamp(
+    body: TimestampIn,
+    user: CurrentUser,
+    session: Session,
+    blobs: Store,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> dict[str, Any]:
+    _no_guest(user)
+    node, source = await _pdf(session, user, blobs, body.file_id)
+    opts = plugins.options_of(plugins.current(), "ondertekenen")
+    url = str(opts.get("tsa_url") or "").strip()
+    if not url:
+        raise errors.fail(*WORK_ERRORS["sign_no_tsa"])
+    await copy_target(session, user, node)  # may a copy go next to it? (before the work)
+    await session.commit()
+    work = await anyio.to_thread.run_sync(_workdir, blobs)
+    try:
+        out = work / "uit.pdf"
+        answer = await _run(
+            {"op": "timestamp", "source": str(source), "out": str(out), "tsa_url": url}
+        )
+        made = await _place_result(
+            session, blobs, settings, user, node, out, _lang(body.lang), STAMPED
+        )
+    finally:
+        await anyio.to_thread.run_sync(shutil.rmtree, work, True)
+    return {
+        "node": made.model_dump(mode="json"),
+        "time": answer["time"],
+        "service": answer["service"],
+    }
 
 
 # --- nakijken ---------------------------------------------------------------------------------

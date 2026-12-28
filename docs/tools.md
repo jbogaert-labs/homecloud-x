@@ -60,6 +60,7 @@ web app = by `split_size`).
 - [Redacting with boxes](#redacting-with-boxes)
 - [Video editing](#video-editing)
 - [Drawing](#drawing)
+- [Closing the gaps with Stirling PDF](#closing-the-gaps-with-stirling-pdf)
 - [The other editors (plugins)](#the-other-editors-plugins)
 - [All tools](#all-tools)
 
@@ -102,10 +103,13 @@ A new tool: a line in `web/src/tools/registry.ts`, a component, and `tools.items
 
 ## Part 2: PDF tools (Stirling-like)
 
-Twelve operations in the **PDF** group on /tools (and eight more in part 8): merge (also with
-images in between), split (per page, per count, per range, per bookmark with `level` 1 to 3), pick
-or reorder pages, remove pages, rotate, compress, images to PDF (A4, Letter or the size of the
-photo), PDF to images (PNG/JPG), page numbers, watermark, remove password and extract the text.
+Twelve operations in the **PDF** group on /tools (and many more in part 8 and in
+[Closing the gaps with Stirling PDF](#closing-the-gaps-with-stirling-pdf)): merge (also with
+images in between), split (per page, per count, per range, per bookmark with `level` 1 to 3, in
+equal parts or at every blank page), pick or reorder pages, remove pages, rotate, compress, images
+to PDF (A0 to A6, Letter, Legal or the size of the photo; also a comic book), PDF to images (PNG,
+JPG, WebP, TIFF, GIF or BMP, or one comic book), page numbers, watermark, remove password and
+extract the text.
 
 - Sources: from your computer (upload) or from Files: pick PDFs or photos and then **PDF-tools…**
   in the action menu (`/tools/pdf-…?ids=`).
@@ -114,8 +118,13 @@ photo), PDF to images (PNG/JPG), page numbers, watermark, remove password and ex
 - The work is done by `api/app/pdftools/work.py` in its own process (at most 2 GB memory, 10 min),
   with only pypdfium2 and Pillow, which were already there. At most 2 at a time, 1 per user
   (otherwise 429), 500 MB in total.
-- Compress re-encodes every page as JPEG (strong for scans and photos; text becomes image). If it
+- Compress makes the images in the PDF smaller and leaves the text, the fonts and a text layer
+  from text recognition as they are (`shrink()` in `app/pdftools/pike.py`). The other mode,
+  *every page as an image*, re-encodes each page as one JPEG: smallest for drawings, but the text
+  becomes image. With a target size the strength goes up step by step until the file fits. If it
   does not get smaller, the original comes back.
+- A range of pages takes numbers and ranges (`1-3,5,8-`), `even` and `odd`, and a formula such as
+  `2n`, `2n-1` or `3n+1`, as in Stirling PDF.
 
 API: `POST /api/v1/tools/pdf/{op}` (multipart: `files`, `ids`, `opts` as JSON, `save`) and
 `POST /api/v1/tools/pdf/info` (number of pages).
@@ -125,7 +134,9 @@ sequence*; its settings become a step. The page PDF sequence then runs the steps
 one or more PDFs, or on every PDF in a folder. Results are saved next to the originals ("scan
 (bewerkt).pdf"), and a second run of the same folder leaves those alone. One PDF per request, so you
 see the progress and can stop. Operations that need a second file or a password are not available as
-a step. Each user has their own list (setting `pdf_sequences:<user>`, no migration).
+a step. Each user has their own list (setting `pdf_sequences:<user>`, no migration). A sequence
+can be exported as a small JSON file and imported again, also on another server; a name that is
+taken gets a number.
 
 ## Part 3: Translate (LibreTranslate-like)
 
@@ -247,6 +258,10 @@ layout of the original are gone.
 - **MOBI** is MOBI 6, which every Kindle reads over a USB cable. Send to Kindle no longer accepts
   MOBI: use EPUB there. AZW3 is read, not written.
 - A Kindle book **with copy protection** (DRM) is refused.
+- A **saved e-mail** (`.eml`, `web/src/tools/lib/eml.ts`) is read too, and goes to PDF by default:
+  the subject as the title, who it is from and to, the date, the body (the HTML part when the
+  mail has one, else the plain text) and the names of the attachments. Images the mail carries
+  along are shown; images on the internet are not fetched, and nothing of the mail is run.
 
 ## Part 7: more from IT-Tools
 
@@ -282,12 +297,19 @@ or save next to the original). The work is in `api/app/pdftools/work.py`, tested
   puts an invisible text object over each box. The image stays exactly as it was (no
   re-compression), also on a rotated page. At most 100 pages at a time; a PDF with a password
   first via "Wachtwoord eraf". If the media worker is off, pdf_ocr.
-- **Crop**: margins in mm per side, as you see the page (also when it is rotated).
-- **N-up or booklet**: 2, 4, 6 or 9 per sheet on A4 or Letter (2 and 6 per sheet = landscape
-  sheet), or with 2 per sheet as a booklet (folding order, padded to a multiple of four).
-- **Scale to A4/Letter**: every page fitted and centerd, as vector (nothing becomes image); without
-  a choice each sheet keeps the orientation of its page.
-- **Remove blank pages**: render small and count the share of dark pixels (default ≤ 0.5 %).
+- **Crop**: margins in mm per side, as you see the page (also when it is rotated); or
+  automatically, the white around the content with a margin to keep; or a box you draw on the
+  preview, the same for every page.
+- **N-up or booklet**: 2, 4, 6 or 9 per sheet (2 and 6 per sheet = landscape sheet) or a grid of
+  your own up to 8 by 8, on A0 to A6, Letter or Legal, with a thin line around every page if you
+  want; or with 2 per sheet as a booklet (folding order, padded to a multiple of four).
+- **Scale**: every page fitted and centerd on a paper size (A0 to A6, Letter, Legal) or a size of
+  your own in mm, as vector (nothing becomes image); without a choice each sheet keeps the
+  orientation of its page. With *keep the size* and a zoom (10 to 400 %) only the content gets
+  smaller or bigger.
+- **Remove blank pages**: render small and count the share of dark pixels (default ≤ 0.5 %). A
+  page with text (three letters or more) always stays, unless you say text does not count; the
+  removed pages can come along as a second PDF, to check.
 - **Extract images**: JPEG and JPEG 2000 as they are in the PDF, the rest as PNG; a zip when there
   is more than one.
 - **Add logo or signature**: an image (also PNG with transparency) at a position, with width,
@@ -295,10 +317,14 @@ or save next to the original). The work is in `api/app/pdftools/work.py`, tested
 - **Flatten form**: filled-in fields and annotations become part of the page.
 - **PDF info**: metadata (title, author, producer, dates), PDF version, page sizes, fonts (embedded
   or not, of the first 50 pages), security and what is not allowed, form, signatures,
-  attachments, tags and the outline. Read only; no file (`POST /api/v1/tools/pdf/inspect`).
+  attachments, tags and the outline, and a table per page (size, rotation, and how many texts,
+  images and annotations; the first 200 pages). Read only; no file
+  (`POST /api/v1/tools/pdf/inspect`).
 - **Compare PDFs**: the text of two PDFs (from `/api/v1/tools/pdf/text`) per page side by side,
   compared in the browser (`web/src/tools/lib/pdfdiff.ts`); you only see the parts that differ.
-  Formatting and images don't count.
+  Formatting and images don't count. For those there is **Als beeld** (as an image, operation
+  `diff`): the server renders both PDFs page by page and gives one PDF that shows the second in
+  grey, with what was removed in red and what is new in green (at most 300 pages).
 
 Wherever you pick a file, you can also **drag** it onto the button; with the PDF tools and Convert
 images also **paste** (Ctrl+V, e.g. a screenshot). Whatever does not fit the tool is dropped.
@@ -308,7 +334,8 @@ Administration and problems: [runbooks/tools.md](runbooks/tools.md).
 ## Sign
 
 Tool **Handtekening zetten** (Sign, `/tools/pdf-sign`): draw your signature in the box (mouse, pen
-or finger) or pick an image. The web app crops the drawing and sends it as a PNG with a
+or finger), type your name and pick a style of writing (the browser draws it with a font of the
+device), or pick an image. The web app crops the drawing and sends it as a PNG with a
 transparent background to the same operation as "Logo of afbeelding erop" (`add_image`); by
 default bottom right on the last page, 50 mm wide. No new API. This is a drawn signature (an
 image), not a digital signature with a certificate.
@@ -433,6 +460,10 @@ just covered; the other pages stay unchanged. The new document carries over no m
 also accepts `boxes` ([{page, x, y, w, h}] as fractions of the page as you see it, also on rotated
 pages). Scanned PDFs without a text layer: OCR first. Errors: `pdf_redact_none` (nothing found),
 `pdf_redact_many` (more than 500 hits).
+
+More ways to say what goes: **whole words** only, each line as a **regular expression** (at most
+200 characters; a pattern that is wrong or searches longer than 30 seconds gives
+`pdf_redact_pattern`), **whole pages** (a range), and the **color** of the boxes.
 
 ## Strip PDF metadata
 
@@ -591,6 +622,98 @@ exporting to svg, pdf, png and more) that runs entirely in the browser.
   what you opened, or in your home folder.
 - Loading the first time is large (±60 MB compressed); after that from the browser cache.
 
+## Closing the gaps with Stirling PDF
+
+A comparison with Stirling PDF 3.2 (58 tools) left a list of things the PDF tools could not do.
+This is what closed it. The work is in `api/app/pdftools/` (`work.py` with pdfium, `pike.py`
+with pikepdf, `extra.py` for the operations below that need both, `export.py`), tested in
+`api/tests/tools/`.
+
+New tools in the **PDF** group:
+
+- **Pagina’s rechtop zetten** (Auto-rotate pages, `auto_rotate`): a page with text says itself
+  how it stands (the direction of its characters); for a scan the text recognition looks, at most
+  100 pages. Without the media worker the scans stay as they are.
+- **Scheve scan rechtzetten** (Deskew a scan, `deskew`): the slant of the lines is measured on a
+  small grey picture (the same measure the text recognition uses, up to 12 degrees) and the
+  content of the page is turned back around its middle. Nothing becomes an image: the scan, a
+  text layer and the page size stay.
+- **Pagina’s in stukken knippen** (Cut pages into parts, `sections`): every page in equal parts
+  (up to 8 by 8), each a page of its own: a poster over several sheets, or a scan of two pages
+  next to each other.
+- **Hernoemen naar de titel** (Rename after the title, `rename`): the largest text on the first
+  pages, else the title in the metadata, becomes the file name. From Files the result is a copy
+  with that name next to the original. A scan first needs text recognition (`pdf_no_title`).
+- **Formulier invullen** (Fill in a form, `form_fields` and `form_fill`): the web app shows the
+  fields (text, tick box, choice) with what they hold; you fill them in and can flatten the
+  result. Signature fields and buttons are left alone.
+- **Formulier ontgrendelen** (Unlock a form, `unlock_forms`): takes the read-only mark off the
+  fields.
+- **Handtekening verwijderen** (Remove signatures, `remove_signatures`): takes the certificate
+  signatures out, the pages stay as they are.
+- **Bijlagen verwijderen** (Remove attachments, `remove_attachments`): all embedded files, or
+  only the names you give.
+- **QR-code erop** (Add a QR code, `add_qr`): a link or text (at most 1000 characters) as a QR
+  code on the pages, placed like a logo.
+- **Tekst op de pagina** (Text on a page, `add_text`): click on the preview where the text goes
+  and type it, as often as you need (at most 200 texts): for a form without fields. Size, color
+  and font are yours to pick.
+
+New in the existing tools:
+
+- **Merge**: a bookmark per file, and sorting the list by name or by date before you merge.
+- **Split**: in a number of equal parts, or at every blank page (the blank sheet a scanner gets
+  between two documents; it drops out).
+- **Pick or reorder pages**: ready-made orders (reverse, duplex scan, odd and even apart, without
+  the first or the last page, every page several times). They are worked out on the server, so
+  they also work as a step of a sequence.
+- **Images to PDF**: all A sizes, Legal, and a comic book (CBZ, CBR, CB7, CBT) as source.
+  **PDF to images**: also WebP, TIFF (one file with all pages if you want), GIF and BMP, in
+  color, grey or black and white, or everything as one comic book (CBZ).
+- **Page numbers and watermark**: color, font (Helvetica, Times, Courier), bold, a margin in mm,
+  the middle of the left and right edge, numbers with leading zeros (`000123`), `{filename}` in
+  the text, and a watermark at an angle or repeated over the whole page.
+- **Logo or image**: turned by a number of degrees.
+- **Change metadata**: the dates, and fields of your own. **Sanitize**: also embedded fonts.
+- **Overlay**: up to 10 layer files, one after the other or alternating. **Attachments**: as a
+  portfolio (a reader opens on the list of files).
+- **Adjust colors**: brightness, contrast, saturation and each of red, green and blue, or two
+  colors of your own for ink and paper.
+- **PDF to Word or Excel**: also RTF, OpenDocument (ODT) and EPUB.
+- **PDF sequence**: export and import of a sequence, and the new operations as steps.
+- **E-books and documents** (Convert): a saved e-mail (`.eml`) to PDF or a document, see
+  [E-books](#e-books).
+
+Fixed along the way: **Images to PDF** and **Merge** refused HEIC photos that the file picker
+offered, and **Remove blank pages** took out a page with one short line of text.
+
+Not built, and why:
+
+- **Editing the text of a PDF, annotating, an all-in-one page editor, drawing form fields and
+  detecting them automatically**: that is an editor, and the PDF editor plugin (`pdf-edit`) is
+  the place for it. An editor of our own is a product in itself.
+- **A web page to PDF, and an e-mail with its exact layout**: needs a headless browser on the
+  server, which is heavy and can be sent to addresses inside the network. The text of a mail
+  does go to PDF, see above.
+- **PDF/A, PDF/X, PDF/UA and the accessibility check**: need Ghostscript and veraPDF, which are
+  not in the image; a conversion that only claims the standard is worse than none.
+- **CMYK**, **PowerPoint and XML as export**, **SVG as source**: the libraries in the image
+  (pdfium, pikepdf, Pillow) cannot do these properly. Writing **CBR** is not possible either: RAR
+  can only be read.
+- **Splitting at a QR code**: there is no QR reader on the server; a blank divider sheet does
+  the same job.
+- **Text recognition in more languages**: changes the image, its size check and the install
+  tests, so it gets a change of its own.
+- **Watched folders**: need a scheduled job with storage of its own; a sequence on a whole
+  folder does the same by hand.
+- **A step of a sequence with a password or a second file**: a sequence is stored, and a
+  password does not belong in storage.
+- **Signature requests to other people, signing through a QR code on a phone, a certificate kept
+  on the server, JKS keystores**: signing is done with your own eID or key; see
+  [ondertekenen.md](ondertekenen.md).
+- **Splitting photos out of a scan, PDF to video, a desktop app, an MCP server**: outside what
+  the PDF tools are for.
+
 ## The other editors (plugins)
 
 Besides Video editing and Drawing there are thirteen editors from the same family
@@ -682,6 +805,16 @@ web app (`src/tools/docs.test.ts`) checks that this list follows `TOOLS` in `reg
 | `pdf-bookmarks` | Edit bookmarks | PDF |
 | `pdf-attach` | Add attachments | PDF |
 | `pdf-attachments` | Extract attachments | PDF |
+| `pdf-remove_attachments` | Remove attachments | PDF |
+| `pdf-auto_rotate` | Auto-rotate pages | PDF |
+| `pdf-deskew` | Deskew a scan | PDF |
+| `pdf-sections` | Cut pages into parts | PDF |
+| `pdf-rename` | Rename after the title | PDF |
+| `pdf-unlock_forms` | Unlock a form | PDF |
+| `pdf-remove_signatures` | Remove signatures | PDF |
+| `pdf-form_fill` | Fill in a form | PDF |
+| `pdf-add_qr` | Add a QR code | PDF |
+| `pdf-add_text` | Text on a page | PDF |
 | `pdf-inspect` | PDF info | PDF |
 | `pdf-compare` | Compare PDFs | PDF |
 | `pdf-sequence` | PDF sequence | PDF |

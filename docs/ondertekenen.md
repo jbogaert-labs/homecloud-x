@@ -72,9 +72,23 @@ file and type its password; the PDF is signed in one go (`POST /api/v1/onderteke
 `p12` as base64). The file and the password go to the server, are only used by the process that
 signs and are never stored. Certificates in the file that belong to the chain go into the PDF.
 
+A key as **PEM text** works too (`.pem`, as OpenSSL and many certificate services give it): the
+key and its certificate in one file, or the certificate in a second file (`cert_file`, a `.crt`,
+`.cer` or `.pem`). A key without its certificate gives `sign_pem_cert`. A Java keystore (JKS) is
+not read: convert it to `.p12` with `keytool -importkeystore`.
+
 This is not a qualified signature: how much it is worth depends on the certificate. A reader shows
 it as trusted when it knows the issuer; with a certificate you made yourself, the other side has to
 trust it once.
+
+### Only a timestamp
+
+Proof that a PDF existed exactly like this at this moment, without a signature of yours: a
+document timestamp (RFC 3161, PAdES) from the timestamp service of the settings
+(`POST /api/v1/ondertekenen/tijdstempel`). The result is a copy next to the file; signatures
+that are already in the PDF stay valid. Without a timestamp service in the settings:
+`sign_no_tsa`; when the service does not answer: `sign_tsa` (502). Verifying shows the
+timestamp, by whom and when, and whether the document changed since.
 
 ### Only your signature on it (no digital signature)
 
@@ -102,6 +116,10 @@ backup like any file).
 unchanged and the signature belongs to the certificate), who signed, who issued the certificate,
 the time, the timestamp, whether something changed afterwards (nothing, only fields or
 signatures, comments, or the content) and whether the certificate is qualified (QcCompliance).
+The result can be printed or saved as PDF as a **report** (the button under the result): the
+name of the file, when it was checked, and per signature what the screen shows. The browser
+makes it; nothing extra goes to the server.
+
 Whether the certificate was not revoked at the time is not checked (no OCSP/CRL from the server);
 a full check such as Adobe Reader or the eID viewer does that.
 
@@ -114,13 +132,15 @@ a full check such as Adobe Reader or the eID viewer does that.
 | `POST /api/v1/ondertekenen/plaatsen` | `{file_id, image_id, places: [{page, x, y, w, h}], lang?}` → `{node}` (201) |
 | `POST /api/v1/ondertekenen/eid/voorbereiden` | `{file_id, certificate, algorithms, image_id?, place?, reason?, location?, lang?}` → `{token, hash, hash_function, signer}` |
 | `POST /api/v1/ondertekenen/eid/afronden` | `{token, signature}` → `{node, timestamp, warning?}` (201) |
+| `POST /api/v1/ondertekenen/tijdstempel` | `{file_id, lang?}` → `{node, time, service}` (201) |
 | `POST /api/v1/ondertekenen/controleren` | `{file_id}` → `{signatures: [...]}` |
 
 A place is a part of the page as you see it (0..1, top left = 0,0); the server converts to the
 PDF, also for rotated pages (`/Rotate` 90/180/270) and a CropBox. Error codes: `sign_not_pdf`,
 `sign_pdf_encrypted`, `sign_pdf_locked` (certified without changes), `sign_invalid_page`,
 `sign_image_invalid`, `sign_image_small`, `sign_timeout`, `sign_expired`, `eid_certificate`,
-`eid_expired`, `eid_unsupported`, `eid_signature_invalid`.
+`eid_expired`, `eid_unsupported`, `eid_signature_invalid`, `sign_p12`, `sign_pem_cert`,
+`sign_no_tsa`, `sign_tsa`.
 
 ## Settings (Admin → Plugins → Signing)
 
@@ -161,5 +181,7 @@ PDF, also for rotated pages (`/Rotate` 90/180/270) and a CropBox. Error codes: `
 - PAdES B-LT/B-LTA (OCSP responses and CRLs in the PDF): possible later with an own trust list.
 - Several signers in turn with an invitation by e-mail (like LibreSign flows): now each signs
   their copy; a next one signs the signed PDF.
+- A certificate kept on the server to sign with, signing through a QR code on a phone, and a
+  check for revocation when verifying: signing stays with your own card or key.
 - Other cards than the Belgian eID work when Web eID knows them (e.g. the Estonian or Finnish
   eID), but are not tested.

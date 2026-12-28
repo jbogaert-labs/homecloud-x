@@ -9,11 +9,56 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+
+- **Ten new PDF tools**, so the PDF tools cover what Stirling PDF is used for day to day:
+  *Auto-rotate pages* (also scans, through the text recognition), *Deskew a scan* (the content is
+  turned back, nothing becomes an image), *Cut pages into parts* (a poster over several sheets, or
+  a scan of two pages side by side), *Rename after the title*, *Fill in a form*, *Unlock a form*,
+  *Remove signatures*, *Remove attachments*, *Add a QR code* and *Text on a page* (for a form
+  without fields).
+- **Compare PDFs as an image**: besides the text, two PDFs can be compared as you see them. The
+  result is a PDF with what was removed in red and what is new in green.
+- **Split a PDF** in a number of equal parts, or at every blank page (a divider sheet between
+  documents in one scan).
+- **Pick or reorder pages** has ready-made orders (back to front, scanned double-sided, odd and even
+  apart, without the first or last page, every page several times), and a range of pages takes
+  formulas such as `2n`, `2n-1` and `3n+1`.
+- **More formats**: a comic book (CBZ, CBR, CB7, CBT) to PDF and a PDF to a comic book (CBZ); PDF to
+  WebP, TIFF (also one file with all pages), GIF and BMP, in color, grayscale or black and white; PDF
+  to RTF, OpenDocument (ODT) and EPUB; all A paper sizes and Legal.
+- **A saved e-mail (.eml) to PDF** in *E-books and documents*: subject, sender, recipients, date,
+  the text and the names of the attachments. It runs in the browser; images on the internet are
+  not fetched.
+- **Page numbers and watermark**: color, font, bold, a margin, leading zeros, the file name in the
+  text, and a watermark at an angle or repeated over the whole page.
+- **More options in existing PDF tools**: crop the white edge automatically or by a box you draw; a
+  grid of your own and a line around the pages in *Per sheet or booklet*; a size of your own or a
+  zoom in *Scale*; redact whole words, regular expressions, whole pages and in a color of choice;
+  brightness, contrast, saturation and the color channels in *Adjust colors*; dates and fields of
+  your own in *Change metadata*; embedded fonts in *Sanitize*; several layer files in *Overlay*;
+  attachments as a portfolio; a bookmark per file and sorting by name or date in *Merge*; a table
+  per page in *PDF info*.
+- **Sign**: type your name and pick a handwriting, besides drawing.
+- **PDF sequences** can be exported to a file and imported again, also on another server.
+- **Signing (plugin)**: a timestamp without a signature (proof that the PDF existed like this at
+  this moment), a key as PEM text besides `.p12` and `.pfx`, and a report of the signature check to
+  print or save as PDF.
+
+### Changed
+
+- **Make a PDF smaller keeps the text.** It now shrinks the images in the PDF and leaves text,
+  fonts and a text layer from text recognition as they are, so a scan stays searchable. Turning
+  every page into one image is still there as a choice, and a target size makes the file fit.
+
 ### Fixed
 
 - **Import from wger 2.6 and later brings everything along (migration 0085).** wger 2.6 replaced the numbers of its sessions, sets, measurements and everything in nutrition by UUIDs. The import skipped rows without a number, so body measurements, nutrition plans, meals and the food diary did not arrive, and no error was shown. Ids of wger are now kept as text. Importing again after the update adds what was missing and duplicates nothing.
 - **Workouts, import from wger**: on wger 2.7 and later the body weight is no longer imported a second time as a body measurement, and it still arrives from a wger without the weight endpoint. A set "until failure" keeps its repetitions (with RIR 0), a set in metres is a distance instead of repetitions, and the rest after a set and the routine day of a session come along. Sets logged at the same moment keep the order of wger. An exercise that is only logged in seconds or metres becomes a time or distance exercise, so its sets are no longer shown empty. "Squats" or "Chin-ups" in wger become the default exercise "Squat" or "Chin-up" instead of a second, own exercise. A routine keeps the unit of its repetitions ("60 s", "3 km"). On SQLite the start of an imported session is no longer shifted by the UTC offset; sessions imported earlier keep their time.
 - **Nutrition, import from wger**: the meals of a plan are in the order of their time, as in wger.
+- **Images to PDF and Merge PDFs accept HEIC photos**, which the file picker already offered.
+- **Remove blank pages no longer takes out a page with a short line of text.** A page with text
+  always stays, unless you choose otherwise; the removed pages can be saved to check.
 
 ## [0.11.2] - 2026-12-25
 

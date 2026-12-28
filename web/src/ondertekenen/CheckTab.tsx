@@ -2,17 +2,14 @@
 // ze, wanneer, en veranderde er daarna nog iets). POST /api/v1/ondertekenen/controleren.
 import { type JSX, useEffect, useState } from "react";
 import { api, type FileNode } from "../api";
-import { errorText, fmt, t } from "../i18n";
+import { errorText, fmt, locale, t } from "../i18n";
+import { printPage } from "../tools/lib/print";
+import { Button } from "../ui/Button";
 import { Spinner } from "../ui/Spinner";
+import { toast } from "../ui/toast";
 import { PickPdf } from "./parts";
+import { CHANGED, checkReport, REPORT_CSS, stateText } from "./report";
 import { API, type Checked } from "./shared";
-
-const CHANGED = {
-  none: "ondertekenen.check.changedNone",
-  form: "ondertekenen.check.changedForm",
-  annotations: "ondertekenen.check.changedAnnotations",
-  other: "ondertekenen.check.changedOther",
-} as const;
 
 export function CheckTab({ fileId, onFile }: { fileId: string | null; onFile(id: string | null): void }): JSX.Element {
   const [node, setNode] = useState<FileNode | null>(null);
@@ -38,6 +35,9 @@ export function CheckTab({ fileId, onFile }: { fileId: string | null; onFile(id:
     };
   }, [fileId]);
 
+  const stamps = found?.filter((s) => s.kind === "timestamp").length ?? 0;
+  const signatures = (found?.length ?? 0) - stamps;
+
   return (
     <div className="sign-check">
       <p className="muted">{t("ondertekenen.check.intro")}</p>
@@ -50,16 +50,31 @@ export function CheckTab({ fileId, onFile }: { fileId: string | null; onFile(id:
       {found && found.length === 0 && <p>{t("ondertekenen.check.none")}</p>}
       {found && found.length > 0 && (
         <>
-          <p>{t("ondertekenen.check.count", { n: found.length })}</p>
+          <p>
+            {[
+              signatures > 0 || stamps === 0 ? t("ondertekenen.check.count", { n: signatures }) : "",
+              stamps > 0 ? t("ondertekenen.check.countStamps", { n: stamps }) : "",
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </p>
           <ul className="sign-checks">
             {found.map((s, i) => (
               <li key={`${s.field}-${i}`} className={`sign-check-item state-${s.state}`}>
                 <p className="sign-check-state">
-                  <strong>
-                    {s.state === "ok" ? t("ondertekenen.check.ok") : s.state === "invalid" ? t("ondertekenen.check.invalid") : t("ondertekenen.check.broken")}
-                  </strong>
+                  <strong>{stateText(s)}</strong>
                 </p>
-                {s.state !== "broken" && (
+                {s.state !== "broken" && s.kind === "timestamp" && (
+                  <dl>
+                    <dt>{t("ondertekenen.check.stampBy")}</dt>
+                    <dd>{s.signer}</dd>
+                    <dt>{t("ondertekenen.check.issuer")}</dt>
+                    <dd>{s.issuer}</dd>
+                    <dt>{t("ondertekenen.check.stampAt")}</dt>
+                    <dd>{s.timestamp ? fmt.dateTime(s.timestamp) : "–"}</dd>
+                  </dl>
+                )}
+                {s.state !== "broken" && s.kind !== "timestamp" && (
                   <dl>
                     <dt>{t("ondertekenen.check.signer")}</dt>
                     <dd>{s.signer}</dd>
@@ -80,7 +95,7 @@ export function CheckTab({ fileId, onFile }: { fileId: string | null; onFile(id:
                 {s.state !== "broken" && (
                   <ul className="sign-facts">
                     {s.changed_after && <li className={s.changed_after === "other" ? "sign-bad" : undefined}>{t(CHANGED[s.changed_after])}</li>}
-                    <li>{s.qualified ? t("ondertekenen.check.qualified") : t("ondertekenen.check.notQualified")}</li>
+                    {s.kind !== "timestamp" && <li>{s.qualified ? t("ondertekenen.check.qualified") : t("ondertekenen.check.notQualified")}</li>}
                   </ul>
                 )}
                 <p className="muted">
@@ -90,6 +105,14 @@ export function CheckTab({ fileId, onFile }: { fileId: string | null; onFile(id:
             ))}
           </ul>
           <p className="muted">{t("ondertekenen.check.trustNote")}</p>
+          <Button
+            icon="printer"
+            onClick={() => {
+              if (!printPage(checkReport(node?.name ?? "PDF", found, new Date(), locale()), REPORT_CSS)) toast(t("ondertekenen.check.reportBlocked"), { kind: "error" });
+            }}
+          >
+            {t("ondertekenen.check.report")}
+          </Button>
         </>
       )}
     </div>

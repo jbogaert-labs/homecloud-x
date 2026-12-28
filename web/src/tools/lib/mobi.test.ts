@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { docToMobi, docToText, plain, readDoc, writeDoc, type Doc, type InFormat } from "./ebook";
+import { docToMobi, docToText, plain, readDoc, writeDoc, type Doc, type OutFormat } from "./ebook";
 import fixture from "./mobi.fixture.json";
 import { DrmError, packPalm, readMobi, trimRecord, unpackPalm } from "./mobi";
 
@@ -169,7 +169,7 @@ describe("Kindle-boeken", () => {
 });
 
 describe("afbeeldingen gaan mee", () => {
-  for (const format of ["epub", "docx", "fb2", "html"] as InFormat[]) {
+  for (const format of ["epub", "docx", "fb2", "html"] as OutFormat[]) {
     it(format, async () => {
       const d = await readDoc(format, await writeDoc(BOOK, format), `x.${format}`);
       const img = d.blocks.find((b) => b.kind === "img");

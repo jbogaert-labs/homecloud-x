@@ -17,7 +17,7 @@ import { API, isPdf, type Made, type SignatureItem } from "./shared";
 import { SignaturePad } from "./SignaturePad";
 import { type Missing, missingFrom, type Versions, webEid, WebEidError } from "./webeid";
 
-type Mode = "eid" | "p12" | "image";
+type Mode = "eid" | "p12" | "image" | "stamp";
 const MODE_KEY = "ondertekenen.mode";
 
 interface Prepared {
@@ -31,6 +31,8 @@ interface Done {
   made: Made;
   /** Met de eID of een certificaat: wie tekende */
   signer: string | null;
+  /** Only a timestamp: from which service, and its time */
+  stamp?: { service: string; time: string };
 }
 
 let nextId = 0;
@@ -39,7 +41,7 @@ const newId = () => `p${++nextId}`;
 function loadMode(): Mode {
   try {
     const saved = localStorage.getItem(MODE_KEY);
-    return saved === "image" || saved === "p12" ? saved : "eid";
+    return saved === "image" || saved === "p12" || saved === "stamp" ? saved : "eid";
   } catch {
     return "eid";
   }
@@ -146,7 +148,8 @@ export function SignTab({
   }, [aspect]);
 
   function addAt(page: number, fx: number, fy: number): void {
-    if (done) return;
+    // A timestamp has no place on a page
+    if (done || mode === "stamp") return;
     if (mode !== "image") {
       if (!visible) return;
       const box = newBox(pageSize(page), fx, fy, FIELD_CM, FIELD_ASPECT);
@@ -185,7 +188,7 @@ export function SignTab({
 
   const overlay = (n: number, w: number, h: number) => (
     <div
-      className={done ? "sign-layer" : "sign-layer placing"}
+      className={done || mode === "stamp" ? "sign-layer" : "sign-layer placing"}
       onClick={(e) => {
         if (e.target !== e.currentTarget) return;
         const r = e.currentTarget.getBoundingClientRect();
@@ -273,8 +276,17 @@ export function SignTab({
                   <small>{t("ondertekenen.mode.imageHint")}</small>
                 </span>
               </label>
+              <label className={mode === "stamp" ? "sign-mode on" : "sign-mode"}>
+                <input type="radio" name="sign-mode" checked={mode === "stamp"} onChange={() => setMode("stamp")} />
+                <span>
+                  <strong>{t("ondertekenen.mode.stamp")}</strong>
+                  <small>{t("ondertekenen.mode.stampHint")}</small>
+                </span>
+              </label>
             </fieldset>
-            {mode !== "image" ? (
+            {mode === "stamp" ? (
+              <StampSide file={node} onDone={setDone} />
+            ) : mode !== "image" ? (
               <DigitalSide
                 kind={mode}
                 file={node}
@@ -553,8 +565,18 @@ interface SideProps {
 /** A certificate file with its key is a few KB; with a long chain some tens of KB. */
 const MAX_P12 = 256 * 1024;
 
+/** The bytes of a small file as base64. */
+async function base64(file: File): Promise<string> {
+  let text = "";
+  for (const b of new Uint8Array(await file.arrayBuffer())) text += String.fromCharCode(b);
+  return btoa(text);
+}
+
 function P12Side({ options, request, ready, onDone }: SideProps): JSX.Element {
   const [cert, setCert] = useState<File | null>(null);
+  // With a key as PEM text the certificate can be in a file of its own
+  const [extra, setExtra] = useState<File | null>(null);
+  const loose = cert !== null && !/\.(p12|pfx)$/i.test(cert.name);
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -562,13 +584,16 @@ function P12Side({ options, request, ready, onDone }: SideProps): JSX.Element {
   async function sign(): Promise<void> {
     setError(null);
     if (!cert) return setError(t("ondertekenen.p12.fileFirst"));
-    if (cert.size > MAX_P12) return setError(t("ondertekenen.p12.tooLarge"));
+    if (cert.size > MAX_P12 || (loose && extra && extra.size > MAX_P12)) return setError(t("ondertekenen.p12.tooLarge"));
     if (!ready) return setError(t("ondertekenen.eid.placeFirst"));
     setBusy(true);
     try {
-      let text = "";
-      for (const b of new Uint8Array(await cert.arrayBuffer())) text += String.fromCharCode(b);
-      const made = await api.request<Made & { signer: string }>("POST", `${API}/certificaat`, { ...request, p12: btoa(text), password });
+      const made = await api.request<Made & { signer: string }>("POST", `${API}/certificaat`, {
+        ...request,
+        p12: await base64(cert),
+        password,
+        ...(loose && extra ? { cert_file: await base64(extra) } : {}),
+      });
       onDone({ made, signer: made.signer });
     } catch (e) {
       setError(errorText(e));
@@ -582,8 +607,14 @@ function P12Side({ options, request, ready, onDone }: SideProps): JSX.Element {
       <p className="muted">{t("ondertekenen.p12.note")}</p>
       <label className="sign-field">
         <span>{t("ondertekenen.p12.file")}</span>
-        <input type="file" accept=".p12,.pfx,application/x-pkcs12" onChange={(e) => setCert(e.target.files?.[0] ?? null)} />
+        <input type="file" accept=".p12,.pfx,.pem,.key,application/x-pkcs12,application/x-pem-file" onChange={(e) => setCert(e.target.files?.[0] ?? null)} />
       </label>
+      {loose && (
+        <label className="sign-field">
+          <span>{t("ondertekenen.p12.certFile")}</span>
+          <input type="file" accept=".crt,.cer,.pem,.der,application/x-x509-ca-cert,application/x-pem-file" onChange={(e) => setExtra(e.target.files?.[0] ?? null)} />
+        </label>
+      )}
       <label className="sign-field">
         <span>{t("ondertekenen.p12.password")}</span>
         <input type="password" autoComplete="off" value={password} maxLength={1024} onChange={(e) => setPassword(e.target.value)} />
@@ -591,6 +622,36 @@ function P12Side({ options, request, ready, onDone }: SideProps): JSX.Element {
       {options}
       <Button variant="primary" icon="shield" busy={busy} onClick={() => void sign()}>
         {t("ondertekenen.p12.sign")}
+      </Button>
+      {error && <p role="alert">{error}</p>}
+    </div>
+  );
+}
+
+// --- only a timestamp ----------------------------------------------------------------------------
+
+function StampSide({ file, onDone }: { file: FileNode; onDone(d: Done): void }): JSX.Element {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function stamp(): Promise<void> {
+    setError(null);
+    setBusy(true);
+    try {
+      const made = await api.request<{ node: FileNode; time: string; service: string }>("POST", `${API}/tijdstempel`, { file_id: file.id, lang: locale() });
+      onDone({ made: { node: made.node }, signer: null, stamp: { service: made.service, time: made.time } });
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="sign-panel">
+      <p className="muted">{t("ondertekenen.stamp.note")}</p>
+      <Button variant="primary" icon="shield" busy={busy} onClick={() => void stamp()}>
+        {t("ondertekenen.stamp.add")}
       </Button>
       {error && <p role="alert">{error}</p>}
     </div>
@@ -786,19 +847,20 @@ function ImageSide({
 }
 
 function Result({ done, onAgain }: { done: Done; onAgain(): void }): JSX.Element {
-  const { made, signer } = done;
+  const { made, signer, stamp } = done;
+  const what = signer ? t("ondertekenen.eid.done", { name: signer }) : stamp ? t("ondertekenen.stamp.done", { service: stamp.service, time: fmt.dateTime(stamp.time) }) : null;
   return (
     <div className="sign-result" role="status">
       <p>
-        <strong>{signer ? t("ondertekenen.eid.done", { name: signer }) : t("ondertekenen.image.done", { name: made.node.name })}</strong>
+        <strong>{what ?? t("ondertekenen.image.done", { name: made.node.name })}</strong>
       </p>
-      {signer && <p>{t("ondertekenen.image.done", { name: made.node.name })}</p>}
+      {what && <p>{t("ondertekenen.image.done", { name: made.node.name })}</p>}
       {made.warning === "tsa_failed" && <p className="sign-warn">{t("ondertekenen.eid.tsaFailed")}</p>}
       <div className="sign-row">
         <Link to={nodeHref(made.node)} className="btn primary">
           {t("ondertekenen.result.open")}
         </Link>
-        {signer && (
+        {what && (
           <Link to={`/ondertekenen/controleren?bestand=${encodeURIComponent(made.node.id)}`} className="btn">
             {t("ondertekenen.result.check")}
           </Link>

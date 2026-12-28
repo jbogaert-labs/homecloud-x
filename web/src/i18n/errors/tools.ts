@@ -14,6 +14,11 @@ export default {
   pdf_no_text: { en: "This PDF has no text (a scan?): run Text recognition (OCR) first" },
   pdf_redact_none: { en: "Those words are not in this PDF (as text)" },
   pdf_redact_many: { en: "Too many matches to redact (at most 500)" },
+  pdf_redact_pattern: { en: "That search pattern is not valid, or searching with it takes too long" },
+  pdf_no_form: { en: "This PDF has no form that you can fill in" },
+  pdf_no_signatures: { en: "This PDF has no signature with a certificate" },
+  pdf_no_title: { en: "No title found (a scan? run Text recognition first)" },
+  pdf_qr_long: { en: "Too much text for one QR code (at most 1000 characters)" },
   pdf_timeout: { en: "This took too long; try fewer pages" },
   // Vertalen (api/app/routers/translate.py)
   translate_off: { en: "Translation has not been set up yet" },

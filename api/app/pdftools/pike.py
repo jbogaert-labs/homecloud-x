@@ -17,12 +17,21 @@ metadata schrijven en geen objecten weghalen; pikepdf wel.
 - attach (names): de andere bronnen als bijlage in de eerste PDF (names: de bestandsnamen, de
   route vult ze in);
 - attachments: de bijlagen eruit halen (elk een eigen bestand);
-- bookmarks (toc: [{title, level, page}]): de bladwijzers vervangen (een lege lijst: alle weg).
+- bookmarks (toc: [{title, level, page}]): de bladwijzers vervangen (een lege lijst: alle weg);
+- shrink (not an op of its own: Compress with mode images): the images in the PDF smaller, the
+  text, the vectors and the layer of text recognition stay;
+- unlock_forms: the fields of a form can be filled in again (read-only off);
+- remove_signatures: the certificate signatures go, the rest of the form stays;
+- remove_attachments (remove: names, or all of them);
+- sections (cols, rows, spec): every page cut into a grid of pages;
+- add_outline: a bookmark per merged file (Merge with toc).
 """
 
 from __future__ import annotations
 
 import io
+import math
+import re
 from pathlib import Path
 
 MAX_TEXT = 1000
@@ -119,10 +128,46 @@ META = {
 }
 
 
+CUSTOM_KEY = re.compile(r"[A-Za-z][A-Za-z0-9_.-]{0,59}")
+MAX_CUSTOM = 20
+DATES = {"created": ("/CreationDate", "xmp:CreateDate"), "modified": ("/ModDate", "xmp:ModifyDate")}
+
+
+def _pdf_date(value: str) -> tuple[str, str]:
+    """An ISO date or date and time ("2026-12-28", "2026-12-28T15:22") as a PDF date string
+    and as the ISO form for the XMP; without a time zone it is written without one."""
+    from datetime import datetime
+
+    try:
+        moment = datetime.fromisoformat(value.strip())
+    except ValueError:
+        raise ValueError("date") from None
+    text = moment.strftime("D:%Y%m%d%H%M%S")
+    offset = moment.utcoffset()
+    if offset is not None:
+        minutes = round(offset.total_seconds() / 60)
+        sign = "+" if minutes >= 0 else "-"
+        text += f"{sign}{abs(minutes) // 60:02d}'{abs(minutes) % 60:02d}'" if minutes else "Z"
+    return text, moment.isoformat(timespec="seconds")
+
+
 def op_metadata(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """Change the metadata: the six fields of META, `created` and `modified` (an ISO date, with
+    or without a time) and `custom` ({name: text}, fields of your own in the document info).
+    None leaves a field as it is, "" removes it."""
     import pikepdf
 
     changes = {k: _text(opts, k) for k in META}
+    dates = {k: _text(opts, k) for k in DATES}
+    custom = opts.get("custom") or {}
+    if not isinstance(custom, dict) or len(custom) > MAX_CUSTOM:
+        raise ValueError("custom")
+    taken = {info_key for info_key, _ in (*META.values(), *DATES.values())} | {"/Trapped"}
+    for key, value in custom.items():
+        ok = isinstance(key, str) and CUSTOM_KEY.fullmatch(key) and f"/{key}" not in taken
+        if not ok or not isinstance(value, str) or len(value) > MAX_TEXT:
+            raise ValueError("custom")
+    stamps = {k: _pdf_date(v) for k, v in dates.items() if v}
     pdf = _open(sources[0], opts.get("password"))
     has_xmp = "/Metadata" in pdf.Root
     for key, value in changes.items():
@@ -133,6 +178,19 @@ def op_metadata(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, s
             pdf.docinfo[info_key] = pikepdf.String(value)
         elif info_key in pdf.docinfo:
             del pdf.docinfo[info_key]
+    for key, value in dates.items():
+        if value is None:
+            continue
+        info_key = DATES[key][0]
+        if value:
+            pdf.docinfo[info_key] = pikepdf.String(stamps[key][0])
+        elif info_key in pdf.docinfo:
+            del pdf.docinfo[info_key]
+    for key, value in custom.items():
+        if value:
+            pdf.docinfo[f"/{key}"] = pikepdf.String(value)
+        elif f"/{key}" in pdf.docinfo:
+            del pdf.docinfo[f"/{key}"]
     if has_xmp:
         # De XMP volgt de docinfo (anders tonen sommige lezers de oude titel)
         with pdf.open_metadata(set_pikepdf_as_editor=False) as meta:
@@ -142,6 +200,14 @@ def op_metadata(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, s
                 xmp_key = META[key][1]
                 if value:
                     meta[xmp_key] = [value] if xmp_key == "dc:creator" else value
+                elif xmp_key in meta:
+                    del meta[xmp_key]
+            for key, value in dates.items():
+                if value is None:
+                    continue
+                xmp_key = DATES[key][1]
+                if value:
+                    meta[xmp_key] = stamps[key][1]
                 elif xmp_key in meta:
                     del meta[xmp_key]
     target = out / "out.pdf"
@@ -189,10 +255,20 @@ def op_sanitize(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, s
     files = _flag(opts, "files", True)
     links = _flag(opts, "links", False)
     xmp = _flag(opts, "xmp", False)
-    if not (js or files or links or xmp):
+    fonts = _flag(opts, "fonts", False)
+    if not (js or files or links or xmp or fonts):
         raise ValueError("niets gekozen")
     pdf = _open(sources[0], opts.get("password"))
     root = pdf.Root
+    if fonts:
+        # The font programs themselves go; a reader then draws the text with a font of its own
+        for obj in pdf.objects:
+            if not isinstance(obj, pikepdf.Dictionary):
+                continue
+            if obj.get("/Type") == pikepdf.Name.FontDescriptor:
+                for key in ("/FontFile", "/FontFile2", "/FontFile3"):
+                    if key in obj:
+                        del obj[key]
     names = root.get("/Names")
     if js:
         if isinstance(names, pikepdf.Dictionary) and "/JavaScript" in names:
@@ -269,16 +345,30 @@ def op_remove_annots(sources: list[str], out: Path, opts: dict) -> list[tuple[Pa
     return [(target, "")]
 
 
+MAX_LAYERS = 10
+
+
 def op_overlay(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
-    if len(sources) != 2:
+    """The pages of the other PDFs over (or under) those of the first. With more than one
+    layer file `order` says how their pages follow each other: sequence (file after file) or
+    interleave (a page of each in turn). `repeat`: cycle, first or once."""
+    if not 2 <= len(sources) <= MAX_LAYERS + 1:
         raise ValueError("twee PDF's")
     mode = opts.get("mode", "over")
     repeat = opts.get("repeat", "cycle")
+    order = opts.get("order", "sequence")
     if mode not in ("over", "under") or repeat not in ("cycle", "first", "once"):
         raise ValueError("mode")
+    if order not in ("sequence", "interleave"):
+        raise ValueError("order")
     base = _open(sources[0], opts.get("password"))
-    layer = _open(sources[1])
-    count = len(layer.pages)
+    layers = [_open(path) for path in sources[1:]]
+    if order == "interleave":
+        longest = max(len(layer.pages) for layer in layers)
+        pages = [layer.pages[k] for k in range(longest) for layer in layers if k < len(layer.pages)]
+    else:
+        pages = [page for layer in layers for page in layer.pages]
+    count = len(pages)
     if not count:
         raise _fail("pdf_pages")
     for i, page in enumerate(base.pages):
@@ -291,12 +381,13 @@ def op_overlay(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, st
                 break
             j = i
         if mode == "over":
-            page.add_overlay(layer.pages[j])
+            page.add_overlay(pages[j])
         else:
-            page.add_underlay(layer.pages[j])
+            page.add_underlay(pages[j])
     target = out / "out.pdf"
     _save(base, target)
-    layer.close()
+    for layer in layers:
+        layer.close()
     return [(target, "")]
 
 
@@ -406,6 +497,38 @@ def op_attach(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str
         used.add(name)
         data = Path(path).read_bytes()
         pdf.attachments[name] = pikepdf.AttachedFileSpec(pdf, data, filename=name)
+    if _flag(opts, "portfolio", False):
+        # A portfolio: a reader opens on the list of files instead of on the first page
+        pdf.Root.Collection = pikepdf.Dictionary(Type=pikepdf.Name.Collection, View=pikepdf.Name.D)
+        pdf.Root.PageMode = pikepdf.Name.UseAttachments
+    target = out / "out.pdf"
+    _save(pdf, target)
+    return [(target, "")]
+
+
+def op_remove_attachments(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """Take attachments out of the PDF: the ones named in `remove`, or all of them."""
+    import pikepdf
+
+    wanted = opts.get("remove")
+    if wanted is not None and (
+        not isinstance(wanted, list)
+        or len(wanted) > MAX_ATTACH * 4
+        or not all(isinstance(n, str) for n in wanted)
+    ):
+        raise ValueError("remove")
+    pdf = _open(sources[0], opts.get("password"))
+    names = list(pdf.attachments.keys())
+    gone = [n for n in names if not wanted or n in wanted]
+    if not gone:
+        raise _fail("pdf_no_attachments")
+    for name in gone:
+        del pdf.attachments[name]
+    if len(gone) == len(names):
+        if "/Collection" in pdf.Root:
+            del pdf.Root["/Collection"]
+        if pdf.Root.get("/PageMode") == pikepdf.Name.UseAttachments:
+            del pdf.Root["/PageMode"]
     target = out / "out.pdf"
     _save(pdf, target)
     return [(target, "")]
@@ -584,6 +707,344 @@ def op_javascript(sources: list[str], out: Path, opts: dict) -> list[tuple[Path,
     return [(target, "")]
 
 
+# --- forms and signatures -------------------------------------------------------------------
+
+MAX_FIELDS = 5000
+READ_ONLY = 1  # /Ff bit 1
+# /F of a widget: ReadOnly (7), Locked (8), LockedContents (10)
+WIDGET_LOCKS = 64 | 128 | 512
+
+
+def _fields(pdf):
+    """Every field of the form with its parent, the tree of /Kids walked; (field, parent)."""
+    import pikepdf
+
+    acro = pdf.Root.get("/AcroForm")
+    top = acro.get("/Fields") if isinstance(acro, pikepdf.Dictionary) else None
+    if not isinstance(top, pikepdf.Array):
+        return
+    seen: set[tuple[int, int]] = set()
+    todo = [(field, None) for field in top]
+    while todo:
+        field, parent = todo.pop()
+        if not isinstance(field, pikepdf.Dictionary) or field.objgen in seen:
+            continue
+        if field.objgen != (0, 0):
+            seen.add(field.objgen)
+        if len(seen) > MAX_FIELDS:
+            raise _fail("pdf_too_many")
+        yield field, parent
+        kids = field.get("/Kids")
+        if isinstance(kids, pikepdf.Array):
+            todo.extend((kid, field) for kid in kids)
+
+
+def op_unlock_forms(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """A form whose fields are read-only can be filled in again: the read-only bit of every
+    field and the locks of its widgets go, and so does the lock that a signature put on the
+    document (/Perms)."""
+    pdf = _open(sources[0], opts.get("password"))
+    found = 0
+    for field, _parent in _fields(pdf):
+        found += 1
+        flags = field.get("/Ff")
+        if flags is not None and int(flags) & READ_ONLY:
+            field.Ff = int(flags) & ~READ_ONLY
+        if "/Lock" in field:
+            del field["/Lock"]
+        shown = field.get("/F")
+        if shown is not None and int(shown) & WIDGET_LOCKS:
+            field.F = int(shown) & ~WIDGET_LOCKS
+    if not found:
+        raise _fail("pdf_no_form")
+    if "/Perms" in pdf.Root:
+        del pdf.Root["/Perms"]
+    target = out / "out.pdf"
+    _save(pdf, target)
+    return [(target, "")]
+
+
+def op_remove_signatures(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """Take the certificate signatures out: the signed signature fields and their widgets go,
+    the pages and the other fields stay. The PDF is written anew, so the signed bytes are gone
+    too."""
+    import pikepdf
+
+    pdf = _open(sources[0], opts.get("password"))
+    gone: set[tuple[int, int]] = set()
+    signed = []
+    for field, parent in _fields(pdf):
+        kind = field.get("/FT")
+        if kind is None and parent is not None:
+            kind = parent.get("/FT")
+        if kind == pikepdf.Name.Sig and "/V" in field:
+            signed.append((field, parent))
+            gone.add(field.objgen)
+            for kid in field.get("/Kids") or []:
+                if isinstance(kid, pikepdf.Dictionary):
+                    gone.add(kid.objgen)
+    if not signed:
+        raise _fail("pdf_no_signatures")
+    gone.discard((0, 0))
+    acro = pdf.Root.AcroForm
+    for field, parent in signed:
+        holder = parent.Kids if parent is not None else acro.Fields
+        for k in reversed(range(len(holder))):
+            item = holder[k]
+            # A field written inside the list itself has no number of its own: its content
+            # tells it apart from the other fields that are written like that
+            if item.objgen == field.objgen and (field.objgen != (0, 0) or item == field):
+                del holder[k]
+    for page in pdf.pages:
+        annots = page.obj.get("/Annots")
+        if not isinstance(annots, pikepdf.Array):
+            continue
+        keep = [a for a in annots if not (isinstance(a, pikepdf.Dictionary) and a.objgen in gone)]
+        if len(keep) != len(annots):
+            if keep:
+                page.obj.Annots = pdf.make_indirect(pikepdf.Array(keep))
+            else:
+                del page.obj["/Annots"]
+    for key in ("/SigFlags",):
+        if key in acro:
+            del acro[key]
+    if not len(acro.Fields):
+        del pdf.Root["/AcroForm"]
+    for key in ("/Perms", "/DSS"):
+        if key in pdf.Root:
+            del pdf.Root[key]
+    target = out / "out.pdf"
+    _save(pdf, target)
+    return [(target, "")]
+
+
+# --- cut pages into a grid ------------------------------------------------------------------
+
+MAX_GRID = 8
+
+
+def op_sections(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """Cut every page (or the pages of `spec`) into `cols` x `rows` equal parts, each a page of
+    its own, from the top left, row by row, as you see the page: a poster over several sheets,
+    or a scan of two pages next to each other. Nothing becomes an image."""
+    from app.pdftools.work import MAX_PAGES, parse_spec
+
+    cols, rows = int(opts.get("cols", 2)), int(opts.get("rows", 1))
+    if not (1 <= cols <= MAX_GRID and 1 <= rows <= MAX_GRID) or cols * rows < 2:
+        raise ValueError("grid")
+    pdf = _open(sources[0], opts.get("password"))
+    count = len(pdf.pages)
+    cut = set(parse_spec(opts.get("spec"), count))
+    if count + len(cut) * (cols * rows - 1) > MAX_PAGES:
+        raise _fail("pdf_too_many")
+    for i in range(count):
+        page = pdf.pages[i]
+        if i not in cut:
+            pdf.pages.append(page)
+            continue
+        x0, y0, x1, y1 = (float(v) for v in page.cropbox)
+        rot = int(page.obj.get("/Rotate", 0)) % 360
+        for row in range(rows):
+            for col in range(cols):
+                # The part as you see it (u to the right, v down), then on the page itself
+                u0, u1, v0, v1 = col / cols, (col + 1) / cols, row / rows, (row + 1) / rows
+                if rot == 90:
+                    px, py = (v0, v1), (u0, u1)
+                elif rot == 180:
+                    px, py = (1 - u1, 1 - u0), (v0, v1)
+                elif rot == 270:
+                    px, py = (1 - v1, 1 - v0), (1 - u1, 1 - u0)
+                else:
+                    px, py = (u0, u1), (1 - v1, 1 - v0)
+                box = [
+                    x0 + px[0] * (x1 - x0),
+                    y0 + py[0] * (y1 - y0),
+                    x0 + px[1] * (x1 - x0),
+                    y0 + py[1] * (y1 - y0),
+                ]
+                pdf.pages.append(page)
+                part = pdf.pages[-1]
+                part.mediabox = box
+                part.cropbox = box
+                for key in ("/TrimBox", "/BleedBox", "/ArtBox", "/Annots"):
+                    if key in part.obj:
+                        del part.obj[key]
+    del pdf.pages[0:count]
+    target = out / "out.pdf"
+    _save(pdf, target)
+    return [(target, f"{cols} x {rows}")]
+
+
+def add_outline(path: Path, items: list[tuple[str, int]]) -> None:
+    """Give the PDF at `path` these bookmarks (title, page from 0), in place of what it had."""
+    import pikepdf
+
+    with pikepdf.open(path, allow_overwriting_input=True) as pdf:
+        with pdf.open_outline() as outline:
+            outline.root.clear()
+            for title, page in items:
+                if 0 <= page < len(pdf.pages):
+                    outline.root.append(pikepdf.OutlineItem(title[:MAX_TEXT], page))
+        pdf.save(path)
+
+
+# --- smaller, with the text kept ------------------------------------------------------------
+
+MIN_IMAGE_BYTES = 2048
+MIN_IMAGE_SIDE = 48
+FLAT_COLORS = 256
+FLAT_GREYS = 16
+
+
+def _drawn_sizes(pdf) -> dict[tuple[int, int], tuple[float, float]]:
+    """For every image that a page draws: the largest size it is drawn at, in points (the
+    width and the height of the unit square under the matrix at its Do). Forms are followed."""
+    import pikepdf
+
+    sizes: dict[tuple[int, int], tuple[float, float]] = {}
+
+    def walk(holder, resources, matrix, depth: int) -> None:
+        xobjects = resources.get("/XObject") if isinstance(resources, pikepdf.Dictionary) else None
+        if not isinstance(xobjects, pikepdf.Dictionary):
+            return
+        try:
+            instructions = pikepdf.parse_content_stream(holder, "q Q cm Do")
+        except (pikepdf.PdfError, RuntimeError):
+            return
+        stack = [matrix]
+        for operands, operator in instructions:
+            name = str(operator)
+            if name == "q":
+                stack.append(stack[-1])
+            elif name == "Q":
+                if len(stack) > 1:
+                    stack.pop()
+            elif name == "cm":
+                try:
+                    stack[-1] = pikepdf.Matrix(*(float(v) for v in operands)) @ stack[-1]
+                except (TypeError, ValueError):
+                    continue
+            elif name == "Do" and operands:
+                obj = xobjects.get(str(operands[0]))
+                if not isinstance(obj, pikepdf.Stream):
+                    continue
+                kind, m = obj.get("/Subtype"), stack[-1]
+                if kind == pikepdf.Name.Image:
+                    w, h = math.hypot(m.a, m.b), math.hypot(m.c, m.d)
+                    before = sizes.get(obj.objgen, (0.0, 0.0))
+                    sizes[obj.objgen] = (max(before[0], w), max(before[1], h))
+                elif kind == pikepdf.Name.Form and depth < 4:
+                    inner = obj.get("/Matrix")
+                    try:
+                        m = pikepdf.Matrix(*(float(v) for v in inner)) @ m if inner else m
+                    except (TypeError, ValueError):
+                        continue
+                    walk(obj, obj.get("/Resources") or resources, m, depth + 1)
+
+    for page in pdf.pages:
+        try:
+            resources = page.resources
+        except (AttributeError, KeyError, pikepdf.PdfError):
+            resources = page.obj.get("/Resources")
+        walk(page, resources, pikepdf.Matrix(), 0)
+    return sizes
+
+
+def _flat(img) -> bool:
+    """A drawing or a screenshot (a few plain colours): JPEG would smear its edges, so it
+    stays lossless. A grey scan also has at most 256 "colours"; that one is flat only with a
+    handful of grey levels."""
+    colors = img.getcolors(FLAT_COLORS)
+    if colors is None:
+        return False
+    if img.mode == "L" or all(c[0] == c[1] == c[2] for _n, c in colors):
+        return len(colors) <= FLAT_GREYS
+    return True
+
+
+def _smaller_image(obj, drawn: tuple[float, float], dpi: int, quality: int, gray: bool) -> bool:
+    """Make one image of the PDF smaller if that can be done safely: fewer pixels when it has
+    more than `dpi` at the size it is drawn, and JPEG at `quality` for photos and scans. Left
+    as they are: masks, 1-bit images (JBIG2, fax), CMYK and palette images, images with a
+    colour key or a matte, and whatever does not get smaller. True when the image changed."""
+    import pikepdf
+    from PIL import Image
+
+    if obj.get("/ImageMask") or isinstance(obj.get("/Mask"), pikepdf.Array) or "/Decode" in obj:
+        return False
+    mask = obj.get("/SMask")
+    if isinstance(mask, pikepdf.Stream) and "/Matte" in mask:
+        return False  # colours mixed with a matte: the mask must keep the size of the image
+    try:
+        raw = len(obj.read_raw_bytes())
+        image = pikepdf.PdfImage(obj)
+        if (
+            raw < MIN_IMAGE_BYTES
+            or image.bits_per_component != 8
+            or image.indexed
+            or image.mode not in ("RGB", "L")
+            or min(image.width, image.height) < MIN_IMAGE_SIDE
+        ):
+            return False
+        img = image.as_pil_image()
+        if img.mode not in ("RGB", "L"):
+            return False
+        width, height = img.size
+        need_w, need_h = drawn[0] / 72 * dpi, drawn[1] / 72 * dpi
+        scale = min(1.0, max(need_w / width, need_h / height))
+        if scale > 0.85:
+            scale = 1.0  # not worth the loss of sharpness
+        flat = _flat(img)
+        if gray and img.mode != "L":
+            img = img.convert("L")
+        if scale < 1:
+            size = (max(1, round(width * scale)), max(1, round(height * scale)))
+            img = img.resize(size, Image.Resampling.LANCZOS)
+        elif flat and not (gray and image.mode != "L"):
+            return False
+        if flat:
+            import zlib
+
+            data = zlib.compress(img.tobytes(), 9)
+            kind = pikepdf.Name.FlateDecode
+        else:
+            buf = io.BytesIO()
+            img.save(buf, "JPEG", quality=quality, optimize=True)
+            data = buf.getvalue()
+            kind = pikepdf.Name.DCTDecode
+        if len(data) >= raw * 0.9:
+            return False
+        obj.write(data, filter=kind)
+        obj.Width, obj.Height = img.size
+        obj.BitsPerComponent = 8
+        if img.mode != image.mode:
+            obj.ColorSpace = pikepdf.Name.DeviceGray
+        elif "/ColorSpace" not in obj:  # a JPEG 2000 says it itself; a JPEG does not
+            obj.ColorSpace = pikepdf.Name.DeviceGray if img.mode == "L" else pikepdf.Name.DeviceRGB
+        return True
+    except MemoryError:
+        return False
+    except Exception:  # noqa: BLE001 - an image that pikepdf or Pillow cannot read stays
+        return False
+
+
+def shrink(source: str, target: Path, opts: dict, dpi: int, quality: int) -> int:
+    """The PDF at `source` smaller at `target` with everything but the images untouched: text
+    stays text (and can be searched and selected), vectors stay sharp, the layer of text
+    recognition stays. Returns how many images changed."""
+    import pikepdf
+
+    gray = opts.get("gray") is True
+    pdf = _open(source, opts.get("password"))
+    changed = 0
+    for objgen, drawn in _drawn_sizes(pdf).items():
+        if _smaller_image(pdf.get_object(objgen), drawn, dpi, quality, gray):
+            changed += 1
+    pdf.save(target, object_stream_mode=pikepdf.ObjectStreamMode.generate, compress_streams=True)
+    pdf.close()
+    return changed
+
+
 OPS = {
     "remove_images": op_remove_images,
     "javascript": op_javascript,
@@ -598,4 +1059,8 @@ OPS = {
     "overlay": op_overlay,
     "single_page": op_single_page,
     "split_size": op_split_size,
+    "unlock_forms": op_unlock_forms,
+    "remove_signatures": op_remove_signatures,
+    "remove_attachments": op_remove_attachments,
+    "sections": op_sections,
 }

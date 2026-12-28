@@ -35,8 +35,8 @@ meteen in Bestanden opslaan, naast het origineel.
 
 | Groep | Voorbeelden |
 |-------|-------------|
-| Omzetten | afbeeldingen (HEIC naar JPG, kleiner maken, exact formaat of een doelgrootte in KB, bijsnijden, zwart-wit, sepia, kleuren omkeren, helderheid en contrast, tekst of logo erop, locatie eruit, opnamedatum verschuiven), foto-informatie (camera, datum, plek), favicon-pakket voor een website, collage, bewegende GIF van meerdere foto's, documenten (Word naar PDF en terug) |
-| PDF | samenvoegen (ook om en om, voor dubbelzijdig scannen), pagina's invoegen, splitsen (ook per bladwijzer, met de titel in de bestandsnaam), pagina's kiezen of draaien (met kleine voorbeelden), kleiner maken, naar afbeeldingen, afbeeldingen eruit halen, logo of afbeelding erop, handtekening zetten (tekenen met muis of vinger), watermerk, paginanummers, tekstherkenning (OCR), bijsnijden, 2 tot 9 per vel of als boekje, lege pagina's weg of invoegen (ook aanvullen tot een viervoud), formulier vastzetten, weglakken (zoekwoorden, of vakken tekenen op de pagina), metadata wissen, PDF-info, twee PDF's vergelijken |
+| Omzetten | afbeeldingen (HEIC naar JPG, kleiner maken, exact formaat of een doelgrootte in KB, bijsnijden, zwart-wit, sepia, kleuren omkeren, helderheid en contrast, tekst of logo erop, locatie eruit, opnamedatum verschuiven), foto-informatie (camera, datum, plek), favicon-pakket voor een website, collage, bewegende GIF van meerdere foto's, documenten (Word naar PDF en terug), een bewaarde e-mail (.eml) naar PDF |
+| PDF | samenvoegen (ook om en om, voor dubbelzijdig scannen), pagina's invoegen, splitsen (ook per bladwijzer, met de titel in de bestandsnaam), pagina's kiezen of draaien (met kleine voorbeelden), kleiner maken, naar afbeeldingen, afbeeldingen eruit halen, logo of afbeelding erop, handtekening zetten (tekenen met muis of vinger), watermerk, paginanummers, tekstherkenning (OCR), bijsnijden, 2 tot 9 per vel of als boekje, lege pagina's weg of invoegen (ook aanvullen tot een viervoud), formulier vastzetten, weglakken (zoekwoorden, of vakken tekenen op de pagina), metadata wissen, PDF-info, twee PDF's vergelijken (de tekst, of op beeld), pagina's rechtop zetten, een scheve scan rechtzetten, een formulier invullen of ontgrendelen, tekst of een QR-code op een pagina, pagina's in stukken knippen, hernoemen naar de titel, handtekeningen of bijlagen verwijderen |
 | Tekst | tekst uit een afbeelding (OCR), numeronym, tekst verbergen, tekens bekijken (Unicode), lijsten vergelijken, vertalen (ook ondertitels), tekstverschil, tekst tellen, regels sorteren, schrijfwijze, NATO-alfabet |
 | Data en formaten | JSON, JSON vergelijken, SQL opmaken, Markdown naar HTML, CSV naar JSON, JSON naar YAML, TOML, XML, Base64, URL coderen, MIME-types |
 | Beveiliging | wachtwoord maken, wachtwoordsterkte, hash, QR-code (ook voor wifi), streepjescode (Code 128, EAN-13), allebei ook als PNG, TOTP-codes, JWT lezen, UUID |
@@ -110,6 +110,44 @@ meteen in Bestanden opslaan, naast het origineel.
 - **Kleurprofiel:** Foto-informatie toont het kleurprofiel (bijv. sRGB of Display P3).
 - **Uit Bestanden gekozen?** Dan kun je collage, animatie en favicon-pakket ook meteen **Opslaan in
   Bestanden**, naast het origineel.
+- **Een kleinere PDF die doorzoekbaar blijft:** PDF kleiner maken verkleint nu de afbeeldingen en
+  laat de tekst met rust (**Afbeeldingen verkleinen (tekst blijft tekst)**), zodat een scan met
+  tekstherkenning doorzoekbaar blijft. **Elke pagina als één afbeelding** is er nog voor
+  tekeningen, en met **Hooguit** zeg je hoe groot het bestand mag zijn.
+- **Een stapel documenten in één scan:** leg er een wit blad tussen en kies bij Splitsen **Bij elke
+  lege pagina (scheidingsblad)**. **In een aantal gelijke delen** knipt een PDF in bijvoorbeeld
+  drie.
+- **Pagina's op hun kant of op hun kop:** **Pagina's rechtop zetten** zet ze recht, ook scans.
+  **Scheve scan rechtzetten** draait een scan die schuin is ingevoerd een paar graden terug,
+  zonder dat hij wazig wordt.
+- **Kant-en-klare volgordes:** kies bij Pagina's kiezen bij **Volgorde** bijvoorbeeld
+  **Achterstevoren** of **Zonder de eerste pagina**; **Elke pagina meerdere keren** maakt kopieën.
+- **Elke tweede pagina:** een bereik kan ook een formule zijn: `2n` is elke tweede pagina, `2n-1`
+  de oneven pagina's, `3n+1` pagina 4, 7, 10 enzovoort.
+- **Een formulier invullen:** **Formulier invullen** toont de velden van de PDF; vink aan om ze
+  daarna vast te zetten. Voor een formulier zonder velden gebruik je **Tekst op de pagina**: klik
+  waar de tekst moet komen en typ. **Formulier ontgrendelen** maakt alleen-lezen velden weer
+  invulbaar.
+- **Een handtekening zonder te tekenen:** kies bij Handtekening zetten **Of typ je naam** en kies
+  een handschrift.
+- **Bijsnijden:** **Witte rand vanzelf weg**, of sleep een vak rond wat moet blijven.
+- **Een poster over meerdere vellen, of een scan van twee pagina's naast elkaar:** **Pagina's in
+  stukken knippen**.
+- **Vergelijken op beeld:** kies bij PDF's vergelijken **Zoals je ze ziet (beeld)**: je krijgt een
+  PDF met wat weg is in het rood en wat nieuw is in het groen.
+- **Preciezer weglakken:** **Alleen hele woorden**, **Reguliere expressies** (bijvoorbeeld voor een
+  rijksregisternummer), hele pagina's, en de kleur van het vak.
+- **Paginanummers en watermerk:** kleur, lettertype, vet, voorloopnullen en de bestandsnaam
+  (`{filename}`); een watermerk kan schuin staan of **Herhalen over de hele pagina**.
+- **Stripboeken:** Afbeeldingen naar PDF neemt ook een stripboek (CBZ, CBR, CB7, CBT); PDF naar
+  afbeeldingen kan een **Stripboek (CBZ)** geven, of **Eén TIFF met alle pagina's**.
+- **QR-code op een pagina:** **QR-code erop** zet een link of tekst als QR-code op de pagina's.
+- **Een nette bestandsnaam:** **Hernoemen naar de titel** geeft de PDF de naam van de titel op de
+  eerste pagina.
+- **Een reeks delen:** **Reeks exporteren** bewaart een PDF-reeks als een klein bestand; **Reeks
+  importeren** leest hem weer in, ook op een andere server.
+- **Een e-mail als PDF:** bewaar de mail als `.eml` in je mailprogramma en open hem in **E-books en
+  documenten**; kies **PDF (afdrukken)**. Afbeeldingen die op internet staan worden niet opgehaald.
 
 ## Vanuit Bestanden
 

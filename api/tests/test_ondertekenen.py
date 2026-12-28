@@ -617,3 +617,117 @@ async def test_certificates_that_do_not_work(client, admin, settings, rt):
         f"{API}/certificaat", json={"file_id": pdf_id, "p12": p12(key, cert, None)}, headers=headers
     )
     assert r.status_code == 201, r.text
+
+
+def pem(key, cert: bytes, password: bytes | None = b"geheim") -> tuple[bytes, bytes]:
+    """The key and its certificate as PEM text, like openssl writes them."""
+    kind = (
+        serialization.BestAvailableEncryption(password)
+        if password
+        else serialization.NoEncryption()
+    )
+    return (
+        key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, kind),
+        x509.load_der_x509_certificate(cert).public_bytes(serialization.Encoding.PEM),
+    )
+
+
+def b64(data: bytes) -> str:
+    return base64.b64encode(data).decode()
+
+
+@pytest.mark.parametrize("kind", ["ec", "rsa"])
+async def test_with_a_key_as_pem(client, admin, settings, rt, kind):
+    """A key as PEM text: with its certificate in the same file (whatever else is in there), or
+    with the certificate in a file of its own."""
+    headers, _ = admin
+    await tsa_off(client, headers)
+    key, cert = card(kind, cn="Voorbeeld BV")
+    text, crt = pem(key, cert)
+    _, stranger = pem(*card("ec", cn="Iemand anders"))
+    pdf_id = await upload(client, headers, "contract.pdf", pdf_bytes())
+    for body in (
+        {"p12": b64(stranger + crt + text), "password": "geheim"},
+        {"p12": b64(text), "cert_file": b64(crt), "password": "geheim"},
+        {"p12": b64(text), "cert_file": b64(cert), "password": "geheim"},  # as DER
+        # A password for a key that has none
+        {"p12": b64(b"".join(pem(key, cert, None))), "password": "teveel"},
+    ):
+        r = await client.post(
+            f"{API}/certificaat", json={"file_id": pdf_id, **body}, headers=headers
+        )
+        assert r.status_code == 201, r.text
+        assert r.json()["signer"] == "Voorbeeld BV"
+        made = r.json()["node"]["id"]
+        signed = await content(client, headers, made)
+        assert b"Iemand anders".hex().encode() not in signed.lower()
+        r = await client.post(f"{API}/controleren", json={"file_id": made}, headers=headers)
+        (one,) = r.json()["signatures"]
+        assert one["kind"] == "signature" and one["state"] == "ok" and one["whole_file"]
+    for body, code in (
+        ({"p12": b64(text + crt), "password": "fout"}, "sign_p12"),
+        ({"p12": b64(text + crt)}, "sign_p12"),
+        ({"p12": b64(text), "password": "geheim"}, "sign_pem_cert"),
+        ({"p12": b64(text), "cert_file": b64(stranger), "password": "geheim"}, "sign_pem_cert"),
+        ({"p12": b64(text), "cert_file": b64(b"x" * 300), "password": "geheim"}, "sign_pem_cert"),
+        ({"p12": b64(text), "cert_file": "geen base64", "password": "geheim"}, "sign_pem_cert"),
+    ):
+        r = await client.post(
+            f"{API}/certificaat", json={"file_id": pdf_id, **body}, headers=headers
+        )
+        assert r.status_code == 422 and r.json()["detail"]["code"] == code, r.text
+
+
+async def test_a_timestamp_without_a_signature(client, admin, settings, rt):
+    """A document timestamp from the timestamp service: on a plain PDF and on a signed one (the
+    signature stays valid); without a service, or with one that is down, a clear error."""
+    headers, _ = admin
+    pdf_id = await upload(client, headers, "brief.pdf", pdf_bytes(False))
+    await tsa_off(client, headers)
+    r = await client.post(f"{API}/tijdstempel", json={"file_id": pdf_id}, headers=headers)
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "sign_no_tsa", r.text
+    key, cert = card("ec", cn="Voorbeeld BV")
+    r = await client.post(
+        f"{API}/certificaat", json={"file_id": pdf_id, "p12": p12(key, cert, None)}, headers=headers
+    )
+    assert r.status_code == 201, r.text
+    signed_id = r.json()["node"]["id"]
+    server = _tsa_server()
+    try:
+        await tsa_off(client, headers, f"http://127.0.0.1:{server.server_port}/tsa")
+        r = await client.post(
+            f"{API}/tijdstempel", json={"file_id": pdf_id, "lang": "en"}, headers=headers
+        )
+        assert r.status_code == 201, r.text
+        made = r.json()
+        assert made["node"]["name"] == "brief (timestamped).pdf" and made["service"] == "Test TSA"
+        r = await client.post(
+            f"{API}/controleren", json={"file_id": made["node"]["id"]}, headers=headers
+        )
+        (one,) = r.json()["signatures"]
+        assert one["kind"] == "timestamp" and one["state"] == "ok" and one["whole_file"]
+        assert one["signer"] == "Test TSA" and one["timestamp"] == made["time"]
+        # On top of a signature: both are fine, and the timestamp is the last word
+        r = await client.post(f"{API}/tijdstempel", json={"file_id": signed_id}, headers=headers)
+        assert r.status_code == 201, r.text
+        assert r.json()["node"]["name"] == "brief (ondertekend) (tijdstempel).pdf"
+        r = await client.post(
+            f"{API}/controleren", json={"file_id": r.json()["node"]["id"]}, headers=headers
+        )
+        first, last = r.json()["signatures"]
+        assert (first["kind"], first["state"], first["changed_after"]) == (
+            "signature",
+            "ok",
+            "none",
+        )
+        assert first["signer"] == "Voorbeeld BV" and not first["whole_file"]
+        assert (last["kind"], last["state"], last["whole_file"]) == ("timestamp", "ok", True)
+        server.shutdown()
+    finally:
+        server.server_close()
+    r = await client.post(f"{API}/tijdstempel", json={"file_id": pdf_id}, headers=headers)
+    assert r.status_code == 502 and r.json()["detail"]["code"] == "sign_tsa", r.text
+    # Not for guests, and only a PDF
+    text_id = await upload(client, headers, "brief.txt", b"geen pdf")
+    r = await client.post(f"{API}/tijdstempel", json={"file_id": text_id}, headers=headers)
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "sign_not_pdf", r.text

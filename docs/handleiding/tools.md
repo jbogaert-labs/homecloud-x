@@ -35,8 +35,8 @@ straight to Files, next to the original.
 
 | Group | Examples |
 |-------|----------|
-| Convert | images (HEIC to JPG, make smaller, exact size or a target size in KB, crop, black and white, sepia, invert colours, brightness and contrast, text or logo on top, remove location, shift the capture date), photo information (camera, date, place), favicon package for a website, collage, animated GIF from several photos, documents (Word to PDF and back) |
-| PDF | merge (also interleaved, for double-sided scanning), insert pages, split (also per bookmark, with the title in the file name), pick or rotate pages (with small previews), compress, to images, extract images, logo or image on top, add a signature (draw with mouse or finger), watermark, page numbers, text recognition (OCR), crop, 2 to 9 per sheet or as a booklet, remove or insert blank pages (also pad to a multiple of four), flatten a form, redact (search words, or draw boxes on the page), wipe metadata, PDF info, compare two PDFs |
+| Convert | images (HEIC to JPG, make smaller, exact size or a target size in KB, crop, black and white, sepia, invert colours, brightness and contrast, text or logo on top, remove location, shift the capture date), photo information (camera, date, place), favicon package for a website, collage, animated GIF from several photos, documents (Word to PDF and back), a saved e-mail (.eml) to PDF |
+| PDF | merge (also interleaved, for double-sided scanning), insert pages, split (also per bookmark, with the title in the file name), pick or rotate pages (with small previews), compress, to images, extract images, logo or image on top, add a signature (draw with mouse or finger), watermark, page numbers, text recognition (OCR), crop, 2 to 9 per sheet or as a booklet, remove or insert blank pages (also pad to a multiple of four), flatten a form, redact (search words, or draw boxes on the page), wipe metadata, PDF info, compare two PDFs (the text, or as an image), auto-rotate pages, deskew a scan, fill in or unlock a form, text or a QR code on a page, cut pages into parts, rename after the title, remove signatures or attachments |
 | Text | text from an image (OCR), numeronym, hide text, inspect characters (Unicode), compare lists, translate (also subtitles), text diff, count text, sort lines, letter case, NATO alphabet |
 | Data and formats | JSON, compare JSON, format SQL, Markdown to HTML, CSV to JSON, JSON to YAML, TOML, XML, Base64, URL encode, MIME types |
 | Security | create a password, password strength, hash, QR code (also for Wi-Fi), barcode (Code 128, EAN-13), both also as PNG, TOTP codes, read a JWT, UUID |
@@ -70,7 +70,7 @@ straight to Files, next to the original.
 - **Remove a white background (logo):** in Convert images tick **Make one colour transparent**, pick
   the colour and a small tolerance (5 to 15 %), and choose PNG or WebP as format.
 - **Dull or with a colour cast?** Tick **Auto enhance**: contrast and colours are corrected per photo.
-- **An even smaller scan:** tick **In greyscale** in Compress PDF.
+- **An even smaller scan:** tick **In greyscale** in Make a PDF smaller.
 - **Colour depth:** Photo information also shows the bits per channel and whether there is
   transparency.
 - **"A bit busy"** is rare now: a tool that has to wait for another one of yours retries by itself
@@ -108,6 +108,40 @@ straight to Files, next to the original.
 - **Colour profile:** Photo information shows the colour profile (e.g. sRGB or Display P3).
 - **Picked from Files?** Then collage, animation and favicon package can also **Save to Files**
   straight away, next to the original.
+- **A smaller PDF that stays searchable:** Make a PDF smaller now shrinks the images and leaves
+  the text alone (**Shrink the images (text stays text)**), so a scan with text recognition stays
+  searchable. **Every page as one image** is still there for drawings, and with **At most** you
+  say how big the file may be.
+- **A stack of documents in one scan:** put a white sheet between them and choose **At every blank
+  page (divider sheet)** in Split. **In a number of equal parts** cuts a PDF in, say, three.
+- **Pages on their side or upside down:** **Auto-rotate pages** puts them upright, scans too.
+  **Deskew a scan** turns a scan that went in askew back by a few degrees, without making it
+  blurry.
+- **Ready-made orders:** in Pick pages choose at **Order** for example **Back to front** or
+  **Without the first page**; **Every page several times** makes copies.
+- **Every second page:** a range also takes a formula: `2n` is every second page, `2n-1` the odd
+  ones, `3n+1` pages 4, 7, 10 and so on.
+- **Filling in a form:** **Fill in a form** shows the fields of the PDF; tick the box to fix them
+  afterwards. For a form without fields use **Text on a page**: click where the text goes and
+  type. **Unlock a form** makes read-only fields fillable again.
+- **A signature without drawing:** in Sign choose **Or type your name** and pick a handwriting.
+- **Cropping:** **Remove the white edge automatically**, or drag a box around what has to stay.
+- **A poster over several sheets, or a scan of two pages side by side:** **Cut pages into parts**.
+- **Comparing as an image:** in Compare PDFs choose **As you see them (image)**: you get a PDF with
+  what went in red and what is new in green.
+- **Redacting more precisely:** **Whole words only**, **Regular expressions** (for example for a
+  national number), whole pages, and the colour of the box.
+- **Page numbers and watermark:** colour, font, bold, leading zeros and the file name
+  (`{filename}`); a watermark can be slanted or go **Repeat over the whole page**.
+- **Comic books:** Images to PDF also takes a comic book (CBZ, CBR, CB7, CBT); PDF to images can
+  give a **Comic book (CBZ)**, or **One TIFF with all pages**.
+- **QR code on a page:** **Add a QR code** puts a link or text as a QR code on the pages.
+- **A proper file name:** **Rename after the title** gives the PDF the name of the title on its
+  first page.
+- **Sharing a sequence:** **Export sequence** saves a PDF sequence as a small file; **Import a
+  sequence** reads it in again, also on another server.
+- **An e-mail as PDF:** save the mail as `.eml` in your mail program and open it in **E-books and
+  documents**; choose **PDF (print)**. Images on the internet are not fetched.
 
 ## From Files
 

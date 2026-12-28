@@ -17,7 +17,7 @@ import { Field } from "../../ui/Field";
 import { Spinner } from "../../ui/Spinner";
 import { toast } from "../../ui/toast";
 import { whenFree } from "../busy";
-import { downloadBlob, FilePicker, Row } from "../parts";
+import { downloadBlob, FileButton, FilePicker, Row } from "../parts";
 import { errorOf, fileName, PdfNav } from "./PdfTool";
 
 const API = "/api/v1/tools/pdf-sequences";
@@ -53,6 +53,39 @@ export const runnable = (s: Sequence): boolean => s.steps.length > 0 && s.steps.
 /** The PDFs of a folder, without what an earlier run put there ("scan (bewerkt).pdf"). */
 export const pdfsOf = (nodes: readonly FileNode[]): FileNode[] =>
   nodes.filter((n) => n.kind === "file" && /\.pdf$/i.test(n.name) && !/ \(bewerkt(, [^)]*)?\)( \(\d+\))?\.pdf$/i.test(n.name));
+
+/** Sequences from an exported file: one sequence, a list of them or {items}; null when the
+ * file is something else. The server still checks the steps themselves when they are stored. */
+export function parseSequences(text: string): Sequence[] | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const inner = data && typeof data === "object" ? (data as { items?: unknown }).items : undefined;
+  const list: unknown[] = Array.isArray(data) ? data : Array.isArray(inner) ? inner : [data];
+  const out: Sequence[] = [];
+  for (const item of list) {
+    const { name, steps } = (item && typeof item === "object" ? item : {}) as { name?: unknown; steps?: unknown };
+    if (typeof name !== "string" || !name.trim() || !Array.isArray(steps) || !steps.length || steps.length > MAX_STEPS) return null;
+    const clean: Step[] = [];
+    for (const step of steps) {
+      const { tool, op, opts } = (step && typeof step === "object" ? step : {}) as { tool?: unknown; op?: unknown; opts?: unknown };
+      if (typeof tool !== "string" || !/^[a-z_]{1,40}$/.test(tool) || typeof op !== "string" || !opts || typeof opts !== "object" || Array.isArray(opts)) return null;
+      clean.push({ tool, op, opts: opts as Record<string, unknown> });
+    }
+    out.push({ name: name.trim().slice(0, 100), steps: clean });
+  }
+  return out.length ? out : null;
+}
+
+/** A name that is not taken yet: "Scan", "Scan (2)", ... */
+export function freeName(name: string, taken: readonly string[]): string {
+  let next = name;
+  for (let k = 2; taken.includes(next); k++) next = `${name.slice(0, 94)} (${k})`;
+  return next;
+}
 
 const load = () => api.request<{ items: Sequence[] }>("GET", API).then((r) => r.items);
 const store = (items: Sequence[]) => api.request<{ items: Sequence[] }>("PUT", API, { items }).then((r) => r.items);
@@ -182,12 +215,32 @@ export function PdfSequence(): JSX.Element {
     setDone(null);
   }
 
-  async function save(next: Sequence[]): Promise<void> {
+  async function save(next: Sequence[]): Promise<boolean> {
     setError(null);
     try {
       setItems(await store(next));
+      return true;
     } catch (e) {
       setError(errorText(e));
+      return false;
+    }
+  }
+
+  /** The sequence as a file, to keep or to give to someone else. */
+  function exportOne(sequence: Sequence): void {
+    const text = JSON.stringify({ name: sequence.name, steps: sequence.steps }, null, 2);
+    downloadBlob(new Blob([text], { type: "application/json" }), `${sequence.name.replace(/[\\/:*?"<>|]/g, "-")}.json`);
+  }
+
+  async function importFile(file: File): Promise<void> {
+    if (!items) return;
+    const found = file.size <= 1024 * 1024 ? parseSequences(await file.text()) : null;
+    if (!found) return setError(t("tools.sequence.importBad"));
+    const next = [...items];
+    for (const s of found) next.push({ ...s, name: freeName(s.name, next.map((x) => x.name)) });
+    if (await save(next)) {
+      setWhich(next.length - 1);
+      toast(t("tools.sequence.imported", { n: found.length }));
     }
   }
 
@@ -269,7 +322,10 @@ export function PdfSequence(): JSX.Element {
     <>
       <PdfNav current="sequence" ids={ids} />
       {!current ? (
-        <p>{t("tools.sequence.none")}</p>
+        <>
+          <p>{t("tools.sequence.none")}</p>
+          <FileButton label={t("tools.sequence.import")} accept=".json,application/json" onFile={(f) => void importFile(f)} />
+        </>
       ) : (
         <>
           <Row>
@@ -286,6 +342,8 @@ export function PdfSequence(): JSX.Element {
             </Field>
             <IconButton icon="rename" label={t("tools.sequence.rename")} disabled={running} onClick={() => void rename()} />
             <IconButton icon="trash" label={t("tools.sequence.delete")} disabled={running} onClick={() => void remove()} />
+            <IconButton icon="download" label={t("tools.sequence.export")} onClick={() => exportOne(current)} />
+            {!running && <FileButton label={t("tools.sequence.import")} accept=".json,application/json" onFile={(f) => void importFile(f)} />}
           </Row>
           <h3>{t("tools.sequence.steps")}</h3>
           <ol className="tools-pdf-list tools-pdf-steps">

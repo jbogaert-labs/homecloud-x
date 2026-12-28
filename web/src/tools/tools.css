@@ -637,6 +637,46 @@ p.tools-diff {
   outline: 2px dashed #fff;
 }
 
+/* Crop: the box is what stays */
+.tools-crop-keep {
+  background: rgb(255 255 255 / 15%);
+  outline: 2px solid var(--accent);
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 45%);
+}
+
+/* Text on a page: a numbered mark where each text goes */
+.tools-pdf-spots {
+  cursor: text;
+}
+
+.tools-pdf-spot {
+  position: absolute;
+  min-width: 1.25rem;
+  padding: 0 0.25rem;
+  border-radius: var(--radius-m);
+  background: var(--accent);
+  color: #fff;
+  font-size: var(--text-s);
+  line-height: 1.25rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.tools-pdf-texts li > .tools-box {
+  flex: 1;
+}
+
+.tools-pdf-form {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 40rem;
+}
+
+.tools-pdf-pages {
+  margin-top: var(--space-3);
+  overflow-x: auto;
+}
+
 .tools-redact-list {
   margin: 0;
   padding-left: 1.25rem;

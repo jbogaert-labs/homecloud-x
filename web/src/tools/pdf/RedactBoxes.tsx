@@ -29,32 +29,13 @@ export function typedBox(p: { x: number; y: number; w: number; h: number }): Cro
   return { x, y, w: Math.max(0.01, Math.min(1 - x, p.w / 100)), h: Math.max(0.01, Math.min(1 - y, p.h / 100)) };
 }
 
-export function RedactBoxes({
-  source,
-  password,
-  pages,
-  value,
-  onChange,
-}: {
-  source: { file?: File; id?: string } | null;
-  password: string;
-  pages: number | null;
-  value: RedactBox[];
-  onChange(b: RedactBox[]): void;
-}): JSX.Element {
-  const [page, setPage] = useState(1);
+/** The preview of one page (the server draws it through to_images): small (60 dpi), and it
+ * waits a moment while you leaf through. `failed`: no such page, or a wrong password. */
+export function usePagePreview(source: { file?: File; id?: string } | null, page: number, password: string): { src: string | null; failed: boolean } {
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const [draft, setDraft] = useState<Crop | null>(null);
-  // Zonder muis: een vak met getallen (procenten van de pagina)
-  const [typed, setTyped] = useState({ x: 10, y: 10, w: 30, h: 10 });
-  const area = useRef<HTMLDivElement>(null);
-  const start = useRef<[number, number] | null>(null);
-  // Het laatste vak ook in een ref: pointerup kan komen voor React de laatste move toonde
-  const last = useRef<Crop | null>(null);
   const key = source?.id ?? source?.file?.name ?? "";
 
-  // Het voorbeeld van de pagina: klein (60 dpi), even wachten bij snel bladeren
   useEffect(() => {
     setSrc(null);
     setFailed(false);
@@ -89,27 +70,56 @@ export function RedactBoxes({
     };
   }, [key, page, password]);
 
+  return { src, failed };
+}
+
+export function RedactBoxes({
+  source,
+  password,
+  pages,
+  value,
+  onChange,
+  single = false,
+}: {
+  source: { file?: File; id?: string } | null;
+  password: string;
+  pages: number | null;
+  value: RedactBox[];
+  onChange(b: RedactBox[]): void;
+  /** One box that counts for every page (Crop): a new one replaces it, and it shows on each page */
+  single?: boolean;
+}): JSX.Element {
+  const [page, setPage] = useState(1);
+  const { src, failed } = usePagePreview(source, page, password);
+  const [draft, setDraft] = useState<Crop | null>(null);
+  // Zonder muis: een vak met getallen (procenten van de pagina)
+  const [typed, setTyped] = useState({ x: 10, y: 10, w: 30, h: 10 });
+  const area = useRef<HTMLDivElement>(null);
+  const start = useRef<[number, number] | null>(null);
+  // Het laatste vak ook in een ref: pointerup kan komen voor React de laatste move toonde
+  const last = useRef<Crop | null>(null);
   function at(e: PointerEvent): [number, number] {
     const r = area.current?.getBoundingClientRect();
     if (!r || !r.width || !r.height) return [0, 0];
     return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)];
   }
 
-  const here = value.map((b, i) => ({ b, i })).filter(({ b }) => b.page === page);
+  const here = value.map((b, i) => ({ b, i })).filter(({ b }) => single || b.page === page);
+  const add = (c: Crop) => onChange(single ? addBox([], page, c) : addBox(value, page, c));
   const pct = (v: number) => `${Math.round(v * 100)}%`;
 
   return (
     <div className="tools-crop tools-redact">
       <Row>
         <NumberInput label={t("tools.pdf.redactPage")} value={page} min={1} max={pages ?? 9999} onChange={(v) => setPage(Math.max(1, v))} />
-        <span className="muted">{t("tools.pdf.redactCount", { n: value.length })}</span>
+        {!single && <span className="muted">{t("tools.pdf.redactCount", { n: value.length })}</span>}
       </Row>
       {src ? (
         <div
           ref={area}
           className="tools-crop-area"
           role="group"
-          aria-label={t("tools.pdf.redactDraw")}
+          aria-label={single ? t("tools.pdf.cropDraw") : t("tools.pdf.redactDraw")}
           onPointerDown={(e) => {
             e.preventDefault();
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -123,7 +133,7 @@ export function RedactBoxes({
             setDraft(last.current);
           }}
           onPointerUp={() => {
-            if (start.current && last.current) onChange(addBox(value, page, last.current));
+            if (start.current && last.current) add(last.current);
             start.current = null;
             last.current = null;
             setDraft(null);
@@ -131,7 +141,7 @@ export function RedactBoxes({
         >
           <img src={src} alt={t("tools.pdf.redactPreview", { n: page })} draggable={false} />
           {here.map(({ b, i }) => (
-            <div key={i} className="tools-redact-box" style={{ left: pct(b.x), top: pct(b.y), width: pct(b.w), height: pct(b.h) }} />
+            <div key={i} className={single ? "tools-redact-box tools-crop-keep" : "tools-redact-box"} style={{ left: pct(b.x), top: pct(b.y), width: pct(b.w), height: pct(b.h) }} />
           ))}
           {draft && <div className="tools-redact-box tools-redact-draft" style={{ left: pct(draft.x), top: pct(draft.y), width: pct(draft.w), height: pct(draft.h) }} />}
         </div>
@@ -145,8 +155,8 @@ export function RedactBoxes({
           <NumberInput label={t("tools.crop.top")} value={typed.y} min={0} max={99} onChange={(y) => setTyped({ ...typed, y })} />
           <NumberInput label={t("tools.crop.width")} value={typed.w} min={1} max={100} onChange={(w) => setTyped({ ...typed, w })} />
           <NumberInput label={t("tools.crop.height")} value={typed.h} min={1} max={100} onChange={(h) => setTyped({ ...typed, h })} />
-          <Button disabled={!source} onClick={() => onChange(addBox(value, page, typedBox(typed)))}>
-            {t("tools.pdf.redactAdd")}
+          <Button disabled={!source} onClick={() => add(typedBox(typed))}>
+            {single ? t("tools.pdf.cropUse") : t("tools.pdf.redactAdd")}
           </Button>
         </Row>
       </fieldset>

@@ -18,9 +18,13 @@ Verzoeken (veld "op"):
 - finish {prepared, out, cert, chain, md, signed_attrs, document_digest, region, signature,
   tsa_url?}: de handtekening (CMS) in de PDF; met een tijdstempeldienst PAdES-B-T, anders B-B →
   {timestamp, tsa_error?}
-- certificate {source, out, p12, password, tsa_url?, and place, image, lines, reason and location as
-  with prepare}: sign with a certificate file (.p12 or .pfx) in one go; "{name}" in lines becomes
-  the name in the certificate → {timestamp, tsa_error?, signer}
+- certificate {source, out, p12, password, cert_file?, tsa_url?, and place, image, lines, reason
+  and location as with prepare}: sign with a certificate file in one go: a .p12 or .pfx, or a key
+  as PEM text with its certificate in the same file or in cert_file (PEM or DER); "{name}" in lines
+  becomes the name in the certificate → {timestamp, tsa_error?, signer}
+- timestamp {source, out, tsa_url}: a document timestamp (RFC 3161, PAdES) from the timestamp
+  service, without a signature of your own: proof that the PDF existed like this at that
+  moment → {time, service}
 - verify {source}: de handtekeningen die in een PDF staan → {signatures: [...]}
 Een verwachte fout: {"error": code} (de codes staan in app/routers/ondertekenen.py).
 """
@@ -735,6 +739,57 @@ def _load_p12(data: bytes, password: str):
     return key, cert, others
 
 
+def _is_pem(data: bytes) -> bool:
+    return b"-----BEGIN" in data and b"PRIVATE KEY-----" in data
+
+
+def _load_pem(data: bytes, password: str, extra: bytes):
+    """A key as PEM text, with its certificate in the same file or in a second one (PEM or DER);
+    what else is in there are candidates for the chain."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives.asymmetric import ec, rsa
+    from cryptography.hazmat.primitives.serialization import (
+        Encoding,
+        PublicFormat,
+        load_pem_private_key,
+    )
+
+    secret = password.encode() or None
+    try:
+        key = load_pem_private_key(data, secret)
+    except TypeError:
+        # A password for a key that has none: the key itself is fine. No password for a key
+        # that needs one is the same error as a wrong one
+        if secret is None:
+            raise Fail("sign_p12") from None
+        try:
+            key = load_pem_private_key(data, None)
+        except Exception:
+            raise Fail("sign_p12") from None
+    except Exception:
+        raise Fail("sign_p12") from None
+    if not isinstance(key, (rsa.RSAPrivateKey, ec.EllipticCurvePrivateKey)):
+        raise Fail("sign_p12_key")
+    certs: list = []
+    for blob in (data, extra):
+        try:
+            if b"-----BEGIN CERTIFICATE" in blob:
+                certs += x509.load_pem_x509_certificates(blob)
+            elif blob and blob is extra:
+                certs.append(x509.load_der_x509_certificate(blob))
+        except Exception:
+            raise Fail("sign_pem_cert") from None
+
+    def public(k) -> bytes:
+        return k.public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
+
+    mine = public(key.public_key())
+    own = next((c for c in certs if public(c.public_key()) == mine), None)
+    if own is None:
+        raise Fail("sign_pem_cert")
+    return key, own, [c for c in certs if c is not own]
+
+
 def _ordered(cert, others: list) -> list:
     """The chain from the certificate up, only with what really belongs to it."""
     chain, current = [], cert
@@ -759,7 +814,12 @@ async def certificate(req: dict) -> dict:
     from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
     from cryptography.hazmat.primitives.serialization import Encoding
 
-    key, cert, others = _load_p12(unb64(req.get("p12")), str(req.get("password") or ""))
+    data, password = unb64(req.get("p12")), str(req.get("password") or "")
+    if _is_pem(data):
+        extra = unb64(req.get("cert_file")) if req.get("cert_file") else b""
+        key, cert, others = _load_pem(data, password, extra)
+    else:
+        key, cert, others = _load_p12(data, password)
     if not cert.not_valid_before_utc <= datetime.now(UTC) <= cert.not_valid_after_utc:
         raise Fail("sign_p12_expired")
     name = signer_name(cert)
@@ -791,6 +851,44 @@ async def certificate(req: dict) -> dict:
     return {**answer, "signer": name}
 
 
+# --- a timestamp without a signature -----------------------------------------------------------
+
+
+async def timestamp(req: dict) -> dict:
+    from pyhanko.sign.signers.pdf_signer import PdfTimeStamper
+    from pyhanko.sign.validation import async_validate_pdf_timestamp
+    from pyhanko_certvalidator import ValidationContext
+
+    url = str(req.get("tsa_url") or "").strip()
+    if not url:
+        raise Fail("sign_no_tsa")
+    w = _writer(req["source"])
+    output = io.BytesIO()
+    try:
+        await PdfTimeStamper(_timestamper(url)).async_timestamp_pdf(w, "sha256", output=output)
+    except Fail:
+        raise
+    except Exception:
+        raise Fail("sign_tsa") from None
+    data = output.getvalue()
+    # What the service sent back is read again from the result: its time, and that it is a
+    # timestamp over exactly this file. Like the check below: the chain of the service to a
+    # trusted root is for the reader of the PDF
+    try:
+        from pyhanko.pdf_utils.reader import PdfFileReader
+
+        last = list(PdfFileReader(io.BytesIO(data), strict=False).embedded_timestamp_signatures)[-1]
+        status = await async_validate_pdf_timestamp(
+            last, ValidationContext(trust_roots=[], allow_fetching=False)
+        )
+    except Exception:
+        raise Fail("sign_tsa") from None
+    if not (status.intact and status.valid):
+        raise Fail("sign_tsa")
+    _write(req["out"], data)
+    return {"time": status.timestamp.isoformat(), "service": _cert_name(status.signing_cert)}
+
+
 # --- nakijken ---------------------------------------------------------------------------------
 
 # QcCompliance (ETSI EN 319 412-5, 0.4.0.1862.1.1) als DER-OID: een gekwalificeerd certificaat
@@ -819,7 +917,7 @@ def _cert_name(cert) -> str:
 
 async def verify(req: dict) -> dict:
     from pyhanko.pdf_utils.reader import PdfFileReader
-    from pyhanko.sign.validation import async_validate_pdf_signature
+    from pyhanko.sign.validation import async_validate_pdf_signature, async_validate_pdf_timestamp
     from pyhanko_certvalidator import ValidationContext
 
     data = _read(req["source"])
@@ -835,26 +933,37 @@ async def verify(req: dict) -> dict:
         raise Fail("pdf_unreadable") from None
     out = []
     for sig in sigs:
-        item: dict[str, Any] = {"field": str(sig.field_name or "")}
+        # A document timestamp (kind "timestamp") is a signature of a timestamp service
+        stamp = str(sig.sig_object_type) == "/DocTimeStamp"
+        item: dict[str, Any] = {
+            "field": str(sig.field_name or ""),
+            "kind": "timestamp" if stamp else "signature",
+        }
         try:
             # Geen vertrouwde wortels en niets ophalen: we kijken of de handtekening klopt en
             # wie ze zette; de keten naar de overheid kijkt Adobe of de eID-viewer na
-            status = await async_validate_pdf_signature(
-                sig, ValidationContext(trust_roots=[], allow_fetching=False)
-            )
+            context = ValidationContext(trust_roots=[], allow_fetching=False)
+            if stamp:
+                status = await async_validate_pdf_timestamp(sig, context)
+            else:
+                status = await async_validate_pdf_signature(sig, context)
         except Exception:
             item.update(state="broken")
             out.append(item)
             continue
         cert = status.signing_cert
-        when = status.signer_reported_dt
-        ts = status.timestamp_validity
+        if stamp:
+            when = stamped = status.timestamp
+        else:
+            when = status.signer_reported_dt
+            ts = status.timestamp_validity
+            stamped = ts.timestamp if ts is not None else None
         item.update(
             state="ok" if status.intact and status.valid else "invalid",
             signer=_cert_name(cert),
             issuer=_cert_name_issuer(cert),
             signed_at=when.isoformat() if when else None,
-            timestamp=(ts.timestamp.isoformat() if ts is not None else None),
+            timestamp=(stamped.isoformat() if stamped is not None else None),
             whole_file=status.coverage.name == "ENTIRE_FILE",
             changed_after=_changed_after(status),
             qualified=_qualified(cert),
@@ -895,6 +1004,7 @@ OPS = {
     "prepare": prepare,
     "finish": finish,
     "certificate": certificate,
+    "timestamp": timestamp,
     "verify": verify,
 }
 

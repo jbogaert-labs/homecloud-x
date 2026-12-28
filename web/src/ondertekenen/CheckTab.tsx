@@ -38,6 +38,9 @@ export function CheckTab({ fileId, onFile }: { fileId: string | null; onFile(id:
     };
   }, [fileId]);
 
+  const stamps = found?.filter((s) => s.kind === "timestamp").length ?? 0;
+  const signatures = (found?.length ?? 0) - stamps;
+
   return (
     <div className="sign-check">
       <p className="muted">{t("ondertekenen.check.intro")}</p>
@@ -50,16 +53,37 @@ export function CheckTab({ fileId, onFile }: { fileId: string | null; onFile(id:
       {found && found.length === 0 && <p>{t("ondertekenen.check.none")}</p>}
       {found && found.length > 0 && (
         <>
-          <p>{t("ondertekenen.check.count", { n: found.length })}</p>
+          <p>
+            {[
+              signatures > 0 || stamps === 0 ? t("ondertekenen.check.count", { n: signatures }) : "",
+              stamps > 0 ? t("ondertekenen.check.countStamps", { n: stamps }) : "",
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </p>
           <ul className="sign-checks">
             {found.map((s, i) => (
               <li key={`${s.field}-${i}`} className={`sign-check-item state-${s.state}`}>
                 <p className="sign-check-state">
                   <strong>
-                    {s.state === "ok" ? t("ondertekenen.check.ok") : s.state === "invalid" ? t("ondertekenen.check.invalid") : t("ondertekenen.check.broken")}
+                    {s.state === "broken"
+                      ? t("ondertekenen.check.broken")
+                      : s.kind === "timestamp"
+                        ? t(s.state === "ok" ? "ondertekenen.check.okStamp" : "ondertekenen.check.invalidStamp")
+                        : t(s.state === "ok" ? "ondertekenen.check.ok" : "ondertekenen.check.invalid")}
                   </strong>
                 </p>
-                {s.state !== "broken" && (
+                {s.state !== "broken" && s.kind === "timestamp" && (
+                  <dl>
+                    <dt>{t("ondertekenen.check.stampBy")}</dt>
+                    <dd>{s.signer}</dd>
+                    <dt>{t("ondertekenen.check.issuer")}</dt>
+                    <dd>{s.issuer}</dd>
+                    <dt>{t("ondertekenen.check.stampAt")}</dt>
+                    <dd>{s.timestamp ? fmt.dateTime(s.timestamp) : "–"}</dd>
+                  </dl>
+                )}
+                {s.state !== "broken" && s.kind !== "timestamp" && (
                   <dl>
                     <dt>{t("ondertekenen.check.signer")}</dt>
                     <dd>{s.signer}</dd>
@@ -80,7 +104,7 @@ export function CheckTab({ fileId, onFile }: { fileId: string | null; onFile(id:
                 {s.state !== "broken" && (
                   <ul className="sign-facts">
                     {s.changed_after && <li className={s.changed_after === "other" ? "sign-bad" : undefined}>{t(CHANGED[s.changed_after])}</li>}
-                    <li>{s.qualified ? t("ondertekenen.check.qualified") : t("ondertekenen.check.notQualified")}</li>
+                    {s.kind !== "timestamp" && <li>{s.qualified ? t("ondertekenen.check.qualified") : t("ondertekenen.check.notQualified")}</li>}
                   </ul>
                 )}
                 <p className="muted">

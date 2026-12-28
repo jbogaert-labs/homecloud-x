@@ -17,6 +17,8 @@ export interface SignatureList {
 
 export interface Checked {
   field: string;
+  /** A signature of a person, or a document timestamp of a timestamp service */
+  kind?: "signature" | "timestamp";
   state: "ok" | "invalid" | "broken";
   signer?: string;
   issuer?: string;

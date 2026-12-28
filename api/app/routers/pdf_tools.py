@@ -114,6 +114,7 @@ OPS = (
     "auto_rotate",
     "add_qr",
     "add_text",
+    "deskew",
 )
 # Answers as JSON instead of a file
 ANSWERS = ("info", "inspect", "thumbs", "form_fields")
@@ -200,6 +201,7 @@ SUFFIX = {
     "auto_rotate": "",
     "add_qr": "met QR-code",
     "add_text": "met tekst",
+    "deskew": "",
     "sequence": "bewerkt",
 }
 

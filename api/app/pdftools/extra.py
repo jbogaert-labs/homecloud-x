@@ -401,5 +401,43 @@ def _on_canvas(img, size: tuple[int, int]):
     return canvas
 
 
-OPS = {"form_fill": op_form_fill, "rename": op_rename, "diff": op_diff}
+# --- a skewed scan straight ------------------------------------------------------------------
+
+DESKEW_DPI = 100
+
+
+def op_deskew(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """Straighten skewed scans. Per page the slant of the lines of text is measured on a small
+    grey picture (app.ocr.deskew, the same measure the text recognition uses; up to 12 degrees),
+    and the content of the page is turned back around its middle. Nothing becomes a picture: the
+    scan, a text layer under it and the size of the page stay as they are. `spec` limits the
+    pages; a page that is straight is left untouched."""
+    import pypdfium2.raw as c
+
+    from app.ocr import deskew
+
+    src = work._open(sources[0], opts.get("password"))
+    turned = 0
+    for i in sorted(set(work.parse_spec(opts.get("spec"), len(src)))):
+        page = src[i]
+        bitmap, _ = work._render(page, DESKEW_DPI / 72, grayscale=True)
+        angle = deskew.measure(bitmap.to_pil().convert("L"))
+        if angle:
+            # Counter-clockwise as you see the page, and so also in the space of the page (its own
+            # /Rotate is a turn around the same middle): x' = cos*x - sin*y, y' = sin*x + cos*y
+            x0, y0, x1, y1 = page.get_cropbox()
+            cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+            cos, sin = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+            m = (cos, sin, -sin, cos, cx - cos * cx + sin * cy, cy - sin * cx - cos * cy)
+            if not c.FPDFPage_TransFormWithClip(page.raw, c.FS_MATRIX(*m), None):
+                raise work.Fail("pdf_unreadable")
+            c.FPDFPage_TransformAnnots(page.raw, *m)
+            turned += 1
+        page.close()
+    target = out / "out.pdf"
+    work._save(src, target)
+    return [(target, f"{turned} rechtgezet")]
+
+
+OPS = {"form_fill": op_form_fill, "rename": op_rename, "diff": op_diff, "deskew": op_deskew}
 ANSWERS = {"form_fields": form_fields, "orientation": orientation}

@@ -387,9 +387,54 @@ def op_insert(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str
     return [(target, "")]
 
 
+MAX_COPIES = 10
+
+
+def page_order(order: str, count: int, copies: int = 2) -> list[int]:
+    """A ready-made order of the pages (indexes from 0), for a document of any length:
+    - reverse: from the last to the first;
+    - duplex: a stack scanned on one side and then, turned over, on the other: the fronts in
+      order, then the backs from the last to the first; they are put together again;
+    - interleave: the same with the backs in order too (first half and second half in turns);
+    - odd_even: the odd pages first, then the even ones;
+    - remove_first, remove_last, remove_first_last: without that page (or both);
+    - duplicate: every page `copies` times after each other."""
+    half = -(-count // 2)
+    if order == "reverse":
+        pages = list(reversed(range(count)))
+    elif order in ("duplex", "interleave"):
+        pages = []
+        for i in range(half):
+            pages.append(i)
+            back = count - 1 - i if order == "duplex" else half + i
+            if half <= back < count:
+                pages.append(back)
+    elif order == "odd_even":
+        pages = [*range(0, count, 2), *range(1, count, 2)]
+    elif order == "remove_first":
+        pages = list(range(1, count))
+    elif order == "remove_last":
+        pages = list(range(count - 1))
+    elif order == "remove_first_last":
+        pages = list(range(1, count - 1))
+    elif order == "duplicate":
+        if not 2 <= copies <= MAX_COPIES:
+            raise ValueError("copies")
+        pages = [i for i in range(count) for _ in range(copies)]
+    else:
+        raise ValueError("order")
+    if not pages or len(pages) > MAX_PAGES:
+        raise Fail("pdf_pages")
+    return pages
+
+
 def op_pages(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """The pages of `spec` in that order, or a ready-made `order` (page_order)."""
     src = _open(sources[0], opts.get("password"))
-    order = parse_spec(opts.get("spec"), len(src))
+    if opts.get("order") not in (None, "", "custom"):
+        order = page_order(str(opts["order"]), len(src), int(opts.get("copies", 2)))
+    else:
+        order = parse_spec(opts.get("spec"), len(src))
     dest = _new()
     dest.import_pages(src, order)
     target = out / "out.pdf"
@@ -2062,7 +2107,7 @@ def _extra(name: str):
     return run
 
 
-for _name in ("form_fill", "rename", "diff"):
+for _name in ("form_fill", "rename", "diff", "deskew"):
     OPS[_name] = _extra(_name)
 # Without a file back: the answer itself, as JSON
 ANSWERS = {

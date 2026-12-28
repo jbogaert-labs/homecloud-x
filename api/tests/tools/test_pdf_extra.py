@@ -1335,3 +1335,99 @@ def test_export_to_rtf_odt_and_epub(tmp_path):
     # A scan has no text to export, in any format
     blank = make_pdf(tmp_path / "blank.pdf", 1)
     assert run("export", [blank], tmp_path, "none", format="epub") == {"error": "pdf_no_text"}
+
+
+def _lines_sheet(angle: float) -> Image.Image:
+    """A sheet with rows of dark blocks as lines of text, turned `angle` degrees (as a scanner
+    that pulled the paper in askew)."""
+    img = Image.new("L", (827, 1169), 245)
+    draw = ImageDraw.Draw(img)
+    for row in range(14):
+        x, y = 90, 120 + row * 62
+        for k in range(9):
+            width = 30 + (row * 7 + k * 13) % 60
+            draw.rectangle([x, y, x + width, y + 16], fill=30)
+            x += width + 14
+    return img.rotate(angle, resample=Image.BICUBIC, fillcolor=245)
+
+
+def _content(path, index: int) -> bytes:
+    with pikepdf.open(path) as pdf:
+        page = pdf.pages[index]
+        page.contents_coalesce()
+        return page.Contents.read_bytes()
+
+
+def _slants(path) -> list[float]:
+    from app.ocr import deskew
+
+    doc = pdfium.PdfDocument(str(path))
+    return [
+        deskew.measure(doc[i].render(scale=100 / 72, grayscale=True).to_pil().convert("L"))
+        for i in range(len(doc))
+    ]
+
+
+def test_a_skewed_scan_is_straightened(tmp_path):
+    """Straighten a scan: the content turns back around the middle of the page, also on a page
+    that is stored sideways; a straight page and the size of the pages stay as they are."""
+    doc = work._new()
+    for angle in (4.0, 0.0, -2.5):
+        work._pil_page(doc, _lines_sheet(angle).convert("RGB"), 100)
+    work._pil_page(doc, _lines_sheet(3.0).rotate(90, expand=True).convert("RGB"), 100)
+    sideways = doc[3]
+    sideways.set_rotation(90)
+    sideways.close()
+    source = tmp_path / "scan.pdf"
+    work._save(doc, source)
+    assert _slants(source) == [-4.0, 0.0, 2.5, -3.0]
+    before = _content(source, 1)
+
+    answer = run("deskew", [source], tmp_path)
+    assert answer["files"][0]["suffix"] == "3 rechtgezet"
+    assert _slants(one(answer)) == [0.0, 0.0, 0.0, 0.0]
+    assert [page_size(one(answer), i) for i in range(4)] == [page_size(source, i) for i in range(4)]
+    assert _content(one(answer), 1) == before  # the straight page is untouched
+    assert _content(one(answer), 0) != _content(source, 0)
+    with pikepdf.open(one(answer)) as pdf:
+        assert len(pdf.pages[0].get_images()) == 1  # still the scan, not a new picture
+
+    # Only the pages that are asked for
+    answer = run("deskew", [source], tmp_path, name="one", spec="1")
+    assert answer["files"][0]["suffix"] == "1 rechtgezet"
+    assert _slants(one(answer)) == [0.0, 0.0, 2.5, -3.0]
+
+
+def test_ready_made_page_orders(tmp_path):
+    """Pages in a ready-made order, for a document of any length."""
+    assert work.page_order("reverse", 4) == [3, 2, 1, 0]
+    # Fronts 1-3 scanned first, then the stack turned over: backs 6, 4, 2 become 2, 4, 6
+    assert work.page_order("duplex", 6) == [0, 5, 1, 4, 2, 3]
+    assert work.page_order("duplex", 5) == [0, 4, 1, 3, 2]  # the last sheet has no back
+    assert work.page_order("interleave", 6) == [0, 3, 1, 4, 2, 5]
+    assert work.page_order("odd_even", 5) == [0, 2, 4, 1, 3]
+    assert work.page_order("remove_first", 3) == [1, 2]
+    assert work.page_order("remove_last", 3) == [0, 1]
+    assert work.page_order("remove_first_last", 3) == [1]
+    assert work.page_order("duplicate", 2, 3) == [0, 0, 0, 1, 1, 1]
+    with pytest.raises(work.Fail):
+        work.page_order("remove_first_last", 2)  # nothing would be left
+
+    def which(path) -> list[int]:
+        """The pages of make_pdf by their own shade: page i has red i * 40."""
+        return [round(picture(path, i).getpixel((100, 140))[0] / 40) for i in range(pages_of(path))]
+
+    six = make_pdf(tmp_path / "six.pdf", 6)
+    assert which(six) == [0, 1, 2, 3, 4, 5]
+    answer = run("pages", [six], tmp_path, order="duplex")
+    assert which(one(answer)) == [0, 5, 1, 4, 2, 3]
+    answer = run("pages", [six], tmp_path, name="twice", order="duplicate", copies=2)
+    assert pages_of(one(answer)) == 12
+    answer = run("pages", [six], tmp_path, name="less", order="remove_first_last")
+    assert pages_of(one(answer)) == 4
+    assert run("pages", [six], tmp_path, name="bad", order="sideways") == {"error": "invalid_input"}
+    assert run("pages", [six], tmp_path, name="many", order="duplicate", copies=99) == {
+        "error": "invalid_input"
+    }
+    # Without an order the pages of `spec`, as before
+    assert pages_of(one(run("pages", [six], tmp_path, name="spec", spec="1-2"))) == 2

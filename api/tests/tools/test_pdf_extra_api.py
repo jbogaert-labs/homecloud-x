@@ -13,8 +13,16 @@ from urllib.parse import unquote
 import pypdfium2 as pdfium
 import pytest
 
+from app.pdftools import work
 from tests.test_files import put, root
-from tests.tools.test_pdf_extra import make_form, scan_pdf, text_pdf, texts
+from tests.tools.test_pdf_extra import (
+    _lines_sheet,
+    _slants,
+    make_form,
+    scan_pdf,
+    text_pdf,
+    texts,
+)
 from tests.tools.test_pdf_work import make_pdf
 
 pytestmark = pytest.mark.anyio
@@ -333,3 +341,20 @@ async def test_qr_text_and_new_export_formats(client, admin, tmp_path):
         assert r.headers["content-type"].split(";")[0] == kind
         assert f"brief.{fmt}" in file_name(r)
     assert r.content.startswith(b"{\\rtf1")
+
+
+async def test_straighten_a_scan_as_a_step(client, admin, tmp_path):
+    """Straighten a scan through the route: alone and as a step of a sequence."""
+    jonas, _ = admin
+    doc = work._new()
+    work._pil_page(doc, _lines_sheet(3.0).convert("RGB"), 100)
+    source = tmp_path / "scan.pdf"
+    work._save(doc, source)
+    r = await call(client, jonas, "deskew", [upload("bon.pdf", source.read_bytes())])
+    assert r.status_code == 200, r.text
+    assert "bon (1 rechtgezet).pdf" in file_name(r)
+    assert _slants(saved(tmp_path, r)) == [0.0]
+    steps = [{"op": "deskew", "opts": {}}, {"op": "rotate", "opts": {"angle": 180}}]
+    r = await call(client, jonas, "sequence", [upload("bon.pdf", source.read_bytes())], steps=steps)
+    assert r.status_code == 200, r.text
+    assert _slants(saved(tmp_path, r, "two.pdf")) == [0.0]

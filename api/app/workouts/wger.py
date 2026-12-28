@@ -1,31 +1,39 @@
-"""Overnemen uit wger (via zijn REST-API v2, met de API-sleutel van de gebruiker zelf).
+"""Import from wger (its REST API v2, with the user's own API key).
 
-Wat er meekomt:
+What comes along:
 
-- **lichaamsgewicht** (`/api/v2/weightentry/`): datum en gewicht, in de eenheid van het profiel
-  (`/api/v2/userprofile/`, kg of lb; wij bewaren kg);
-- **schema's** (`/api/v2/routine/` en `/api/v2/routine/{id}/structure/`, wger 2.3 en later): de
-  dagen met hun oefeningen, en per oefening de sets, herhalingen, het gewicht en de rust van de
-  eerste week. Een oudere wger zonder routines: dan geen schema's (de rest wel);
-- **trainingen** (`/api/v2/workoutsession/`) en **sets** (`/api/v2/workoutlog/`): per sessie
-  (of per dag als een set zonder sessie is gelogd) één training met de sets, de notities en de
-  indruk;
-- **oefeningen** (`/api/v2/exerciseinfo/{id}/`): alleen die in een schema of training staan. Een
-  oefening met dezelfde naam als een standaardoefening (of een eigen) wordt die; anders een eigen
-  oefening met de naam (Nederlands, anders Engels), categorie en spieren uit wger;
-- **lichaamsmaten** (`/api/v2/measurement-category/` en `/api/v2/measurement/`);
-- **galerij** (`/api/v2/gallery/`): de foto's gaan naar Bestanden (Sport/Voortgangsfoto's);
-- supersets (meer oefeningen in één slot), RIR en de start en het einde van een schema.
+- **body weight** (`/api/v2/weightentry/`): date and weight, in the unit of the profile
+  (`/api/v2/userprofile/`, kg or lb; we store kg). From wger 2.7 on wger keeps body weight as a
+  measurement category of its own; this endpoint still serves it, so that category is not
+  imported a second time as a body measurement;
+- **routines** (`/api/v2/routine/` and `/api/v2/routine/{id}/structure/`, wger 2.3 and later):
+  the days with their exercises, and per exercise the sets, repetitions, weight and rest of the
+  first week. Repetitions in another unit keep it ("60 s", "3 km"). An older wger without
+  routines: no routines then (the rest does come);
+- **sessions** (`/api/v2/workoutsession/`) and **sets** (`/api/v2/workoutlog/`): per session (or
+  per day when a set was logged without a session) one session with the sets, the notes, the
+  impression and the day of the routine;
+- **exercises** (`/api/v2/exerciseinfo/{id}/`): only those in a routine or a session. An exercise
+  with the name of a standard exercise (or an own one) becomes that one, also when only the
+  plural or the punctuation differs ("Chin-ups" is "Chin-up"); otherwise an own exercise with the
+  name (Dutch, otherwise English), category and muscles from wger;
+- **body measurements** (`/api/v2/measurement-category/` and `/api/v2/measurement/`);
+- **gallery** (`/api/v2/gallery/`): the photos go to Files (Sport/Voortgangsfoto's);
+- supersets (several exercises in one slot), RIR and the start and end of a routine.
 
-`source` telt wat wger zelf heeft, om na het overnemen te vergelijken (wger uitzetten).
+An id of wger is kept as text (`ref`): wger 2.6 replaced the numbers of sessions, logs,
+measurements and everything of nutrition by UUIDs, and other kinds can follow.
 
-Opnieuw overnemen maakt niets dubbel: trainingen onthouden hun sessie (`wger_id`), schema's
-worden vervangen, gewicht per dag overschreven. Fouten zijn `WgerError` met een vaste reden; de
-sleutel komt nooit in een fout of log.
+`source` counts what wger itself has, to compare after the import (before turning wger off).
+
+Importing again creates no duplicates: sessions remember their session (`wger_id`), routines are
+replaced, weight per day overwritten. Errors are `WgerError` with a fixed reason; the key never
+ends up in an error or a log.
 """
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -36,7 +44,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import httpx
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import netguard
@@ -59,6 +67,8 @@ PAGE = 200
 MAX_ROWS = 100_000
 LB = 0.45359237
 MILE = 1609.344
+MAX_REST = 7200  # seconds, as in the API of a set
+REF = re.compile(r"[A-Za-z0-9_-]+")
 
 # wger: categorieën van oefeningen (Engels) → de onze
 CATEGORY = {
@@ -282,6 +292,18 @@ def num(value: Any) -> float | None:
         return None
 
 
+def ref(value: Any) -> str | None:
+    """An id of wger as text: a number up to wger 2.5, from 2.6 on a UUID for most kinds. Only
+    letters, digits, "-" and "_" (it also ends up in an address of the API), at most 60."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, str) and 0 < len(value) <= 60 and REF.fullmatch(value):
+        return value
+    return None
+
+
 def parse_day(value: Any) -> date | None:
     if not isinstance(value, str) or len(value) < 10:
         return None
@@ -315,12 +337,32 @@ def kg(value: float | None, unit: Any, profile_lb: bool) -> float | None:
     return None
 
 
+# wger repetitions_unit: 1 repetitions, 2 until failure, 3 seconds, 4 minutes, 5 miles,
+# 6 kilometres, 7 max reps, 8 metres (wger 2.5 and later)
+UNTIL_FAILURE = 2
+UNIT_TEXT = {3: "s", 4: "min", 5: "mi", 6: "km", 8: "m"}
+
+
+def unit_of(unit: Any) -> int:
+    return int(unit) if str(unit).isdigit() else 1
+
+
+def kind_of(unit: Any) -> str | None:
+    """What a set in this unit records here: "time", "distance" or None (repetitions)."""
+    u = unit_of(unit)
+    if u in (3, 4):
+        return "time"
+    if u in (5, 6, 8):
+        return "distance"
+    return None
+
+
 def reps_of(value: float | None, unit: Any) -> tuple[int | None, int | None, float | None]:
-    """wger repetitions_unit → (herhalingen, seconden, meter). 1 herhalingen, 2 tot falen,
-    3 seconden, 4 minuten, 5 mijl, 6 km."""
+    """wger repetitions_unit → (repetitions, seconds, metres). A set until failure or of max
+    reps keeps the number that was done."""
     if value is None:
         return None, None, None
-    u = int(unit) if str(unit).isdigit() else 1
+    u = unit_of(unit)
     if u == 3:
         return None, round(value), None
     if u == 4:
@@ -329,9 +371,43 @@ def reps_of(value: float | None, unit: Any) -> tuple[int | None, int | None, flo
         return None, None, round(value * MILE, 1)
     if u == 6:
         return None, None, round(value * 1000, 1)
-    if u == 2:
-        return None, None, None
+    if u == 8:
+        return None, None, round(value, 1)
     return round(value), None, None
+
+
+def reps_text(low: float | None, high: float | None, unit: Any) -> str:
+    """The repetitions of a routine entry as text: "8", "8-12", "60 s", "3 km", "AMRAP"."""
+    u = unit_of(unit)
+    if low is None:
+        return "AMRAP" if u == UNTIL_FAILURE else ""
+    text = _fmt(low)
+    if high is not None and high > low:
+        text += f"-{_fmt(high)}"
+    if u in UNIT_TEXT:
+        text += f" {UNIT_TEXT[u]}"
+    return text
+
+
+def loose(name: str) -> set[str]:
+    """The keys an exercise name is recognised by when only the punctuation or the plural
+    differs: "Chin-ups", "Chin Up" and "Chin-up" share one."""
+    key = "".join(ch for ch in fold(name) if ch.isalnum())
+    keys = {key} if key else set()
+    for tail in ("s", "es"):
+        if key.endswith(tail) and len(key) - len(tail) >= 4:
+            keys.add(key[: -len(tail)])
+    return keys
+
+
+def log_order(row: dict[str, Any], tz: ZoneInfo) -> tuple[datetime, int, int, str]:
+    """Sets in the order they were done: by time, then in the order wger created them (a number
+    up to wger 2.5, after that a UUID that sorts by time)."""
+    at = parse_dt(row.get("date"), tz) or datetime.min.replace(tzinfo=UTC)
+    rid = row.get("id")
+    if isinstance(rid, int) and not isinstance(rid, bool):
+        return at, 0, rid, ""
+    return at, 1, 0, str(rid or "")
 
 
 def first_value(configs: Any) -> float | None:
@@ -355,14 +431,17 @@ def _fmt(v: float) -> str:
 class Exercises:
     """Van een oefening in wger naar die van ons (één keer opvragen per oefening)."""
 
-    def __init__(self, session: AsyncSession, owner: uuid.UUID, api: Wger, langs: dict[int, str]):
+    def __init__(self, session: AsyncSession, owner: uuid.UUID, api: Wger, langs: dict[str, str]):
         self.session = session
         self.owner = owner
         self.api = api
         self.langs = langs
-        self.cache: dict[int, uuid.UUID] = {}
+        self.cache: dict[str, uuid.UUID] = {}
         self.by_name: dict[str, uuid.UUID] = {}
-        self.by_wger: dict[int, uuid.UUID] = {}
+        self.by_loose: dict[str, uuid.UUID] = {}
+        self.by_wger: dict[str, uuid.UUID] = {}
+        # The unit an exercise has in a routine ("time" or "distance"), for `_kinds`
+        self.planned: dict[uuid.UUID, str] = {}
         self.created = 0
 
     async def load(self) -> None:
@@ -379,10 +458,24 @@ class Exercises:
             for n in (e.name, e.name_en):
                 if n:
                     self.by_name[fold(n).strip()] = e.id
+                    for key in loose(n):
+                        self.by_loose[key] = e.id
             if e.wger_id is not None and e.owner_id == self.owner:
                 self.by_wger[e.wger_id] = e.id
 
-    async def get(self, wger_id: int) -> uuid.UUID:
+    def _named(self, names: list[str | None]) -> uuid.UUID | None:
+        """The exercise we already have under one of these names: the exact name first, then
+        the name without its punctuation and plural."""
+        for n in names:
+            if n and fold(n).strip() in self.by_name:
+                return self.by_name[fold(n).strip()]
+        for n in names:
+            for key in loose(n) if n else ():
+                if key in self.by_loose:
+                    return self.by_loose[key]
+        return None
+
+    async def get(self, wger_id: str) -> uuid.UUID:
         if wger_id in self.cache:
             return self.cache[wger_id]
         if wger_id in self.by_wger:
@@ -400,7 +493,7 @@ class Exercises:
         if isinstance(info, dict):
             for tr in info.get("translations") or info.get("exercises") or []:
                 if isinstance(tr, dict) and tr.get("name"):
-                    lang = self.langs.get(tr.get("language"), str(tr.get("language")))
+                    lang = self.langs.get(ref(tr.get("language")) or "", str(tr.get("language")))
                     names.setdefault(lang, str(tr["name"]).strip())
             if not names and info.get("name"):
                 names["en"] = str(info["name"]).strip()
@@ -415,11 +508,10 @@ class Exercises:
         nl = names.get("nl")
         en = names.get("en")
         name = (nl or en or next(iter(names.values()), "") or f"wger-oefening {wger_id}")[:120]
-        for n in (nl, en):
-            if n and fold(n).strip() in self.by_name:
-                found = self.by_name[fold(n).strip()]
-                self.cache[wger_id] = found
-                return found
+        found = self._named([nl, en])
+        if found is not None:
+            self.cache[wger_id] = found
+            return found
         ex = WorkoutExercise(
             owner_id=self.owner,
             name=name,
@@ -438,6 +530,8 @@ class Exercises:
         self.created += 1
         self.cache[wger_id] = ex.id
         self.by_name[fold(name).strip()] = ex.id
+        for key in loose(name):
+            self.by_loose.setdefault(key, ex.id)
         return ex.id
 
 
@@ -477,19 +571,22 @@ async def take_over(
         except NotThere:
             pass
 
-        langs: dict[int, str] = {}
+        langs: dict[str, str] = {}
         try:
             for lang in await api.pages("/api/v2/language/"):
-                if isinstance(lang.get("id"), int):
-                    langs[lang["id"]] = str(lang.get("short_name", ""))
+                lid = ref(lang.get("id"))
+                if lid is not None:
+                    langs[lid] = str(lang.get("short_name", ""))
         except NotThere:
             pass
 
         # Lichaamsgewicht
+        weights_endpoint = True
         try:
             entries = await api.pages("/api/v2/weightentry/")
         except NotThere:
             entries = []
+            weights_endpoint = False
         have = {
             w.day: w
             for w in (
@@ -515,15 +612,16 @@ async def take_over(
         await ex.load()
 
         # Schema's
-        routine_ids: dict[int, uuid.UUID] = {}
+        routine_ids: dict[str, uuid.UUID] = {}
+        day_names: dict[str, str] = {}
         try:
             routines = await api.pages("/api/v2/routine/")
         except NotThere:
             routines = []
             out.no_routines = True
         for r in routines:
-            rid = r.get("id")
-            if not isinstance(rid, int) or r.get("is_template"):
+            rid = ref(r.get("id"))
+            if rid is None or r.get("is_template"):
                 continue
             out.source["routines"] = out.source.get("routines", 0) + 1
             try:
@@ -556,6 +654,9 @@ async def take_over(
                 if not isinstance(day, dict) or day.get("is_rest"):
                     continue
                 label = (str(day.get("name") or "") or f"Dag {di + 1}")[:60]
+                day_id = ref(day.get("id"))
+                if day_id is not None:
+                    day_names[day_id] = label
                 for slot in day.get("slots") or []:
                     entries = (slot.get("entries") if isinstance(slot, dict) else None) or []
                     superset = ""
@@ -563,32 +664,33 @@ async def take_over(
                         letters += 1
                         superset = chr(ord("A") + (letters - 1) % 26)
                     for entry in entries:
-                        if not isinstance(entry, dict) or not isinstance(
-                            entry.get("exercise"), int
-                        ):
+                        eid = ref(entry.get("exercise")) if isinstance(entry, dict) else None
+                        if eid is None:
                             continue
+                        unit = entry.get("repetition_unit")
                         sets = first_value(entry.get("set_nr_configs"))
-                        reps = first_value(entry.get("repetitions_configs"))
-                        reps_max = first_value(entry.get("max_repetitions_configs"))
                         weight = kg(
                             first_value(entry.get("weight_configs")),
                             entry.get("weight_unit"),
                             profile_lb,
                         )
                         rest = first_value(entry.get("rest_configs"))
-                        reps_txt = ""
-                        if reps is not None:
-                            reps_txt = _fmt(reps)
-                            if reps_max is not None and reps_max > reps:
-                                reps_txt += f"-{_fmt(reps_max)}"
+                        exercise_id = await ex.get(eid)
+                        kind = kind_of(unit)
+                        if kind is not None:
+                            ex.planned.setdefault(exercise_id, kind)
                         session.add(
                             WorkoutRoutineItem(
                                 routine_id=mine.id,
                                 day=label,
                                 position=pos,
-                                exercise_id=await ex.get(entry["exercise"]),
+                                exercise_id=exercise_id,
                                 sets=max(1, min(20, int(sets or 1))),
-                                reps=reps_txt[:20],
+                                reps=reps_text(
+                                    first_value(entry.get("repetitions_configs")),
+                                    first_value(entry.get("max_repetitions_configs")),
+                                    unit,
+                                )[:20],
                                 weight=weight,
                                 rest_s=int(rest) if rest else None,
                                 note=str(entry.get("comment") or "")[:300],
@@ -603,9 +705,10 @@ async def take_over(
 
         # Trainingen en sets
         try:
-            sessions = {s.get("id"): s for s in await api.pages("/api/v2/workoutsession/")}
+            found = await api.pages("/api/v2/workoutsession/")
         except NotThere:
-            sessions = {}
+            found = []
+        sessions = {sid: s for s in found if (sid := ref(s.get("id"))) is not None}
         try:
             logs = await api.pages("/api/v2/workoutlog/")
         except NotThere:
@@ -614,7 +717,7 @@ async def take_over(
         out.source["sets"] = len(logs)
         groups: dict[str, list[dict[str, Any]]] = {}
         for log in logs:
-            sid = log.get("session")
+            sid = ref(log.get("session"))
             d = parse_day(log.get("date"))
             if sid is not None:
                 k = f"s:{sid}"
@@ -639,7 +742,7 @@ async def take_over(
         for k, rows in groups.items():
             if k[:60] in known:
                 continue
-            s = sessions.get(_key_id(k)) if k.startswith("s:") else None
+            s = sessions.get(k[2:]) if k.startswith("s:") else None
             start = None
             end = None
             if isinstance(s, dict):
@@ -665,56 +768,159 @@ async def take_over(
             impression = None
             if isinstance(s, dict) and str(s.get("impression", "")).isdigit():
                 impression = max(1, min(3, int(s["impression"])))
-            routine = s.get("routine") if isinstance(s, dict) else None
+            routine = ref(s.get("routine")) if isinstance(s, dict) else None
+            day_ref = ref(s.get("day")) if isinstance(s, dict) else None
+            # As UTC: SQLite keeps the numbers of a time as they are, without its zone
             ws = WorkoutSession(
                 owner_id=owner,
-                routine_id=routine_ids.get(routine) if isinstance(routine, int) else None,
-                day="",
+                routine_id=routine_ids.get(routine) if routine else None,
+                day=day_names.get(day_ref, "") if day_ref else "",
                 name="",
-                started_at=start,
-                ended_at=end if end and end >= start else None,
+                started_at=start.astimezone(UTC),
+                ended_at=end.astimezone(UTC) if end and end >= start else None,
                 notes=str((s or {}).get("notes") or "") if isinstance(s, dict) else "",
                 impression=impression,
                 wger_id=k[:60],
             )
             session.add(ws)
             await session.flush()
-            rows.sort(key=lambda r: (str(r.get("date") or ""), str(r.get("id") or "")))
+            rows.sort(key=lambda r: log_order(r, tz))
             for pos, r in enumerate(rows):
-                if not isinstance(r.get("exercise"), int):
+                eid = ref(r.get("exercise"))
+                if eid is None:
                     out.skipped += 1
                     continue
-                reps, secs, dist = reps_of(num(r.get("repetitions")), r.get("repetitions_unit"))
+                unit = r.get("repetitions_unit")
+                reps, secs, dist = reps_of(num(r.get("repetitions")), unit)
+                rir = num(r.get("rir"))
+                if rir is None and reps is not None and unit_of(unit) == UNTIL_FAILURE:
+                    rir = 0.0  # until failure: nothing left in reserve
+                rest = num(r.get("rest"))
                 session.add(
                     WorkoutSet(
                         session_id=ws.id,
-                        exercise_id=await ex.get(r["exercise"]),
+                        exercise_id=await ex.get(eid),
                         position=pos,
                         reps=reps,
                         weight=kg(num(r.get("weight")), r.get("weight_unit"), profile_lb),
                         seconds=secs,
                         distance=dist,
-                        rir=num(r.get("rir")),
+                        rir=rir,
                         done=True,
                         note=str(r.get("notes") or "")[:200],
+                        rest_s=round(rest) if rest is not None and 0 < rest <= MAX_REST else None,
                     )
                 )
                 out.sets += 1
             out.sessions += 1
         out.exercises = ex.created
-        await _measures(session, owner, api, out)
+        await _kinds(session, owner, ex.planned)
+        await _measures(
+            session, owner, api, out, tz, None if weights_endpoint else have, profile_lb
+        )
         if photo is not None:
             await _gallery(session, owner, api, out, photo)
     await session.commit()
     return out
 
 
-async def _measures(session: AsyncSession, owner: uuid.UUID, api: Wger, out: Summary) -> None:
+async def _kinds(session: AsyncSession, owner: uuid.UUID, planned: dict[uuid.UUID, str]) -> None:
+    """An exercise that came from wger starts as "weight". The session screen shows a set by the
+    kind of its exercise, so one that is only ever logged in seconds or metres would show empty
+    sets: it becomes "time" or "distance". Without any set, its unit in a routine decides."""
+    own = {
+        e.id: e
+        for e in (
+            await session.scalars(
+                select(WorkoutExercise).where(
+                    WorkoutExercise.owner_id == owner,
+                    WorkoutExercise.wger_id.is_not(None),
+                    WorkoutExercise.kind == "weight",
+                )
+            )
+        ).all()
+    }
+    if not own:
+        return
+    used = await session.execute(
+        select(
+            WorkoutSet.exercise_id,
+            func.count(WorkoutSet.reps),
+            func.count(WorkoutSet.weight),
+            func.count(WorkoutSet.seconds),
+            func.count(WorkoutSet.distance),
+        )
+        .where(WorkoutSet.exercise_id.in_(list(own)))
+        .group_by(WorkoutSet.exercise_id)
+    )
+    logged: set[uuid.UUID] = set()
+    for ex_id, reps, weight, seconds, distance in used.all():
+        logged.add(ex_id)
+        if reps or weight:
+            continue
+        if seconds and seconds >= distance:
+            own[ex_id].kind = "time"
+        elif distance:
+            own[ex_id].kind = "distance"
+    for ex_id, kind in planned.items():
+        if ex_id in own and ex_id not in logged:
+            own[ex_id].kind = kind
+
+
+def _body_weight(cat: dict[str, Any]) -> bool:
+    """wger 2.7 and later: the category wger keeps the body weight in."""
+    return cat.get("metric_type") == "body_weight" and cat.get("is_official", True) is not False
+
+
+def _calculated(cat: dict[str, Any]) -> bool:
+    """wger 2.7 and later: a category wger calculates (BMI, 1RM), without values of its own."""
+    return str(cat.get("dynamic_type") or "NONE").upper() != "NONE"
+
+
+async def _measures(
+    session: AsyncSession,
+    owner: uuid.UUID,
+    api: Wger,
+    out: Summary,
+    tz: ZoneInfo,
+    weights: dict[date, BodyWeight] | None,
+    profile_lb: bool,
+) -> None:
+    """weights: the body weights per day when this wger has no `/weightentry/`, otherwise None.
+    Only then the values of its body-weight category become body weight here."""
     try:
         cats = await api.pages("/api/v2/measurement-category/")
         rows = await api.pages("/api/v2/measurement/")
     except NotThere:
         return
+    # The oldest first: of several values on one day the last one stays, as for body weight
+    rows.sort(key=lambda r: parse_dt(r.get("date"), tz) or datetime.min.replace(tzinfo=UTC))
+    names = {cid: str(c.get("name") or "") for c in cats if (cid := ref(c.get("id")))}
+    groups = {pid for c in cats if (pid := ref(c.get("parent")))}
+    filled = {cid for r in rows if (cid := ref(r.get("category")))}
+    body = {cid: c for c in cats if (cid := ref(c.get("id"))) and _body_weight(c)}
+    if weights is not None:
+        for row in rows:
+            cat = body.get(ref(row.get("category")) or "")
+            d = parse_day(row.get("date"))
+            v = num(row.get("value"))
+            if cat is None:
+                continue
+            out.source["weights"] = out.source.get("weights", 0) + 1
+            if d is None or v is None or v <= 0:
+                out.skipped += 1
+                continue
+            extra = row.get("extra_data")
+            unit = (extra.get("unit") if isinstance(extra, dict) else None) or cat.get("unit")
+            lb = str(unit).lower() == "lb" if unit else profile_lb
+            v = round(v * LB, 2) if lb else v
+            if d in weights:
+                weights[d].weight = v
+            else:
+                weights[d] = BodyWeight(owner_id=owner, day=d, weight=v, note="")
+                session.add(weights[d])
+            out.weights += 1
+    rows = [r for r in rows if ref(r.get("category")) not in body]
     out.source["measures"] = len(rows)
     mine = {
         c.wger_id: c
@@ -727,14 +933,19 @@ async def _measures(session: AsyncSession, owner: uuid.UUID, api: Wger, out: Sum
     }
     pos = len(mine)
     for c in cats:
-        cid = c.get("id")
-        if not isinstance(cid, int):
+        cid = ref(c.get("id"))
+        if cid is None or cid in body:
+            continue
+        # A group (blood pressure, sleep) only holds its parts; wger calculates a BMI or 1RM
+        if cid not in filled and (cid in groups or _calculated(c)):
             continue
         if cid not in mine:
             mine[cid] = WorkoutMeasureCat(owner_id=owner, wger_id=cid, position=pos)
             session.add(mine[cid])
             pos += 1
-        mine[cid].name = (str(c.get("name") or "") or f"Maat {cid}")[:60]
+        name = str(c.get("name") or "") or f"Maat {cid}"
+        group = names.get(ref(c.get("parent")) or "")
+        mine[cid].name = (f"{group}: {name}" if group else name)[:60]
         mine[cid].unit = str(c.get("unit") or "")[:12]
     await session.flush()
     have = {
@@ -748,7 +959,7 @@ async def _measures(session: AsyncSession, owner: uuid.UUID, api: Wger, out: Sum
         ).all()
     }
     for row in rows:
-        cat = mine.get(row.get("category"))
+        cat = mine.get(ref(row.get("category")) or "")
         d = parse_day(row.get("date"))
         v = num(row.get("value"))
         if cat is None or d is None or v is None:
@@ -782,9 +993,9 @@ async def _gallery(
         ).all()
     )
     for row in rows:
-        gid = row.get("id")
+        gid = ref(row.get("id"))
         d = parse_day(row.get("date"))
-        if not isinstance(gid, int) or d is None:
+        if gid is None or d is None:
             out.skipped += 1
             continue
         if gid in known:
@@ -807,11 +1018,6 @@ async def _gallery(
         )
         await session.flush()
         out.photos += 1
-
-
-def _key_id(k: str) -> Any:
-    v = k[2:]
-    return int(v) if v.isdigit() else v
 
 
 def _at(d: date, t: Any, tz: ZoneInfo) -> datetime:

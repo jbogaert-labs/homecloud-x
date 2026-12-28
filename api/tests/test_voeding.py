@@ -235,6 +235,90 @@ async def test_overnemen_uit_wger(client, admin, rt, monkeypatch):
     assert date.fromisoformat(plans[0]["start"]) == date(2026, 11, 1)
 
 
+def _uid(n: int) -> str:
+    """An id as wger 2.6 and later gives it for plans, meals, meal items and diary lines."""
+    return f"0193a0b0-0000-7000-8000-{n:012x}"
+
+
+def _wger_26() -> httpx.MockTransport:
+    def page(rows):
+        return {"count": len(rows), "next": None, "results": rows}
+
+    plan, late, early, untimed = _uid(4), _uid(8), _uid(9), _uid(10)
+    data = {
+        "/api/v2/nutritionplan/": page(
+            [{"id": plan, "description": "Cut", "goal_energy": 2200, "only_logging": False,
+              "creation_date": "2026-11-01"}]
+        ),
+        # Made in this order; wger shows them by time, one without a time last
+        "/api/v2/meal/": page(
+            [
+                {"id": late, "plan": plan, "order": 1, "time": "19:00:00", "name": "Avond"},
+                {"id": untimed, "plan": plan, "order": 1, "time": None, "name": "Tussendoor"},
+                {"id": early, "plan": plan, "order": 1, "time": "07:30:00", "name": "Ontbijt"},
+            ]
+        ),
+        "/api/v2/mealitem/": page(
+            [
+                {"id": _uid(20), "meal": early, "ingredient": 55, "amount": "2", "weight_unit": 3},
+                {"id": _uid(21), "meal": late, "ingredient": 55, "amount": "100",
+                 "weight_unit": None},
+            ]
+        ),
+        "/api/v2/nutritiondiary/": page(
+            [
+                {"id": _uid(70), "plan": plan, "meal": early, "ingredient": 55, "amount": "60",
+                 "weight_unit": None, "datetime": "2026-11-03T08:10:00+01:00", "comment": "ok"},
+                {"id": _uid(71), "plan": plan, "meal": None, "ingredient": 55, "amount": "1",
+                 "weight_unit": 3, "datetime": "2026-11-03T23:30:00+01:00", "comment": None},
+            ]
+        ),
+        "/api/v2/ingredient/55/": {
+            "id": 55, "name": "Eieren", "energy": 143, "protein": "12.6", "carbohydrates": "0.7",
+            "fat": "9.5", "sodium": "0.14", "code": "",
+        },
+        "/api/v2/ingredientweightunit/3/": {"id": 3, "gram": 60, "amount": "1.0"},
+    }  # fmt: skip
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path not in data:
+            return httpx.Response(404, json={"detail": "Not found."})
+        return httpx.Response(200, content=json.dumps(data[request.url.path]))
+
+    return httpx.MockTransport(handler)
+
+
+async def test_import_from_wger_2_6(client, admin, rt, monkeypatch):
+    """wger 2.6 and later: plans, meals, meal items and diary lines have a UUID. Everything
+    comes along, the meals in the order wger shows them, and nothing twice."""
+    headers, _ = admin
+    monkeypatch.setattr(wger, "transport", _wger_26)
+    body = {"url": "https://wger.example.be", "key": "geheim"}
+    r = await client.post(f"{API}/overnemen/wger", json=body, headers=headers)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["source"] == {"plans": 1, "meals": 3, "log": 2}
+    assert (out["plans"], out["meals"], out["items"], out["log"], out["skipped"]) == (1, 3, 1, 2, 0)
+    plans = (await client.get(f"{API}/plans", headers=headers)).json()
+    assert len(plans) == 1 and plans[0]["name"] == "Cut" and plans[0]["goals"]["kcal"] == 2200
+    meals = plans[0]["meals"]
+    assert [(m["name"], m["time"]) for m in meals] == [
+        ("Ontbijt", "07:30"), ("Avond", "19:00"), ("Tussendoor", "")
+    ]  # fmt: skip
+    assert [[i["grams"] for i in m["items"]] for m in meals] == [[120], [100], []]
+    d = (await client.get(f"{API}/dagboek?day=2026-11-03", headers=headers)).json()
+    assert [(e["time"], e["meal"], e["grams"], e["note"]) for e in d["entries"]] == [
+        ("08:10", "Ontbijt", 60, "ok"), ("23:30", "", 60, "")
+    ]  # fmt: skip
+
+    r = await client.post(f"{API}/overnemen/wger", json=body, headers=headers)
+    assert r.json()["items"] == 0 and r.json()["log"] == 2
+    d = (await client.get(f"{API}/dagboek?day=2026-11-03", headers=headers)).json()
+    assert len(d["entries"]) == 2
+    plans = (await client.get(f"{API}/plans", headers=headers)).json()
+    assert len(plans) == 1 and len(plans[0]["meals"]) == 3
+
+
 async def test_randwaarden_geven_een_422(client, admin, rt):
     """Bugaudit L5 en L16: een sleutel buiten ASCII en een naam van alleen spaties gaven een 500
     of een plan dat niet meer te bewaren was."""

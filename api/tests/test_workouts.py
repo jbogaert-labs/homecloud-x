@@ -4,7 +4,9 @@ trainingen, voortgang, lichaamsgewicht, overnemen uit wger (met een nep-wger); u
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from urllib.parse import parse_qs
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -65,6 +67,54 @@ def test_wger_eenheden():
     assert wger.check_base("https://wger.example.be/api/v2/") == "https://wger.example.be"
     with pytest.raises(wger.WgerError):
         wger.check_base("ftp://x")
+
+
+def test_wger_ids_units_and_names():
+    """An id of wger as text, the units of wger 2.5 and later, and names that only differ in
+    their plural or punctuation."""
+    assert wger.ref(12) == "12"
+    assert (
+        wger.ref("01a2bcd0-27b0-7ba9-b5b4-b0d438f4b4d9") == "01a2bcd0-27b0-7ba9-b5b4-b0d438f4b4d9"
+    )
+    for no_id in (None, True, "", " 12", "1/../2", "a?b", "x" * 61, 1.5, [1]):
+        assert wger.ref(no_id) is None
+    assert wger.reps_of(40, 8) == (None, None, 40)  # metres
+    assert wger.reps_of(11, 2) == (11, None, None)  # until failure keeps its number
+    assert wger.reps_of(9, 7) == (9, None, None)
+    assert wger.kind_of(4) == "time" and wger.kind_of(8) == "distance" and wger.kind_of(1) is None
+    assert wger.reps_text(8, 12, 1) == "8-12" and wger.reps_text(5, 5, 1) == "5"
+    assert wger.reps_text(60, None, 3) == "60 s" and wger.reps_text(2.5, None, 4) == "2.5 min"
+    assert wger.reps_text(3, None, 6) == "3 km" and wger.reps_text(400, None, 8) == "400 m"
+    assert wger.reps_text(None, None, 2) == "AMRAP" and wger.reps_text(None, None, 1) == ""
+    assert wger.loose("Chin-ups") & wger.loose("Chin Up") & wger.loose("Chin-up")
+    assert wger.loose("Crunches") & wger.loose("Crunch")
+    assert wger.loose("Deadlifts") & wger.loose("Deadlift")
+    assert not wger.loose("Squat") & wger.loose("Front squat")
+    assert wger.loose("Abs") == {"abs"} and wger.loose("?!") == set()
+
+
+def test_standard_exercises_differ_in_more_than_their_plural():
+    """Otherwise an exercise from wger could land on the wrong standard exercise."""
+    seen: dict[str, str] = {}
+    for name, name_en, *_ in standard.STANDARD:
+        for key in wger.loose(name) | wger.loose(name_en):
+            assert seen.setdefault(key, name) == name, (key, name, seen[key])
+
+
+def test_sets_in_the_order_they_were_done():
+    """Numbers as numbers (10 after 9), and the time as a moment, whatever its zone."""
+    same = "2026-11-02T00:00:00+01:00"
+    rows = [
+        {"id": 10, "date": same},
+        {"id": 9, "date": same},
+        {"id": 11, "date": "2026-11-01T23:00:00+00:00"},
+        {"id": 8, "date": "2026-11-02T00:05:00+01:00"},
+    ]
+    tz = ZoneInfo("Europe/Brussels")
+    assert [r["id"] for r in sorted(rows, key=lambda r: wger.log_order(r, tz))] == [9, 10, 11, 8]
+    new = [{"id": "0193a0b0-0000-7000-8000-00000000000b", "date": same},
+           {"id": "0193a0b0-0000-7000-8000-00000000000a", "date": same}]  # fmt: skip
+    assert [r["id"][-1] for r in sorted(new, key=lambda r: wger.log_order(r, tz))] == ["a", "b"]
 
 
 @pytest.fixture
@@ -406,6 +456,294 @@ async def test_wger_fouten(client, admin, rt, monkeypatch):
     )
     assert r.status_code == 422 and r.json()["detail"]["code"] == "workouts_wger"
     assert "zeergeheim" not in r.text
+
+
+def _uid(n: int) -> str:
+    """An id as wger 2.6 and later gives it: a UUID (version 7, so it sorts by time)."""
+    return f"0193a0b0-0000-7000-8000-{n:012x}"
+
+
+def _wger_28(calls: list[str], *, weightentry: bool = True) -> httpx.MockTransport:
+    """A wger 2.8: UUIDs for sessions, logs, measurements and their categories; body weight is a
+    measurement category that `/weightentry/` serves too (weightentry False: a wger that dropped
+    that endpoint); a group of categories and a calculated one; units other than repetitions."""
+
+    def page(rows):
+        return {"count": len(rows), "next": None, "previous": None, "results": rows}
+
+    def one(n: int) -> list[dict]:
+        return [{"iteration": 1, "value": str(n)}]
+
+    def info(wger_id: int, name: str, category: str) -> dict:
+        return {
+            "id": wger_id,
+            "category": {"name": category},
+            "translations": [{"name": name, "language": 2}],
+        }
+
+    def cat(n: int, name: str, unit: str, metric: str = "custom", **more) -> dict:
+        return {
+            "id": _uid(n),
+            "name": name,
+            "unit": unit,
+            "metric_type": metric,
+            "parent": None,
+            "is_official": False,
+            "dynamic_type": "NONE",
+            **more,
+        }
+
+    def value(n: int, category: int, at: str, v: float, **more) -> dict:
+        return {"id": _uid(n), "category": _uid(category), "date": at, "value": v, "notes": "",
+                "source": "user", "extra_data": {}, **more}  # fmt: skip
+
+    day = "2026-07-02T00:00:00+02:00"
+
+    def log(n: int, exercise: int, reps, unit: int, weight=None, weight_unit=1, **more) -> dict:
+        return {"id": _uid(n), "session": _uid(1), "routine": 7, "exercise": exercise,
+                "repetitions": reps, "repetitions_unit": unit, "weight": weight,
+                "weight_unit": weight_unit, "rir": None, "rest": None, "notes": None,
+                "date": day, **more}  # fmt: skip
+
+    body_weight = [
+        value(20, 10, "2026-11-01T21:00:00+01:00", 179.0, extra_data={"unit": "lb"}),
+        value(21, 10, "2026-11-01T07:30:00+01:00", 80.5),
+    ]
+    data = {
+        "/api/v2/version/": "2.8.0",
+        "/api/v2/userprofile/": page([{"weight_unit": "kg"}]),
+        "/api/v2/language/": page([{"id": 2, "short_name": "en"}, {"id": 6, "short_name": "nl"}]),
+        # The old endpoint gives every value in the unit of the profile, the oldest first
+        "/api/v2/weightentry/": page(
+            [
+                {"id": _uid(21), "date": "2026-11-01T07:30:00+01:00", "weight": "80.50"},
+                {"id": _uid(20), "date": "2026-11-01T21:00:00+01:00", "weight": "81.19"},
+            ]
+        ),
+        "/api/v2/routine/": page([{"id": 7, "name": "Benen en lopen", "description": ""}]),
+        "/api/v2/routine/7/structure/": {
+            "id": 7,
+            "days": [
+                {
+                    "id": 31,
+                    "name": "Benen",
+                    "is_rest": False,
+                    "slots": [
+                        {
+                            "entries": [
+                                {
+                                    "exercise": 615,
+                                    "repetition_unit": 1,
+                                    "weight_unit": 1,
+                                    "set_nr_configs": one(5),
+                                    "repetitions_configs": one(5),
+                                }
+                            ]
+                        },
+                        {
+                            "entries": [
+                                {
+                                    "exercise": 800,
+                                    "repetition_unit": 3,
+                                    "set_nr_configs": one(3),
+                                    "repetitions_configs": one(60),
+                                }
+                            ]
+                        },
+                        {
+                            "entries": [
+                                {
+                                    "exercise": 801,
+                                    "repetition_unit": 6,
+                                    "weight_unit": 5,
+                                    "set_nr_configs": one(1),
+                                    "repetitions_configs": one(3),
+                                    "weight_configs": one(10),
+                                }
+                            ]
+                        },
+                        {
+                            "entries": [
+                                {"exercise": 802, "repetition_unit": 2, "set_nr_configs": one(2)}
+                            ]
+                        },
+                    ],
+                },
+                {"id": 32, "name": "Rug", "is_rest": False, "slots": []},
+            ],
+        },  # fmt: skip
+        "/api/v2/exerciseinfo/615/": info(615, "Squats", "Legs"),
+        "/api/v2/exerciseinfo/800/": info(800, "Side Plank", "Abs"),
+        "/api/v2/exerciseinfo/801/": info(801, "Jogging", "Cardio"),
+        "/api/v2/exerciseinfo/802/": info(802, "Chin-ups", "Back"),
+        "/api/v2/exerciseinfo/803/": info(803, "Sled push", "Legs"),
+        "/api/v2/workoutsession/": page(
+            [
+                {
+                    "id": _uid(1),
+                    "routine": 7,
+                    "day": 31,
+                    "notes": None,
+                    "impression": "2",
+                    "datetime_start": "2026-07-02T18:00:00+02:00",
+                    "datetime_end": "2026-07-02T19:10:00+02:00",
+                }
+            ]
+        ),
+        # All at the same moment and not in the order they were made: the id decides
+        "/api/v2/workoutlog/": page(
+            [
+                log(45, 803, "20", 8, "60"),  # 20 m with 60 kg
+                log(42, 615, "5", 1, "100", rir="1.5", rest=150, notes="zwaar"),
+                log(40, 802, "11", 2, None, 3),  # until failure, body weight
+                log(44, 801, "400", 8),  # metres
+                log(41, 615, "5", 1, "100", rest=99999),
+                log(43, 801, "3", 6, "10", 5),  # km at 10 km/h
+            ]
+        ),
+        "/api/v2/measurement-category/": page(
+            [
+                cat(10, "Body weight", "kg", "body_weight", is_official=True),
+                cat(11, "Taille", "cm"),
+                cat(12, "Blood pressure", "mmHg", "blood_pressure"),
+                cat(13, "Systolic", "mmHg", "blood_pressure_systolic", parent=_uid(12)),
+                cat(14, "BMI", "", dynamic_type="BMI"),
+                cat(15, "Kuit", "cm"),
+            ]
+        ),
+        # The newest first, as wger gives them
+        "/api/v2/measurement/": page(
+            [
+                value(33, 13, "2026-11-08T09:00:00+01:00", 121, source="apple"),
+                value(32, 11, "2026-11-08T20:00:00+01:00", 85.5),
+                value(31, 11, "2026-11-08T07:00:00+01:00", 84.5),
+                *body_weight,
+                value(30, 11, "2026-11-01T07:00:00+01:00", 86),
+            ]
+        ),
+        "/api/v2/gallery/": page(
+            [
+                {
+                    "id": 5,
+                    "date": "2026-11-01",
+                    "description": "Start",
+                    "image": "https://wger.example.be/media/gallery/1/voor.jpg",
+                }
+            ]
+        ),  # fmt: skip
+    }
+    if not weightentry:
+        del data["/api/v2/weightentry/"]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if request.url.path == "/media/gallery/1/voor.jpg":
+            return httpx.Response(200, content=_JPEG)
+        if request.url.path not in data:
+            return httpx.Response(404, json={"detail": "Not found."})
+        return httpx.Response(200, content=json.dumps(data[request.url.path]))
+
+    return httpx.MockTransport(handler)
+
+
+def _moment(text: str) -> datetime:
+    """A time of the API as a moment (SQLite gives it back without its zone: that is UTC)."""
+    at = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    return at if at.tzinfo else at.replace(tzinfo=UTC)
+
+
+async def test_import_from_wger_2_8(client, admin, rt, monkeypatch):
+    """wger 2.6 and later: ids are UUIDs. Body measurements come along, body weight is not
+    imported a second time as a measurement, and units other than repetitions are kept."""
+    headers, _ = admin
+    calls: list[str] = []
+    monkeypatch.setattr(wger, "transport", lambda: _wger_28(calls))
+    body = {"url": "https://wger.example.be", "key": "geheim"}
+    r = await client.post(f"{API}/overnemen/wger", json=body, headers=headers)
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["source"] == {
+        "weights": 2, "routines": 1, "sessions": 1, "sets": 6, "measures": 4, "photos": 1
+    }  # fmt: skip
+    assert {k: out[k] for k in out["source"]} == out["source"] and out["skipped"] == 0
+    assert out["exercises"] == 3  # Side Plank, Jogging and Sled push; the other two are standard
+
+    # Body weight: once, the last value of the day; not among the measurements
+    weight = (await client.get(f"{API}/weight", headers=headers)).json()
+    assert [(w["day"], w["weight"]) for w in weight] == [("2026-11-01", 81.19)]
+    kinds = {m["name"]: m for m in (await client.get(f"{API}/measures", headers=headers)).json()}
+    assert set(kinds) == {"Taille", "Blood pressure: Systolic", "Kuit"}
+    assert [(v["day"], v["value"]) for v in kinds["Taille"]["values"]] == [
+        ("2026-11-01", 86), ("2026-11-08", 85.5)
+    ]  # fmt: skip
+    assert [v["value"] for v in kinds["Blood pressure: Systolic"]["values"]] == [121]
+    assert kinds["Kuit"]["values"] == []
+
+    ex = {e["id"]: e for e in (await client.get(f"{API}/exercises", headers=headers)).json()}
+    by_name = {e["name"]: e for e in ex.values()}
+    assert not by_name["Squat"]["own"] and "Squats" not in by_name
+    assert "Chin-ups" not in by_name
+    # What a set of an own exercise shows follows from how it was logged or planned
+    assert by_name["Jogging"]["kind"] == "distance" and by_name["Side Plank"]["kind"] == "time"
+    assert by_name["Sled push"]["kind"] == "weight"
+
+    routine = (await client.get(f"{API}/routines", headers=headers)).json()[0]
+    items = [
+        (ex[i["exercise_id"]]["name"], i["sets"], i["reps"], i["weight"]) for i in routine["items"]
+    ]
+    assert items == [
+        ("Squat", 5, "5", None),
+        ("Side Plank", 3, "60 s", None),
+        ("Jogging", 1, "3 km", None),
+        ("Chin-up", 2, "AMRAP", None),
+    ]  # fmt: skip
+
+    lst = (await client.get(f"{API}/sessions", headers=headers)).json()["items"]
+    assert len(lst) == 1
+    s = (await client.get(f"{API}/sessions/{lst[0]['id']}", headers=headers)).json()
+    assert s["routine_name"] == "Benen en lopen" and s["day"] == "Benen" and s["impression"] == 2
+    assert _moment(s["started_at"]) == datetime(2026, 7, 2, 16, 0, tzinfo=UTC)
+    assert _moment(s["ended_at"]) == datetime(2026, 7, 2, 17, 10, tzinfo=UTC)
+    sets = [
+        (ex[x["exercise_id"]]["name"], x["reps"], x["weight"], x["distance"], x["rir"], x["rest_s"])
+        for x in s["sets"]
+    ]
+    assert sets == [
+        ("Chin-up", 11, None, None, 0, None),
+        ("Squat", 5, 100, None, None, None),
+        ("Squat", 5, 100, None, 1.5, 150),
+        ("Jogging", None, None, 3000, None, None),
+        ("Jogging", None, None, 400, None, None),
+        ("Sled push", None, 60, 20, None, None),
+    ]
+    assert s["sets"][2]["note"] == "zwaar"
+
+    # Again: nothing twice
+    r = await client.post(f"{API}/overnemen/wger", json=body, headers=headers)
+    again = r.json()
+    assert again["sessions"] == 0 and again["sets"] == 0 and again["exercises"] == 0
+    assert again["measures"] == 4 and again["photos"] == 1 and again["weights"] == 2
+    assert len((await client.get(f"{API}/sessions", headers=headers)).json()["items"]) == 1
+    after = (await client.get(f"{API}/measures", headers=headers)).json()
+    assert sorted((m["name"], len(m["values"])) for m in after) == [
+        ("Blood pressure: Systolic", 1), ("Kuit", 0), ("Taille", 2)
+    ]  # fmt: skip
+    assert len((await client.get(f"{API}/photos", headers=headers)).json()) == 1
+    assert len((await client.get(f"{API}/exercises", headers=headers)).json()) == len(ex)
+
+
+async def test_import_body_weight_without_the_old_endpoint(client, admin, rt, monkeypatch):
+    """A wger without `/weightentry/`: the body-weight category is the body weight then, each
+    value in its own unit."""
+    headers, _ = admin
+    monkeypatch.setattr(wger, "transport", lambda: _wger_28([], weightentry=False))
+    body = {"url": "https://wger.example.be", "key": "geheim"}
+    out = (await client.post(f"{API}/overnemen/wger", json=body, headers=headers)).json()
+    assert out["weights"] == 2 and out["source"]["weights"] == 2 and out["measures"] == 4
+    weight = (await client.get(f"{API}/weight", headers=headers)).json()
+    assert [(w["day"], w["weight"]) for w in weight] == [("2026-11-01", 81.19)]  # 179 lb
+    names = {m["name"] for m in (await client.get(f"{API}/measures", headers=headers)).json()}
+    assert "Body weight" not in names
 
 
 async def test_uit_is_404(client, admin, rt):

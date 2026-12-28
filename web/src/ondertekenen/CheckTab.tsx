@@ -2,17 +2,14 @@
 // ze, wanneer, en veranderde er daarna nog iets). POST /api/v1/ondertekenen/controleren.
 import { type JSX, useEffect, useState } from "react";
 import { api, type FileNode } from "../api";
-import { errorText, fmt, t } from "../i18n";
+import { errorText, fmt, locale, t } from "../i18n";
+import { printPage } from "../tools/lib/print";
+import { Button } from "../ui/Button";
 import { Spinner } from "../ui/Spinner";
+import { toast } from "../ui/toast";
 import { PickPdf } from "./parts";
+import { CHANGED, checkReport, REPORT_CSS, stateText } from "./report";
 import { API, type Checked } from "./shared";
-
-const CHANGED = {
-  none: "ondertekenen.check.changedNone",
-  form: "ondertekenen.check.changedForm",
-  annotations: "ondertekenen.check.changedAnnotations",
-  other: "ondertekenen.check.changedOther",
-} as const;
 
 export function CheckTab({ fileId, onFile }: { fileId: string | null; onFile(id: string | null): void }): JSX.Element {
   const [node, setNode] = useState<FileNode | null>(null);
@@ -65,13 +62,7 @@ export function CheckTab({ fileId, onFile }: { fileId: string | null; onFile(id:
             {found.map((s, i) => (
               <li key={`${s.field}-${i}`} className={`sign-check-item state-${s.state}`}>
                 <p className="sign-check-state">
-                  <strong>
-                    {s.state === "broken"
-                      ? t("ondertekenen.check.broken")
-                      : s.kind === "timestamp"
-                        ? t(s.state === "ok" ? "ondertekenen.check.okStamp" : "ondertekenen.check.invalidStamp")
-                        : t(s.state === "ok" ? "ondertekenen.check.ok" : "ondertekenen.check.invalid")}
-                  </strong>
+                  <strong>{stateText(s)}</strong>
                 </p>
                 {s.state !== "broken" && s.kind === "timestamp" && (
                   <dl>
@@ -114,6 +105,14 @@ export function CheckTab({ fileId, onFile }: { fileId: string | null; onFile(id:
             ))}
           </ul>
           <p className="muted">{t("ondertekenen.check.trustNote")}</p>
+          <Button
+            icon="printer"
+            onClick={() => {
+              if (!printPage(checkReport(node?.name ?? "PDF", found, new Date(), locale()), REPORT_CSS)) toast(t("ondertekenen.check.reportBlocked"), { kind: "error" });
+            }}
+          >
+            {t("ondertekenen.check.report")}
+          </Button>
         </>
       )}
     </div>

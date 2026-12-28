@@ -167,6 +167,10 @@ const en: Translation<typeof nl> = {
     changedOther: "The content was changed afterwards",
     algorithm: "Hash function",
     field: "Field",
+    report: "Print the report or save it as PDF",
+    reportTitle: "Check of the signatures",
+    reportWhen: "Checked on {when}",
+    reportBlocked: "The browser blocked the window. Allow pop-ups for this site.",
     trustNote:
       "We check whether the signature is valid and who placed it. Whether the certificate was not revoked at the time shows in a full check (like Adobe Reader or the eID viewer).",
   },

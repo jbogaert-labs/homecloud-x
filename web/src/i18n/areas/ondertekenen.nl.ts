@@ -165,6 +165,10 @@ const nl = {
     changedOther: "Daarna is de inhoud gewijzigd",
     algorithm: "Hashfunctie",
     field: "Veld",
+    report: "Verslag afdrukken of opslaan als PDF",
+    reportTitle: "Controle van de handtekeningen",
+    reportWhen: "Gecontroleerd op {when}",
+    reportBlocked: "De browser hield het venster tegen. Sta pop-ups toe voor deze site.",
     trustNote:
       "We kijken na of de handtekening klopt en wie ze zette. Of het certificaat toen niet ingetrokken was, ziet een volledige controle (zoals Adobe Reader of de eID-viewer).",
   },

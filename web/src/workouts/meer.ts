@@ -16,6 +16,11 @@ export interface Profile {
   plates: number[];
   rest_s: number;
   sound: boolean;
+  /** Reminders through the notification centre; 0 = off. */
+  remind_weigh_days: number;
+  remind_routine_days: number;
+  /** The blocks of the start screen, in order (home.ts); empty = the default. */
+  home: string[];
 }
 
 export const DEFAULT_PROFILE: Profile = {
@@ -29,11 +34,20 @@ export const DEFAULT_PROFILE: Profile = {
   plates: [25, 20, 15, 10, 5, 2.5, 1.25],
   rest_s: 90,
   sound: true,
+  remind_weigh_days: 0,
+  remind_routine_days: 0,
+  home: [],
 };
 
 let cached: Profile | null = null;
 let pending: Promise<Profile> | null = null;
 const listeners = new Set<(p: Profile) => void>();
+
+function publish(p: Profile): Profile {
+  cached = p;
+  for (const l of listeners) l(p);
+  return p;
+}
 
 export function loadProfile(): Promise<Profile> {
   if (cached) return Promise.resolve(cached);
@@ -42,16 +56,29 @@ export function loadProfile(): Promise<Profile> {
       cached = p;
       return p;
     },
-    () => DEFAULT_PROFILE,
+    () => {
+      // Not kept: the next one who asks tries again
+      pending = null;
+      return DEFAULT_PROFILE;
+    },
   );
   return pending;
 }
 
+/** The profile as the server has it now (the import from wger fills fields on the server). */
+export async function reloadProfile(): Promise<Profile> {
+  return publish(await get<Profile>("/profile"));
+}
+
 export async function saveProfile(p: Profile): Promise<Profile> {
-  const out = await send<Profile>("PUT", "/profile", p);
-  cached = out;
-  for (const l of listeners) l(out);
-  return out;
+  return publish(await send<Profile>("PUT", "/profile", p));
+}
+
+/** Changes some fields of the profile. Starts from the profile on the server, never from the
+ * defaults this page shows while it loads: saving those would wipe the rest. */
+export async function patchProfile(patch: Partial<Profile>): Promise<Profile> {
+  const base = cached ?? (await get<Profile>("/profile"));
+  return saveProfile({ ...base, ...patch });
 }
 
 /** Het profiel (eerst de standaard tot het geladen is). */
@@ -108,6 +135,30 @@ export function bmr(weightKg: number, heightCm: number, age: number, sex: Profil
   return Math.round(base + (sex === "m" ? 5 : sex === "v" ? -161 : -78));
 }
 
+const WAIST = /taille|waist|middel|buikom/i;
+const TO_CM: Record<string, number> = { "": 1, cm: 1, mm: 0.1, m: 100, in: 2.54, inch: 2.54, inches: 2.54, '"': 2.54 };
+
+/** The last waist measurement in cm: of the kind of measurement that is named after the waist
+ * (Taille, Waist, Middel, Buikomtrek) and holds a length. null when there is none. */
+export function waistCm(cats: readonly Pick<MeasureCat, "name" | "unit" | "values">[]): number | null {
+  for (const c of cats) {
+    const factor = TO_CM[c.unit.trim().toLowerCase()];
+    const last = c.values[c.values.length - 1];
+    if (!WAIST.test(c.name) || factor === undefined || !last) continue;
+    const cm = last.value * factor;
+    // A ratio or a percentage under the same name is no waist
+    if (cm >= 30 && cm <= 300) return Math.round(cm * 10) / 10;
+  }
+  return null;
+}
+
+/** The waist-to-height ratio, and where it stands: under 0,4 low, under 0,5 healthy, under 0,6
+ * raised, else high (the bands of the NICE guideline of 2022). */
+export function waistToHeight(waistCmValue: number, heightCm: number): { ratio: number; band: "low" | "healthy" | "raised" | "high" } {
+  const ratio = Math.round((waistCmValue / heightCm) * 100) / 100;
+  return { ratio, band: ratio < 0.4 ? "low" : ratio < 0.5 ? "healthy" : ratio < 0.6 ? "raised" : "high" };
+}
+
 export interface Template {
   n: number;
   name: string;
@@ -145,11 +196,24 @@ export interface Trophy {
   value: number;
 }
 
+export interface MeasureValue {
+  id: string;
+  day: string;
+  /** "" = the one value of the day; "07:30" = one of several. */
+  time: string;
+  value: number;
+  note: string;
+}
+
 export interface MeasureCat {
   id: string;
   name: string;
   unit: string;
-  values: { day: string; value: number; note: string }[];
+  /** The heading it is listed under ("" = none). */
+  group: string;
+  /** "" = a line, "bar" = bars. */
+  chart: "" | "bar";
+  values: MeasureValue[];
 }
 
 export interface Photo {

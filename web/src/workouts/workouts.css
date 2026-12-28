@@ -670,3 +670,192 @@
     background: none;
   }
 }
+
+/* Kinds of sets and days, units of a weight, extra lines in a chart, the start screen and a
+   training without a connection */
+
+.wo-scroll {
+  overflow-x: auto;
+}
+
+/* The number of a set is also the way to its kind: the select lies over it, unseen */
+.wo-setno {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 2.4rem;
+  padding: 2px var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.wo-setno::after {
+  content: "▾";
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.7em;
+}
+
+.wo-setno select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.wo-setno:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.wo-settag {
+  margin-left: 3px;
+  padding: 0 3px;
+  border-radius: var(--radius-s);
+  background: var(--selected);
+  color: var(--selected-fg);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.wo-set-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-1);
+}
+
+.wo-set-tools select {
+  max-width: 12rem;
+}
+
+.wo-sets select.wo-narrow {
+  max-width: 8rem;
+}
+
+.wo-pair {
+  white-space: nowrap;
+}
+
+.wo-pair select {
+  margin-left: var(--space-1);
+}
+
+.wo-daytype {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+.wo-chip-first {
+  margin-left: 0;
+}
+
+.wo-offline {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+
+.wo-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.wo-grow {
+  flex: 1;
+}
+
+.wo-line rect {
+  fill: var(--accent);
+}
+
+.wo-line polyline.wo-line-extra {
+  stroke-width: 1.5;
+}
+
+.wo-line polyline.wo-line-1 {
+  stroke: var(--tag-2);
+}
+
+.wo-line polyline.wo-line-2 {
+  stroke: var(--tag-3);
+  stroke-dasharray: 8 4;
+}
+
+.wo-line polyline.wo-line-3 {
+  stroke: var(--tag-5);
+  stroke-dasharray: 2 4;
+}
+
+.wo-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.wo-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.wo-legend-mark {
+  display: inline-block;
+  width: 1.5rem;
+  border-top: 2px solid var(--accent);
+}
+
+.wo-legend-mark.wo-line-1 {
+  border-top-color: var(--tag-2);
+}
+
+.wo-legend-mark.wo-line-2 {
+  border-top: 2px dashed var(--tag-3);
+}
+
+.wo-legend-mark.wo-line-3 {
+  border-top: 2px dotted var(--tag-5);
+}
+
+/* A form on one row (a weigh-in, a measurement): every field fills its cell, so one never lies
+   over the next, and the hint goes under the row */
+.wo-entry .field > input,
+.wo-entry .field > select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.wo-entry-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-s);
+}
+
+/* The table of a routine has many columns: the smallest fields and the longest list take less
+   room, so the table fits a desktop screen without scrolling sideways */
+.wo-sets input.wo-tiny {
+  width: 3.5rem;
+}
+
+.wo-sets select.wo-prog {
+  max-width: 12rem;
+}

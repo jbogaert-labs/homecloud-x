@@ -63,6 +63,13 @@ const en: Translation<typeof nl> = {
   meldingenSilent: "Notification center: nothing received from {kanaal} for {uren} hours",
   website: "Website changed: {title}",
   gear: "Gear “{name}” is at {km} km (limit {limit} km): time to replace it?",
+  // Plugin workouts: time to weigh yourself, or a routine that ends
+  workouts: {
+    weigh: "You have not weighed yourself for {days} days",
+    routine: "Your routine “{name}” ends in {days} days",
+    tomorrow: "Your routine “{name}” ends tomorrow",
+    today: "Your routine “{name}” ends today",
+  },
   todo: "{by} assigned you a task: “{title}” ({list})",
   // Plugin boeken: a monitored author has a new book (part 2, 13-12)
   book: { one: "New book by {author}: “{title}”", more: "{count} new books by {author}, including “{title}”" },

@@ -1,14 +1,16 @@
 // Instellingen van Workouts (per gebruiker): kg of lb, lengte, geboortejaar en geslacht (voor
 // BMI en energieverbruik), doel per week, de stang en schijven, de standaardrust en het geluid.
-// En alles exporteren (csv of json).
+// En alles exporteren (csv of json). Reminders (time to weigh, a routine that ends) go through
+// the notification centre.
 
-import { type FormEvent, type JSX, useState } from "react";
+import { type FormEvent, type JSX, useEffect, useState } from "react";
 import { t } from "../i18n";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { Field } from "../ui/Field";
+import { Spinner } from "../ui/Spinner";
 import { download, fail } from "./api";
-import { type Profile, saveProfile, useProfile } from "./meer";
+import { type Profile, reloadProfile, saveProfile } from "./meer";
 
 const ACTIVITY = [1.2, 1.375, 1.55, 1.725, 1.9] as const;
 
@@ -19,13 +21,28 @@ function n(v: string): number | null {
 }
 
 export function SettingsDialog({ onClose }: { onClose(): void }): JSX.Element {
-  const profile = useProfile();
-  const [p, setP] = useState<Profile>(profile);
-  const [plates, setPlates] = useState(profile.plates.join(" "));
+  // The profile as the server has it, never the defaults the page shows while it loads: saving
+  // those would wipe what was set before
+  const [p, setP] = useState<Profile | null>(null);
+  const [plates, setPlates] = useState("");
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    reloadProfile().then(
+      (x) => {
+        setP(x);
+        setPlates(x.plates.join(" "));
+      },
+      (e) => {
+        fail(e);
+        onClose();
+      },
+    );
+    // biome-ignore lint/correctness/useExhaustiveDependencies: only when the dialog opens
+  }, []);
 
   async function submit(e: FormEvent): Promise<void> {
     e.preventDefault();
+    if (!p) return;
     setBusy(true);
     try {
       const list = plates
@@ -40,6 +57,13 @@ export function SettingsDialog({ onClose }: { onClose(): void }): JSX.Element {
     }
   }
 
+  if (!p) {
+    return (
+      <Dialog title={t("workouts.settings.title")} onClose={onClose} size="m">
+        <Spinner />
+      </Dialog>
+    );
+  }
   const day = new Date().toISOString().slice(0, 10);
   return (
     <Dialog title={t("workouts.settings.title")} onClose={onClose} size="m">
@@ -96,6 +120,30 @@ export function SettingsDialog({ onClose }: { onClose(): void }): JSX.Element {
                   </option>
                 ))}
               </select>
+            )}
+          </Field>
+        </div>
+        <h3>{t("workouts.settings.reminders")}</h3>
+        <p className="muted">{t("workouts.settings.remindersHint")}</p>
+        <div className="wo-grid">
+          <Field label={t("workouts.settings.remindWeigh")} hint={t("workouts.settings.remindOff")}>
+            {(c) => (
+              <input
+                {...c}
+                inputMode="numeric"
+                value={p.remind_weigh_days}
+                onChange={(e) => setP({ ...p, remind_weigh_days: Math.round(Math.max(0, Math.min(365, n(e.target.value) ?? 0))) })}
+              />
+            )}
+          </Field>
+          <Field label={t("workouts.settings.remindRoutine")} hint={t("workouts.settings.remindOff")}>
+            {(c) => (
+              <input
+                {...c}
+                inputMode="numeric"
+                value={p.remind_routine_days}
+                onChange={(e) => setP({ ...p, remind_routine_days: Math.round(Math.max(0, Math.min(60, n(e.target.value) ?? 0))) })}
+              />
             )}
           </Field>
         </div>

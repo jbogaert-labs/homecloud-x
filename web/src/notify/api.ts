@@ -128,6 +128,13 @@ export function noticeText(n: Notice): string {
       return t("notify.website", { title: str(p.title) });
     case "gear":
       return t("notify.gear", { name: str(p.name), km: str(p.km), limit: str(p.limit) });
+    case "workouts": {
+      // Plugin workouts (api/app/workouts/reminders.py): time to weigh, or a routine that ends
+      const days = str(p.days);
+      if (str(p.what) !== "routine") return t("notify.workouts.weigh", { days });
+      const key: MessageKey = days === "0" ? "notify.workouts.today" : days === "1" ? "notify.workouts.tomorrow" : "notify.workouts.routine";
+      return t(key, { name: str(p.name), days });
+    }
     case "todo":
       return t("notify.todo", { by: str(p.by), title: str(p.title), list: str(p.list) });
     case "book": {

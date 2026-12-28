@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bmi, bmr, platesFor, shown, stored } from "./meer";
+import { bmi, bmr, platesFor, shown, stored, waistCm, waistToHeight } from "./meer";
 
 describe("Workouts: eenheden en rekenhulp", () => {
   it("kg en lb heen en terug", () => {
@@ -20,5 +20,18 @@ describe("Workouts: eenheden en rekenhulp", () => {
     expect(bmi(80, 180)).toBe(24.7);
     expect(bmr(80, 180, 30, "m")).toBe(1780);
     expect(bmr(60, 165, 30, "v")).toBe(1320);
+  });
+
+  it("finds the waist among the measurements, and the waist-to-height ratio", () => {
+    const value = (v: number) => ({ id: "v", day: "2026-12-01", time: "", value: v, note: "" });
+    const cat = (name: string, unit: string, values: number[]) => ({ name, unit, values: values.map(value) });
+    expect(waistCm([cat("Borst", "cm", [100]), cat("Taille", "cm", [86, 84])])).toBe(84);
+    expect(waistCm([cat("Waist", "in", [33])])).toBe(83.8);
+    // A ratio under the same name, another unit and a kind without values are no waist
+    expect(waistCm([cat("Taille-heup", "", [0.85]), cat("Taille", "%", [84]), cat("Taille", "cm", [])])).toBeNull();
+    expect(waistToHeight(84, 180)).toEqual({ ratio: 0.47, band: "healthy" });
+    expect(waistToHeight(70, 180).band).toBe("low");
+    expect(waistToHeight(95, 180).band).toBe("raised");
+    expect(waistToHeight(110, 180).band).toBe("high");
   });
 });

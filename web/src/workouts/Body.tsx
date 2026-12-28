@@ -1,19 +1,24 @@
 // Lichaam: gewicht (met BMI en energieverbruik), lichaamsmaten per soort (taille, borst, vetpercentage,
 // ...) en voortgangsfoto's (in Bestanden, Sport/Voortgangsfoto's) met naast elkaar vergelijken.
+//
+// The kinds of measurements stand under a group, in an order the user picks, each with a line
+// or bars; a day can hold several values, each with its time. The waist-to-height ratio stands
+// next to the BMI.
 
-import { type FormEvent, type JSX, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, type JSX, useCallback, useEffect, useId, useRef, useState } from "react";
 import { api } from "../api";
 import { fmt, t } from "../i18n";
 import { Button, IconButton } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
-import { confirm, prompt } from "../ui/dialogs";
+import { confirm } from "../ui/dialogs";
 import { Field } from "../ui/Field";
 import { Spinner } from "../ui/Spinner";
 import { Tabs } from "../ui/Tabs";
 import { fail, get, send, W, type Weight } from "./api";
 import { LineChart } from "./charts";
-import { bmi, bmr, type MeasureCat, type Photo, todayIso, useProfile } from "./meer";
-import { WeightView } from "./Weight";
+import { bmi, bmr, type MeasureCat, type Photo, todayIso, useProfile, waistCm, waistToHeight } from "./meer";
+import { moment } from "./trend";
+import { dayText, WeightView } from "./Weight";
 
 const PARTS = ["gewicht", "maten", "fotos"] as const;
 type Part = (typeof PARTS)[number];
@@ -42,43 +47,82 @@ export function BodyView({ part }: { part: string | undefined }): JSX.Element {
 function EnergyCard(): JSX.Element | null {
   const profile = useProfile();
   const [last, setLast] = useState<number | null>(null);
+  const [waist, setWaist] = useState<number | null>(null);
   useEffect(() => {
     get<Weight[]>("/weight").then((r) => setLast(r[r.length - 1]?.weight ?? null), () => setLast(null));
+    get<MeasureCat[]>("/measures").then((r) => setWaist(waistCm(r)), () => setWaist(null));
   }, []);
-  if (!last || !profile.height_cm) return <p className="muted">{t("workouts.body.needProfile")}</p>;
-  const b = bmi(last, profile.height_cm);
+  if (!profile.height_cm) return <p className="muted">{t("workouts.body.needProfile")}</p>;
+  const ratio = waist ? waistToHeight(waist, profile.height_cm) : null;
+  if (!last && !ratio) return <p className="muted">{t("workouts.body.needProfile")}</p>;
+  const b = last ? bmi(last, profile.height_cm) : null;
   const age = profile.birth_year ? new Date().getFullYear() - profile.birth_year : null;
-  const base = age ? bmr(last, profile.height_cm, age, profile.sex) : null;
-  const band = b < 18.5 ? "under" : b < 25 ? "normal" : b < 30 ? "over" : "obese";
+  const base = last && age ? bmr(last, profile.height_cm, age, profile.sex) : null;
+  const band = b === null ? "normal" : b < 18.5 ? "under" : b < 25 ? "normal" : b < 30 ? "over" : "obese";
   return (
-    <dl className="wo-stats">
-      <div>
-        <dt>{t("workouts.body.bmi")}</dt>
-        <dd>
-          {fmt.number(b)} <span className="muted">{t(`workouts.body.band.${band}`)}</span>
-        </dd>
-      </div>
-      {base && (
-        <>
+    <>
+      <dl className="wo-stats">
+        {b !== null && (
           <div>
-            <dt>{t("workouts.body.bmr")}</dt>
-            <dd>{t("workouts.body.kcal", { n: fmt.number(base) })}</dd>
+            <dt>{t("workouts.body.bmi")}</dt>
+            <dd>
+              {fmt.number(b)} <span className="muted">{t(`workouts.body.band.${band}`)}</span>
+            </dd>
           </div>
+        )}
+        {ratio && (
           <div>
-            <dt>{t("workouts.body.tdee")}</dt>
-            <dd>{t("workouts.body.kcal", { n: fmt.number(Math.round(base * profile.activity)) })}</dd>
+            <dt>{t("workouts.body.whtr")}</dt>
+            <dd>
+              {fmt.number(ratio.ratio)} <span className="muted">{t(`workouts.body.whtrBand.${ratio.band}`)}</span>
+            </dd>
           </div>
-        </>
-      )}
-    </dl>
+        )}
+        {base && (
+          <>
+            <div>
+              <dt>{t("workouts.body.bmr")}</dt>
+              <dd>{t("workouts.body.kcal", { n: fmt.number(base) })}</dd>
+            </div>
+            <div>
+              <dt>{t("workouts.body.tdee")}</dt>
+              <dd>{t("workouts.body.kcal", { n: fmt.number(Math.round(base * profile.activity)) })}</dd>
+            </div>
+          </>
+        )}
+      </dl>
+      {!ratio && <p className="muted">{t("workouts.body.needWaist")}</p>}
+    </>
   );
+}
+
+/** The kinds in the order of the server, gathered under their group: a group stands where its
+ * first kind stands. */
+function grouped(cats: readonly MeasureCat[]): { group: string; cats: MeasureCat[] }[] {
+  const out: { group: string; cats: MeasureCat[] }[] = [];
+  for (const c of cats) {
+    let g = out.find((x) => x.group === c.group);
+    if (!g) {
+      g = { group: c.group, cats: [] };
+      out.push(g);
+    }
+    g.cats.push(c);
+  }
+  return out;
+}
+
+function catName(c: Pick<MeasureCat, "name" | "unit">): string {
+  return c.unit ? `${c.name} (${c.unit})` : c.name;
 }
 
 function MeasuresView(): JSX.Element {
   const [cats, setCats] = useState<MeasureCat[] | null>(null);
   const [cat, setCat] = useState("");
   const [day, setDay] = useState(todayIso());
+  const [time, setTime] = useState("");
+  const timeHint = useId();
   const [value, setValue] = useState("");
+  const [editing, setEditing] = useState<MeasureCat | "new" | null>(null);
   const load = useCallback(() => {
     get<MeasureCat[]>("/measures").then((r) => {
       setCats(r);
@@ -87,25 +131,12 @@ function MeasuresView(): JSX.Element {
   }, []);
   useEffect(load, [load]);
 
-  async function newCat(): Promise<void> {
-    const name = await prompt({ title: t("workouts.measures.new"), label: t("workouts.measures.name"), confirm: t("workouts.save") });
-    if (!name?.trim()) return;
-    const unit = (await prompt({ title: t("workouts.measures.new"), label: t("workouts.measures.unit"), initial: "cm", confirm: t("workouts.save") })) ?? "";
-    try {
-      const c = await send<MeasureCat>("POST", "/measures", { name: name.trim(), unit: unit.trim() });
-      setCat(c.id);
-      load();
-    } catch (e) {
-      fail(e);
-    }
-  }
-
   async function add(e: FormEvent): Promise<void> {
     e.preventDefault();
     const v = Number(value.replace(",", "."));
-    if (!cat || !Number.isFinite(v)) return;
+    if (!cat || !value.trim() || !Number.isFinite(v)) return;
     try {
-      await send("PUT", `/measures/${cat}/values`, { day, value: v, note: "" });
+      await send("PUT", `/measures/${cat}/values`, { day, time, value: v, note: "" });
       setValue("");
       load();
     } catch (err) {
@@ -119,79 +150,193 @@ function MeasuresView(): JSX.Element {
   }
 
   if (!cats) return <Spinner />;
+  const groups = grouped(cats);
+
+  /** One place up or down within its group; the whole order goes to the server. */
+  function move(c: MeasureCat, delta: -1 | 1): void {
+    const next = groups.flatMap((g) => {
+      const at = g.cats.indexOf(c);
+      const other = g.cats[at + delta];
+      if (at < 0 || !other) return g.cats;
+      const list = [...g.cats];
+      list[at] = other;
+      list[at + delta] = c;
+      return list;
+    });
+    setCats(next);
+    send("PUT", "/measures/order", { ids: next.map((x) => x.id) }).then(load, fail);
+  }
+
   const current = cats.find((c) => c.id === cat);
   return (
     <div className="wo-stack">
       {cats.length === 0 ? (
         <p className="muted">{t("workouts.measures.empty")}</p>
       ) : (
-        <form className="wo-card wo-grid" onSubmit={(e) => void add(e)}>
+        <form className="wo-card wo-grid wo-entry" onSubmit={(e) => void add(e)}>
           <Field label={t("workouts.measures.kind")}>
             {(c) => (
               <select {...c} value={cat} onChange={(e) => setCat(e.target.value)}>
-                {cats.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.unit ? `${x.name} (${x.unit})` : x.name}
-                  </option>
-                ))}
+                {groups.map((g) =>
+                  g.group ? (
+                    <optgroup key={g.group} label={g.group}>
+                      {g.cats.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {catName(x)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : (
+                    g.cats.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {catName(x)}
+                      </option>
+                    ))
+                  ),
+                )}
               </select>
             )}
           </Field>
           <Field label={t("workouts.weight.day")}>{(c) => <input {...c} type="date" required value={day} onChange={(e) => setDay(e.target.value)} />}</Field>
+          <Field label={t("workouts.weight.time")}>
+            {(c) => <input {...c} aria-describedby={timeHint} type="time" value={time} onChange={(e) => setTime(e.target.value.slice(0, 5))} />}
+          </Field>
           <Field label={t("workouts.measures.value")}>{(c) => <input {...c} inputMode="decimal" required value={value} onChange={(e) => setValue(e.target.value)} />}</Field>
           <div className="wo-actions wo-actions-start">
             <Button type="submit" variant="primary">
               {t("workouts.weight.add")}
             </Button>
           </div>
+          <p id={timeHint} className="muted wo-entry-hint">
+            {t("workouts.weight.timeHint")}
+          </p>
         </form>
       )}
       <div className="wo-actions wo-actions-start">
-        <Button onClick={() => void newCat()}>{t("workouts.measures.new")}</Button>
+        <Button onClick={() => setEditing("new")}>{t("workouts.measures.new")}</Button>
       </div>
       {current && current.values.length > 0 && (
         <LineChart
           title={current.name}
+          bars={current.chart === "bar"}
+          zero={`0 ${current.unit}`.trim()}
           points={current.values.map((v) => ({
-            x: new Date(`${v.day}T12:00:00`).getTime(),
+            x: moment(v.day, v.time),
             y: v.value,
-            label: fmt.date(`${v.day}T12:00:00`),
-            text: `${fmt.number(v.value)} ${current.unit}`,
+            label: dayText(v.day, v.time),
+            text: `${fmt.number(v.value)} ${current.unit}`.trim(),
           }))}
         />
       )}
-      {cats.map((c) => (
-        <section key={c.id} className="wo-card">
-          <div className="wo-day-head">
-            <h2>{c.unit ? `${c.name} (${c.unit})` : c.name}</h2>
-            <Button variant="link" onClick={() => void removeCat(c)}>
-              {t("workouts.delete")}
-            </Button>
-          </div>
-          {c.values.length === 0 ? (
-            <p className="muted">–</p>
-          ) : (
-            <ul className="wo-list">
-              {[...c.values].reverse().map((v) => (
-                <li key={v.day} className="wo-row wo-row-inline">
-                  <span className="wo-row-title">
-                    {fmt.number(v.value)} {c.unit}
-                  </span>
-                  <span className="muted">{fmt.date(`${v.day}T12:00:00`)}</span>
-                  <IconButton
-                    icon="trash"
-                    label={t("workouts.weight.remove", { day: fmt.date(`${v.day}T12:00:00`) })}
-                    onClick={() => {
-                      send("DELETE", `/measures/${c.id}/values/${v.day}`).then(load, fail);
-                    }}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      {groups.map((g) => (
+        <div key={g.group} className="wo-stack">
+          {g.group && <h2 className="wo-title">{g.group}</h2>}
+          {g.cats.map((c, n) => (
+            <section key={c.id} className="wo-card">
+              <div className="wo-day-head">
+                <h2>{catName(c)}</h2>
+                <IconButton icon="chevron-up" label={t("workouts.measures.up", { name: c.name })} disabled={n === 0} onClick={() => move(c, -1)} />
+                <IconButton icon="chevron-down" label={t("workouts.measures.down", { name: c.name })} disabled={n === g.cats.length - 1} onClick={() => move(c, 1)} />
+                <Button variant="link" onClick={() => setEditing(c)}>
+                  {t("workouts.edit")}
+                </Button>
+                <Button variant="link" onClick={() => void removeCat(c)}>
+                  {t("workouts.delete")}
+                </Button>
+              </div>
+              {c.values.length === 0 ? (
+                <p className="muted">–</p>
+              ) : (
+                <ul className="wo-list">
+                  {[...c.values].reverse().map((v) => (
+                    <li key={v.id} className="wo-row wo-row-inline">
+                      <span className="wo-row-title">
+                        {fmt.number(v.value)} {c.unit}
+                      </span>
+                      <span className="muted">{dayText(v.day, v.time)}</span>
+                      <IconButton
+                        icon="trash"
+                        label={t("workouts.measures.removeValue", { name: c.name, day: dayText(v.day, v.time) })}
+                        onClick={() => {
+                          send("DELETE", `/measures/${c.id}/values/entry/${v.id}`).then(load, fail);
+                        }}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+        </div>
       ))}
+      {editing && (
+        <MeasureDialog
+          cat={editing === "new" ? null : editing}
+          groups={groups.map((g) => g.group).filter(Boolean)}
+          onClose={() => setEditing(null)}
+          onSaved={(id) => {
+            setEditing(null);
+            setCat(id);
+            load();
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** A new kind of measurement, or an existing one: its name, unit, group and chart. */
+function MeasureDialog({ cat, groups, onClose, onSaved }: { cat: MeasureCat | null; groups: readonly string[]; onClose(): void; onSaved(id: string): void }): JSX.Element {
+  const [name, setName] = useState(cat?.name ?? "");
+  const [unit, setUnit] = useState(cat ? cat.unit : "cm");
+  const [group, setGroup] = useState(cat?.group ?? "");
+  const [chart, setChart] = useState<MeasureCat["chart"]>(cat?.chart ?? "");
+  const [busy, setBusy] = useState(false);
+  const listId = useId();
+
+  async function submit(e: FormEvent): Promise<void> {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setBusy(true);
+    const body = { name: name.trim(), unit: unit.trim(), group: group.trim(), chart };
+    try {
+      const out = cat ? await send<{ id: string }>("PATCH", `/measures/${cat.id}`, body) : await send<{ id: string }>("POST", "/measures", body);
+      onSaved(out.id);
+    } catch (err) {
+      fail(err);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog title={cat ? t("workouts.measures.editTitle") : t("workouts.measures.new")} onClose={onClose} size="s">
+      <form className="wo-form" onSubmit={(e) => void submit(e)}>
+        <Field label={t("workouts.measures.name")}>{(c) => <input {...c} required data-autofocus maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+        <Field label={t("workouts.measures.unit")}>{(c) => <input {...c} maxLength={12} value={unit} onChange={(e) => setUnit(e.target.value)} />}</Field>
+        <Field label={t("workouts.measures.group")} hint={t("workouts.measures.groupHint")}>
+          {(c) => <input {...c} maxLength={60} list={listId} value={group} onChange={(e) => setGroup(e.target.value)} />}
+        </Field>
+        <datalist id={listId}>
+          {groups.map((g) => (
+            <option key={g} value={g} />
+          ))}
+        </datalist>
+        <Field label={t("workouts.measures.chart")}>
+          {(c) => (
+            <select {...c} value={chart} onChange={(e) => setChart(e.target.value as MeasureCat["chart"])}>
+              <option value="">{t("workouts.measures.line")}</option>
+              <option value="bar">{t("workouts.measures.bars")}</option>
+            </select>
+          )}
+        </Field>
+        <div className="wo-actions">
+          <Button onClick={onClose}>{t("workouts.cancel")}</Button>
+          <Button type="submit" variant="primary" busy={busy}>
+            {t("workouts.save")}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 

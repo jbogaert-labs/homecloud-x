@@ -22,7 +22,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app import safecopy
+from app import diskguard, safecopy
 from app.config import Settings
 from app.db import get_engine
 from app.models import Node, User
@@ -31,6 +31,8 @@ from app.storage import BlobStore
 
 READ = 1024 * 1024
 EMPTY_SHA = hashlib.sha256(b"").hexdigest()
+# A download that can be resumed (app/tmpclean.py keeps these across a restart)
+PARTIAL_PREFIX = "sync-part-"
 
 
 class FsError(Exception):
@@ -198,15 +200,41 @@ class Fs:
             except HTTPException as e:
                 raise _from_http(e) from None
 
+    async def rename(self, node_id: uuid.UUID, name: str) -> None:
+        """Another name in the same folder (FsError exists when that name is taken)."""
+        async with self._maker() as session:
+            try:
+                user = await self._user(session)
+                await files.change(node_id, files.Change(name=name), user, session, self.blobs)
+            except HTTPException as e:
+                raise _from_http(e) from None
+
     async def set_mtime(self, node_id: uuid.UUID, mtime: datetime) -> None:
         async with self._maker() as session:
             await dav.set_mtime(session, node_id, mtime)
+
+    async def room(self, dir_id: uuid.UUID) -> tuple[int | None, int]:
+        """How much can still be added below this folder, in bytes: (what the quota of its
+        owner allows, None without a quota; what the disk allows, app/diskguard.py)."""
+        async with self._maker() as session:
+            owner_id = await session.scalar(select(Node.owner_id).where(Node.id == dir_id))
+            owner = await session.get(User, owner_id) if owner_id else None
+            quota = await files.room_left(session, owner) if owner is not None else None
+        disk = await anyio.to_thread.run_sync(diskguard.room, Path(self.blobs.tmp))
+        return quota, disk
 
     def new_temp(self) -> Path:
         Path(self.blobs.tmp).mkdir(parents=True, exist_ok=True)
         fd, name = tempfile.mkstemp(dir=self.blobs.tmp, prefix="sync-")
         os.close(fd)
         return Path(name)
+
+    def partial(self, key: str) -> Path:
+        """Where a download that is under way is kept, so that it can go on after a broken
+        connection or a restart (app/tmpclean.py removes it once it has been left alone for a
+        while)."""
+        Path(self.blobs.tmp).mkdir(parents=True, exist_ok=True)
+        return Path(self.blobs.tmp) / f"{PARTIAL_PREFIX}{key}"
 
     async def link_blob(self, sha: str) -> Path:
         """Een tijdelijk bestand met deze inhoud: een harde link naar de blob (meteen klaar), of
@@ -238,10 +266,12 @@ class Fs:
         size: int,
         mtime: datetime,
         only: uuid.UUID | None,
+        keep: bool = False,
     ) -> Item:
         """tmp (inhoud sha) als bestand name in parent_id. only: dit bestaande bestand vervangen
         (de oude inhoud wordt een versie); None: nieuw (bestaat het intussen: exists). tmp is
-        daarna weg."""
+        daarna weg; keep: only when it worked (a download stays for the next attempt)."""
+        placed = False
         try:
             async with self._maker() as session:
                 try:
@@ -258,10 +288,12 @@ class Fs:
                     raise FsError("exists") from None
                 except HTTPException as e:
                     raise _from_http(e) from None
+                placed = True
                 node = await dav.set_mtime(session, node.id, mtime)
                 return _item(node)
         finally:
-            await anyio.Path(tmp).unlink(missing_ok=True)
+            if placed or not keep:
+                await anyio.Path(tmp).unlink(missing_ok=True)
 
 
 def hash_file(path: Path) -> str:

@@ -118,6 +118,10 @@ class Row:
         return self.type == proto.FILE
 
     @property
+    def is_link(self) -> bool:
+        return self.type in (proto.SYMLINK, proto.SYMLINK_FILE, proto.SYMLINK_DIRECTORY)
+
+    @property
     def valid(self) -> bool:
         return not self.invalid and not self.local_changed
 

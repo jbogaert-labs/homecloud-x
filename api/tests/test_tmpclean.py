@@ -67,3 +67,17 @@ async def test_bij_het_starten(tmp_path):
 
 async def test_zonder_mappen(tmp_path):
     assert await tmpclean.sweep(_settings(tmp_path)) == 0
+
+
+async def test_a_download_of_sync_that_can_resume_survives_a_restart(tmp_path):
+    blobs_tmp = tmp_path / "blobs" / ".tmp"
+    blobs_tmp.mkdir(parents=True)
+    fresh, stale = blobs_tmp / "sync-part-nieuw", blobs_tmp / "sync-part-oud"
+    for p in (fresh, stale, blobs_tmp / "sync-los"):
+        p.write_bytes(b"x")
+    _old(stale, tmpclean.KEEP_S + 60)
+    # Standalone at the start: everything goes, except a download that can still go on
+    assert await tmpclean.sweep(_settings(tmp_path), at_start=True) == 2
+    assert [p.name for p in blobs_tmp.iterdir()] == ["sync-part-nieuw"]
+    _old(fresh, tmpclean.KEEP_S + 60)
+    assert await tmpclean.sweep(_settings(tmp_path)) == 1 and not fresh.exists()

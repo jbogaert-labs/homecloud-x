@@ -177,9 +177,14 @@ def open_info(fi: proto.FileInfo, key: bytes) -> proto.FileInfo:
 
 
 def seal_request(req: proto.Request, key: bytes) -> proto.Request:
+    """The hash goes along sealed, like the one in the index (Syncthing since 1.28.1): from 2.1
+    on the other device refuses a request without one."""
+    digest = b""
+    if req.hash:
+        digest = seal_fixed(req.hash, file_key(req.name, key), _place(req.offset))
     return proto.Request(
         req.id, req.folder, seal_name(req.name, key), req.offset + req.block_no * OVERHEAD,
-        max(req.size, MIN_SIZE) + OVERHEAD, block_no=req.block_no,
+        max(req.size, MIN_SIZE) + OVERHEAD, digest, block_no=req.block_no,
     )  # fmt: skip
 
 

@@ -8,7 +8,9 @@
   het verwijderen van een map in de weg staat.
 - Het eerste patroon dat past, beslist.
 
-Altijd genegeerd (zoals Syncthing): .stfolder, .stignore, .stversions en tijdelijke bestanden.
+Altijd genegeerd: .stfolder, .stignore, .stversions en tijdelijke bestanden van Syncthing. De
+tijdelijke bestanden mogen ook altijd weg als ze het verwijderen van een map in de weg staan
+(zoals Syncthing).
 """
 
 from __future__ import annotations
@@ -16,10 +18,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-ALWAYS = re.compile(
-    r"(^|/)(\.stfolder|\.stignore|\.stversions|\.stfolder\.removed-[^/]*|~syncthing~[^/]*\.tmp"
-    r"|\.syncthing\.[^/]*\.tmp)(/|$)"
-)
+# Syncthing's own files, at any depth: a shared folder inside another one has its own marker
+# and old versions, and those do not belong in Files
+INTERNAL = re.compile(r"(^|/)(\.stfolder|\.stignore|\.stversions|\.stfolder\.removed-[^/]*)(/|$)")
+TEMPORARY = re.compile(r"(^|/)(~syncthing~[^/]*\.tmp|\.syncthing\.[^/]*\.tmp)(/|$)")
 
 
 def _glob(p: str) -> str:
@@ -108,7 +110,7 @@ class Matcher:
 
     def ignored(self, path: str) -> bool:
         """path: "a/b/c.txt" vanaf de hoofdmap van de gedeelde map."""
-        if ALWAYS.search(path):
+        if INTERNAL.search(path) or TEMPORARY.search(path):
             return True
         for rule in self.rules:
             if rule.regex.match(path):
@@ -116,7 +118,13 @@ class Matcher:
         return False
 
     def deletable(self, path: str) -> bool:
+        """An ignored item that may go when it is all that keeps a folder from being deleted:
+        a pattern with (?d), or a temporary file of Syncthing."""
+        if TEMPORARY.search(path):
+            return True
+        if INTERNAL.search(path):
+            return False
         for rule in self.rules:
             if rule.regex.match(path):
-                return rule.deletable
+                return rule.deletable and not rule.include
         return False

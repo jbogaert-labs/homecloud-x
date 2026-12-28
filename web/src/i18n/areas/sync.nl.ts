@@ -195,7 +195,7 @@ export default {
   fNoDevices: "Voeg eerst een apparaat toe.",
   fIgnore: "Negeerpatronen",
   fIgnoreHint:
-    "Eén per regel, zoals in .stignore: *.tmp, /alleen-bovenaan, !uitzondering, (?i) voor hoofdletterongevoelig, // commentaar. De eerste regel die past, beslist.",
+    "Eén per regel, zoals in .stignore: *.tmp, /alleen-bovenaan, !uitzondering, (?i) voor hoofdletterongevoelig, (?d) om die bestanden mee te verwijderen met een map die elders verwijderd is, // commentaar. De eerste regel die past, beslist.",
   fAdvanced: "Geavanceerd",
   fRescan: "Extra scan elke (seconden)",
   fRescanHint: "Wijzigingen in Bestanden ziet het platform meteen; dit is een extra controle. 0 = geen.",

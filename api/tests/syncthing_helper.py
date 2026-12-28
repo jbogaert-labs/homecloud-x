@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -17,6 +18,28 @@ import httpx
 from tests.live import free_port
 
 BINARY = os.environ.get("SYNCTHING_BIN") or shutil.which("syncthing")
+
+
+def version_of(binary: str | None) -> tuple[int, int, int]:
+    """(2, 2, 0) for "syncthing v2.2.0 ..."; (0, 0, 0) without a binary."""
+    if not binary:
+        return (0, 0, 0)
+    try:
+        out = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return (0, 0, 0)
+    found = re.search(r"v(\d+)\.(\d+)\.(\d+)", out.stdout)
+    return (int(found[1]), int(found[2]), int(found[3])) if found else (0, 0, 0)
+
+
+VERSION = version_of(BINARY)
+OFFLINE = {
+    "globalAnnounceEnabled": "false", "localAnnounceEnabled": "false", "relaysEnabled": "false",
+    "natEnabled": "false", "urAccepted": "-1", "crashReportingEnabled": "false",
+    "autoUpgradeIntervalH": "0", "startBrowser": "false",
+}  # fmt: skip
+# Syncthing 2 settles a conflict in favour of the newest change, also when that is a deletion
+NEWEST_WINS = VERSION >= (2, 0, 0)
 
 
 class Syncthing:
@@ -39,10 +62,16 @@ class Syncthing:
         assert self.binary
         self.home.mkdir(parents=True, exist_ok=True)
         env = {**os.environ, "STNOUPGRADE": "1", "STNODEFAULTFOLDER": "1", "HOME": str(self.home)}
-        subprocess.run(
-            [self.binary, "generate", f"--home={self.home}", "--no-default-folder"],
-            check=True, capture_output=True, env=env,
-        )  # fmt: skip
+        generate = [self.binary, "generate", f"--home={self.home}"]
+        if version_of(self.binary) < (2, 0, 0):
+            generate.append("--no-default-folder")  # 2.x never makes one, and has no such flag
+        subprocess.run(generate, check=True, capture_output=True, env=env)
+        # Before the first start, so that it never looks for relays, discovery or an upgrade
+        config = self.home / "config.xml"
+        text = config.read_text()
+        for option, value in OFFLINE.items():
+            text = re.sub(rf"<{option}>[^<]*</{option}>", f"<{option}>{value}</{option}>", text)
+        config.write_text(text)
         with open(self.home / "syncthing.log", "wb") as log:
             self.proc = subprocess.Popen(
                 [self.binary, "serve", f"--home={self.home}", "--no-browser", "--no-restart",
@@ -86,6 +115,12 @@ class Syncthing:
                 self.proc.wait(10)
             except subprocess.TimeoutExpired:
                 os.killpg(self.proc.pid, signal.SIGKILL)
+
+    async def set_ignores(self, folder_id: str, lines: list[str]) -> None:
+        r = await self.http.post(
+            "/rest/db/ignores", params={"folder": folder_id}, json={"ignore": lines}
+        )
+        assert r.status_code == 200, r.text
 
     async def add_device(self, device_id: str, address: str, name: str = "platform") -> None:
         r = await self.http.put(f"/rest/config/devices/{device_id}", json={

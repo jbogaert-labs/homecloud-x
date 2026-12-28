@@ -9,6 +9,26 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Changed
+
+- **Sync follows the conflict rule of your devices** (plugin `sync`). Syncthing 2 lets the newest change win, also when that change is a deletion; Syncthing 1 always kept the changed file. In a folder where every device runs Syncthing 2 or later the platform now uses the rule of Syncthing 2, and the older rule as soon as one device is older. A file that loses from a deletion stays as a conflict copy. On your devices the platform now shows as *HomeCloud-X v2.0*. See `docs/synchroniseren.md`.
+- **Sync: symlinks are passed on** between the devices of a folder, instead of being listed as an error. They do not appear in Files.
+- **Sync: an interrupted download goes on where it stopped**, also after a restart of the platform. A file is only fetched when the disk and the quota have room for it.
+- **Sync: old deletions are forgotten.** A deletion that every device of a folder has known about for 15 months leaves the index, like in Syncthing 2.
+- **Sync is tested against a real Syncthing in CI**: the oldest one still in use (1.27) and the newest release. Dependabot proposes each new Syncthing, and its pull request runs the tests against it.
+
+### Security
+
+- Small security improvement in Sync. Updating is recommended.
+
+### Fixed
+
+- **Sync: encrypted sharing works with Syncthing 2.1 and 2.2.** The platform could not fetch files back from an untrusted device that runs Syncthing 2.1 or later.
+- **Sync: a deletion on a device with Syncthing 2 is no longer lost.** When a file was changed on the platform and deleted later on a device with Syncthing 2 that had not seen the change, both sides kept their own state for ever, without an error or a conflict copy.
+- **Sync: `(?d)` in ignore patterns works.** A folder that was deleted on another device stayed on the platform with an error while it still held ignored files. With `(?d)` in front of the pattern those files now go to the trash together with the folder, and without it the error says what to do.
+- **Sync: names with a space in front or behind stay as they are on the devices.** The platform stored such a name without the spaces and then renamed it on the devices as well.
+- **Sync: ignored files no longer keep the platform below 100% on your devices.** A device kept waiting for files that an ignore pattern keeps out of the platform.
+
 ## [0.11.2] - 2026-12-25
 
 ### Changed

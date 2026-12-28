@@ -5,8 +5,10 @@ Zoals Syncthing:
 - Elke wijziging krijgt een nieuwe versievector (onze teller = de tijd) en een volgnummer; de
   andere apparaten krijgen wat na hun laatste volgnummer kwam.
 - De globale versie van een pad is de nieuwste vector; bij gelijktijdige wijzigingen wint de
-  jongste wijziging (wijzigen wint van verwijderen). Het verliezende bestand blijft als
-  "naam.sync-conflict-JJJJMMDD-UUMMSS-APPARAAT.ext".
+  jongste wijziging. Het verliezende bestand blijft als
+  "naam.sync-conflict-JJJJMMDD-UUMMSS-APPARAAT.ext". Syncthing 2 laat ook een verwijdering
+  winnen als die de jongste is; Syncthing 1 laat een wijziging altijd winnen van een
+  verwijdering. Wij volgen per map wat de apparaten van die map doen (Engine.newest_wins).
 - Ophalen gaat per blok, met de SHA-256 van elk blok gecontroleerd. Blokken die we al hebben
   (een vorige versie van hetzelfde bestand), en hele bestanden met dezelfde blokken (verplaatst
   of gekopieerd), komen niet over het netwerk.
@@ -14,8 +16,10 @@ Zoals Syncthing:
   conflict: alleen de versie en de tijd worden overgenomen.
 
 Anders dan Syncthing: verwijderen gaat naar de prullenbak en vervangen houdt de oude inhoud als
-versie (versiebeheer staat dus altijd aan, met de gewone Versies en Prullenbak). Wat het
-platform niet kent (symlinks, rechten) wordt niet toegepast.
+versie (versiebeheer staat dus altijd aan, met de gewone Versies en Prullenbak). Rechten worden
+niet toegepast. A symlink does not exist in Files: it stays in the index only, so that the other
+devices of the folder still get it from us. Files stores a name without the spaces around it;
+the devices keep their own spelling (Folder._aliases).
 """
 
 from __future__ import annotations
@@ -34,11 +38,11 @@ from typing import TYPE_CHECKING
 
 import anyio
 import anyio.to_thread
-from sqlalchemy import select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.db import get_engine
-from app.models import SyncFile
+from app.models import SyncFile, SyncFolder
 from app.sync import proto, store
 from app.sync.conn import ConnError
 from app.sync.fs import EMPTY_SHA, Fs, FsError, Item, from_ns, same_time, to_ns
@@ -56,6 +60,9 @@ COMMIT_EVERY = 500
 WINDOW = 16
 RETRY_S = 60.0
 MAX_ERRORS = 200
+# A deletion that every device knows about is forgotten after this long, like Syncthing 2
+FORGET_S = 10920 * 3600
+FORGET_EVERY_S = 24 * 3600
 
 
 class Retry(Exception):
@@ -109,6 +116,10 @@ class Plan:
     summary: store.Summary = field(default_factory=store.Summary)
     globals: dict[str, store.Row] = field(default_factory=dict)
     local: dict[str, store.Row] = field(default_factory=dict)
+    # Global versions that an ignore pattern keeps out of Files (Folder._skip_ignored)
+    ignored: list[store.Row] = field(default_factory=list)
+    # Deletions that every device has known about for a long time (Folder._forget)
+    forget: list[str] = field(default_factory=list)
 
 
 def conflict_name(name: str, by: int, now: datetime | None = None) -> str:
@@ -140,16 +151,18 @@ def read_at(path: Path, offset: int, size: int) -> bytes:
         return f.read(size)
 
 
-def wins(a: store.Row, b: store.Row) -> bool:
-    """WinsConflict van Syncthing op twee lichte regels."""
-    if a.deleted != b.deleted:
+def wins(a: store.Row, b: store.Row, newest: bool = False) -> bool:
+    """WinsConflict van Syncthing op twee lichte regels. newest: the rule of Syncthing 2 (the
+    newest change wins, a deletion too); otherwise that of Syncthing 1 (a change always wins
+    from a deletion)."""
+    if not newest and a.deleted != b.deleted:
         return not a.deleted
     if (a.modified_s, a.modified_ns) != (b.modified_s, b.modified_ns):
         return (a.modified_s, a.modified_ns) > (b.modified_s, b.modified_ns)
     return proto.compare(a.version, b.version) == proto.CONCURRENT_GREATER
 
 
-def global_of(entries: dict[str, store.Row]) -> store.Row | None:
+def global_of(entries: dict[str, store.Row], newest: bool = False) -> store.Row | None:
     best: store.Row | None = None
     for row in entries.values():
         if not row.valid:
@@ -158,9 +171,34 @@ def global_of(entries: dict[str, store.Row]) -> store.Row | None:
             best = row
             continue
         order = proto.compare(row.version, best.version)
-        if order == proto.GREATER or (proto.concurrent(order) and wins(row, best)):
+        if order == proto.GREATER or (proto.concurrent(order) and wins(row, best, newest)):
             best = row
     return best
+
+
+def edged(name: str) -> bool:
+    """Has a part of this path spaces in front of it or behind it? Files stores it without."""
+    return any(part != part.strip() for part in name.split("/"))
+
+
+def resume(path: Path, hashes: list[bytes], block_size: int, digest) -> int:
+    """How many blocks of an earlier attempt are in path already. Each one is checked against
+    its hash and goes into digest; whatever follows the last good one is cut off."""
+    good = size = 0
+    try:
+        f = open(path, "r+b")  # noqa: SIM115 - closed below
+    except FileNotFoundError:
+        return 0
+    with f:
+        for h in hashes:
+            data = f.read(block_size)
+            if not data or hashlib.sha256(data).digest() != h:
+                break
+            digest.update(data)
+            good += 1
+            size += len(data)
+        f.truncate(size)
+    return good
 
 
 def have(row: store.Row | None, glob: store.Row) -> bool:
@@ -225,12 +263,21 @@ class Folder:
         # maakt een nieuwe
         self.changed = asyncio.Event()
         self._dirs: dict[str, uuid.UUID] = {}
+        # Which path of the devices an item in Files belongs to, and our index, during a pull
+        self._owners: dict[uuid.UUID, str] = {}
+        self._local: dict[str, store.Row] = {}
+        self._forgot_at = 0.0
         # Apparaten waarmee deze map niet synchroniseert, met de reden (engine.Engine._refusal)
         self.refused: dict[str, str] = {}
 
     @property
     def me(self) -> int:
         return self.engine.me
+
+    @property
+    def newest(self) -> bool:
+        """Does the newest change win a conflict here, even when it is a deletion?"""
+        return self.engine.newest_wins(self.cfg)
 
     def configure(self, cfg: Config) -> None:
         self.cfg = cfg
@@ -293,6 +340,9 @@ class Folder:
             )
             return 0
         self.error = ""
+        async with self._maker() as session:
+            local = {r.name: r for r in await store.rows(session, self.cfg.pk, [LOCAL])}
+        alias = self._aliases(items, local)
         paths: dict[uuid.UUID, str] = {root: ""}
         found: dict[str, Item] = {}
         for it in items:
@@ -301,11 +351,10 @@ class Folder:
             base = paths.get(it.parent_id) if it.parent_id else None
             if base is None:
                 continue
-            path = f"{base}/{it.name}" if base else it.name
+            leaf = alias.get(it.id, it.name)
+            path = f"{base}/{leaf}" if base else leaf
             paths[it.id] = path
             found[path] = it
-        async with self._maker() as session:
-            local = {r.name: r for r in await store.rows(session, self.cfg.pk, [LOCAL])}
         receive_only = self.cfg.type == "receiveonly"
         now = int(time.time())
         pending: list[dict] = []
@@ -343,8 +392,20 @@ class Folder:
                     updates.append((name, self._invalid()))
                     changes += 1
                 continue
+            if cur.is_link and not cur.invalid:
+                # A symlink is in the index only: it goes when its folder goes
+                parent = name.rpartition("/")[0]
+                if not parent or parent in found:
+                    continue
+            # The time of a deletion is now: with the rule of Syncthing 2 the newest change
+            # wins, and a deletion counts as one
+            version = proto.updated(cur.version, self.me, now)
+            if cur.invalid:
+                # It was ignored (or reverted) and is not here. That says nothing about the
+                # other devices: with an empty version theirs wins and comes back
+                version = {}
             fi = info_of(
-                cur, deleted=True, size=0, version=proto.updated(cur.version, self.me, now),
+                cur, deleted=True, size=0, modified_s=now, version=version,
                 modified_by=self.me, sequence=self.next_seq(), invalid=False,
             )  # fmt: skip
             pending.append(store.values(self.cfg.pk, LOCAL, fi, local_changed=receive_only))
@@ -362,6 +423,29 @@ class Folder:
         """Een pad dat nu genegeerd wordt: blijft in de index, maar ongeldig (de anderen halen
         het niet bij ons)."""
         return {"invalid": True, "sequence": self.next_seq()}
+
+    @staticmethod
+    def _aliases(items: list[Item], local: dict[str, store.Row]) -> dict[uuid.UUID, str]:
+        """Files stores a name without the spaces around it. A device may have " a.txt" or a
+        folder "b ": item in Files → that part of the path as the devices know it, so that the
+        name stays what it was there. Read from our index: the row of the item itself, or of
+        anything below it."""
+        odd = [r for r in local.values() if r.node_id is not None and edged(r.name)]
+        if not odd:
+            return {}
+        by_id = {it.id: it for it in items}
+        out: dict[uuid.UUID, str] = {}
+        for row in odd:
+            if row.deleted:
+                continue
+            node = by_id.get(row.node_id)  # type: ignore[arg-type]
+            for part in reversed(row.name.split("/")):
+                if node is None or part.strip() != node.name:
+                    break  # renamed or moved in Files since: the name of Files counts
+                if part != node.name:
+                    out.setdefault(node.id, part)
+                node = by_id.get(node.parent_id) if node.parent_id else None
+        return out
 
     async def _scanned(
         self, path: str, it: Item, cur: store.Row | None, now: int, receive_only: bool
@@ -401,10 +485,16 @@ class Folder:
         except OSError as e:
             self._fail(path, f"Inhoud niet te lezen: {e}")
             return None
+        before = cur.version if cur else {}
+        if cur is not None and cur.invalid and cur.node_id is None:
+            # We only knew that it existed elsewhere (it was ignored here): this file is not a
+            # newer version of theirs. Without their counters the two are in conflict, and the
+            # usual rule decides (like Syncthing)
+            before = {k: v for k, v in before.items() if k == self.me}
         fi = proto.FileInfo(
             name=path, type=proto.FILE, size=it.size, permissions=0o644, modified_s=seconds,
             modified_ns=nanos, modified_by=self.me, no_permissions=True,
-            version=proto.updated(cur.version if cur else {}, self.me, now),
+            version=proto.updated(before, self.me, now),
             sequence=self.next_seq(), block_size=bs,
         )  # fmt: skip
         self.errors.pop(path, None)
@@ -454,15 +544,24 @@ class Folder:
         s = plan.summary
         need_bytes = dict.fromkeys(devices, 0)
         need_items = dict.fromkeys(devices, 0)
+        newest = self.newest
+        old = int(time.time()) - FORGET_S
         for name, entries in by_name.items():
             local = entries.get(LOCAL)
             if local is not None:
                 plan.local[name] = local
                 if local.local_changed:
                     s.local_changes += 1
-            glob = global_of(entries)
+            glob = global_of(entries, newest)
             if glob is None:
                 continue
+            if glob.deleted and all(
+                r.deleted and 1_000_000_000 < max(r.version.values(), default=0) < old
+                for r in entries.values()
+            ):
+                # Every counter of a version is the time of a change: nobody touched this for
+                # a long time, and nobody still has it
+                plan.forget.append(name)
             plan.globals[name] = glob
             if glob.deleted:
                 s.global_deleted += 1
@@ -484,7 +583,11 @@ class Folder:
                 if not have(row, glob):
                     need_items[dev] += 1
                     need_bytes[dev] += 0 if glob.deleted else glob.size
-            if self.matcher.ignored(name) or have(local, glob):
+            if have(local, glob):
+                continue
+            if self.matcher.ignored(name):
+                if local is None or local.node_id is None:
+                    plan.ignored.append(glob)
                 continue
             holders = [
                 d for d, r in entries.items()
@@ -505,6 +608,10 @@ class Folder:
             s.completion[dev] = round(max(0.0, min(100.0, pct)), 1)
             s.remote_need[dev] = need_items[dev]
         self.summary = s
+        self._local = plan.local
+        self._owners = {
+            r.node_id: n for n, r in plan.local.items() if r.node_id is not None and not r.deleted
+        }
         self.need_list = [
             {"name": n.name, "size": n.glob.size, "deleted": n.glob.deleted, "dir": n.glob.is_dir}
             for n in plan.need[:100]
@@ -520,6 +627,9 @@ class Folder:
             return 0
         async with self.lock:
             plan = await self.analyze()
+            if self.cfg.type != "sendonly" and not self.cfg.paused:
+                await self._skip_ignored(plan.ignored)
+                await self._forget(plan.forget)
             if self.cfg.type == "sendonly" or self.cfg.paused or not plan.need:
                 return len(plan.need)
             self.state = "syncing"
@@ -565,8 +675,7 @@ class Folder:
                 elif item.glob.is_file:
                     done = await self._pull_file(item)
                 else:
-                    self._fail(item.name, "Symlinks worden in het platform niet ondersteund")
-                    continue
+                    done = await self._pull_link(item)
                 if done:
                     changed += 1
                     self.errors.pop(item.name, None)
@@ -588,6 +697,56 @@ class Folder:
         if rescan:
             self.wake_scan.set()
 
+    async def _skip_ignored(self, globs: list[store.Row]) -> None:
+        """What an ignore pattern keeps out of Files but exists on the other devices: in our
+        index as their version, marked invalid. Like Syncthing, so that those devices do not
+        show this one as behind for ever. When the pattern goes, the scan clears the version
+        and the item is fetched after all."""
+        by_device: dict[str, list[str]] = {}
+        for glob in globs:
+            by_device.setdefault(glob.device, []).append(store.key_of(glob.name))
+        for device, keys in by_device.items():
+            for i in range(0, len(keys), store.BATCH):
+                async with self._maker() as session:
+                    found = await session.scalars(
+                        select(SyncFile).where(
+                            SyncFile.folder_id == self.cfg.pk,
+                            SyncFile.device == device,
+                            SyncFile.key.in_(keys[i : i + store.BATCH]),
+                        )
+                    )
+                    items = []
+                    for full in found:
+                        fi = store.to_info(full, for_wire=False)
+                        fi.blocks = []
+                        fi.invalid = True
+                        fi.sequence = self.next_seq()
+                        items.append(store.values(self.cfg.pk, LOCAL, fi, packed=b""))
+                await self._write(items)
+        if globs:
+            self.announce()
+
+    async def _forget(self, names: list[str]) -> None:
+        """Deletions that every device has known about for FORGET_S: out of the index, like
+        Syncthing 2. The row with our highest sequence number stays, so that the number the
+        other devices remember never runs ahead of ours."""
+        if not names or time.time() - self._forgot_at < FORGET_EVERY_S:
+            return
+        self._forgot_at = time.time()
+        keys = [store.key_of(n) for n in names]
+        async with self._maker() as session:
+            for i in range(0, len(keys), store.BATCH):
+                await session.execute(
+                    delete(SyncFile).where(
+                        SyncFile.folder_id == self.cfg.pk,
+                        SyncFile.key.in_(keys[i : i + store.BATCH]),
+                        SyncFile.deleted.is_(True),
+                        or_(SyncFile.device != LOCAL, SyncFile.sequence < self.seq),
+                    )
+                )
+            await session.commit()
+        log.info("sync %s: %s old deletion(s) forgotten", self.cfg.id, len(keys))
+
     async def _record(self, glob: store.Row, *, node_id, blob, packed: bytes | None) -> None:
         """Wij hebben nu de globale versie van dit pad."""
         async with self._maker() as session:
@@ -601,6 +760,15 @@ class Folder:
             store.values(self.cfg.pk, LOCAL, fi, node_id=node_id, blob=blob,
                          packed=packed if packed is not None else (full.blocks or b""))
         ])  # fmt: skip
+        if node_id is not None:
+            self._owners[node_id] = glob.name
+
+    def _claim(self, node_id: uuid.UUID, name: str) -> None:
+        """This item in Files belongs to this path of the devices. Two paths that differ only
+        in spaces around a name cannot share it: the first one keeps it."""
+        owner = self._owners.setdefault(node_id, name)
+        if owner != name:
+            raise FsError("exists", f"Botst met {owner!r} (alleen spaties rond de naam anders)")
 
     async def _dir_of(self, parts: list[str]) -> uuid.UUID:
         """De map voor deze padstukken (wat ontbreekt, wordt gemaakt)."""
@@ -613,13 +781,15 @@ class Folder:
             if known is not None:
                 current = known
                 continue
-            child = await self.fs.child(current, part)
+            leaf = part.strip()
+            child = await self.fs.child(current, leaf)
             if child is None:
-                child = await self.fs.mkdir(current, part)
+                child = await self.fs.mkdir(current, leaf)
             elif not child.is_dir:
                 raise FsError("exists", f"{path} is een bestand in het platform")
-            elif child.name != part:
+            elif child.name != leaf:
                 raise FsError("exists", f"{path} bestaat als {child.name} (hoofdletters)")
+            self._claim(child.id, path)
             self._dirs[path] = child.id
             current = child.id
         return current
@@ -627,21 +797,28 @@ class Folder:
     def _check_name(self, name: str) -> list[str]:
         parts = name.split("/")
         for p in parts:
-            if not p or p in (".", "..") or len(p) > 255 or any(c in p for c in "\\\x00"):
+            if not p.strip() or p in (".", "..") or len(p) > 255 or any(c in p for c in "\\\x00"):
                 raise FsError("invalid", "Ongeldige naam voor het platform")
         return parts
 
-    async def _existing(self, parent: uuid.UUID, leaf: str, local: store.Row | None) -> Item | None:
-        """Wat er nu in het platform op die plek staat; Retry als dat niet klopt met onze index
-        (dan veranderde het na de laatste scan)."""
+    async def _existing(self, parent: uuid.UUID, name: str, local: store.Row | None) -> Item | None:
+        """Wat er nu in het platform op die plek staat (name: het pad op de apparaten); Retry
+        als dat niet klopt met onze index (dan veranderde het na de laatste scan)."""
+        leaf = name.rpartition("/")[2].strip()
         existing = await self.fs.child(parent, leaf)
-        live = local is not None and not local.deleted and not local.invalid
+        live = (
+            local is not None
+            and not local.deleted
+            and not local.invalid
+            and local.node_id is not None
+        )
         if existing is None:
             if live:
                 raise Retry("Weg in het platform; eerst opnieuw scannen")
             return None
         if existing.name != leaf:
             raise FsError("exists", f"Botst met {existing.name} (alleen hoofdletters anders)")
+        self._claim(existing.id, name)
         if not live:
             raise Retry("Nieuw in het platform; eerst opnieuw scannen")
         assert local is not None
@@ -654,47 +831,115 @@ class Folder:
     async def _pull_dir(self, item: Need) -> bool:
         parts = self._check_name(item.name)
         parent = await self._dir_of(parts[:-1])
-        existing = await self._existing(parent, parts[-1], item.local)
+        existing = await self._existing(parent, item.name, item.local)
         if existing is not None and not existing.is_dir:
             # Was een bestand, wordt een map
             await self.fs.trash(existing.id)
+            self._owners.pop(existing.id, None)
             existing = None
         if existing is None:
-            existing = await self.fs.mkdir(parent, parts[-1])
+            existing = await self.fs.mkdir(parent, parts[-1].strip())
         self._dirs[item.name] = existing.id
         await self._record(item.glob, node_id=existing.id, blob=None, packed=b"")
         return True
 
     async def _pull_delete(self, item: Need) -> bool:
-        local = item.local
         if self.cfg.ignore_delete:
             return False
-        if local is None or local.deleted:
-            await self._record(item.glob, node_id=None, blob=None, packed=b"")
-            return True
-        node = await self.fs.item(local.node_id) if local.node_id else None
-        if node is not None:
-            if node.is_dir != local.is_dir or (
-                not node.is_dir and (node.blob or EMPTY_SHA) != (local.blob or EMPTY_SHA)
-            ):
-                raise Retry("Gewijzigd in het platform; eerst opnieuw scannen")
-            if node.is_dir and await self.fs.has_children(node.id):
-                raise FsError("not_empty", "Map is elders verwijderd maar is hier niet leeg")
-            await self.fs.trash(node.id)
+        await self._remove(item)
         await self._record(item.glob, node_id=None, blob=None, packed=b"")
         return True
+
+    async def _pull_link(self, item: Need) -> bool:
+        """A symlink does not exist in Files. It stays in our index only, so that the other
+        devices of the folder still get it from us; what was at that place here goes away as
+        with a deletion. Its folder must exist: the scan drops a symlink without one."""
+        parts = self._check_name(item.name)
+        await self._dir_of(parts[:-1])
+        await self._remove(item)
+        await self._record(item.glob, node_id=None, blob=None, packed=b"")
+        return True
+
+    async def _remove(self, item: Need) -> None:
+        """What we have at this path goes to the trash, because the global version is a
+        deletion (or a symlink). Retry when Files changed after the last scan."""
+        local = item.local
+        if local is None or local.deleted or local.node_id is None:
+            return
+        node = await self.fs.item(local.node_id)
+        if node is None:
+            return
+        if node.is_dir != local.is_dir or (
+            not node.is_dir and (node.blob or EMPTY_SHA) != (local.blob or EMPTY_SHA)
+        ):
+            raise Retry("Gewijzigd in het platform; eerst opnieuw scannen")
+        self._owners.pop(node.id, None)
+        if node.is_dir:
+            if not await self._may_go(item.name, node):
+                return
+        elif (
+            self.cfg.max_conflicts != 0
+            and not local.invalid
+            and node.parent_id is not None
+            and proto.concurrent(proto.compare(item.glob.version, local.version))
+        ):
+            # A deletion won from a change that was made here at the same time (the rule of
+            # Syncthing 2): our file stays, as a conflict copy
+            await self.fs.rename(node.id, conflict_name(node.name, local.modified_by))
+            await self._trim_conflicts(node.parent_id, node.name)
+            return
+        await self.fs.trash(node.id)
+
+    async def _may_go(self, name: str, node: Item) -> bool:
+        """Can this folder, deleted elsewhere, go to the trash? As in Syncthing: what an ignore
+        pattern with (?d) covers, and temporary files, go along with it. Any other ignored item
+        keeps the folder (FsError), and so does anything that we still have in the index. What
+        the index does not know yet is scanned first (Retry). False: in a receive-only folder
+        the only thing left was added here; the folder stays as a local change."""
+        items = await self.fs.tree(node.id)
+        paths = {node.id: name}
+        ignored = known = added = False
+        for it in items:
+            if it.id == node.id:
+                continue
+            base = paths.get(it.parent_id) if it.parent_id else None
+            if base is None:
+                continue
+            path = paths[it.id] = self._owners.get(it.id) or f"{base}/{it.name}"
+            if self.matcher.deletable(path):
+                continue
+            if self.matcher.ignored(path):
+                ignored = True
+                continue
+            row = self._local.get(path)
+            if row is None or row.deleted or row.node_id != it.id:
+                raise Retry("Nieuw in het platform; eerst opnieuw scannen")
+            if row.local_changed:
+                added = True
+            else:
+                known = True
+        if ignored:
+            raise FsError(
+                "not_empty",
+                "Map is elders verwijderd, maar bevat hier genegeerde bestanden; zet (?d) voor "
+                "het patroon om ze mee te verwijderen",
+            )
+        if known:
+            raise FsError("not_empty", "Map is elders verwijderd maar is hier niet leeg")
+        return not added
 
     async def _pull_file(self, item: Need) -> bool:
         glob, local = item.glob, item.local
         parts = self._check_name(item.name)
         parent = await self._dir_of(parts[:-1])
-        leaf = parts[-1]
-        existing = await self._existing(parent, leaf, local)
+        leaf = parts[-1].strip()
+        existing = await self._existing(parent, item.name, local)
         mtime = from_ns(glob.modified_s, glob.modified_ns)
         if existing is not None and existing.is_dir:
             if await self.fs.has_children(existing.id):
                 raise FsError("not_empty", "Hier staat een map met inhoud")
             await self.fs.trash(existing.id)
+            self._owners.pop(existing.id, None)
             existing = None
         if (
             existing is not None
@@ -726,10 +971,11 @@ class Folder:
             and self.cfg.max_conflicts != 0
         ):
             await self._conflict_copy(parent, leaf, existing, local)
-        tmp, sha = await self._fetch(full, mine, existing, item.holders)
+        tmp, sha, kept = await self._fetch(full, mine, parent, item.holders)
         placed = await self.fs.put(
-            parent, leaf, tmp, sha, full.size, mtime, only=existing.id if existing else None
-        )
+            parent, leaf, tmp, sha, full.size, mtime, only=existing.id if existing else None,
+            keep=kept,
+        )  # fmt: skip
         await self._record(glob, node_id=placed.id, blob=sha, packed=full.blocks or b"")
         return True
 
@@ -744,6 +990,10 @@ class Folder:
         await self.fs.put(
             parent, name, tmp, existing.blob or EMPTY_SHA, existing.size, existing.modified, None
         )
+        await self._trim_conflicts(parent, leaf)
+
+    async def _trim_conflicts(self, parent: uuid.UUID, leaf: str) -> None:
+        """Hooguit max_conflicts conflictkopieën van dit bestand; de oudste gaan weg."""
         limit = self.cfg.max_conflicts
         if limit < 0:
             return
@@ -758,30 +1008,54 @@ class Folder:
         for old in copies[: max(0, len(copies) - limit)]:
             await self.fs.trash(old.id)
 
-    async def _fetch(
-        self, full: SyncFile, mine: SyncFile | None, existing: Item | None, holders: list[str]
-    ) -> tuple[Path, str]:
-        """De inhoud in een tijdelijk bestand; geeft (pad, sha256)."""
-        size = full.size
-        if size == 0:
-            return self.fs.new_temp(), EMPTY_SHA
-        # Een heel bestand met dezelfde blokken staat al ergens in het platform (verplaatst,
-        # gekopieerd, of dezelfde foto in een andere map)
+    async def _reusable(self, full: SyncFile) -> str | None:
+        """A file with exactly these blocks that is in the platform already (moved, copied, or
+        the same photo in another folder), as its blob. Only from this folder, or from another
+        synced folder of the same user that every device of this folder takes part in as well:
+        reusing content must never hand a device something through this folder that it could
+        not get before."""
+        mine = set(self.cfg.devices)
         async with self._maker() as session:
-            same = await session.scalar(
-                select(SyncFile.blob)
+            found = await session.execute(
+                select(SyncFile.blob, SyncFile.folder_id, SyncFolder.devices)
+                .join(SyncFolder, SyncFolder.id == SyncFile.folder_id)
                 .where(
+                    SyncFolder.user_id == self.cfg.user_id,
                     SyncFile.device == LOCAL,
                     SyncFile.blocks_hash == full.blocks_hash,
-                    SyncFile.size == size,
+                    SyncFile.size == full.size,
                     SyncFile.deleted.is_(False),
                     SyncFile.blob.is_not(None),
                 )
-                .limit(1)
+                .limit(50)
             )
+            for blob, folder_pk, devices in found:
+                if folder_pk == self.cfg.pk or mine <= set(devices or []):
+                    return blob
+        return None
+
+    async def _check_room(self, parent: uuid.UUID, size: int, on_disk: int) -> None:
+        """Is there room for this file before we start fetching it? size counts for the quota
+        (the old content stays as a version), on_disk is what still has to be written."""
+        quota, disk = await self.fs.room(parent)
+        if on_disk > disk:
+            raise FsError("no_room", "Te weinig vrije ruimte op de schijf van het platform")
+        if quota is not None and size > quota:
+            raise FsError("no_room")
+
+    async def _fetch(
+        self, full: SyncFile, mine: SyncFile | None, parent: uuid.UUID, holders: list[str]
+    ) -> tuple[Path, str, bool]:
+        """De inhoud in een tijdelijk bestand; geeft (pad, sha256, of het een download is die
+        hervat kan worden). What arrived stays when the connection breaks: the next attempt goes
+        on from the last block that is whole (app/sync/fs.py Fs.partial)."""
+        size = full.size
+        if size == 0:
+            return self.fs.new_temp(), EMPTY_SHA, False
+        same = await self._reusable(full)
         if same and await anyio.Path(self.fs.blob_path(same)).exists():
             try:
-                return await self.fs.link_blob(same), same
+                return await self.fs.link_blob(same), same, False
             except OSError as e:  # our own copy is unreadable or damaged: ask the other device
                 log.warning("sync: local copy of %s not usable: %s", full.name, e)
         bs = full.block_size or proto.MIN_BLOCK
@@ -794,12 +1068,16 @@ class Folder:
             local_path = self.fs.blob_path(mine.blob)
             for i, h in enumerate(store.hashes_of(mine.blocks or b"")):
                 have_local.setdefault(h, i)
-        devices = [d for d in holders if self.engine.connection(d) is not None]
-        if not devices and any(h not in have_local for h in hashes):
-            raise Waiting("Geen verbonden apparaat met deze versie")
-        tmp = self.fs.new_temp()
+        tmp = self.fs.partial(f"{self.cfg.pk.hex}-{store.key_of(full.name)}")
         digest = hashlib.sha256()
-        self.current = {"name": full.name, "done": 0, "total": size}
+        first = await anyio.to_thread.run_sync(resume, tmp, hashes, bs, digest)
+        done = min(size, first * bs)
+        if first < len(hashes):
+            await self._check_room(parent, size, size - done)
+        devices = [d for d in holders if self.engine.connection(d) is not None]
+        if not devices and any(h not in have_local for h in hashes[first:]):
+            raise Waiting("Geen verbonden apparaat met deze versie")
+        self.current = {"name": full.name, "done": done, "total": size}
         # Hooguit ±64 MiB onderweg (blokken zijn 128 KiB tot 16 MiB)
         window = max(2, min(WINDOW, (64 * 1024 * 1024) // bs))
         sem = asyncio.Semaphore(window)
@@ -834,29 +1112,25 @@ class Folder:
                 raise ConnError(f"blok {i} niet goed ontvangen")
 
         progress = self.current
-        try:
-            async with await anyio.open_file(tmp, "wb") as out:
-                tasks: list[asyncio.Task[bytes]] = []
-                try:
-                    for i, h in enumerate(hashes):
-                        tasks.append(asyncio.create_task(get(i, h)))
-                        if len(tasks) > window:
-                            data = await tasks.pop(0)
-                            await out.write(data)
-                            digest.update(data)
-                            progress["done"] += len(data)
-                    while tasks:
+        async with await anyio.open_file(tmp, "ab") as out:
+            tasks: list[asyncio.Task[bytes]] = []
+            try:
+                for i in range(first, len(hashes)):
+                    tasks.append(asyncio.create_task(get(i, hashes[i])))
+                    if len(tasks) > window:
                         data = await tasks.pop(0)
                         await out.write(data)
                         digest.update(data)
                         progress["done"] += len(data)
-                finally:
-                    for t in tasks:
-                        t.cancel()
-        except BaseException:
-            await anyio.Path(tmp).unlink(missing_ok=True)
-            raise
-        return tmp, digest.hexdigest()
+                while tasks:
+                    data = await tasks.pop(0)
+                    await out.write(data)
+                    digest.update(data)
+                    progress["done"] += len(data)
+            finally:
+                for t in tasks:
+                    t.cancel()
+        return tmp, digest.hexdigest(), True
 
     # -- knoppen ------------------------------------------------------------------------------
 
@@ -870,9 +1144,11 @@ class Folder:
                 for item in plan.need:
                     local = item.local
                     if local is None:
-                        fi = info_of(item.glob, deleted=True, size=0, sequence=self.next_seq(),
-                                     version=proto.updated(item.glob.version, self.me, now),
-                                     modified_by=self.me, invalid=False)  # fmt: skip
+                        fi = info_of(
+                            item.glob, deleted=True, size=0, sequence=self.next_seq(),
+                            version=proto.updated(item.glob.version, self.me, now),
+                            modified_s=now, modified_by=self.me, invalid=False,
+                        )  # fmt: skip
                         out.append(store.values(self.cfg.pk, LOCAL, fi, packed=b""))
                         continue
                     full = await store.full(session, self.cfg.pk, LOCAL, local.name)

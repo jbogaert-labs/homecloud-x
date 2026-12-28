@@ -310,6 +310,41 @@ _RULES: list[tuple[str, str]] = [
     ),
     (r"Hier staat een map met inhoud", "A folder with content is here"),
     (r"Onvolledige bloklijst", "Incomplete block list"),
+    (
+        r"Botst met (.+) \(alleen spaties rond de naam anders\)",
+        r"Clashes with \1 (differs only in spaces around the name)",
+    ),
+    (
+        r"Map is elders verwijderd, maar bevat hier genegeerde bestanden; zet \(\?d\) voor het "
+        r"patroon om ze mee te verwijderen",
+        "Folder was deleted elsewhere, but holds ignored files here; put (?d) in front of the "
+        "pattern to delete them along with it",
+    ),
+    (
+        r"Te weinig vrije ruimte op de schijf van het platform",
+        "Not enough free space on the disk of the platform",
+    ),
+    (r"Geen ruimte meer \(quotum\)", "No room left (quota)"),
+    (r"Weg in het platform; eerst opnieuw scannen", "Gone on the platform; scanning again first"),
+    (r"Nieuw in het platform; eerst opnieuw scannen", "New on the platform; scanning again first"),
+    (
+        r"Gewijzigd in het platform; eerst opnieuw scannen",
+        "Changed on the platform; scanning again first",
+    ),
+    (
+        r"De versie van het andere apparaat veranderde intussen",
+        "The version on the other device changed meanwhile",
+    ),
+    (r"Geen verbonden apparaat met deze versie", "No connected device has this version"),
+    (r"Ophalen mislukt: (.+)", r"Fetching failed: \1"),
+    (r"Schijf: (.+)", r"Disk: \1"),
+    (r"Inhoud niet te lezen: (.+)", r"Content cannot be read: \1"),
+    (r"Weg in het platform", "Gone on the platform"),
+    (r"blok (\d+) niet goed ontvangen", r"block \1 was not received correctly"),
+    (r"verbinding dicht", "connection closed"),
+    (r"de map is niet afgesproken", "the folder is not agreed on with this device"),
+    (r"antwoord (\d+)", r"answer \1"),
+    (r"geen antwoord", "no answer"),
 ]
 
 _COMPILED = [(re.compile(rf"(?:{nl})\Z", re.DOTALL), en) for nl, en in _RULES]

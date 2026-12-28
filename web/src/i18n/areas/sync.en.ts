@@ -192,7 +192,7 @@ const en: Translation<typeof nl> = {
   fNoDevices: "Add a device first.",
   fIgnore: "Ignore patterns",
   fIgnoreHint:
-    "One per line, as in .stignore: *.tmp, /top-only, !exception, (?i) for case insensitive, // comment. The first line that matches decides.",
+    "One per line, as in .stignore: *.tmp, /top-only, !exception, (?i) for case insensitive, (?d) to delete those files along with a folder that is deleted elsewhere, // comment. The first line that matches decides.",
   fAdvanced: "Advanced",
   fRescan: "Extra scan every (seconds)",
   fRescanHint: "The platform sees changes in Files right away; this is an extra check. 0 = none.",

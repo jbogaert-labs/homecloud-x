@@ -20,9 +20,10 @@ POST   /api/v1/workouts/sessions                 StartIn → training (met de se
 GET    /api/v1/workouts/sessions/{id}            training met sets en wat je vorige keer deed
 PUT    /api/v1/workouts/sessions/{id}            SessionIn (alles vervangen)
 DELETE /api/v1/workouts/sessions/{id}
-GET    /api/v1/workouts/weight                   lichaamsgewicht per dag
-PUT    /api/v1/workouts/weight                   {day, weight, note}
-DELETE /api/v1/workouts/weight/{day}
+GET    /api/v1/workouts/weight                   lichaamsgewicht per dag (several a day: time)
+PUT    /api/v1/workouts/weight                   {day, time, weight, note}
+DELETE /api/v1/workouts/weight/{day}             every weigh-in of that day
+DELETE /api/v1/workouts/weight/entry/{id}        one weigh-in
 POST   /api/v1/workouts/weight/import            {text}: csv "datum,gewicht" (ook de export
                                                  van wger) → {added, updated, skipped}
 POST   /api/v1/workouts/overnemen/wger           {url, key} → wat er overgenomen is
@@ -45,7 +46,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import errors
+from app import errors, plugins
 from app.config import Settings, get_settings
 from app.db import Session
 from app.models import (
@@ -58,8 +59,8 @@ from app.models import (
     WorkoutSet,
 )
 from app.security import CurrentUser
+from app.workouts import kinds, standard, stats, wger
 from app.workouts import progress as prog
-from app.workouts import standard, stats, wger
 
 router = APIRouter(prefix="/api/v1/workouts", tags=["workouts"])
 
@@ -265,7 +266,11 @@ async def _sets_by_session(
 
 
 def _rows(sets: list[WorkoutSet]) -> list[stats.SetRow]:
-    return [stats.SetRow(s.reps, s.weight, s.seconds, s.distance) for s in sets]
+    """What counts for records and charts: no warm-up sets, and a weight in plates or as a
+    speed is no weight (app/workouts/kinds.py)."""
+    return [
+        stats.SetRow(s.reps, kinds.kg(s), s.seconds, s.distance) for s in sets if kinds.counts(s)
+    ]
 
 
 @router.get("/exercises/{ex_id}/progress")
@@ -321,6 +326,9 @@ class ItemIn(BaseModel):
     superset: str = Field("", max_length=4)
     rir: float | None = Field(None, ge=0, le=10)
     progression: dict[str, Any] | None = None
+    # "" = normal sets and kg; an unknown value is saved as "" (app/workouts/kinds.py)
+    set_type: str = Field("", max_length=10)
+    weight_unit: str = Field("", max_length=6)
 
 
 class RoutineIn(BaseModel):
@@ -332,6 +340,8 @@ class RoutineIn(BaseModel):
     end: date | None = None
     # dag van het schema → weekdagen (0 = maandag)
     schedule: dict[str, list[int]] = Field(default_factory=dict)
+    # day of the routine → kind of day ("emom", "amrap", ...; app/workouts/kinds.py)
+    day_types: dict[str, str] = Field(default_factory=dict)
 
 
 def _schedule(body: RoutineIn) -> dict[str, list[int]]:
@@ -381,6 +391,9 @@ async def routine_out(session: AsyncSession, r: WorkoutRoutine) -> dict[str, Any
         "start": r.start.isoformat() if r.start else None,
         "end": r.end.isoformat() if r.end else None,
         "schedule": dict(r.schedule or {}),
+        "day_types": dict(r.day_types or {}),
+        "is_template": bool(r.is_template),
+        "shared": bool(r.shared),
         "days": _days(items),
         "items": [
             {
@@ -395,6 +408,8 @@ async def routine_out(session: AsyncSession, r: WorkoutRoutine) -> dict[str, Any
                 "superset": i.superset or "",
                 "rir": i.rir,
                 "progression": i.progression,
+                "set_type": i.set_type or "",
+                "weight_unit": i.weight_unit or "",
             }
             for i in items
         ],
@@ -407,7 +422,7 @@ async def routines(user: CurrentUser, session: Session) -> list[dict[str, Any]]:
     rows = (
         await session.scalars(
             select(WorkoutRoutine)
-            .where(WorkoutRoutine.owner_id == user.id)
+            .where(WorkoutRoutine.owner_id == user.id, WorkoutRoutine.is_template.is_(False))
             .order_by(WorkoutRoutine.archived, WorkoutRoutine.name)
         )
     ).all()
@@ -432,11 +447,14 @@ async def _save_items(session: AsyncSession, user: User, r: WorkoutRoutine, body
                 superset=i.superset.strip().upper()[:4],
                 rir=i.rir,
                 progression=prog.check(i.progression),
+                set_type=kinds.set_type(i.set_type),
+                weight_unit=kinds.weight_unit(i.weight_unit),
             )
         )
     r.start = body.start
     r.end = body.end if body.end and (not body.start or body.end >= body.start) else None
     r.schedule = _schedule(body)
+    r.day_types = kinds.day_types(body.day_types, {i.day.strip() for i in body.items})
 
 
 @router.post("/routines", status_code=201)
@@ -500,6 +518,9 @@ class SetIn(BaseModel):
     done: bool = True
     note: str = Field("", max_length=200)
     rest_s: int | None = Field(None, ge=0, le=7200)
+    # "" = a normal set and kg; an unknown value is saved as "" (app/workouts/kinds.py)
+    set_type: str = Field("", max_length=10)
+    weight_unit: str = Field("", max_length=6)
 
 
 class SessionIn(BaseModel):
@@ -530,6 +551,8 @@ def set_out(s: WorkoutSet) -> dict[str, Any]:
         "done": s.done,
         "note": s.note,
         "rest_s": s.rest_s,
+        "set_type": s.set_type or "",
+        "weight_unit": s.weight_unit or "",
     }
 
 
@@ -604,12 +627,16 @@ async def session_out(session: AsyncSession, user: User, ws: WorkoutSession) -> 
                     "rir": i.rir,
                     "superset": i.superset or "",
                     "note": i.note,
+                    "set_type": i.set_type or "",
+                    "weight_unit": i.weight_unit or "",
                 }
             )
+    day_type = (routine.day_types or {}).get(ws.day, "") if routine is not None else ""
     return {
         "id": str(ws.id),
         "name": ws.name,
         "day": ws.day,
+        "day_type": day_type,
         "routine_id": str(ws.routine_id) if ws.routine_id else None,
         "routine_name": routine.name if routine else None,
         "started_at": ws.started_at.isoformat(),
@@ -652,7 +679,7 @@ async def records_in(session: AsyncSession, user: User, ws: WorkoutSession) -> l
 
 
 def _volume(sets: list[WorkoutSet]) -> float:
-    return round(sum((s.weight or 0) * (s.reps or 0) for s in sets if s.done), 1)
+    return round(sum(kinds.volume(s) for s in sets if s.done), 1)
 
 
 @router.get("/sessions")
@@ -704,7 +731,7 @@ async def sessions(
                 "started_at": r.started_at.isoformat(),
                 "ended_at": r.ended_at.isoformat() if r.ended_at else None,
                 "impression": r.impression,
-                "sets": sum(1 for s in mine if s.done),
+                "sets": sum(1 for s in mine if s.done and kinds.counts(s)),
                 "volume": _volume(mine),
                 "exercise_ids": [str(x) for x in dict.fromkeys(s.exercise_id for s in mine)],
             }
@@ -728,6 +755,8 @@ async def start_session(body: StartIn, user: CurrentUser, session: Session) -> d
     planned: list[WorkoutRoutineItem] = []
     if body.routine_id is not None:
         r = await _routine(session, user, body.routine_id)
+        if r.is_template:
+            raise _missing()
         ws.routine_id = r.id
         ws.name = r.name[:100]
         planned = [i for i in await _items(session, r.id) if not ws.day or i.day == ws.day]
@@ -743,7 +772,13 @@ async def start_session(body: StartIn, user: CurrentUser, session: Session) -> d
             weeks = prog.weeks_between(r0.start, ws.started_at.date())
     pos = 0
     for i in planned:
-        last = prev.get(str(i.exercise_id), [])
+        # Only the sets of the same kind and unit: the warm-up sets of last time are no guide
+        # for the work sets, and 3 plates say nothing about kg
+        last = [
+            s
+            for s in prev.get(str(i.exercise_id), [])
+            if s["set_type"] == (i.set_type or "") and s["weight_unit"] == (i.weight_unit or "")
+        ]
         p = prog.plan(i.sets, i.reps, i.weight, i.progression, last, weeks)
         for n in range(i.sets):
             before = last[n] if n < len(last) else (last[-1] if last else None)
@@ -759,6 +794,8 @@ async def start_session(body: StartIn, user: CurrentUser, session: Session) -> d
                     rir=None,
                     done=False,
                     note="",
+                    set_type=i.set_type or "",
+                    weight_unit=i.weight_unit or "",
                 )
             )
             pos += 1
@@ -798,6 +835,8 @@ async def put_session(
                 done=s.done,
                 note=s.note,
                 rest_s=s.rest_s,
+                set_type=kinds.set_type(s.set_type),
+                weight_unit=kinds.weight_unit(s.weight_unit),
             )
         )
     await session.commit()
@@ -850,7 +889,7 @@ async def overview(
                 )
             )
         ).all():
-            vol[s.session_id] = vol.get(s.session_id, 0.0) + (s.weight or 0) * (s.reps or 0)
+            vol[s.session_id] = vol.get(s.session_id, 0.0) + kinds.volume(s)
     for r in rows:
         d = r.started_at.astimezone(tz).date() if r.started_at.tzinfo else r.started_at.date()
         i = (d - first).days // 7
@@ -863,13 +902,17 @@ async def overview(
     last_w = await session.scalar(
         select(BodyWeight)
         .where(BodyWeight.owner_id == user.id)
-        .order_by(BodyWeight.day.desc())
+        .order_by(BodyWeight.day.desc(), BodyWeight.time.desc())
         .limit(1)
     )
     routines_n = await session.scalar(
         select(func.count())
         .select_from(WorkoutRoutine)
-        .where(WorkoutRoutine.owner_id == user.id, WorkoutRoutine.archived.is_(False))
+        .where(
+            WorkoutRoutine.owner_id == user.id,
+            WorkoutRoutine.archived.is_(False),
+            WorkoutRoutine.is_template.is_(False),
+        )
     )
     return {
         "weeks": weeks,
@@ -883,8 +926,13 @@ async def overview(
 # --- lichaamsgewicht ------------------------------------------------------------------------
 
 
+TIME = r"^$|^([01]\d|2[0-3]):[0-5]\d$"
+
+
 class WeightIn(BaseModel):
     day: date
+    # "" = no time: the one weigh-in of the day; "07:30" = one of several on that day
+    time: str = Field("", pattern=TIME)
     weight: float = Field(gt=0, le=700)
     note: str = Field("", max_length=200)
 
@@ -894,7 +942,13 @@ class WeightImport(BaseModel):
 
 
 def weight_out(w: BodyWeight) -> dict[str, Any]:
-    return {"day": w.day.isoformat(), "weight": w.weight, "note": w.note}
+    return {
+        "id": str(w.id),
+        "day": w.day.isoformat(),
+        "time": w.time or "",
+        "weight": w.weight,
+        "note": w.note,
+    }
 
 
 @router.get("/weight")
@@ -902,7 +956,9 @@ async def weights(user: CurrentUser, session: Session) -> list[dict[str, Any]]:
     _no_guest(user)
     rows = (
         await session.scalars(
-            select(BodyWeight).where(BodyWeight.owner_id == user.id).order_by(BodyWeight.day)
+            select(BodyWeight)
+            .where(BodyWeight.owner_id == user.id)
+            .order_by(BodyWeight.day, BodyWeight.time)
         )
     ).all()
     return [weight_out(w) for w in rows]
@@ -912,10 +968,16 @@ async def weights(user: CurrentUser, session: Session) -> list[dict[str, Any]]:
 async def put_weight(body: WeightIn, user: CurrentUser, session: Session) -> dict[str, Any]:
     _no_guest(user)
     w = await session.scalar(
-        select(BodyWeight).where(BodyWeight.owner_id == user.id, BodyWeight.day == body.day)
+        select(BodyWeight).where(
+            BodyWeight.owner_id == user.id,
+            BodyWeight.day == body.day,
+            BodyWeight.time == body.time,
+        )
     )
     if w is None:
-        w = BodyWeight(owner_id=user.id, day=body.day, weight=body.weight, note=body.note)
+        w = BodyWeight(
+            owner_id=user.id, day=body.day, time=body.time, weight=body.weight, note=body.note
+        )
         session.add(w)
     w.weight = round(body.weight, 2)
     w.note = body.note
@@ -933,14 +995,27 @@ async def delete_weight(day: date, user: CurrentUser, session: Session) -> Respo
     return Response(status_code=204)
 
 
+@router.delete("/weight/entry/{wid}", status_code=204)
+async def delete_weight_entry(wid: uuid.UUID, user: CurrentUser, session: Session) -> Response:
+    """One weigh-in, for a day that has several."""
+    _no_guest(user)
+    await session.execute(
+        delete(BodyWeight).where(BodyWeight.owner_id == user.id, BodyWeight.id == wid)
+    )
+    await session.commit()
+    return Response(status_code=204)
+
+
 # Een lager gewicht is geen lichaamsgewicht maar een leesfout (bijv. alleen de decimalen)
 MIN_WEIGHT_KG = 20.0
 
 
-def parse_weight_csv(text: str) -> tuple[list[tuple[date, float]], int]:
+def parse_weight_csv(text: str) -> tuple[list[tuple[date, str, float]], int]:
     """Een csv met een datum en een gewicht per regel (komma of puntkomma; een kopregel mag).
-    De datum als 2024-03-01, 01-03-2024 of 01/03/2024; een decimale komma mag."""
-    out: list[tuple[date, float]] = []
+    De datum als 2024-03-01, 01-03-2024 of 01/03/2024; een decimale komma mag. A time after the
+    date ("2024-03-01 07:30", "2024-03-01T07:30:00+01:00") is kept as the time of the weigh-in;
+    without one it is the weigh-in of the day."""
+    out: list[tuple[date, str, float]] = []
     skipped = 0
     for line in text.splitlines():
         # Per regel: met een puntkomma is dat het scheidingsteken, en is een komma de decimale
@@ -958,8 +1033,17 @@ def parse_weight_csv(text: str) -> tuple[list[tuple[date, float]], int]:
         if d is None or not MIN_WEIGHT_KG <= w <= 700:
             skipped += 1
             continue
-        out.append((d, round(w, 2)))
+        out.append((d, _parse_time(row[0].strip()), round(w, 2)))
     return out, skipped
+
+
+def _parse_time(v: str) -> str:
+    """The time behind a date ("2024-03-01 07:30", "01-03-2024T07:30:00"), or ""."""
+    rest = v[10:].lstrip(" T")
+    if len(rest) >= 5 and rest[2] == ":" and rest[:2].isdigit() and rest[3:5].isdigit():
+        if int(rest[:2]) <= 23 and int(rest[3:5]) <= 59:
+            return rest[:5]
+    return ""
 
 
 def _parse_date(v: str) -> date | None:
@@ -983,19 +1067,19 @@ async def import_weight(body: WeightImport, user: CurrentUser, session: Session)
     _no_guest(user)
     rows, skipped = parse_weight_csv(body.text)
     have = {
-        w.day: w
+        (w.day, w.time or ""): w
         for w in (
             await session.scalars(select(BodyWeight).where(BodyWeight.owner_id == user.id))
         ).all()
     }
     added = updated = 0
-    for d, w in rows:
-        if d in have:
-            have[d].weight = w
+    for d, t, w in rows:
+        if (d, t) in have:
+            have[d, t].weight = w
             updated += 1
         else:
-            have[d] = BodyWeight(owner_id=user.id, day=d, weight=w, note="")
-            session.add(have[d])
+            have[d, t] = BodyWeight(owner_id=user.id, day=d, time=t, weight=w, note="")
+            session.add(have[d, t])
             added += 1
     await session.commit()
     return {"added": added, "updated": updated, "skipped": skipped}
@@ -1008,6 +1092,17 @@ class WgerIn(BaseModel):
     url: str = Field(min_length=8, max_length=500)
     # Een token van wger: alleen zichtbare ASCII (anders faalt de HTTP-kop met een 500, bugaudit L5)
     key: str = Field(min_length=1, max_length=200, pattern=r"^[!-~]+$")
+    # Also write the sessions of an earlier import again, as wger has them now: what was
+    # changed here in those sessions is lost (app/workouts/wger.py)
+    refresh: bool = False
+
+
+@router.get("/overnemen/wger")
+async def wger_address(user: CurrentUser) -> dict[str, Any]:
+    """The address of wger an admin set for everyone (Beheer → Plugins), to fill in the form.
+    From that address every user may take over, also when it is in the own network."""
+    _no_guest(user)
+    return {"url": wger.configured(plugins.current())}
 
 
 @router.post("/overnemen/wger")
@@ -1034,7 +1129,8 @@ async def take_over_wger(
             body.key,
             _tz(settings),
             photo,
-            allow_lan=user.role == "admin",
+            allow_lan=user.role == "admin" or wger.lan_allowed(plugins.current(), body.url),
+            refresh=body.refresh,
         )
     except wger.WgerError as exc:
         await session.rollback()
@@ -1051,4 +1147,11 @@ async def take_over_wger(
         "measures": s.measures,
         "photos": s.photos,
         "source": s.source,
+        "templates": s.templates,
+        "refreshed": s.refreshed,
+        "merged": s.merged,
+        "progressions": s.progressions,
+        "rules_skipped": s.rules_skipped,
+        "profile": s.profile,
+        "here": s.here,
     }

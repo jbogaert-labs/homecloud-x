@@ -104,6 +104,22 @@ class Option:
     auto: str = ""
 
 
+# Workouts and Nutrition: the wger server whose data every user may import. Importing from an
+# address on the home network is otherwise for administrators only (app/netguard.py); this names
+# the one address where it is allowed for everyone (app/workouts/wger.py, lan_allowed).
+_WGER_URL = Option(
+    key="wger_url",
+    label="Adres van wger voor iedereen",
+    label_en="wger address for everyone",
+    kind="url",
+    help="Bijvoorbeeld http://192.168.1.20:8000. Elke gebruiker mag dan zijn gegevens overnemen "
+    "van dit adres, ook als het op je thuisnetwerk staat. Leeg: van een adres op het "
+    "thuisnetwerk kan alleen een beheerder overnemen.",
+    help_en="For example http://192.168.1.20:8000. Every user may then import their data from "
+    "this address, also when it is on your home network. Empty: only an administrator can "
+    "import from an address on the home network.",
+)
+
 _NPM = "https://registry.npmjs.org/@emulatorjs"
 _EJS = "4.2.3"
 
@@ -1247,7 +1263,9 @@ PLUGINS: tuple[Plugin, ...] = (
         "exercise, and your body weight. Import from wger with your API key. Off: the tab goes "
         "away; your sessions are kept.",
         routers=("app.routers.workouts:router", "app.routers.workouts_meer:router"),
-        migrations=("0058", "0063"),
+        tasks=("app.workouts.reminders:loop",),
+        migrations=("0058", "0063", "0085", "0086"),
+        options=(_WGER_URL,),
         permissions=("netwerk",),
     ),
     # Voeding (Jonas 13-12, het voedingsdeel van wger; docs/voeding.md): het tabblad Voeding in
@@ -1268,7 +1286,8 @@ PLUGINS: tuple[Plugin, ...] = (
         "and a diary with your totals. Import from wger. Off: the tab goes away; your data is "
         "kept.",
         routers=("app.routers.voeding:router",),
-        migrations=("0064",),
+        migrations=("0064", "0085", "0086"),
+        options=(_WGER_URL,),
         permissions=("netwerk",),
     ),
     # YouTube (fixlijst 26-11, punt 7): zoeken, kijken en als mp3/mp4 bewaren in Muziek →

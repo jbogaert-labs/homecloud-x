@@ -62,6 +62,10 @@ _TEXT: dict[str, dict[str, str]] = {
         "opgepakt tot de GPU werkt.",
         "website": "Website veranderd: {title}",
         "gear": "Uitrusting “{name}” staat op {km} km (grens {limit} km): tijd om te vervangen?",
+        "workouts.weigh": "Je hebt je al {days} dagen niet gewogen",
+        "workouts.routine": "Je schema “{name}” loopt over {days} dagen af",
+        "workouts.routine.1": "Je schema “{name}” loopt morgen af",
+        "workouts.routine.0": "Je schema “{name}” loopt vandaag af",
         "book": "Nieuw boek van {author}: “{title}”",
         "book.more": "{count} nieuwe boeken van {author}, o.a. “{title}”",
         "scrape": "Webscraper “{name}”: {new} nieuw",
@@ -142,6 +146,10 @@ _TEXT: dict[str, dict[str, str]] = {
         "until the GPU works.",
         "website": "Website changed: {title}",
         "gear": "Gear “{name}” is at {km} km (limit {limit} km): time to replace it?",
+        "workouts.weigh": "You have not weighed yourself for {days} days",
+        "workouts.routine": "Your routine “{name}” ends in {days} days",
+        "workouts.routine.1": "Your routine “{name}” ends tomorrow",
+        "workouts.routine.0": "Your routine “{name}” ends today",
         "book": "New book by {author}: “{title}”",
         "book.more": "{count} new books by {author}, including “{title}”",
         "scrape": "Web scraper “{name}”: {new} new",
@@ -234,6 +242,7 @@ TAGS = {
     "upscaler_gpu": "warning",
     "website": "globe_with_meridians",
     "gear": "athletic_shoe",
+    "workouts": "weight_lifting",
     "book": "books",
     "book.more": "books",
     "scrape": "spider_web",
@@ -352,6 +361,13 @@ def text(kind: str, params: dict[str, Any] | None, lang: str = "nl") -> tuple[st
         return key, words[key].format_map(p)
     if kind == "book":
         key = "book.more" if p["count"] not in ("", "0", "1") else "book"
+        return key, words[key].format_map(p)
+    if kind == "workouts":
+        # Plugin workouts (app/workouts/reminders.py): time to weigh, or a routine that ends
+        if p["what"] == "routine":
+            key = f"workouts.routine.{p['days']}" if p["days"] in ("0", "1") else "workouts.routine"
+        else:
+            key = "workouts.weigh"
         return key, words[key].format_map(p)
     if kind == "thuis":
         key = f"thuis.{p['stage'] if p['stage'] in ('soon', 'late') else 'today'}"

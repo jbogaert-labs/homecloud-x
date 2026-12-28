@@ -4,6 +4,7 @@ trainingen, voortgang, lichaamsgewicht, overnemen uit wger (met een nep-wger); u
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import UTC, datetime
 from urllib.parse import parse_qs
 from zoneinfo import ZoneInfo
@@ -23,7 +24,9 @@ API = "/api/v1/workouts"
 
 def test_manifest():
     p = catalog.by_id()["workouts"]
-    assert p.builtin and p.old_default_on and p.migrations == ("0058", "0063")
+    assert p.builtin and p.old_default_on
+    assert p.migrations == ("0058", "0063", "0085", "0086")
+    assert p.tasks == ("app.workouts.reminders:loop",)
     assert p.routers == ("app.routers.workouts:router", "app.routers.workouts_meer:router")
 
 
@@ -47,14 +50,25 @@ def test_gewicht_csv():
     rows, skipped = R.parse_weight_csv(
         "Date,Weight\n2024-01-02,80.5\n03/01/2024;x\n04-01-2024,79\n"
     )
-    assert rows == [(R.date(2024, 1, 2), 80.5), (R.date(2024, 1, 4), 79.0)]
+    assert rows == [(R.date(2024, 1, 2), "", 80.5), (R.date(2024, 1, 4), "", 79.0)]
     assert skipped == 2  # de kopregel en de regel zonder gewicht
     rows, _ = R.parse_weight_csv("datum;gewicht\n05-01-2024;78,4\n")
-    assert rows == [(R.date(2024, 1, 5), 78.4)]
+    assert rows == [(R.date(2024, 1, 5), "", 78.4)]
     # Bugaudit L12: zonder kopregel, met een decimale komma op elke regel
     rows, skipped = R.parse_weight_csv("01-03-2024;82,5\n02-03-2024;82,3\n03-03-2024;5\n")
-    assert rows == [(R.date(2024, 3, 1), 82.5), (R.date(2024, 3, 2), 82.3)]
+    assert rows == [(R.date(2024, 3, 1), "", 82.5), (R.date(2024, 3, 2), "", 82.3)]
     assert skipped == 1  # 5 kg is geen lichaamsgewicht
+    # A time behind the date is the time of that weigh-in (several a day), in any of the shapes
+    # the export of this platform and of wger write
+    rows, skipped = R.parse_weight_csv(
+        "2024-03-01 07:30;82,5\n2024-03-01T21:05:00+01:00,83.1\n01-03-2024 25:00;82\n"
+    )
+    assert rows == [
+        (R.date(2024, 3, 1), "07:30", 82.5),
+        (R.date(2024, 3, 1), "21:05", 83.1),
+        (R.date(2024, 3, 1), "", 82.0),  # 25:00 is no time
+    ]
+    assert skipped == 0
 
 
 def test_wger_eenheden():
@@ -235,7 +249,9 @@ async def test_gewicht(client, admin, rt):
     r = await client.put(
         f"{API}/weight", json={"day": "2026-12-01", "weight": 82.3}, headers=headers
     )
-    assert r.json() == {"day": "2026-12-01", "weight": 82.3, "note": ""}
+    one = r.json()
+    assert uuid.UUID(one.pop("id"))
+    assert one == {"day": "2026-12-01", "time": "", "weight": 82.3, "note": ""}
     await client.put(f"{API}/weight", json={"day": "2026-12-01", "weight": 82.0}, headers=headers)
     r = await client.post(
         f"{API}/weight/import", json={"text": "2026-12-01,81.5\n2026-12-02,81"}, headers=headers
@@ -459,8 +475,11 @@ async def test_wger_fouten(client, admin, rt, monkeypatch):
 
 
 def _uid(n: int) -> str:
-    """An id as wger 2.6 and later gives it: a UUID (version 7, so it sorts by time)."""
-    return f"0193a0b0-0000-7000-8000-{n:012x}"
+    """An id as wger 2.6 and later gives it: a UUID of version 7. Its first 48 bits are the
+    millisecond it was made in (here one later per number), the rest is random."""
+    return str(
+        uuid.UUID(int=((0x0193A0B00000 + n) << 80) | (7 << 76) | (2 << 62) | (n * 7919) % 4093)
+    )
 
 
 def _wger_28(calls: list[str], *, weightentry: bool = True) -> httpx.MockTransport:
@@ -668,15 +687,18 @@ async def test_import_from_wger_2_8(client, admin, rt, monkeypatch):
     assert {k: out[k] for k in out["source"]} == out["source"] and out["skipped"] == 0
     assert out["exercises"] == 3  # Side Plank, Jogging and Sled push; the other two are standard
 
-    # Body weight: once, the last value of the day; not among the measurements
+    # Body weight: both weigh-ins of the day, each with its time; not among the measurements
     weight = (await client.get(f"{API}/weight", headers=headers)).json()
-    assert [(w["day"], w["weight"]) for w in weight] == [("2026-11-01", 81.19)]
-    kinds = {m["name"]: m for m in (await client.get(f"{API}/measures", headers=headers)).json()}
-    assert set(kinds) == {"Taille", "Blood pressure: Systolic", "Kuit"}
-    assert [(v["day"], v["value"]) for v in kinds["Taille"]["values"]] == [
-        ("2026-11-01", 86), ("2026-11-08", 85.5)
+    assert [(w["day"], w["time"], w["weight"]) for w in weight] == [
+        ("2026-11-01", "07:30", 80.5), ("2026-11-01", "21:00", 81.19)
     ]  # fmt: skip
-    assert [v["value"] for v in kinds["Blood pressure: Systolic"]["values"]] == [121]
+    kinds = {m["name"]: m for m in (await client.get(f"{API}/measures", headers=headers)).json()}
+    assert set(kinds) == {"Taille", "Systolic", "Kuit"}
+    assert kinds["Systolic"]["group"] == "Blood pressure" and kinds["Taille"]["group"] == ""
+    assert [(v["day"], v["time"], v["value"]) for v in kinds["Taille"]["values"]] == [
+        ("2026-11-01", "07:00", 86), ("2026-11-08", "07:00", 84.5), ("2026-11-08", "20:00", 85.5)
+    ]  # fmt: skip
+    assert [v["value"] for v in kinds["Systolic"]["values"]] == [121]
     assert kinds["Kuit"]["values"] == []
 
     ex = {e["id"]: e for e in (await client.get(f"{API}/exercises", headers=headers)).json()}
@@ -689,13 +711,14 @@ async def test_import_from_wger_2_8(client, admin, rt, monkeypatch):
 
     routine = (await client.get(f"{API}/routines", headers=headers)).json()[0]
     items = [
-        (ex[i["exercise_id"]]["name"], i["sets"], i["reps"], i["weight"]) for i in routine["items"]
+        (ex[i["exercise_id"]]["name"], i["sets"], i["reps"], i["weight"], i["weight_unit"])
+        for i in routine["items"]
     ]
     assert items == [
-        ("Squat", 5, "5", None),
-        ("Side Plank", 3, "60 s", None),
-        ("Jogging", 1, "3 km", None),
-        ("Chin-up", 2, "AMRAP", None),
+        ("Squat", 5, "5", None, ""),
+        ("Side Plank", 3, "60 s", None, ""),
+        ("Jogging", 1, "3 km", 10, "kmh"),  # a speed keeps its number and its unit
+        ("Chin-up", 2, "AMRAP", None, ""),
     ]  # fmt: skip
 
     lst = (await client.get(f"{API}/sessions", headers=headers)).json()["items"]
@@ -712,11 +735,12 @@ async def test_import_from_wger_2_8(client, admin, rt, monkeypatch):
         ("Chin-up", 11, None, None, 0, None),
         ("Squat", 5, 100, None, None, None),
         ("Squat", 5, 100, None, 1.5, 150),
-        ("Jogging", None, None, 3000, None, None),
+        ("Jogging", None, 10, 3000, None, None),
         ("Jogging", None, None, 400, None, None),
         ("Sled push", None, 60, 20, None, None),
     ]
     assert s["sets"][2]["note"] == "zwaar"
+    assert [x["weight_unit"] for x in s["sets"]] == ["", "", "", "kmh", "", ""]
 
     # Again: nothing twice
     r = await client.post(f"{API}/overnemen/wger", json=body, headers=headers)
@@ -726,8 +750,9 @@ async def test_import_from_wger_2_8(client, admin, rt, monkeypatch):
     assert len((await client.get(f"{API}/sessions", headers=headers)).json()["items"]) == 1
     after = (await client.get(f"{API}/measures", headers=headers)).json()
     assert sorted((m["name"], len(m["values"])) for m in after) == [
-        ("Blood pressure: Systolic", 1), ("Kuit", 0), ("Taille", 2)
+        ("Kuit", 0), ("Systolic", 1), ("Taille", 3)
     ]  # fmt: skip
+    assert again["here"] == {"sessions": 1, "sets": 6}
     assert len((await client.get(f"{API}/photos", headers=headers)).json()) == 1
     assert len((await client.get(f"{API}/exercises", headers=headers)).json()) == len(ex)
 
@@ -741,7 +766,9 @@ async def test_import_body_weight_without_the_old_endpoint(client, admin, rt, mo
     out = (await client.post(f"{API}/overnemen/wger", json=body, headers=headers)).json()
     assert out["weights"] == 2 and out["source"]["weights"] == 2 and out["measures"] == 4
     weight = (await client.get(f"{API}/weight", headers=headers)).json()
-    assert [(w["day"], w["weight"]) for w in weight] == [("2026-11-01", 81.19)]  # 179 lb
+    assert [(w["day"], w["time"], w["weight"]) for w in weight] == [
+        ("2026-11-01", "07:30", 80.5), ("2026-11-01", "21:00", 81.19)  # 179 lb
+    ]  # fmt: skip
     names = {m["name"] for m in (await client.get(f"{API}/measures", headers=headers)).json()}
     assert "Body weight" not in names
 

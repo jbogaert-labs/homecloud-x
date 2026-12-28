@@ -104,11 +104,26 @@ OPS = (
     "scan",
     "remove_images",
     "javascript",
+    "unlock_forms",
+    "remove_signatures",
+    "remove_attachments",
+    "sections",
+    "form_fill",
+    "rename",
+    "diff",
+    "auto_rotate",
 )
+# Answers as JSON instead of a file
+ANSWERS = ("info", "inspect", "thumbs", "form_fields")
+# The names of the sources go to these (attach: the names of the attachments; merge: a bookmark
+# per file; stamp: {filename})
+NAMED = frozenset({"attach", "merge", "stamp"})
 # A sequence ("sequence", docs/tools.md): these steps after each other on one PDF. Left out is what
-# needs a second file or a password (a sequence is stored); FINAL gives no PDF, so only at the end.
+# needs a second file, a password or values of one document (a sequence is stored); FINAL gives
+# no PDF, so only at the end.
 STEPS = frozenset(OPS) - {
-    "merge", "images", "insert", "overlay", "attach", "add_image", "protect", "unlock",
+    "merge", "images", "insert", "overlay", "attach", "add_image", "protect", "unlock", "diff",
+    "form_fill",
 }  # fmt: skip
 FINAL = frozenset({"to_images", "text", "extract_images", "attachments", "export", "javascript"})
 MAX_STEPS = 10
@@ -173,6 +188,14 @@ SUFFIX = {
     "scan": "scan",
     "remove_images": "zonder afbeeldingen",
     "javascript": "JavaScript",
+    "unlock_forms": "formulier ontgrendeld",
+    "remove_signatures": "zonder handtekening",
+    "remove_attachments": "zonder bijlagen",
+    "sections": "",
+    "form_fill": "",
+    "rename": "",
+    "diff": "vergelijking",
+    "auto_rotate": "",
     "sequence": "bewerkt",
 }
 
@@ -190,6 +213,10 @@ MESSAGES = {
     "pdf_no_text": "Deze PDF heeft geen tekst (een scan?): doe eerst Tekstherkenning (OCR)",
     "pdf_redact_none": "Die woorden staan niet (als tekst) in deze PDF",
     "pdf_redact_many": "Te veel treffers om weg te lakken (hooguit 500)",
+    "pdf_redact_pattern": "Dat zoekpatroon klopt niet, of zoeken ermee duurt te lang",
+    "pdf_no_form": "Deze PDF heeft geen formulier dat je kunt invullen",
+    "pdf_no_signatures": "Deze PDF heeft geen handtekening met een certificaat",
+    "pdf_no_title": "Geen titel gevonden (een scan? doe eerst Tekstherkenning)",
     "invalid_input": "Ongeldige invoer",
 }
 
@@ -222,6 +249,47 @@ def result_name(op: str, first: str, suffix: str, ext: str) -> str:
     parts = [p for p in (SUFFIX.get(op, ""), suffix) if p]
     label = f" ({', '.join(parts)})" if parts else ""
     return f"{_stem(first)}{label}.{ext}"
+
+
+def named_result(title: str, ext: str) -> str:
+    """The name of a result that names itself (Rename after the title): the title as a file
+    name, without what a name cannot hold."""
+    text = "".join(" " if ord(ch) < 32 or ch in '/\\:*?"<>|' else ch for ch in title)
+    text = " ".join(text.split()).strip(". ")[:180]
+    return f"{text or 'document'}.{ext}"
+
+
+async def _rotate_options(settings: Settings, source: str, options: dict) -> dict:
+    """Straighten pages: the turns for the worker's rotate. Pages with text say themselves how
+    they stand; for a scan the text recognition looks (its orientation check), at most
+    MAX_OCR_PAGES pages. Without text recognition the scans stay as they are."""
+    found = await run_worker({"op": "orientation", "sources": [source], "opts": options})
+    if "error" in found:
+        raise _fail(found["error"])
+    turns = dict(found["turns"])
+    scans = [n for n in found["scans"] if isinstance(n, int)][:MAX_OCR_PAGES]
+    if scans and not options.get("password") and options.get("scans", True) is not False:
+        from app import jobs
+        from app.media import client
+        from app.ocr import step
+
+        try:
+            able = (await client.caps()).ocr
+        except (client.WorkerBusy, client.WorkerDown, TimeoutError, OSError):
+            able = False
+        for n in scans if able else []:
+            try:
+                summary, _words = await step._ocr(settings, Path(source), "pdf", n)
+            except (client.WorkerBusy, TimeoutError, jobs.Defer):
+                raise errors.fail(
+                    429, "rate_limited", "Even te druk; probeer het zo opnieuw"
+                ) from None
+            except (client.WorkerDown, client.WorkerFailed, OSError):
+                break
+            turn = summary.get("rotate") if summary.get("state") == "done" else 0
+            if turn in (90, 180, 270):
+                turns[str(n)] = turn
+    return {"pages": turns, "auto": True, "password": options.get("password")}
 
 
 async def _ocr_options(settings: Settings, source: str, options: dict) -> dict:
@@ -262,27 +330,34 @@ def valid_steps(steps: object) -> bool:
     return True
 
 
-async def _sequence(settings: Settings, source: str, options: dict, out_dir: Path) -> dict:
+async def _sequence(
+    settings: Settings, source: str, options: dict, out_dir: Path, name: str = ""
+) -> dict:
     """The steps after each other, on every file that the step before gave. The answer has the
-    shape of the worker's; the files of the last step end up in out_dir."""
+    shape of the worker's; the files of the last step end up in out_dir. `name`: the name of
+    the source, for the steps that use it ({filename} in page numbers)."""
     steps = options.get("steps")
     if not valid_steps(steps):
         return {"error": "invalid_input"}
     if options.get("password"):
         # Open a protected PDF once; the result has no password any more
         steps = [{"op": "unlock", "opts": {"password": options["password"]}}, *steps]
-    current = [(source, "")]
+    current = [(source, "", "")]
     for n, step in enumerate(steps):
-        found: list[tuple[str, str]] = []
-        for k, (path, suffix) in enumerate(current):
-            opts = step["opts"]
-            if step["op"] == "ocr":
+        found: list[tuple[str, str, str]] = []
+        for k, (path, suffix, title) in enumerate(current):
+            opts, op = step["opts"], step["op"]
+            if op == "ocr":
                 opts = await _ocr_options(settings, path, opts)
+            elif op == "auto_rotate":
+                opts, op = await _rotate_options(settings, path, opts), "rotate"
+            elif op in NAMED:
+                opts = {**opts, "names": [name]}
             place = out_dir / f"{n}-{k}"
             place.mkdir()
             answer = await run_worker(
                 {
-                    "op": step["op"],
+                    "op": op,
                     "sources": [path],
                     "out": str(place),
                     "opts": opts,
@@ -296,15 +371,15 @@ async def _sequence(settings: Settings, source: str, options: dict, out_dir: Pat
                     return {"error": "invalid_input"}
                 # Only what tells the parts of a split apart; not every step in the name
                 parts = [p for p in (suffix, item["suffix"]) if p]
-                found.append((item["path"], ", ".join(parts)))
+                found.append((item["path"], ", ".join(parts), item.get("name") or title))
             if len(found) > MAX_SOURCES:
                 return {"error": "pdf_too_many"}
         current = found
     files = []
-    for i, (path, suffix) in enumerate(current):
+    for i, (path, suffix, title) in enumerate(current):
         target = out_dir / f"{i}{Path(path).suffix}"
         os.replace(path, target)
-        files.append({"path": str(target), "suffix": suffix})
+        files.append({"path": str(target), "suffix": suffix, **({"name": title} if title else {})})
     return {"files": files}
 
 
@@ -424,6 +499,10 @@ MIME = {
     "jpg": "image/jpeg",
     "jp2": "image/jp2",
     "tiff": "image/tiff",
+    "webp": "image/webp",
+    "gif": "image/gif",
+    "bmp": "image/bmp",
+    "cbz": "application/vnd.comicbook+zip",
     "txt": "text/plain",
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -450,9 +529,9 @@ async def pdf_tool(
 ):
     """Een PDF-bewerking (op: merge, insert, pages, …; zie OPS) op uploads (`files`) of
     bestanden uit Bestanden (`ids`). Zonder `save` het resultaat als download (PDF, of een zip
-    bij meerdere bestanden); met `save` 201 {nodes} naast het origineel. info en inspect geven
-    JSON."""
-    if op not in OPS and op not in ("info", "inspect", "thumbs", "sequence"):
+    bij meerdere bestanden); met `save` 201 {nodes} naast het origineel. info, inspect,
+    thumbs en form_fields geven JSON."""
+    if op not in OPS and op not in ANSWERS and op != "sequence":
         raise errors.fail(404, "not_found", "Niet gevonden")
     try:
         options = parse_opts(opts)
@@ -505,18 +584,21 @@ async def pdf_tool(
         async with SLOTS.hold(user.id, "pdf", op):
             out_dir = work / "out"
             out_dir.mkdir()
-            if op == "attach":
+            if op in NAMED:
                 options = {**options, "names": names}
             if op == "ocr":
                 options = await _ocr_options(settings, sources[0], options)
+            worker_op = op
+            if op == "auto_rotate":
+                options, worker_op = await _rotate_options(settings, sources[0], options), "rotate"
             try:
                 if op == "sequence":
                     with anyio.fail_after(SEQUENCE_TIMEOUT):
-                        answer = await _sequence(settings, sources[0], options, out_dir)
+                        answer = await _sequence(settings, sources[0], options, out_dir, names[0])
                 else:
                     answer = await run_worker(
                         {
-                            "op": op,
+                            "op": worker_op,
                             "sources": sources,
                             "out": str(out_dir),
                             "opts": options,
@@ -531,7 +613,7 @@ async def pdf_tool(
                 ) from None
         if "error" in answer:
             raise _fail(answer["error"])
-        if op in ("info", "inspect", "thumbs"):
+        if op in ANSWERS:
             # Geen bestand: de werkmap meteen weg (info liet hem eerder staan)
             await anyio.to_thread.run_sync(shutil.rmtree, work, True)
             return {"pages": answer["pages"]} if op == "info" else answer
@@ -546,7 +628,10 @@ async def pdf_tool(
             if path.parent != out_dir:  # alleen wat het werk in out zette
                 raise _fail("invalid_input")
             ext = path.suffix.lstrip(".") or "pdf"
-            made.append((path, result_name(op, first, item["suffix"], ext)))
+            if isinstance(item.get("name"), str) and item["name"].strip():
+                made.append((path, named_result(item["name"], ext)))
+            else:
+                made.append((path, result_name(op, first, item["suffix"], ext)))
 
         if save:
             nodes: list[NodeOut] = []

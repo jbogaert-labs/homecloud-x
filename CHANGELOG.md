@@ -9,8 +9,23 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+
+- **Workouts: kinds of sets and days, and weights that are no mass (migration 0086).** A set can be a warm-up, drop set, myo-reps, partial, forced, tempo, isometric or jump set; a warm-up counts for no record, volume or progression. The weight of an exercise can be a number of plates or a speed (km/h or mph) instead of kg. A day of a routine can be EMOM, AMRAP, HIIT, Tabata, EDT, RFT or AFAP. Any field (weight, reps, seconds, metres) can be added to an exercise, so every value of a set is visible.
+- **Workouts: own templates.** Save a routine as a template, share it with the other users of the server, and make a routine from an own or a shared template.
+- **Workouts: several weigh-ins and measurements a day**, each with a time. The weight chart shows the average of 7 and 30 days and the trend per week. Measurement kinds can be grouped (blood pressure), put in an order of your own and drawn as bars (steps, sleep). With a waist measurement the weight page shows the waist-to-height ratio.
+- **Workouts: a start screen of your own** (choose the blocks and their order), **a session that keeps working without a connection** (the sets are kept on the device and sent when the connection is back) and **reminders** to weigh yourself and for a routine that ends, through the notification centre. Reminders are off until you turn them on in the settings of Workouts.
+- **Nutrition: Nutri-Score, vegan and vegetarian** per food, with filters in your own foods and in the search in Open Food Facts. A goal for protein, carbohydrates or fat can be a share of the energy goal or grams per kg of body weight. A plan can be copied and printed.
+- **Import from wger brings more**: the profile (height, year of birth, sex, kg or lb, reminders), templates, the kind of every day and set, weights in plates or as a speed, progression rules that have a counterpart here, every weigh-in and measurement of a day with its time, measurement groups, and the Nutri-Score and diet of foods. A checkbox in both import dialogs writes the sessions and diary lines of an earlier import again, so they also get what an earlier version did not import. An administrator can name one wger address on the home network from which every user may import (Admin → Plugins → Workouts).
+
+### Changed
+
+- **Workouts, csv export**: the export of sets has two more columns (kind of set, unit of the weight), and the export of weight and measurements writes the time after the date when there is one.
+
 ### Fixed
 
+- **Import from wger still recognises an earlier import after wger itself was upgraded from 2.5 to 2.6.** That upgrade gives the rows of wger a new id, and sessions, measurement kinds, nutrition plans and diary lines then came a second time. They are now found again by what they hold. Sets with the same time come in the order wger lists them, because the new ids no longer tell the order in which they were logged.
+- **Import from wger reads its long lists sorted by id**, so a set, measurement or diary line cannot be skipped or read twice between two pages.
 - **Import from wger 2.6 and later brings everything along (migration 0085).** wger 2.6 replaced the numbers of its sessions, sets, measurements and everything in nutrition by UUIDs. The import skipped rows without a number, so body measurements, nutrition plans, meals and the food diary did not arrive, and no error was shown. Ids of wger are now kept as text. Importing again after the update adds what was missing and duplicates nothing.
 - **Workouts, import from wger**: on wger 2.7 and later the body weight is no longer imported a second time as a body measurement, and it still arrives from a wger without the weight endpoint. A set "until failure" keeps its repetitions (with RIR 0), a set in metres is a distance instead of repetitions, and the rest after a set and the routine day of a session come along. Sets logged at the same moment keep the order of wger. An exercise that is only logged in seconds or metres becomes a time or distance exercise, so its sets are no longer shown empty. "Squats" or "Chin-ups" in wger become the default exercise "Squat" or "Chin-up" instead of a second, own exercise. A routine keeps the unit of its repetitions ("60 s", "3 km"). On SQLite the start of an imported session is no longer shifted by the UTC offset; sessions imported earlier keep their time.
 - **Nutrition, import from wger**: the meals of a plan are in the order of their time, as in wger.

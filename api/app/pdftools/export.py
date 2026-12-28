@@ -412,7 +412,9 @@ def to_rtf(pages: list[list[Line]], target: Path) -> None:
             elif b.kind == "h2":
                 parts.append(rf"{{\pard\sb200\sa100\b\fs28 {text}\par}}")
             else:
-                parts.append(rf"{{\pard\sa120{'\b' if b.bold else ''} {text}\par}}")
+                # The control word itself, not the backspace that "\b" is in an expression
+                bold = r"\b" if b.bold else ""
+                parts.append(rf"{{\pard\sa120{bold} {text}\par}}")
     parts.append("}")
     target.write_text("\n".join(parts), encoding="ascii")
 
@@ -518,6 +520,8 @@ def to_epub(pages: list[list[Line]], target: Path) -> None:
                     parts.append(f"<p>{'<b>' + text + '</b>' if b.bold else text}</p>")
         if parts:
             chapters.append((name, "".join(parts)))
+    if not chapters:
+        raise _fail("pdf_no_text")
     title = next((t for kind, t, _ in toc if kind == "h1"), toc[0][1] if toc else "PDF")
     head = f"<head><title>{_xml_text(title)}</title></head>"
     names = [name for name, _ in chapters]

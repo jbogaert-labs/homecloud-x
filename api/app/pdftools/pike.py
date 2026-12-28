@@ -790,7 +790,10 @@ def op_remove_signatures(sources: list[str], out: Path, opts: dict) -> list[tupl
     for field, parent in signed:
         holder = parent.Kids if parent is not None else acro.Fields
         for k in reversed(range(len(holder))):
-            if holder[k].objgen == field.objgen:
+            item = holder[k]
+            # A field written inside the list itself has no number of its own: its content
+            # tells it apart from the other fields that are written like that
+            if item.objgen == field.objgen and (field.objgen != (0, 0) or item == field):
                 del holder[k]
     for page in pdf.pages:
         annots = page.obj.get("/Annots")
@@ -963,12 +966,15 @@ def _smaller_image(obj, drawn: tuple[float, float], dpi: int, quality: int, gray
     """Make one image of the PDF smaller if that can be done safely: fewer pixels when it has
     more than `dpi` at the size it is drawn, and JPEG at `quality` for photos and scans. Left
     as they are: masks, 1-bit images (JBIG2, fax), CMYK and palette images, images with a
-    colour key, and whatever does not get smaller. True when the image changed."""
+    colour key or a matte, and whatever does not get smaller. True when the image changed."""
     import pikepdf
     from PIL import Image
 
     if obj.get("/ImageMask") or isinstance(obj.get("/Mask"), pikepdf.Array) or "/Decode" in obj:
         return False
+    mask = obj.get("/SMask")
+    if isinstance(mask, pikepdf.Stream) and "/Matte" in mask:
+        return False  # colours mixed with a matte: the mask must keep the size of the image
     try:
         raw = len(obj.read_raw_bytes())
         image = pikepdf.PdfImage(obj)

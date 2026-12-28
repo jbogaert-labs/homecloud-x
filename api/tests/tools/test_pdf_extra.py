@@ -410,6 +410,35 @@ def test_compress_leaves_drawings_sharp_and_text_pdfs_alone(tmp_path):
         < 40
     )
 
+    # A photo whose colours are mixed with a matte keeps its pixels: its mask must fit it
+    with pikepdf.open(src) as pdf:
+        big = next(
+            o
+            for o in pdf.objects
+            if isinstance(o, pikepdf.Stream) and o.get("/Subtype") == "/Image" and o.Width == 2400
+        )
+        shade = Image.new("L", (2400, 1600), 200).tobytes()
+        big.SMask = pdf.make_stream(
+            shade,
+            Type=pikepdf.Name.XObject,
+            Subtype=pikepdf.Name.Image,
+            Width=2400,
+            Height=1600,
+            ColorSpace=pikepdf.Name.DeviceGray,
+            BitsPerComponent=8,
+            Matte=[1, 1, 1],
+        )
+        pdf.save(tmp_path / "matte.pdf")
+    matte = one(run("compress", [tmp_path / "matte.pdf"], tmp_path, name="matte"))
+    with pikepdf.open(matte) as pdf:
+        widths = sorted(
+            int(o.Width)
+            for o in pdf.objects
+            if isinstance(o, pikepdf.Stream) and o.get("/Subtype") == "/Image"
+        )
+    # The screenshot is smaller; the photo and its mask are as they were
+    assert widths == [378, 2400, 2400]
+
     # Only text: nothing to gain from images, and never an image of the page
     plain = text_pdf(tmp_path / "plain.pdf", ["Alleen tekst"] * 30, pages=3)
     result = one(run("compress", [plain], tmp_path, name="plain"))
@@ -1050,6 +1079,26 @@ def test_remove_certificate_signatures(tmp_path):
     assert len(fields["fields"]) == 5 and fields["skipped"] == 0
     assert work.inspect([out], {})["signatures"] == 0
 
+    # Fields written inside the list itself (no object of their own): only the signed one goes
+    with pikepdf.new() as pdf:
+        pdf.add_blank_page()
+        value = pdf.make_indirect(pikepdf.Dictionary(Type=pikepdf.Name.Sig))
+        pdf.Root.AcroForm = pikepdf.Dictionary(
+            SigFlags=3,
+            Fields=pikepdf.Array(
+                [
+                    pikepdf.Dictionary(FT=pikepdf.Name.Tx, T=pikepdf.String("naam")),
+                    pikepdf.Dictionary(FT=pikepdf.Name.Sig, T=pikepdf.String("teken"), V=value),
+                    pikepdf.Dictionary(FT=pikepdf.Name.Tx, T=pikepdf.String("plaats")),
+                ]
+            ),
+        )
+        pdf.save(tmp_path / "direct.pdf")
+    out = one(run("remove_signatures", [tmp_path / "direct.pdf"], tmp_path, name="direct"))
+    with pikepdf.open(out) as pdf:
+        assert [str(f.T) for f in pdf.Root.AcroForm.Fields] == ["naam", "plaats"]
+        assert "/SigFlags" not in pdf.Root.AcroForm
+
 
 # --- which way is up, a name, and what changed ---------------------------------------------
 
@@ -1335,6 +1384,31 @@ def test_export_to_rtf_odt_and_epub(tmp_path):
     # A scan has no text to export, in any format
     blank = make_pdf(tmp_path / "blank.pdf", 1)
     assert run("export", [blank], tmp_path, "none", format="epub") == {"error": "pdf_no_text"}
+
+
+def test_export_keeps_a_bold_paragraph_bold(tmp_path):
+    """A long line in bold is a bold paragraph (a short one is a heading): in the RTF with the
+    control word for bold and no control character, in the ODT and the e-book as bold too."""
+    from app.pdftools import export
+
+    bold = " ".join(["Vetgedrukt"] * 9) + "."
+    lines = [
+        export.Line(text=bold, size=11.0, bold=True, cells=[bold]),
+        export.Line(text="Gewone tekst.", size=11.0, bold=False, cells=["Gewone tekst."]),
+    ]
+    export.to_rtf([lines], tmp_path / "out.rtf")
+    data = (tmp_path / "out.rtf").read_bytes()
+    assert rb"{\pard\sa120\b Vetgedrukt" in data and rb"{\pard\sa120 Gewone tekst.\par}" in data
+    assert not any(byte < 32 and byte != 10 for byte in data)
+    export.to_odt([lines], tmp_path / "out.odt")
+    with zipfile.ZipFile(tmp_path / "out.odt") as z:
+        content = z.read("content.xml").decode()
+    assert '<text:p text:style-name="PB">Vetgedrukt' in content
+    assert '<text:p text:style-name="P">Gewone tekst.</text:p>' in content
+    export.to_epub([lines], tmp_path / "out.epub")
+    with zipfile.ZipFile(tmp_path / "out.epub") as z:
+        book = z.read("OEBPS/part0001.xhtml").decode()
+    assert "<p><b>Vetgedrukt" in book and "<p>Gewone tekst.</p>" in book
 
 
 def _lines_sheet(angle: float) -> Image.Image:

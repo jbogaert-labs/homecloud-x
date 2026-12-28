@@ -198,7 +198,7 @@ const en: Translation<typeof nl> = {
     all: "All data ({n})",
   },
   ebook: {
-    unknown: "Unknown format. Choose EPUB, a Kindle book (MOBI, AZW3), Word (.docx), FB2, Markdown, HTML or text.",
+    unknown: "Unknown format. Choose EPUB, a Kindle book (MOBI, AZW3), Word (.docx), FB2, Markdown, HTML, text or a saved e-mail (.eml).",
     empty: "There is no text in this file.",
     unreadable: "This file could not be read.",
     drm: "This Kindle book has copy protection and cannot be converted.",
@@ -209,7 +209,7 @@ const en: Translation<typeof nl> = {
     txt: "Text (.txt)",
     pdf: "PDF (print)",
     convert: "Convert",
-    hint: "Text, headings, bold/italic, lists, links and images come along (in Markdown and text only the description of an image); styling such as colors does not. MOBI is for a Kindle on a USB cable; for Send to Kindle choose EPUB. Everything happens in your browser.",
+    hint: "Text, headings, bold/italic, lists, links and images come along (in Markdown and text only the description of an image); styling such as colors does not. MOBI is for a Kindle on a USB cable; for Send to Kindle choose EPUB. Of a saved e-mail (.eml) the subject, who it is from and to, the date, the text and the names of the attachments come along; images that are on the internet are not fetched. Everything happens in your browser.",
   },
   rasterSvg: {
     bw: "Black and white",
@@ -677,7 +677,7 @@ const en: Translation<typeof nl> = {
     bits: { name: "Text as bits", desc: "Text to binary, hex, decimal or code points and back" },
     yaml: { name: "JSON to YAML", desc: "A JSON value as YAML" },
     toml: { name: "TOML", desc: "TOML to JSON and back" },
-    ebook: { name: "E-books and documents", desc: "EPUB, Kindle (MOBI, AZW3), Word, FB2, Markdown, HTML and text to each other" },
+    ebook: { name: "E-books and documents", desc: "EPUB, Kindle (MOBI, AZW3), Word, FB2, Markdown, HTML and text to each other, and an e-mail (.eml) to PDF" },
     "raster-svg": { name: "Image to SVG", desc: "Vectorise an image: sharp at any size" },
     markdown: { name: "Markdown to HTML", desc: "With preview, to copy, download or save as PDF" },
     xml: { name: "XML", desc: "Indent it or put it on one line" },

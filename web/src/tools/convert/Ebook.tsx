@@ -12,7 +12,7 @@ import { downloadBlob, FilePicker, Pick, Row, TextBox } from "../parts";
 
 type Target = OutFormat | "pdf";
 
-const ACCEPT = ".epub,.mobi,.azw,.azw3,.prc,.docx,.fb2,.md,.markdown,.html,.htm,.xhtml,.txt";
+const ACCEPT = ".epub,.mobi,.azw,.azw3,.prc,.docx,.fb2,.md,.markdown,.html,.htm,.xhtml,.txt,.eml";
 
 const PRINT_CSS =
   "body{font:12pt/1.5 Georgia,serif;max-width:40rem;margin:2rem auto}img{max-width:100%}" +
@@ -38,7 +38,8 @@ export function Ebook(): JSX.Element {
       if (!d.blocks.length) setError(t("tools.ebook.empty"));
       setDoc(d);
       setName(file.name.replace(/\.[^.]+$/, ""));
-      setTarget(format === "epub" ? "docx" : "epub");
+      // A saved e-mail is nearly always meant for the archive: PDF first
+      setTarget(format === "eml" ? "pdf" : format === "epub" ? "docx" : "epub");
     } catch (e) {
       setError(t(e instanceof DrmError ? "tools.ebook.drm" : "tools.ebook.unreadable"));
     }

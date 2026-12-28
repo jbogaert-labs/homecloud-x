@@ -3,6 +3,7 @@
 // één eenvoudig model: blokken (koppen, alinea's, lijstpunten, citaten, code, lijnen, afbeeldingen)
 // met stukjes tekst (vet, schuin, code, link). Lezen kan zonder DOM (eigen tokenizer), zodat het ook in de tests werkt.
 
+import { readEml } from "./eml";
 import { escapeHtml, markdownToHtml } from "./markdown";
 import { type MobiBook, readMobi, writeMobi } from "./mobi";
 import { say } from "./say";
@@ -41,9 +42,10 @@ export interface Doc {
 }
 
 export type OutFormat = "md" | "html" | "txt" | "epub" | "docx" | "fb2" | "mobi";
-export type InFormat = OutFormat;
+/** An e-mail (.eml) can only be read: the way to a PDF or a document of a saved mail. */
+export type InFormat = OutFormat | "eml";
 
-export const IN_FORMATS: readonly InFormat[] = ["epub", "mobi", "docx", "fb2", "md", "html", "txt"];
+export const IN_FORMATS: readonly InFormat[] = ["epub", "mobi", "docx", "fb2", "md", "html", "txt", "eml"];
 
 const dec = new TextDecoder();
 const enc = new TextEncoder();
@@ -487,6 +489,56 @@ export async function epubToDoc(bytes: Uint8Array): Promise<Doc> {
   return withPictures({ title, author, blocks }, pics, cover);
 }
 
+/** The picture behind a data: address in HTML, kept once. */
+function dataPicture(pics: Pictures, src: string): string | null {
+  const data = /^data:image\/[^;,]+;base64,([\s\S]*)$/i.exec(src)?.[1];
+  return data ? pics.add(`${data.length}:${data.slice(-64)}`, fromBase64(data)) : null;
+}
+
+/** A saved e-mail: the subject as the title, who it is from and to and when, then the body
+ *  (the HTML when the mail has it, else the plain text) and the names of the attachments.
+ *  Pictures the mail carries along are shown; pictures on the internet are not fetched. */
+export function emlToDoc(bytes: Uint8Array, stem = ""): Doc {
+  const mail = readEml(bytes);
+  if (!mail.subject && !mail.from && !mail.to && !mail.date) throw new Error(say("geen e-mail", "not an e-mail"));
+  const pics = new Pictures();
+  const shown = new Set<string>();
+  const find: FindImage = (src) => {
+    const id = /^cid:(.+)$/i.exec(src.trim())?.[1];
+    if (id === undefined) return dataPicture(pics, src);
+    const key = mail.inline.has(id) ? id : decodeURIComponent(id.replace(/%(?![0-9A-Fa-f]{2})/g, "%25"));
+    const picture = mail.inline.get(key);
+    const added = picture ? pics.add(`cid:${key}`, picture.data) : null;
+    if (added) shown.add(key);
+    return added;
+  };
+  // A heading in a mail is no chapter: one level down, so the subject stays the only title
+  const down: Partial<Record<BlockKind, BlockKind>> = { h1: "h2", h2: "h3" };
+  const body = (mail.html !== null ? htmlToBlocks(mail.html, find) : txtToBlocks(mail.text ?? "")).map((b) => ({ ...b, kind: down[b.kind] ?? b.kind }));
+  const head: Run[] = [];
+  const lines: [string, string][] = [
+    [say("Van", "From"), mail.from],
+    [say("Aan", "To"), mail.to],
+    ["Cc", mail.cc],
+    [say("Datum", "Date"), mail.date],
+  ];
+  for (const [label, value] of lines) {
+    if (value) head.push({ text: `${head.length ? "\n" : ""}${label}: `, b: true }, { text: value });
+  }
+  // A picture with an id that the text does not show is an attachment like any other
+  const files = [...mail.attachments, ...[...mail.inline].filter(([id]) => !shown.has(id)).map(([id, p]) => p.name || id)];
+  const blocks: Block[] = [
+    { kind: "h1", runs: [{ text: mail.subject || stem || say("(geen onderwerp)", "(no subject)") }] },
+    ...(head.length ? [{ kind: "p" as const, runs: head }] : []),
+    { kind: "hr", runs: [] },
+    ...body,
+  ];
+  if (files.length) {
+    blocks.push({ kind: "hr", runs: [] }, { kind: "p", runs: [{ text: `${say("Bijlagen", "Attachments")}: `, b: true }, { text: files.join(", ") }] });
+  }
+  return withPictures({ title: mail.subject || stem, author: mail.from, blocks }, pics);
+}
+
 /** Een bestand lezen in het gekozen formaat. */
 export async function readDoc(format: InFormat, bytes: Uint8Array, name = ""): Promise<Doc> {
   const stem = name.replace(/\.[^.]+$/, "");
@@ -527,12 +579,11 @@ export async function readDoc(format: InFormat, bytes: Uint8Array, name = ""): P
     case "html": {
       const html = dec.decode(bytes);
       const pics = new Pictures();
-      const blocks = htmlToBlocks(html, (src) => {
-        const data = /^data:image\/[^;,]+;base64,([\s\S]*)$/i.exec(src)?.[1];
-        return data ? pics.add(`${data.length}:${data.slice(-64)}`, fromBase64(data)) : null;
-      });
+      const blocks = htmlToBlocks(html, (src) => dataPicture(pics, src));
       return withPictures({ title: titleOf(html) || stem, author: "", blocks }, pics);
     }
+    case "eml":
+      return emlToDoc(bytes, stem);
     case "md": {
       const md = dec.decode(bytes);
       return { title: /^#\s+(.+)$/m.exec(md)?.[1].trim() || stem, author: "", blocks: htmlToBlocks(markdownToHtml(md)) };

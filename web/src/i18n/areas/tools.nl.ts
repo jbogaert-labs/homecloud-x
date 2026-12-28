@@ -197,7 +197,7 @@ export default {
     all: "Alle gegevens ({n})",
   },
   ebook: {
-    unknown: "Dit formaat ken ik niet. Kies EPUB, een Kindle-boek (MOBI, AZW3), Word (.docx), FB2, Markdown, HTML of tekst.",
+    unknown: "Dit formaat ken ik niet. Kies EPUB, een Kindle-boek (MOBI, AZW3), Word (.docx), FB2, Markdown, HTML, tekst of een bewaarde e-mail (.eml).",
     empty: "Er staat geen tekst in dit bestand.",
     unreadable: "Dit bestand kon niet worden gelezen.",
     drm: "Dit Kindle-boek heeft een kopieerbeveiliging en kan niet worden omgezet.",
@@ -208,7 +208,7 @@ export default {
     txt: "Tekst (.txt)",
     pdf: "PDF (afdrukken)",
     convert: "Omzetten",
-    hint: "Tekst, koppen, vet/schuin, lijsten, links en afbeeldingen gaan mee (in Markdown en tekst alleen de omschrijving van een afbeelding); opmaak zoals kleuren niet. MOBI is voor een Kindle aan de USB-kabel; voor Verzenden naar Kindle kies je EPUB. Alles gebeurt in je browser.",
+    hint: "Tekst, koppen, vet/schuin, lijsten, links en afbeeldingen gaan mee (in Markdown en tekst alleen de omschrijving van een afbeelding); opmaak zoals kleuren niet. MOBI is voor een Kindle aan de USB-kabel; voor Verzenden naar Kindle kies je EPUB. Van een bewaarde e-mail (.eml) komen het onderwerp, van wie en aan wie, de datum, de tekst en de namen van de bijlagen mee; afbeeldingen die op internet staan worden niet opgehaald. Alles gebeurt in je browser.",
   },
   rasterSvg: {
     bw: "Zwart-wit",
@@ -676,7 +676,7 @@ export default {
     bits: { name: "Tekst als bits", desc: "Tekst naar binair, hex, decimaal of codepunten en terug" },
     yaml: { name: "JSON naar YAML", desc: "Een JSON-waarde als YAML" },
     toml: { name: "TOML", desc: "TOML naar JSON en terug" },
-    ebook: { name: "E-books en documenten", desc: "EPUB, Kindle (MOBI, AZW3), Word, FB2, Markdown, HTML en tekst naar elkaar" },
+    ebook: { name: "E-books en documenten", desc: "EPUB, Kindle (MOBI, AZW3), Word, FB2, Markdown, HTML en tekst naar elkaar, en een e-mail (.eml) naar PDF" },
     "raster-svg": { name: "Foto naar SVG", desc: "Een afbeelding vectoriseren: scherp op elke maat" },
     markdown: { name: "Markdown naar HTML", desc: "Met voorbeeld, om te kopiëren, te downloaden of als PDF te bewaren" },
     xml: { name: "XML", desc: "Inspringen of op één regel zetten" },

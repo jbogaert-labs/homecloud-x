@@ -88,7 +88,7 @@ export const KEYWORDS_EN: Readonly<Record<string, string>> = {
   "base": "binary octal decimal",
   "color": "colour",
   "contrast": "colour color accessibility readability",
-  "ebook": "text book convert",
+  "ebook": "text book convert email e-mail mail message eml to pdf",
   "raster-svg": "photo image vectorize",
   "image-colors": "colours colors palette image photo colour color branding",
   "totp": "two-factor",

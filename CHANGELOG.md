@@ -9,6 +9,21 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+
+- **Disk usage, Server tab: look at any disk the way QDirStat does.** A folder is read once in the background, with progress and a stop button, and is then remembered for an hour, so opening folders, sorting and searching are immediate. New: the folder in the address (back and reload work), colours per type with archives and disk images as a type of their own, columns for space on disk, length, files, folders, last change, owner and permissions, the largest, newest and oldest files, files with several hard links, sparse files and broken links, statistics per extension, year, month and size, searching by name, an overview of the mounted disks, extra folders, exclude rules, and reading other disks below a folder on request.
+- **Disk usage of another machine.** A small script (Python 3.6 or newer, nothing else) writes a scan file on a machine the platform cannot reach; upload it on the Server tab and look into it like a folder. Cache files of QDirStat work too.
+- **Disk usage of your own files**: the map shows folders inside folders as deep as they stay visible, the table sorts on name, size, files and date, and there is usage per year, month and size class, a name filter in Largest files, possible leftovers (empty files, `.DS_Store`, `Thumbs.db`, `~$` files, `.tmp`, `.bak`) and empty folders to clean up.
+
+### Changed
+
+- **Disk usage reads a server disk without the 25-second limit.** The limit is now a plugin setting (30 minutes by default, 0 for none), and what was read until then stays.
+- The Disk usage page uses the full width of the screen.
+
+### Fixed
+
+- **Disk usage, Server tab: folders that cannot be read are no longer left out silently.** A folder without access deeper in the tree made its parent look smaller while the page said the numbers were complete. The page now says how many folders could not be read and lists them.
+
 ## [0.11.2] - 2026-12-25
 
 ### Changed

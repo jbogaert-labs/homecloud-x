@@ -8,6 +8,7 @@
   --t-document: #ee7fac;
   --t-spreadsheet: #008a17;
   --t-presentation: #6a4ce2;
+  --t-archive: #ec4647;
   --t-other: #8a8f98;
 }
 :root[data-theme="dark"] .du-page {
@@ -18,6 +19,7 @@
   --t-document: #e24d8b;
   --t-spreadsheet: #0aac23;
   --t-presentation: #9887ef;
+  --t-archive: #eb6263;
   --t-other: #7d828b;
 }
 @media (prefers-color-scheme: dark) {
@@ -29,6 +31,7 @@
     --t-document: #e24d8b;
     --t-spreadsheet: #0aac23;
     --t-presentation: #9887ef;
+    --t-archive: #eb6263;
     --t-other: #7d828b;
   }
 }
@@ -53,6 +56,9 @@
 .t-presentation {
   --t: var(--t-presentation);
 }
+.t-archive {
+  --t: var(--t-archive);
+}
 .t-other {
   --t: var(--t-other);
 }
@@ -69,6 +75,10 @@
 }
 .du-path > .muted {
   margin-inline-start: var(--space-3);
+}
+.du-path > .btn {
+  margin-inline-start: var(--space-3);
+  font-size: 0.85rem;
 }
 .du-map {
   position: relative;
@@ -150,6 +160,7 @@ button.du-block.t-folder:hover {
 .du-name {
   overflow-wrap: anywhere;
   min-width: 10rem;
+  white-space: normal;
 }
 .du-name small {
   display: block;
@@ -208,4 +219,166 @@ button.du-block.t-folder:hover {
   margin-top: 4px;
   border-radius: 0 4px 4px 0;
   background: var(--t);
+}
+.du-inner {
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.du-inner:hover {
+  background-color: color-mix(in srgb, var(--t) 65%, var(--surface));
+}
+/* A folder inside a folder: its own blocks lie on top, what is too small shows through */
+.du-inner.t-folder {
+  border-color: var(--line);
+  background-color: var(--surface-2);
+}
+.du-inner.t-folder:hover {
+  background-color: var(--hover);
+}
+.du-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  padding: var(--space-2) 0;
+  overflow-wrap: anywhere;
+}
+.du-sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  cursor: pointer;
+}
+.du-sort:hover {
+  text-decoration: underline;
+}
+.du-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+.du-chip {
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.du-chip:hover {
+  background: var(--hover);
+}
+.du-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+.du-views a {
+  padding: 0.25rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--fg);
+  text-decoration: none;
+}
+.du-views a:hover {
+  background: var(--hover);
+}
+.du-views a[aria-current="page"] {
+  border-color: var(--accent);
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.du-progress {
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.du-progress p {
+  margin: 0;
+}
+.du-progress p + p {
+  margin-top: var(--space-2);
+}
+.du-now {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+  font-size: 0.85rem;
+}
+.du-note {
+  margin: var(--space-3) 0;
+  padding: var(--space-2) var(--space-4);
+  border-inline-start: 3px solid var(--t-pdf);
+  background: var(--surface-2);
+}
+.du-note ul {
+  margin: var(--space-2) 0 0;
+  padding-inline-start: 1.2rem;
+  overflow-wrap: anywhere;
+}
+.du-note summary {
+  cursor: pointer;
+}
+.du-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.du-check input {
+  width: auto;
+}
+.du-file::before {
+  content: "";
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-inline-end: 0.4rem;
+  border-radius: 2px;
+  background: var(--t);
+}
+.du-mode {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.85rem;
+}
+.du-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0 var(--space-5);
+}
+.du-counts dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.du-counts dd {
+  margin: 0;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.du-meter {
+  display: block;
+  min-width: 6rem;
+}
+.du-full {
+  --t: var(--bad);
+}
+.du-steps {
+  padding-inline-start: 1.4rem;
+}
+.du-steps li {
+  margin-bottom: var(--space-3);
+}
+.du-steps code {
+  overflow-wrap: anywhere;
 }

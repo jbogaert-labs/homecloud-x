@@ -1,37 +1,36 @@
 """Disk usage (plugin `schijfgebruik`, docs/schijfgebruik.md): what takes up the space, like
 QDirStat. Two sources:
 
-- **files**: the user's own tree in the platform. Two grouped queries give the totals per folder;
-  adding them up along the tree happens here, in memory;
-- **server** (administrators): folders on the disk of this node. Reading a disk takes long, so it
-  runs in a thread, one at a time, and stops after SCAN_S (the answer then says so).
+- **files** (this module): the user's own tree in the platform. Grouped queries give the totals
+  per folder; adding them up along the tree happens here, in memory;
+- **server** (administrators, app/schijfscan.py): folders on the disk of this node, or a scan
+  file of another machine, read once into a tree in memory.
 
 The numbers are logical sizes for files (what counts towards the quota) and allocated blocks for
 the server (what the disk really loses)."""
 
 from __future__ import annotations
 
-import os
-import stat
-import time
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from pathlib import Path
-from threading import Event
 from typing import Any
 
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import Settings
 from app.models import Node, Version
+from app.schijfscan import SIZES
+from app.text import fold
 
-SCAN_S = 25.0
 SHOWN = 200  # entries of one folder; the rest is added up
 NESTED = 24  # entries inside an entry, for the map
 AGES = ((30, "month"), (365, "year"), (730, "two_years"), (1825, "five_years"))
+# Names that are usually left over: of the system (macOS, Windows), of an editor or of a download
+# that was cut off. Compared with the folded name (text.fold), so capitals do not matter.
+JUNK_NAMES = (".ds_store", "thumbs.db", "ehthumbs.db", "desktop.ini")
+JUNK_LIKE = ("~$%", ".\\_%", "%.tmp", "%.temp", "%.bak", "%.part", "%.crdownload", "%.swp", "%~")
 
 
 # --- your files ---------------------------------------------------------------------------------
@@ -47,6 +46,7 @@ class Folder:
     versions: int = 0  # older versions of those files
     own_size: int = 0  # of the files directly in it
     own_files: int = 0
+    changed: datetime | None = None  # the newest change of a file in it, also below
     types: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     children: list[Folder] = field(default_factory=list)
 
@@ -69,8 +69,14 @@ async def tree(session: AsyncSession, owner_id: uuid.UUID) -> dict[uuid.UUID, Fo
         select(Node.id, Node.parent_id, Node.name).where(*mine(owner_id, "dir"))
     )
     folders = {i: Folder(i, parent, name) for i, parent, name in rows}
-    for parent, ftype, size, count in await session.execute(
-        select(Node.parent_id, Node.ftype, func.sum(Node.size), func.count())
+    for parent, ftype, size, count, changed in await session.execute(
+        select(
+            Node.parent_id,
+            Node.ftype,
+            func.sum(Node.size),
+            func.count(),
+            func.max(Node.modified_at),
+        )
         .where(*mine(owner_id))
         .group_by(Node.parent_id, Node.ftype)
     ):
@@ -78,6 +84,7 @@ async def tree(session: AsyncSession, owner_id: uuid.UUID) -> dict[uuid.UUID, Fo
             f.own_size += int(size)
             f.own_files += count
             f.types[ftype] += int(size)
+            f.changed = newest(f.changed, changed)
     for parent, size in await session.execute(
         select(Node.parent_id, func.sum(Version.size))
         .join(Version, Version.node_id == Node.id)
@@ -104,9 +111,16 @@ async def tree(session: AsyncSession, owner_id: uuid.UUID) -> dict[uuid.UUID, Fo
             parent.size += f.size
             parent.files += f.files
             parent.versions += f.versions
+            parent.changed = newest(parent.changed, f.changed)
             for ftype, size in f.types.items():
                 parent.types[ftype] += size
     return folders
+
+
+def newest(a: datetime | None, b: datetime | None) -> datetime | None:
+    if a is None or b is None:
+        return a or b
+    return max(a, b)
 
 
 def path_of(folders: dict[uuid.UUID, Folder], folder_id: uuid.UUID | None) -> list[Folder]:
@@ -126,131 +140,26 @@ def age(now: datetime, column: Any = Node.modified_at) -> Any:
     )
 
 
-# --- the disk of this node ----------------------------------------------------------------------
+def size_class(column: Any = Node.size) -> Any:
+    """SQL: the size class of a file, as a place in SIZES (0: empty, 1: under 1 KiB, ...)."""
+    return case(*((column < edge, i) for i, edge in enumerate(SIZES[1:])), else_=len(SIZES) - 1)
 
 
-class NotAllowed(Exception):
-    pass
+def junk() -> Any:
+    """SQL: a file that is probably left over: empty, or with a name like .DS_Store, Thumbs.db,
+    ~$report.docx, something.tmp or something.bak."""
+    name = Node.search_name
+    return or_(
+        Node.size == 0,
+        name.in_(JUNK_NAMES),
+        *(name.like(pattern, escape="\\") for pattern in JUNK_LIKE),
+    )
 
 
-def roots(settings: Settings) -> dict[str, str]:
-    """What an administrator may look into: the system disk, the data and the NAS folder. Only
-    names and sizes are read, never what is in a file."""
-    found = {"system": "/", "data": os.path.realpath(settings.data_dir)}
-    if settings.nas_dir and os.path.isdir(settings.nas_dir):
-        found["nas"] = os.path.realpath(settings.nas_dir)
-    return found
-
-
-@dataclass
-class Entry:
-    name: str
-    kind: str  # dir | file | mount (another disk) | denied
-    size: int = 0
-    files: int = 0
-    modified: float = 0.0
-    children: list[Entry] = field(default_factory=list)
-
-    def out(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "kind": self.kind,
-            "size": self.size,
-            "files": self.files,
-            "modified": self.modified,
-            "children": [c.out() for c in biggest(self.children)[:NESTED]],
-        }
-
-
-def biggest(entries: list[Entry]) -> list[Entry]:
-    return sorted(entries, key=lambda e: (-e.size, e.name))
-
-
-class Scan:
-    """One folder with everything below it, without following links or entering another disk."""
-
-    def __init__(self, stop: Event, limit_s: float = SCAN_S) -> None:
-        self.stop = stop
-        self.until = time.monotonic() + limit_s
-        self.complete = True
-        self.seen: set[tuple[int, int]] = set()  # hard links count once
-
-    def late(self) -> bool:
-        if self.stop.is_set() or time.monotonic() > self.until:
-            self.complete = False
-        return not self.complete
-
-    def _size(self, info: os.stat_result) -> int:
-        if info.st_nlink > 1 and stat.S_ISREG(info.st_mode):
-            key = (info.st_dev, info.st_ino)
-            if key in self.seen:
-                return 0
-            self.seen.add(key)
-        return info.st_blocks * 512
-
-    def run(self, path: str) -> list[Entry]:
-        """The entries of `path`, each with the total of everything in it."""
-        device = os.lstat(path).st_dev
-        found = []
-        for name, full, info in self._list(path):
-            entry = self._entry(name, info, device)
-            if entry.kind == "dir":
-                for sub, sub_path, sub_info in self._list(full, entry):
-                    child = self._entry(sub, sub_info, device)
-                    if child.kind == "dir":
-                        self._below(sub_path, child, device)
-                    entry.children.append(child)
-                    entry.size += child.size
-                    entry.files += child.files
-                    entry.modified = max(entry.modified, child.modified)
-            found.append(entry)
-        return biggest(found)
-
-    def _entry(self, name: str, info: os.stat_result, device: int) -> Entry:
-        if stat.S_ISDIR(info.st_mode):
-            kind = "dir" if info.st_dev == device else "mount"
-            return Entry(name, kind, info.st_blocks * 512 if kind == "dir" else 0)
-        return Entry(name, "file", self._size(info), 1, info.st_mtime)
-
-    def _list(self, path: str, entry: Entry | None = None):
-        try:
-            with os.scandir(path) as found:
-                for item in found:
-                    if self.late():
-                        return
-                    try:
-                        yield item.name, item.path, item.stat(follow_symlinks=False)
-                    except OSError:
-                        continue  # gone meanwhile
-        except OSError:
-            if entry is not None:
-                entry.kind = "denied"
-
-    def _below(self, path: str, into: Entry, device: int) -> None:
-        todo = [path]
-        first = True
-        while todo and not self.late():
-            for name, full, info in self._list(todo.pop(), into if first else None):
-                entry = self._entry(name, info, device)
-                into.size += entry.size
-                into.files += entry.files
-                into.modified = max(into.modified, entry.modified)
-                if entry.kind == "dir":
-                    todo.append(full)
-            first = False
-
-
-def inside(settings: Settings, root: str, path: str) -> tuple[str, str]:
-    """(the root, the folder) as real paths; NotAllowed when it lies outside the root."""
-    base = roots(settings).get(root)
-    if base is None:
-        raise NotAllowed
-    full = os.path.realpath(os.path.join(base, path.lstrip("/")))
-    if not Path(full).is_relative_to(base) or not os.path.isdir(full):
-        raise NotAllowed
-    return base, full
-
-
-def scan(path: str, stop: Event, limit_s: float = SCAN_S) -> tuple[list[Entry], bool]:
-    run = Scan(stop, limit_s)
-    return run.run(path), run.complete
+def named(text: str) -> Any:
+    """SQL: the name has this text in it; * stands for any text and ? for one character."""
+    folded = fold(text.strip())
+    if "*" not in folded and "?" not in folded:
+        return Node.search_name.contains(folded, autoescape=True)
+    pattern = folded.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return Node.search_name.like(pattern.replace("*", "%").replace("?", "_"), escape="\\")

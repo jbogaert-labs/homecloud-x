@@ -218,10 +218,10 @@ const nl = {
     },
     schijfgebruik: {
       title: "Schijfgebruik",
-      what: "Toont wat de ruimte inneemt, zoals QDirStat: een kaart, de grootste bestanden en mappen, en het gebruik per soort en leeftijd.",
-      how: "De server telt de groottes per map op langs je hele boom; elk blok op de kaart is zo groot als zijn deel.\nJe eigen bestanden tellen met hun echte grootte, zoals voor je opslagruimte. Wat in de prullenbak ligt, telt hier niet mee.\nHet tabblad Server (beheerders) leest de schijf zelf: harde links tellen één keer, andere schijven niet mee.",
-      where: "Schijfgebruik in het hoofdmenu (Bestanden); Beheer → Plugins → Schijfgebruik.",
-      trouble: "De ruimte komt niet vrij: leeg eerst de prullenbak.\nHet lezen van de server stopt na 25 seconden; open dan een map om die apart te lezen.",
+      what: "Toont wat de ruimte inneemt, zoals QDirStat: een kaart, de grootste bestanden en mappen, het gebruik per soort, jaar en grootte, en wat je kan opruimen. Beheerders zien ook de schijven van de server.",
+      how: "De server telt de groottes per map op langs je hele boom; elk blok op de kaart is zo groot als zijn deel, en een map toont wat erin zit als blokken in haar blok.\nJe eigen bestanden tellen met hun echte grootte, zoals voor je opslagruimte. Wat in de prullenbak ligt, telt hier niet mee.\nHet tabblad Server (beheerders) leest een map op de schijf één keer en onthoudt het resultaat een uur; kijken, sorteren, zoeken en de lijsten gebruiken alleen wat gelezen is. Het toont de ruimte op schijf en de lengte van de bestanden. Een bestand met meerdere harde koppelingen telt per naam voor een deel mee, zodat de inhoud één keer geteld wordt. Andere schijven onder de map tellen alleen mee als je dat aanvinkt.\nEen server waar het platform niet bij kan, lees je daar met het script van het tabblad Schijven; het leesbestand laad je hier op. Cache-bestanden van QDirStat werken ook.",
+      where: "Schijfgebruik in het hoofdmenu (Bestanden); Beheer → Plugins → Schijfgebruik (tijdsgrens van het lezen, mappen die niet gelezen worden, extra mappen).",
+      trouble: "De ruimte komt niet vrij: leeg eerst de prullenbak.\nEen schijf of map staat niet op het tabblad Server: het platform ziet alleen wat aan de container gekoppeld is. Koppel de map (alleen-lezen volstaat) en voeg ze toe bij Extra mappen, of gebruik een leesbestand.\n\"Mappen konden niet gelezen worden\": het platform heeft daar geen rechten; die mappen tellen niet mee en staan in de lijst onder de melding.\nDe cijfers van een map hoger in de boom zijn ouder dan die van een map die je opnieuw las: lees ook de hogere map opnieuw.\nHet lezen stopt na de ingestelde tijd (standaard 30 minuten): verhoog de tijd of lees een map apart.",
     },
     budget: {
       title: "Budget",

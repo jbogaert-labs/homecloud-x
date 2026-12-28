@@ -1,12 +1,13 @@
 // /schijfgebruik (plugin schijfgebruik, docs/schijfgebruik.md): what takes up the space, like
-// QDirStat. A map, the largest files and folders, the usage per type and age, and for
-// administrators the disk of the server. ?map=<id> is the folder, so back and reload work.
+// QDirStat. A map, the largest files and folders, the usage per type, year and size, what can be
+// cleaned up, and for administrators the disks of the server (ServerDisk.tsx). ?map=<id> is the
+// folder, so back and reload work.
 
-import { type JSX, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type JSX, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import { crossApi } from "../crossApi";
 import { useCurrentUser } from "../currentUser";
-import { errorText, fmt, type MessageKey, t } from "../i18n";
+import { collator, errorText, fmt, type MessageKey, t } from "../i18n";
 import { Link, nodeHref } from "../links";
 import { navigate, type RouteProps, useQueryParam } from "../router";
 import { Button } from "../ui/Button";
@@ -16,21 +17,31 @@ import { Spinner } from "../ui/Spinner";
 import { Tabs } from "../ui/Tabs";
 import { toast } from "../ui/toast";
 import "./disk.css";
-import { split, squarify, total, type Usage } from "./treemap";
+import {
+  API,
+  Bars,
+  fail,
+  type Group,
+  Legend,
+  type Order,
+  percent,
+  SIZES,
+  SortHead,
+  sizeRange,
+  Treemap,
+  TYPES,
+  typeName,
+  typeOf,
+} from "./shared";
+import { total, type Usage } from "./treemap";
 
-const API = "/api/v1/schijfgebruik";
-const TYPES = ["image", "video", "audio", "pdf", "document", "spreadsheet", "presentation", "other"] as const;
+// The disks of the server are for administrators only: their code loads when the tab opens
+const ServerDisk = lazy(() => import("./ServerDisk"));
+
 const AGES = ["month", "year", "two_years", "five_years", "older"] as const;
 const TABS = ["kaart", "bestanden", "mappen", "soorten"] as const;
 
-const fail = (e: unknown) => toast(errorText(e), { kind: "error" });
-const typeOf = (type: string | undefined) =>
-  (TYPES as readonly string[]).includes(type ?? "") ? (type as string) : "other";
-const typeName = (type: string) =>
-  t(`schijfgebruik.types.${typeOf(type) === "other" ? "rest" : typeOf(type)}` as MessageKey);
 const ageName = (age: string) => t(`schijfgebruik.ages.${age}` as MessageKey);
-const percent = (part: number, all: number) =>
-  fmt.number(all ? part / all : 0, { style: "percent", maximumFractionDigits: 1 });
 
 interface FolderUsage {
   path: { id: string; name: string }[];
@@ -57,7 +68,7 @@ export default function DiskUsagePage({ params }: RouteProps): JSX.Element {
   useEffect(load, [load]);
 
   return (
-    <main className="du-page">
+    <main className="du-page wide">
       <PageTitle>{t("schijfgebruik.title")}</PageTitle>
       <Tabs
         label={t("schijfgebruik.title")}
@@ -69,7 +80,9 @@ export default function DiskUsagePage({ params }: RouteProps): JSX.Element {
         }))}
       />
       {tab === "server" ? (
-        <Server />
+        <Suspense fallback={<Spinner />}>
+          <ServerDisk />
+        </Suspense>
       ) : (
         <>
           {data && (
@@ -93,7 +106,7 @@ export default function DiskUsagePage({ params }: RouteProps): JSX.Element {
           {!data && !problem && <Spinner />}
           {data && tab === "kaart" && <FolderMap data={data} onChanged={load} />}
           {data && tab === "bestanden" && <LargestFiles folder={folder} onChanged={load} />}
-          {data && tab === "mappen" && <LargestFolders folder={folder} />}
+          {data && tab === "mappen" && <LargestFolders folder={folder} onChanged={load} />}
           {data && tab === "soorten" && <Overview folder={folder} query={query} onChanged={load} />}
         </>
       )}
@@ -101,10 +114,11 @@ export default function DiskUsagePage({ params }: RouteProps): JSX.Element {
   );
 }
 
-async function toTrash(ids: string[], name: string, done: () => void): Promise<void> {
+async function toTrash(ids: string[], name: string, done: () => void, folders = false): Promise<void> {
+  const many = folders ? "schijfgebruik.trashFolders" : "schijfgebruik.trashMany";
   const ok = await confirm({
     title: t("schijfgebruik.trash"),
-    message: ids.length === 1 ? t("schijfgebruik.trashOne", { name }) : t("schijfgebruik.trashMany", { n: ids.length }),
+    message: ids.length === 1 ? t("schijfgebruik.trashOne", { name }) : t(many, { n: ids.length }),
     confirm: t("schijfgebruik.trash"),
     danger: true,
   });
@@ -122,98 +136,34 @@ async function toTrash(ids: string[], name: string, done: () => void): Promise<v
 
 // --- the map ------------------------------------------------------------------------------------
 
-/** Blocks in a box of the width of the page. A folder shows what is in it as smaller blocks. */
-function Treemap({ items, rest, onOpen }: { items: Usage[]; rest: number; onOpen(u: Usage): void }): JSX.Element {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  const height = width < 600 ? 420 : 520;
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setWidth(el.clientWidth);
-    const watch = new ResizeObserver(() =>
-      setWidth((old) => (Math.abs(old - el.clientWidth) > 2 ? el.clientWidth : old)),
-    );
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, []);
-
-  const all = items.reduce((a, u) => a + total(u), rest);
-  const [shown, small] = useMemo(() => split(items, all), [items, all]);
-  const rects = squarify([...shown.map(total), small], { x: 0, y: 0, w: width, h: height });
-  const last = rects[shown.length];
-  const box = (r: { x: number; y: number; w: number; h: number }) => ({ left: r.x, top: r.y, width: r.w, height: r.h });
-
-  return (
-    <div ref={ref} className="du-map" style={{ height }}>
-      {width > 0 &&
-        shown.map((u, i) => {
-          const r = rects[i];
-          const label = `${u.name} · ${fmt.bytes(total(u))} · ${percent(total(u), all)}`;
-          const head = r.h > 46 ? 22 : 0;
-          const inner = u.children?.length && r.w > 60 && r.h > 60 ? split(u.children, total(u), 0.01) : null;
-          const innerRects = inner
-            ? squarify([...inner[0].map(total), inner[1]], { x: 3, y: head, w: r.w - 8, h: r.h - head - 5 })
-            : [];
-          return (
-            <button
-              type="button"
-              key={u.id ?? u.name}
-              className={`du-block t-${u.kind === "file" || !u.children?.length ? typeOf(u.type) : "folder"}`}
-              style={box(r)}
-              title={label}
-              aria-label={label}
-              onClick={() => onOpen(u)}
-            >
-              {inner?.[0].map((c, j) => (
-                <span
-                  key={c.id ?? c.name}
-                  className={`du-inner t-${typeOf(c.type)}`}
-                  style={box(innerRects[j])}
-                  title={`${u.name} / ${c.name} · ${fmt.bytes(total(c))}`}
-                />
-              ))}
-              {r.w > 50 && r.h > 20 && (
-                <span className="du-label">
-                  {u.name} <span className="du-size">{fmt.bytes(total(u))}</span>
-                </span>
-              )}
-            </button>
-          );
-        })}
-      {width > 0 && small > 0 && last.w > 2 && last.h > 2 && (
-        <div className="du-block du-rest" style={box(last)} title={`${t("schijfgebruik.rest")} · ${fmt.bytes(small)}`}>
-          {last.w > 70 && last.h > 20 && <span className="du-label">{t("schijfgebruik.rest")}</span>}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Legend(): JSX.Element {
-  return (
-    <ul className="du-legend">
-      {TYPES.map((x) => (
-        <li key={x}>
-          <span className={`du-key t-${x}`} /> {typeName(x)}
-        </li>
-      ))}
-    </ul>
-  );
-}
+type MapSort = "name" | "size" | "files" | "modified";
 
 function FolderMap({ data, onChanged }: { data: FolderUsage; onChanged(): void }): JSX.Element {
   const here = data.folder.id;
-  const open = (u: Usage) => {
+  const [order, setOrder] = useState<Order<MapSort>>({ key: "size", desc: true });
+  const open = (u: Usage, trail: Usage[] = []) => {
     if (!u.id) return;
     navigate(
       u.kind === "dir"
         ? `/schijfgebruik/kaart?${new URLSearchParams({ map: u.id })}`
-        : nodeHref({ id: u.id, kind: "file", parent_id: here }),
+        : nodeHref({ id: u.id, kind: "file", parent_id: trail.at(-1)?.id ?? here }),
     );
   };
+  const rows = useMemo(() => {
+    const value = (u: FolderUsage["items"][number]): number =>
+      order.key === "size" ? total(u) : order.key === "files" ? u.files : Date.parse(u.modified_at ?? "") || 0;
+    const sorted = [...data.items].sort((a, b) =>
+      order.key === "name" ? collator.compare(a.name, b.name) : value(a) - value(b),
+    );
+    return order.desc ? sorted.reverse() : sorted;
+  }, [data.items, order]);
   const all = total(data.folder);
   if (!all) return <p className="muted">{t("schijfgebruik.empty")}</p>;
+  const head = (id: MapSort, label: string, num = true) => (
+    <SortHead id={id} order={order} onSort={setOrder} num={num}>
+      {label}
+    </SortHead>
+  );
   return (
     <>
       <p className="muted">{t("schijfgebruik.mapIntro")}</p>
@@ -223,15 +173,16 @@ function FolderMap({ data, onChanged }: { data: FolderUsage; onChanged(): void }
         <table className="table">
           <thead>
             <tr>
-              <th>{t("schijfgebruik.name")}</th>
-              <th className="num">{t("schijfgebruik.size")}</th>
+              {head("name", t("schijfgebruik.name"), false)}
+              {head("size", t("schijfgebruik.size"))}
               <th className="num">{t("schijfgebruik.share")}</th>
-              <th className="num">{t("schijfgebruik.count")}</th>
+              {head("files", t("schijfgebruik.count"))}
+              {head("modified", t("schijfgebruik.changed"), false)}
               <th />
             </tr>
           </thead>
           <tbody>
-            {data.items.map((u) => (
+            {rows.map((u) => (
               <tr key={u.id}>
                 <td className="du-name">
                   <button type="button" className="du-link" onClick={() => open(u)}>
@@ -242,6 +193,7 @@ function FolderMap({ data, onChanged }: { data: FolderUsage; onChanged(): void }
                 <td className="num">{fmt.bytes(total(u))}</td>
                 <td className="num">{percent(total(u), all)}</td>
                 <td className="num">{u.kind === "dir" ? fmt.number(u.files) : ""}</td>
+                <td>{u.modified_at ? fmt.date(u.modified_at) : ""}</td>
                 <td className="num">
                   <Button onClick={() => void toTrash([u.id], u.name, onChanged)}>{t("schijfgebruik.trash")}</Button>
                 </td>
@@ -252,8 +204,7 @@ function FolderMap({ data, onChanged }: { data: FolderUsage; onChanged(): void }
                 <td className="muted">{t("schijfgebruik.rest")}</td>
                 <td className="num">{fmt.bytes(data.rest)}</td>
                 <td className="num">{percent(data.rest, all)}</td>
-                <td />
-                <td />
+                <td colSpan={3} />
               </tr>
             )}
           </tbody>
@@ -278,7 +229,13 @@ interface BigFile {
 function LargestFiles({ folder, onChanged }: { folder: string | null; onChanged(): void }): JSX.Element {
   const [type, setType] = useQueryParam("soort");
   const [age, setAge] = useQueryParam("leeftijd");
-  const [mime] = useQueryParam("mime");
+  const [mime, setMime] = useQueryParam("mime");
+  const [year, setYear] = useQueryParam("jaar");
+  const [month, setMonth] = useQueryParam("maand");
+  const [size, setSize] = useQueryParam("klasse");
+  const [junk, setJunk] = useQueryParam("rommel");
+  const [q, setQ] = useQueryParam("q");
+  const [text, setText] = useState(q ?? "");
   const [sort, setSort] = useState("size");
   const [items, setItems] = useState<BigFile[] | null>(null);
   const [more, setMore] = useState(false);
@@ -288,13 +245,18 @@ function LargestFiles({ folder, onChanged }: { folder: string | null; onChanged(
   const load = useCallback(
     async (offset: number) => {
       const mine = ++asked.current;
-      const q = new URLSearchParams({ sort, offset: String(offset) });
-      if (folder) q.set("folder", folder);
-      if (type) q.set("type", type);
-      if (age) q.set("age", age);
-      if (mime) q.set("mime", mime);
+      const query = new URLSearchParams({ sort, offset: String(offset) });
+      if (folder) query.set("folder", folder);
+      if (type) query.set("type", type);
+      if (age) query.set("age", age);
+      if (mime) query.set("mime", mime);
+      if (year) query.set("year", year);
+      if (year && month) query.set("month", month);
+      if (size) query.set("klasse", size);
+      if (junk) query.set("junk", "true");
+      if (q) query.set("q", q);
       try {
-        const r = await api.request<{ items: BigFile[]; more: boolean }>("GET", `${API}/bestanden?${q}`);
+        const r = await api.request<{ items: BigFile[]; more: boolean }>("GET", `${API}/bestanden?${query}`);
         if (mine !== asked.current) return;
         setItems((old) => (offset && old ? [...old, ...r.items] : r.items));
         setMore(r.more);
@@ -302,16 +264,46 @@ function LargestFiles({ folder, onChanged }: { folder: string | null; onChanged(
         fail(e);
       }
     },
-    [folder, type, age, mime, sort],
+    [folder, type, age, mime, year, month, size, junk, q, sort],
   );
   useEffect(() => {
     setChosen(new Set());
     void load(0);
   }, [load]);
+  useEffect(() => setText(q ?? ""), [q]);
 
   const picked = (items ?? []).filter((f) => chosen.has(f.id));
+  const klasse = size ? Number(size) : -1;
+  // What narrows the list down without a control of its own here: each can be taken away
+  const only: [string, () => void][] = [];
+  if (year && month)
+    only.push([t("schijfgebruik.only.month", { month: `${year}-${month.padStart(2, "0")}` }), () => setMonth(null)]);
+  else if (year) only.push([t("schijfgebruik.only.year", { year }), () => setYear(null)]);
+  if (klasse >= 0 && klasse < SIZES.length)
+    only.push([
+      t("schijfgebruik.only.size", { range: sizeRange(SIZES[klasse], SIZES[klasse + 1]) }),
+      () => setSize(null),
+    ]);
+  if (junk) only.push([t("schijfgebruik.only.junk"), () => setJunk(null)]);
+  if (mime) only.push([t("schijfgebruik.only.kind", { mime }), () => setMime(null)]);
+  if (q) only.push([t("schijfgebruik.only.name", { text: q }), () => setQ(null)]);
+  const search = (e: FormEvent) => {
+    e.preventDefault();
+    setQ(text.trim() || null);
+  };
   return (
     <>
+      <form className="du-bar" onSubmit={search} role="search">
+        <input
+          type="search"
+          value={text}
+          maxLength={200}
+          onChange={(e) => setText(e.target.value)}
+          aria-label={t("schijfgebruik.nameFilter")}
+          placeholder={t("schijfgebruik.nameFilterHint")}
+        />
+        <Button type="submit">{t("schijfgebruik.filterGo")}</Button>
+      </form>
       <div className="du-bar">
         <select
           value={type ?? ""}
@@ -335,8 +327,10 @@ function LargestFiles({ folder, onChanged }: { folder: string | null; onChanged(
         </select>
         <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label={t("schijfgebruik.sort")}>
           <option value="size">{t("schijfgebruik.sortSize")}</option>
+          <option value="small">{t("schijfgebruik.sortSmall")}</option>
           <option value="old">{t("schijfgebruik.sortOld")}</option>
           <option value="new">{t("schijfgebruik.sortNew")}</option>
+          <option value="name">{t("schijfgebruik.sortName")}</option>
         </select>
         {picked.length > 0 && (
           <Button
@@ -356,7 +350,22 @@ function LargestFiles({ folder, onChanged }: { folder: string | null; onChanged(
           </Button>
         )}
       </div>
-      {mime && <p className="muted">{mime}</p>}
+      {only.length > 0 && (
+        <p className="du-chips">
+          {only.map(([label, clear]) => (
+            <button
+              type="button"
+              key={label}
+              className="du-chip"
+              onClick={clear}
+              aria-label={t("schijfgebruik.clearFilter", { filter: label })}
+            >
+              {label} <span aria-hidden="true">×</span>
+            </button>
+          ))}
+        </p>
+      )}
+      {junk && <p className="muted">{t("schijfgebruik.junkHint")}</p>}
       {!items && <Spinner />}
       {items?.length === 0 && <p className="muted">{t("schijfgebruik.empty")}</p>}
       {!!items?.length && (
@@ -407,106 +416,112 @@ function LargestFiles({ folder, onChanged }: { folder: string | null; onChanged(
   );
 }
 
-function LargestFolders({ folder }: { folder: string | null }): JSX.Element {
-  const [items, setItems] = useState<(Usage & { id: string; path: string })[] | null>(null);
-  useEffect(() => {
-    api
-      .request<{
-        items: (Usage & { id: string; path: string })[];
-      }>("GET", `${API}/mappen${folder ? `?${new URLSearchParams({ folder })}` : ""}`)
-      .then((r) => setItems(r.items), fail);
-  }, [folder]);
-  if (!items) return <Spinner />;
+type FolderRow = Usage & { id: string; path: string };
+
+function LargestFolders({ folder, onChanged }: { folder: string | null; onChanged(): void }): JSX.Element {
+  const [emptyParam, setEmpty] = useQueryParam("leeg");
+  const empty = !!emptyParam;
+  const [items, setItems] = useState<FolderRow[] | null>(null);
+  const load = useCallback(() => {
+    const q = new URLSearchParams();
+    if (folder) q.set("folder", folder);
+    if (empty) q.set("leeg", "true");
+    const qs = q.toString();
+    setItems(null);
+    api.request<{ items: FolderRow[] }>("GET", `${API}/mappen${qs ? `?${qs}` : ""}`).then((r) => setItems(r.items), fail);
+  }, [folder, empty]);
+  useEffect(load, [load]);
+  const done = () => {
+    load();
+    onChanged();
+  };
   return (
     <>
-      <p className="muted">{t("schijfgebruik.foldersIntro")}</p>
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>{t("schijfgebruik.folder")}</th>
-              <th className="num">{t("schijfgebruik.size")}</th>
-              <th className="num">{t("schijfgebruik.count")}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((f) => (
-              <tr key={f.id}>
-                <td className="du-name">
-                  <Link to={`/map/${f.id}`}>{f.path || t("schijfgebruik.everything")}</Link>
-                </td>
-                <td className="num">{fmt.bytes(f.size)}</td>
-                <td className="num">{fmt.number(f.files)}</td>
-                <td className="num">
-                  <Link to={`/schijfgebruik/kaart?${new URLSearchParams({ map: f.id })}`}>
-                    {t("schijfgebruik.tabs.kaart")}
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="du-bar">
+        <select
+          value={empty ? "leeg" : ""}
+          aria-label={t("schijfgebruik.tabs.mappen")}
+          onChange={(e) => setEmpty(e.target.value ? "1" : null)}
+        >
+          <option value="">{t("schijfgebruik.showLargest")}</option>
+          <option value="leeg">{t("schijfgebruik.showEmpty")}</option>
+        </select>
+        {empty && !!items?.length && (
+          <Button
+            variant="danger"
+            onClick={() =>
+              void toTrash(
+                items.map((f) => f.id),
+                items[0].path || items[0].name,
+                done,
+                true,
+              )
+            }
+          >
+            {t("schijfgebruik.trashAllEmpty", { n: items.length })}
+          </Button>
+        )}
       </div>
+      <p className="muted">{t(empty ? "schijfgebruik.emptyIntro" : "schijfgebruik.foldersIntro")}</p>
+      {!items && <Spinner />}
+      {items?.length === 0 && <p className="muted">{t(empty ? "schijfgebruik.noEmpty" : "schijfgebruik.empty")}</p>}
+      {!!items?.length && (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>{t("schijfgebruik.folder")}</th>
+                {!empty && <th className="num">{t("schijfgebruik.size")}</th>}
+                {!empty && <th className="num">{t("schijfgebruik.count")}</th>}
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((f) => (
+                <tr key={f.id}>
+                  <td className="du-name">
+                    <Link to={`/map/${f.id}`}>{f.path || t("schijfgebruik.everything")}</Link>
+                  </td>
+                  {!empty && <td className="num">{fmt.bytes(f.size)}</td>}
+                  {!empty && <td className="num">{fmt.number(f.files)}</td>}
+                  <td className="num">
+                    {empty ? (
+                      <Button onClick={() => void toTrash([f.id], f.path || f.name, done)}>
+                        {t("schijfgebruik.trash")}
+                      </Button>
+                    ) : (
+                      <Link to={`/schijfgebruik/kaart?${new URLSearchParams({ map: f.id })}`}>
+                        {t("schijfgebruik.tabs.kaart")}
+                      </Link>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </>
   );
 }
 
 // --- per type and age, and cleaning up ------------------------------------------------------------
 
-interface Group {
-  key: string;
-  size: number;
-  files: number;
-}
 interface Summary {
   types: Group[];
   kinds: Group[];
   ages: Group[];
+  months: Group[];
+  sizes: (Group & { from: number })[];
+  junk: { size: number; count: number };
+  empty_folders: number;
   versions: { size: number; count: number };
   trash: number;
   duplicates: number;
 }
 
-function Bars({
-  title,
-  groups,
-  name,
-  href,
-  color,
-}: {
-  title: string;
-  groups: Group[];
-  name(key: string): string;
-  href(key: string): string;
-  color?(key: string): string;
-}): JSX.Element {
-  const max = Math.max(1, ...groups.map((g) => g.size));
-  const all = groups.reduce((a, g) => a + g.size, 0);
-  return (
-    <section>
-      <h2>{title}</h2>
-      <ul className="du-bars">
-        {groups.map((g) => (
-          <li key={g.key}>
-            <Link to={href(g.key)}>
-              <span>{name(g.key)}</span>
-              <span className="muted">
-                {fmt.bytes(g.size)} · {percent(g.size, all)} · {t("schijfgebruik.files", { n: g.files })}
-              </span>
-              <span className="du-line">
-                <span
-                  className={`du-track t-${color ? color(g.key) : "image"}`}
-                  style={{ width: `${Math.max(0.5, (g.size / max) * 100)}%` }}
-                />
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
+/** How many file types the list shows before "show all" */
+const KINDS = 15;
 
 function Overview({
   folder,
@@ -518,6 +533,8 @@ function Overview({
   onChanged(): void;
 }): JSX.Element {
   const [data, setData] = useState<Summary | null>(null);
+  const [year, setYear] = useState("");
+  const [allKinds, setAllKinds] = useState(false);
   const [keep, setKeep] = useState(0);
   const [days, setDays] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -528,11 +545,22 @@ function Overview({
   }, [folder]);
   useEffect(load, [load]);
   if (!data) return <Spinner />;
-  const files = (key: string, value: string) => {
+  const files = (key: string, value: string, more: Record<string, string> = {}) => {
     const q = new URLSearchParams(query);
     q.set(key, value);
+    for (const [k, v] of Object.entries(more)) q.set(k, v);
     return `/schijfgebruik/bestanden?${q}`;
   };
+  // Per year: the months of the API added up, the newest year first
+  const years = new Map<string, Group>();
+  for (const m of data.months) {
+    const y = years.get(m.key.slice(0, 4)) ?? { key: m.key.slice(0, 4), size: 0, files: 0 };
+    years.set(y.key, { key: y.key, size: y.size + m.size, files: y.files + m.files });
+  }
+  const perYear = [...years.values()].sort((a, b) => b.key.localeCompare(a.key));
+  const kinds = data.kinds.filter((g) => g.key);
+  const emptyFolders = `/schijfgebruik/mappen?${new URLSearchParams([...new URLSearchParams(query), ["leeg", "1"]])}`;
+  const from = new Map(data.sizes.map((s) => [s.key, s.from]));
 
   async function clean(): Promise<void> {
     const ok = await confirm({
@@ -574,12 +602,49 @@ function Overview({
         name={ageName}
         href={(k) => files("leeftijd", k)}
       />
+      <Bars title={t("schijfgebruik.perYear")} groups={perYear} name={(k) => k} href={(k) => files("jaar", k)}>
+        <div className="du-bar">
+          <select value={year} aria-label={t("schijfgebruik.perMonthOf")} onChange={(e) => setYear(e.target.value)}>
+            <option value="">{t("schijfgebruik.perMonthOf")}</option>
+            {perYear.map((y) => (
+              <option key={y.key} value={y.key}>
+                {y.key}
+              </option>
+            ))}
+          </select>
+        </div>
+      </Bars>
+      {year && (
+        <Bars
+          title={t("schijfgebruik.perMonth", { year })}
+          groups={data.months.filter((m) => m.key.startsWith(`${year}-`))}
+          name={(k) => k}
+          href={(k) => files("jaar", k.slice(0, 4), { maand: String(Number(k.slice(5))) })}
+        />
+      )}
+      <Bars
+        title={t("schijfgebruik.perSize")}
+        groups={data.sizes}
+        name={(k) => sizeRange(from.get(k) ?? 0, SIZES[Number(k) + 1])}
+        href={(k) => files("klasse", k)}
+        by="files"
+      >
+        <p className="muted">{t("schijfgebruik.perSizeHint")}</p>
+      </Bars>
       <Bars
         title={t("schijfgebruik.perKind")}
-        groups={data.kinds.filter((g) => g.key).slice(0, 15)}
+        groups={allKinds ? kinds : kinds.slice(0, KINDS)}
         name={(k) => k}
         href={(k) => files("mime", k)}
-      />
+      >
+        {kinds.length > KINDS && (
+          <p>
+            <Button variant="link" onClick={() => setAllKinds((x) => !x)}>
+              {allKinds ? t("schijfgebruik.showFewer") : t("schijfgebruik.showAll", { n: kinds.length })}
+            </Button>
+          </p>
+        )}
+      </Bars>
       <section>
         <h2>{t("schijfgebruik.cleanUp")}</h2>
         <h3>{t("schijfgebruik.versions", { n: data.versions.count, size: fmt.bytes(data.versions.size) })}</h3>
@@ -617,140 +682,24 @@ function Overview({
           <Link to="/dubbel">{t("schijfgebruik.duplicates", { size: fmt.bytes(data.duplicates) })}</Link>{" "}
           <span className="muted">{t("schijfgebruik.duplicatesHint")}</span>
         </p>
+        <p>
+          {data.junk.count > 0 ? (
+            <Link to={files("rommel", "1")}>
+              {t("schijfgebruik.junk", { n: data.junk.count, size: fmt.bytes(data.junk.size) })}
+            </Link>
+          ) : (
+            t("schijfgebruik.junk", { n: 0, size: fmt.bytes(0) })
+          )}{" "}
+          <span className="muted">{t("schijfgebruik.junkHint")}</span>
+        </p>
+        <p>
+          {data.empty_folders > 0 ? (
+            <Link to={emptyFolders}>{t("schijfgebruik.emptyFolders", { n: data.empty_folders })}</Link>
+          ) : (
+            t("schijfgebruik.emptyFolders", { n: 0 })
+          )}
+        </p>
       </section>
     </div>
-  );
-}
-
-// --- the disk of the server (administrators) ------------------------------------------------------
-
-interface ServerUsage {
-  roots: { id: string; path: string }[];
-  root: string;
-  path: string;
-  size: number;
-  files: number;
-  items: Usage[];
-  rest: number;
-  complete: boolean;
-  disk: { total: number; used: number; free: number };
-}
-
-function Server(): JSX.Element {
-  const [root, setRoot] = useState("data");
-  const [path, setPath] = useState("");
-  const [data, setData] = useState<ServerUsage | null>(null);
-  const [problem, setProblem] = useState("");
-  const [again, setAgain] = useState(0);
-
-  useEffect(() => {
-    const stop = new AbortController();
-    setData(null);
-    setProblem("");
-    api
-      .request<ServerUsage>("GET", `${API}/server?${new URLSearchParams({ root, path })}`, undefined, {
-        signal: stop.signal,
-      })
-      .then(
-        (r) => !stop.signal.aborted && setData(r),
-        (e) => !stop.signal.aborted && setProblem(errorText(e)),
-      );
-    return () => stop.abort();
-  }, [root, path, again]);
-
-  const parts = path ? path.split("/") : [];
-  const all = (data?.size ?? 0) || 1;
-  const open = (u: Usage) => {
-    if (u.kind === "dir") setPath([...parts, u.name].join("/"));
-  };
-  const known = data?.roots ?? [{ id: root, path: "" }];
-  return (
-    <>
-      <p className="muted">{t("schijfgebruik.serverIntro")}</p>
-      <div className="du-bar">
-        <select
-          value={root}
-          aria-label={t("schijfgebruik.disk")}
-          onChange={(e) => {
-            setRoot(e.target.value);
-            setPath("");
-          }}
-        >
-          {known.map((r) => (
-            <option key={r.id} value={r.id}>
-              {t(`schijfgebruik.roots.${r.id}` as MessageKey)} {r.path}
-            </option>
-          ))}
-        </select>
-        <Button onClick={() => setAgain((n) => n + 1)}>{t("schijfgebruik.again")}</Button>
-      </div>
-      <nav className="du-path" aria-label={t("schijfgebruik.path")}>
-        <button type="button" className="du-link" onClick={() => setPath("")}>
-          {data?.roots.find((r) => r.id === root)?.path ?? "/"}
-        </button>
-        {parts.map((p, i) => (
-          <span key={i}>
-            <span className="muted"> / </span>
-            <button type="button" className="du-link" onClick={() => setPath(parts.slice(0, i + 1).join("/"))}>
-              {p}
-            </button>
-          </span>
-        ))}
-      </nav>
-      {problem && <p role="alert">{problem}</p>}
-      {!data && !problem && (
-        <p>
-          <Spinner inline /> {t("schijfgebruik.reading")}
-        </p>
-      )}
-      {data && (
-        <>
-          <p>
-            <strong>{fmt.bytes(data.size)}</strong> · {t("schijfgebruik.files", { n: data.files })} ·{" "}
-            <span className="muted">
-              {t("schijfgebruik.diskState", {
-                used: fmt.bytes(data.disk.used),
-                total: fmt.bytes(data.disk.total),
-                free: fmt.bytes(data.disk.free),
-              })}
-            </span>
-          </p>
-          {!data.complete && <p role="status">{t("schijfgebruik.incomplete")}</p>}
-          <Treemap items={data.items} rest={data.rest} onOpen={open} />
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>{t("schijfgebruik.name")}</th>
-                  <th className="num">{t("schijfgebruik.size")}</th>
-                  <th className="num">{t("schijfgebruik.share")}</th>
-                  <th className="num">{t("schijfgebruik.count")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((u) => (
-                  <tr key={u.name}>
-                    <td className="du-name">
-                      {u.kind === "dir" ? (
-                        <button type="button" className="du-link" onClick={() => open(u)}>
-                          {u.name}/
-                        </button>
-                      ) : (
-                        u.name
-                      )}
-                      {u.kind === "mount" && <small className="muted">{t("schijfgebruik.mount")}</small>}
-                      {u.kind === "denied" && <small className="muted">{t("schijfgebruik.denied")}</small>}
-                    </td>
-                    <td className="num">{fmt.bytes(u.size)}</td>
-                    <td className="num">{percent(u.size, all)}</td>
-                    <td className="num">{u.kind === "file" ? "" : fmt.number(u.files)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-    </>
   );
 }

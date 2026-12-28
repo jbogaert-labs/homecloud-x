@@ -54,6 +54,7 @@ import json
 import math
 import re
 import resource
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -77,6 +78,7 @@ ERRORS = (
     "pdf_no_form",
     "pdf_no_signatures",
     "pdf_no_title",
+    "pdf_qr_long",
 )
 MM = 72 / 25.4
 A4 = (595.28, 841.89)
@@ -540,22 +542,56 @@ MAX_COMIC_BYTES = 1024 * 1024 * 1024
 COMIC_IMAGES = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".avif")
 
 
-def _is_zip(path: str) -> bool:
+def _archive(path: str) -> str | None:
+    """Is this source an archive (a comic book)? "zip" (CBZ), "other" (CBR, CB7 or CBT: rar, 7z
+    or tar) or None (an image)."""
     with open(path, "rb") as f:
-        return f.read(4) == b"PK\x03\x04"
+        head = f.read(265)
+    if head.startswith(b"PK\x03\x04"):
+        return "zip"
+    if head.startswith((b"Rar!\x1a\x07", b"7z\xbc\xaf\x27\x1c")) or head[257:262] == b"ustar":
+        return "other"
+    return None
 
 
-def _comic_pages(path: str, out: Path, room: int) -> list[str]:
-    """The images of a comic book archive (CBZ: a zip of images), in the order of their names
-    as a reader sorts them (page 2 before page 10). Unpacked next to the result; not more than
-    `room` images and MAX_COMIC_BYTES together, so a zip bomb stops here."""
+def _natural(name: str) -> list:
+    return [int(part) if part.isdigit() else part.lower() for part in re.split(r"(\d+)", name)]
+
+
+def _other_comic(path: str, place: Path, room: int) -> list[str]:
+    """CBR, CB7 and CBT: unpacked by the archive reader of the app (libarchive), which never
+    writes a name from the archive to the disk."""
+    from app import archive_work
+
+    try:
+        members = archive_work.unpack(Path(path), place, MAX_COMIC_BYTES)
+    except archive_work.Fail:
+        raise Fail("pdf_image") from None
+    images = [
+        m
+        for m in members
+        if m.tmp is not None
+        and m.parts[-1].lower().endswith(COMIC_IMAGES)
+        and not m.parts[-1].startswith(".")
+    ]
+    if not images:
+        raise Fail("pdf_image")
+    if len(images) > room:
+        raise Fail("pdf_too_many")
+    return [str(m.tmp) for m in sorted(images, key=lambda m: _natural("/".join(m.parts)))]
+
+
+def _comic_pages(path: str, out: Path, room: int, kind: str = "zip") -> list[str]:
+    """The images of a comic book archive (CBZ: a zip of images; CBR, CB7 and CBT too), in the
+    order of their names as a reader sorts them (page 2 before page 10). Unpacked next to the
+    result; not more than `room` images and MAX_COMIC_BYTES together, so a zip bomb stops here."""
     import zipfile
 
-    def key(name: str) -> list:
-        return [int(part) if part.isdigit() else part.lower() for part in re.split(r"(\d+)", name)]
-
-    place = out / "comic"
-    place.mkdir(exist_ok=True)
+    key = _natural
+    place = out / f"comic{len(list(out.glob('comic*')))}"
+    place.mkdir()
+    if kind != "zip":
+        return _other_comic(path, place, room)
     pages: list[str] = []
     try:
         with zipfile.ZipFile(path) as z:
@@ -588,22 +624,23 @@ def _comic_pages(path: str, out: Path, room: int) -> list[str]:
 
 
 def op_images(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
-    """Images to PDF, a page per image. A source that is a zip (a comic book, CBZ) gives a page
-    per image in it."""
+    """Images to PDF, a page per image. A source that is an archive (a comic book: CBZ, CBR, CB7
+    or CBT) gives a page per image in it."""
     dest = _new()
     size = opts.get("size", "a4")
     if size != "fit" and size not in PAPER:
         raise ValueError("formaat")
     margin = max(0.0, min(50.0, float(opts.get("margin", 10))))
     for path in sources:
-        images = _comic_pages(path, out, MAX_PAGES - len(dest)) if _is_zip(path) else [path]
+        kind = _archive(path)
+        images = _comic_pages(path, out, MAX_PAGES - len(dest), kind) if kind else [path]
         for image in images:
             _image_page(dest, image, size, margin, bool(opts.get("landscape")))
             if len(dest) > MAX_PAGES:
                 raise Fail("pdf_too_many")
-        if images != [path]:
-            for image in images:
-                Path(image).unlink()
+        if kind:
+            for folder in out.glob("comic*"):
+                shutil.rmtree(folder, ignore_errors=True)
     target = out / "out.pdf"
     _save(dest, target)
     return [(target, "")]
@@ -759,8 +796,9 @@ def op_compress(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, s
 def op_recolor(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
     """Kleuren aanpassen (Stirling "kleuren vervangen"): mode invert (negatief, bv. donker
     lezen), gray (grijs), bw (zwart-wit met drempel), sepia of contrast (hoog contrast);
-    adjust (`brightness`, `contrast` and `saturation` in percent, 100 = as it is) or custom
-    (two colours of your own: `ink` for what is dark, `paper` for what is light). De
+    adjust (`brightness`, `contrast`, `saturation` and the channels `red`, `green` and `blue`
+    in percent, 100 = as it is) or custom (two colours of your own: `ink` for what is dark,
+    `paper` for what is light). De
     pagina's worden beelden (dpi), zoals bij Stirling; tekst selecteren kan daarna niet meer."""
     from PIL import ImageEnhance, ImageOps
 
@@ -773,6 +811,9 @@ def op_recolor(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, st
         max(0.0, min(300.0, float(opts.get(k, 100)))) / 100
         for k in ("brightness", "contrast", "saturation")
     ]
+    channels = [
+        max(0.0, min(300.0, float(opts.get(k, 100)))) / 100 for k in ("red", "green", "blue")
+    ]
     ink_color, paper_color = _rgb(opts.get("ink"), (0, 0, 0)), _rgb(opts.get("paper"), (255,) * 3)
     src = _open(sources[0], opts.get("password"))
     dest = _new()
@@ -781,6 +822,14 @@ def op_recolor(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, st
         bitmap, scale = _render(page, dpi / 72)
         img = bitmap.to_pil().convert("RGB")
         page.close()
+        if mode == "adjust" and channels != [1, 1, 1]:
+            from PIL import Image
+
+            bands = [
+                band.point(lambda v, gain=gain: min(255, round(v * gain)))
+                for band, gain in zip(img.split(), channels, strict=True)
+            ]
+            img = Image.merge("RGB", bands)
         if mode == "invert":
             img = ImageOps.invert(img)
         elif mode == "gray":
@@ -1484,12 +1533,42 @@ def op_extract_images(sources: list[str], out: Path, opts: dict) -> list[tuple[P
     return files
 
 
+MAX_QR = 1000
+
+
+def _qr_image(text: str):
+    """A QR code of the text as an image (segno, which the app already has for 2FA)."""
+    import io
+
+    import segno
+    from PIL import Image
+
+    try:
+        code = segno.make_qr(text, error="m")
+    except (segno.DataOverflowError, ValueError):
+        raise Fail("pdf_qr_long") from None
+    buf = io.BytesIO()
+    code.save(buf, kind="png", scale=12, border=2)
+    buf.seek(0)
+    return Image.open(buf)
+
+
 def op_add_image(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """An image (a logo, a signature) on the pages: `position`, `width` and `margin` in mm,
+    `opacity` and `rotation` (degrees, counter-clockwise). With `qr` (a text) the image is a
+    QR code of that text, and the PDF is the only source."""
     import pypdfium2 as pdfium
 
     pdfs = [s for s in sources if _is_pdf(s)]
     images = [s for s in sources if not _is_pdf(s)]
-    if len(pdfs) != 1 or len(images) != 1:
+    qr = opts.get("qr")
+    if qr is not None:
+        qr = str(qr).strip()
+        if not qr or len(qr) > MAX_QR:
+            raise Fail("pdf_qr_long") if qr else ValueError("qr")
+        if len(pdfs) != 1 or images:
+            raise ValueError("bronnen")
+    elif len(pdfs) != 1 or len(images) != 1:
         raise ValueError("bronnen")
     position = opts.get("position") or "bottom-right"
     if position not in POSITIONS:
@@ -1497,7 +1576,8 @@ def op_add_image(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, 
     width = max(5.0, min(500.0, float(opts.get("width", 40)))) * MM
     margin = max(0.0, min(100.0, float(opts.get("margin", 10)))) * MM
     opacity = max(0.05, min(1.0, float(opts.get("opacity", 1))))
-    img = _open_image(images[0]).convert("RGBA")
+    turn = math.radians(max(-360.0, min(360.0, float(opts.get("rotation", 0)))))
+    img = (_qr_image(qr) if qr is not None else _open_image(images[0])).convert("RGBA")
     if opacity < 1:
         alpha = img.split()[-1].point(lambda v: round(v * opacity))
         img.putalpha(alpha)
@@ -1518,9 +1598,83 @@ def op_add_image(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, 
             y = margin if vert == "bottom" else vh - margin - height
         obj = pdfium.PdfImage.new(src)
         obj.set_bitmap(bitmap)
-        m = pdfium.PdfMatrix().scale(width, height).translate(x, y)
+        # Around its own middle, then to its place
+        m = pdfium.PdfMatrix().scale(width, height).translate(-width / 2, -height / 2)
+        cos, sin = math.cos(turn), math.sin(turn)
+        m = m.multiply(pdfium.PdfMatrix(cos, sin, -sin, cos, x + width / 2, y + height / 2))
         obj.set_matrix(m.multiply(_view_to_page(rot % 360, vw, vh, x0, y0)))
         page.insert_obj(obj)
+        page.gen_content()
+        page.close()
+    target = out / "out.pdf"
+    _save(src, target)
+    return [(target, "")]
+
+
+def op_add_qr(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """A QR code on the pages (add_image with `qr`): one PDF in, so it can be a step."""
+    if opts.get("qr") is None:
+        raise ValueError("qr")
+    return op_add_image(sources, out, opts)
+
+
+MAX_TEXTS = 200
+MAX_TEXT_LINES = 50
+
+
+def op_add_text(sources: list[str], out: Path, opts: dict) -> list[tuple[Path, str]]:
+    """Text anywhere on a page, for example to fill in a form that has no fields. `items`:
+    [{page (from 1), x, y, text}], with x and y the top left corner of the text as a part of the
+    page as you see it (0 to 1); a text can have more lines. `size` (points), `color` (#rrggbb),
+    `font` (helvetica, times, courier) and `bold` count for all of them."""
+    import ctypes
+
+    import pypdfium2 as pdfium
+    import pypdfium2.raw as c
+
+    items = opts.get("items")
+    if not isinstance(items, list) or not items or len(items) > MAX_TEXTS:
+        raise ValueError("items")
+    size = max(6.0, min(200.0, float(opts.get("size", 11))))
+    red, green, blue = _rgb(opts.get("color"), (0, 0, 0))
+    family = opts.get("font", "helvetica")
+    if family not in STAMP_FONTS:
+        raise ValueError("font")
+    src = _open(sources[0], opts.get("password"))
+    font = c.FPDFText_LoadStandardFont(src.raw, STAMP_FONTS[family][opts.get("bold") is True])
+    per_page: dict[int, list[tuple[float, float, list[str]]]] = {}
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("item")
+        page_no = int(item.get("page", 1))
+        if not 1 <= page_no <= len(src):
+            raise Fail("pdf_pages")
+        x, y = (max(0.0, min(1.0, float(item.get(k, 0)))) for k in ("x", "y"))
+        lines = str(item.get("text") or "")[:5000].replace("\r", "").split("\n")[:MAX_TEXT_LINES]
+        if not any(line.strip() for line in lines):
+            raise ValueError("tekst")
+        per_page.setdefault(page_no - 1, []).append((x, y, lines))
+    for i, texts in sorted(per_page.items()):
+        page = src[i]
+        x0, y0, x1, y1 = page.get_cropbox()
+        rot = page.get_rotation() % 360
+        vw, vh = (x1 - x0, y1 - y0) if rot in (0, 180) else (y1 - y0, x1 - x0)
+        view = _view_to_page(rot, vw, vh, x0, y0)
+        for x, y, lines in texts:
+            for n, line in enumerate(lines):
+                if not line.strip():
+                    continue
+                obj = c.FPDFPageObj_CreateTextObj(src.raw, font, ctypes.c_float(size))
+                wide = (line + "\x00").encode("utf-16-le")
+                c.FPDFText_SetText(
+                    obj, ctypes.cast(ctypes.c_char_p(wide), ctypes.POINTER(c.FPDF_WCHAR))
+                )
+                c.FPDFPageObj_SetFillColor(obj, red, green, blue, 255)
+                # The baseline of line n: the top of the text is at y, a line is 1.2 times its size
+                base = (1 - y) * vh - size * (0.85 + 1.2 * n)
+                m = pdfium.PdfMatrix().translate(x * vw, base).multiply(view)
+                c.FPDFPageObj_Transform(obj, *m.get())
+                c.FPDFPage_InsertObject(page.raw, obj)
         page.gen_content()
         page.close()
     target = out / "out.pdf"
@@ -1728,6 +1882,9 @@ def _font_name(font, getter) -> str:
     return buf.value.decode("utf-8", "replace")
 
 
+DETAIL_PAGES = 200
+
+
 def inspect(sources: list[str], opts: dict) -> dict:
     """Alles wat pdfium over het document zegt, als JSON (voor de tool PDF-info)."""
     import pypdfium2.raw as c
@@ -1754,6 +1911,30 @@ def inspect(sources: list[str], opts: dict) -> dict:
             )
             if name and name not in fonts and len(fonts) < MAX_FONTS:
                 fonts[name] = bool(c.FPDFFont_GetIsEmbedded(font))
+        page.close()
+    # Per page (the first DETAIL_PAGES): its size, its turn and what is on it
+    details = []
+    for i in range(min(len(src), DETAIL_PAGES)):
+        page = src[i]
+        x0, y0, x1, y1 = page.get_cropbox()
+        counts = {c.FPDF_PAGEOBJ_TEXT: 0, c.FPDF_PAGEOBJ_IMAGE: 0, c.FPDF_PAGEOBJ_PATH: 0}
+        for obj in page.get_objects(max_depth=2):
+            if obj.type in counts:
+                counts[obj.type] += 1
+        text = page.get_textpage()
+        details.append(
+            {
+                "page": i + 1,
+                "width": round((x1 - x0) * 25.4 / 72),
+                "height": round((y1 - y0) * 25.4 / 72),
+                "rotation": page.get_rotation() % 360,
+                "characters": text.count_chars(),
+                "images": counts[c.FPDF_PAGEOBJ_IMAGE],
+                "drawings": counts[c.FPDF_PAGEOBJ_PATH],
+                "annotations": c.FPDFPage_GetAnnotCount(page.raw),
+            }
+        )
+        text.close()
         page.close()
     perms_raw = c.FPDF_GetDocPermissions(src.raw) & 0xFFFFFFFF
     encrypted = c.FPDF_GetSecurityHandlerRevision(src.raw) != -1
@@ -1788,6 +1969,8 @@ def inspect(sources: list[str], opts: dict) -> dict:
         "attachments": src.count_attachments(),
         "tagged": bool(src.is_tagged()),
         "toc": toc,
+        "page_details": details,
+        "page_details_partial": len(src) > DETAIL_PAGES,
     }
 
 
@@ -1812,6 +1995,8 @@ OPS = {
     "ocr": op_ocr,
     "extract_images": op_extract_images,
     "add_image": op_add_image,
+    "add_qr": op_add_qr,
+    "add_text": op_add_text,
     "flatten": op_flatten,
     "redact": op_redact,
     "strip_meta": op_strip_meta,

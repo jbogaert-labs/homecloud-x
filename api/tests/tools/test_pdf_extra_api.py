@@ -303,3 +303,33 @@ async def test_compare_two_uploads_and_other_answers(client, admin, tmp_path):
     r = await call(client, jonas, "redact", [upload("v1.pdf", first)], find=["("], regex=True)
     assert r.status_code == 422 and r.json()["detail"]["code"] == "pdf_redact_pattern"
     assert "patroon" in r.json()["detail"]["message"] or "pattern" in r.json()["detail"]["message"]
+
+
+async def test_qr_text_and_new_export_formats(client, admin, tmp_path):
+    """A QR code and free text are steps too (one PDF in); an export in a new format comes
+    back as that kind of file."""
+    jonas, _ = admin
+    pdf = text_pdf(tmp_path / "in.pdf", [("Jaarverslag", 24), "Een alinea."]).read_bytes()
+    steps = [
+        {"op": "add_qr", "opts": {"qr": "https://example.com/42", "position": "top-right"}},
+        {"op": "add_text", "opts": {"items": [{"page": 1, "x": 0.1, "y": 0.5, "text": "Gezien"}]}},
+    ]
+    r = await call(client, jonas, "sequence", [upload("brief.pdf", pdf)], steps=steps)
+    assert r.status_code == 200, r.text
+    assert "brief (bewerkt).pdf" in file_name(r)
+    assert texts(saved(tmp_path, r)) == ["Jaarverslag Een alinea. Gezien"]
+    # A QR code of nothing, or with too much text
+    r = await call(client, jonas, "add_qr", [upload("brief.pdf", pdf)])
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "invalid_input"
+    r = await call(client, jonas, "add_qr", [upload("brief.pdf", pdf)], qr="x" * 1001)
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "pdf_qr_long"
+    for fmt, kind in (
+        ("epub", "application/epub+zip"),
+        ("odt", "application/vnd.oasis.opendocument.text"),
+        ("rtf", "application/rtf"),
+    ):
+        r = await call(client, jonas, "export", [upload("brief.pdf", pdf)], format=fmt)
+        assert r.status_code == 200, r.text
+        assert r.headers["content-type"].split(";")[0] == kind
+        assert f"brief.{fmt}" in file_name(r)
+    assert r.content.startswith(b"{\\rtf1")

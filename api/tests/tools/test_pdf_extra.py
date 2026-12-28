@@ -10,6 +10,7 @@ import ctypes
 import io
 import time
 import zipfile
+from pathlib import Path
 
 import pikepdf
 import pypdfium2 as pdfium
@@ -1123,3 +1124,214 @@ def test_compare_as_images(tmp_path):
     same = run("diff", [first, first], tmp_path, name="same")
     assert same["files"][0]["suffix"] == "geen verschillen"
     assert run("diff", [first], tmp_path, name="one") == {"error": "invalid_input"}
+
+
+# --- what else came out of the comparison -------------------------------------------------------
+
+
+def test_a_comic_book_in_another_archive(tmp_path):
+    """CBT (tar) and CB7 (7z, through libarchive like CBR): a page per image, in the order a
+    reader shows them; an archive that cannot be read, or without images, is no source."""
+    import tarfile
+
+    from app import libarchive
+
+    images = []
+    for k in (1, 2, 10):
+        path = tmp_path / f"p{k}.png"
+        Image.new("RGB", (60 + k, 80), (k * 20, 100, 200)).save(path)
+        images.append(path)
+    cbt = tmp_path / "strip.cbt"
+    with tarfile.open(cbt, "w") as t:
+        for path in reversed(images):
+            t.add(path, arcname=f"strip/{path.name}")
+        t.add(make_pdf(tmp_path / "x.pdf", 1), arcname="strip/leesmij.pdf")
+    made = one(run("images", [cbt], tmp_path, "cbt", size="fit"))
+    assert [page_size(made, i)[0] for i in range(pages_of(made))] == [61, 62, 70]
+    # Nothing of the archive stays next to the result
+    assert [p.name for p in (tmp_path / "out-cbt").iterdir()] == ["out.pdf"]
+    empty = tmp_path / "leeg.cbt"
+    with tarfile.open(empty, "w") as t:
+        t.add(tmp_path / "x.pdf", arcname="leesmij.pdf")
+    assert run("images", [empty], tmp_path, "empty") == {"error": "pdf_image"}
+    locked = Path(__file__).parent / "files" / "password.rar"
+    assert run("images", [locked], tmp_path, "rar") == {"error": "pdf_image"}
+    if not libarchive.available():
+        pytest.skip("no libarchive here")
+    cb7 = tmp_path / "strip.cb7"
+    items = [libarchive.WriteItem(f"strip/{p.name}", False, p, 0.0) for p in reversed(images)]
+    libarchive.write_7z(cb7, items)
+    made = one(run("images", [cb7], tmp_path, "cb7", size="fit"))
+    assert [page_size(made, i)[0] for i in range(pages_of(made))] == [61, 62, 70]
+
+
+def _dark_box(path, index=0) -> tuple[float, float, float, float]:
+    """Where the dark pixels of a page are, as parts of the page as you see it."""
+    img = pdfium.PdfDocument(str(path))[index].render(scale=1).to_pil().convert("L")
+    box = img.point(lambda v: 255 if v < 128 else 0).getbbox()
+    assert box is not None
+    return (
+        box[0] / img.width,
+        box[1] / img.height,
+        box[2] / img.width,
+        box[3] / img.height,
+    )
+
+
+def test_a_qr_code_on_the_pages(tmp_path):
+    """add_qr: a QR code of a text in a corner, also on a turned page, and readable as a QR
+    code again (segno makes it; here we only look where it landed)."""
+    src = text_pdf(tmp_path / "in.pdf", (), pages=2)
+    pdf = pikepdf.open(src)
+    pdf.pages[1].Rotate = 90
+    pdf.save(tmp_path / "turned.pdf")
+    made = one(
+        run(
+            "add_qr",
+            [tmp_path / "turned.pdf"],
+            tmp_path,
+            qr="https://example.com/dossier/42",
+            position="top-right",
+            width=30,
+            margin=10,
+        )
+    )
+    for index in (0, 1):
+        left, top, right, bottom = _dark_box(made, index)
+        # 10 mm from the top and the right edge, 30 mm wide, on the page as you see it
+        assert right > 0.9 and top < 0.1 and left > 0.5 and bottom < 0.3, (index, left, top)
+    assert run("add_qr", [src], tmp_path, "none") == {"error": "invalid_input"}
+    assert run("add_qr", [src], tmp_path, "long", qr="x" * 1001) == {"error": "pdf_qr_long"}
+    assert "files" in run("add_qr", [src], tmp_path, "max", qr="x" * 1000)
+    # An image can turn too: a wide bar at 90 degrees stands upright
+    bar = tmp_path / "bar.png"
+    Image.new("RGB", (300, 60), (0, 0, 0)).save(bar)
+    made = one(run("add_image", [src, bar], tmp_path, position="center", width=60, rotation=90))
+    left, top, right, bottom = _dark_box(made)
+    assert (bottom - top) * 842 > (right - left) * 595 * 3
+
+
+def test_text_anywhere_on_a_page(tmp_path):
+    """add_text: every text starts at its corner, with more lines under each other, also on a
+    turned page; a page that does not exist or a text without letters is refused."""
+    src = text_pdf(tmp_path / "in.pdf", (), pages=2)
+    pdf = pikepdf.open(src)
+    pdf.pages[1].Rotate = 90
+    pdf.save(tmp_path / "turned.pdf")
+    made = one(
+        run(
+            "add_text",
+            [tmp_path / "turned.pdf"],
+            tmp_path,
+            items=[
+                {"page": 1, "x": 0.1, "y": 0.1, "text": "Jan Peeters\nKerkstraat 1\n\n9000 Gent"},
+                {"page": 2, "x": 0.5, "y": 0.5, "text": "In het midden"},
+                {"page": 1, "x": 0.6, "y": 0.9, "text": "28-12-2026"},
+            ],
+            size=14,
+            color="#0033aa",
+            font="times",
+            bold=True,
+        )
+    )
+    first, second = texts(made)
+    assert first == "Jan Peeters Kerkstraat 1 9000 Gent 28-12-2026" and second == "In het midden"
+    left, top, _right, _bottom = _dark_box(made, 0)
+    assert abs(left - 0.1) < 0.02 and abs(top - 0.1) < 0.02
+    # The turned page: the text starts in the middle of what you see, and reads from left to right
+    left, top, right, bottom = _dark_box(made, 1)
+    assert abs(left - 0.5) < 0.02 and abs(top - 0.5) < 0.03 and (right - left) > (bottom - top)
+    for items, error in (
+        ([{"page": 3, "x": 0, "y": 0, "text": "x"}], "pdf_pages"),
+        ([{"page": 1, "x": 0, "y": 0, "text": "  "}], "invalid_input"),
+        ([], "invalid_input"),
+        ("tekst", "invalid_input"),
+    ):
+        assert run("add_text", [src], tmp_path, "bad", items=items) == {"error": error}
+
+
+def test_colour_channels_and_details_per_page(tmp_path):
+    grey = tmp_path / "grey.png"
+    Image.new("RGB", (100, 100), (100, 100, 100)).save(grey)
+    src = one(run("images", [grey], tmp_path, size="fit"))
+    made = one(run("recolor", [src], tmp_path, mode="adjust", red=200, green=100, blue=0))
+    pixel = pdfium.PdfDocument(made)[0].render(scale=1).to_pil().convert("RGB").getpixel((50, 50))
+    assert abs(pixel[0] - 200) < 6 and abs(pixel[1] - 100) < 6 and pixel[2] < 6
+    report = work.run({"op": "inspect", "sources": [src], "out": str(tmp_path), "opts": {}})
+    assert report["page_details"] == [
+        {
+            "page": 1,
+            "width": 35,
+            "height": 35,
+            "rotation": 0,
+            "characters": 0,
+            "images": 1,
+            "drawings": 0,
+            "annotations": 0,
+        }
+    ]
+    assert report["page_details_partial"] is False
+    text = text_pdf(tmp_path / "text.pdf", ["Hallo wereld"], pages=2, rotate=90)
+    report = work.run({"op": "inspect", "sources": [str(text)], "out": str(tmp_path), "opts": {}})
+    assert [(d["page"], d["rotation"], d["characters"] > 5) for d in report["page_details"]] == [
+        (1, 90, True),
+        (2, 90, True),
+    ]
+
+
+def test_export_to_rtf_odt_and_epub(tmp_path):
+    """The text with its headings in three more formats; the readers of the app (the ones of
+    the search index) read the RTF and the ODT back, the EPUB is checked as a book."""
+    from xml.etree import ElementTree
+
+    from app.extract import rtf
+    from app.extract.collect import Clock, Collector
+    from app.office import reader
+
+    lines = [("Jaarverslag 2026", 24), "Dit is de eerste alinea met een é en een €.", "Slot."]
+    src = text_pdf(tmp_path / "in.pdf", lines, pages=2)
+    made = one(run("export", [src], tmp_path, "rtf", format="rtf"))
+    assert made.endswith(".rtf")
+    out = Collector(100_000, Clock(30))
+    with open(made, "rb") as f:
+        assert f.read(6) == b"{\\rtf1"
+        rtf.read(f, out)
+    text = " ".join("".join(out.parts).split())
+    assert "Jaarverslag 2026" in text and "een é en een €." in text and text.count("Slot.") == 2
+
+    made = one(run("export", [src], tmp_path, "odt", format="odt"))
+    parts: list[str] = []
+    with open(made, "rb") as f:
+        reader.all_text(f, parts.append, lambda: None, lambda meta: None)
+    text = " ".join(" ".join(parts).split())
+    assert "Jaarverslag 2026" in text and "een é en een €." in text and text.count("Slot.") == 2
+    with zipfile.ZipFile(made) as z:
+        first = z.infolist()[0]
+        assert first.filename == "mimetype" and first.compress_type == zipfile.ZIP_STORED
+        assert z.read("mimetype") == b"application/vnd.oasis.opendocument.text"
+        # The second page starts on a new page
+        assert b'fo:break-before="page"' in z.read("content.xml")
+
+    made = one(run("export", [src], tmp_path, "epub", format="epub"))
+    with zipfile.ZipFile(made) as z:
+        first = z.infolist()[0]
+        assert first.filename == "mimetype" and first.compress_type == zipfile.ZIP_STORED
+        assert z.read("mimetype") == b"application/epub+zip"
+        container = ElementTree.fromstring(z.read("META-INF/container.xml"))
+        root = next(e.get("full-path") for e in container.iter() if e.tag.endswith("rootfile"))
+        package = ElementTree.fromstring(z.read(root))
+        ns = {"o": "http://www.idpf.org/2007/opf", "dc": "http://purl.org/dc/elements/1.1/"}
+        assert package.find("o:metadata/dc:title", ns).text == "Jaarverslag 2026"
+        hrefs = {i.get("id"): i.get("href") for i in package.findall("o:manifest/o:item", ns)}
+        spine = [hrefs[i.get("idref")] for i in package.findall("o:spine/o:itemref", ns)]
+        assert spine == ["part0001.xhtml"]
+        book = ElementTree.fromstring(z.read("OEBPS/part0001.xhtml"))
+        words = " ".join("".join(book.itertext()).split())
+        assert "een é en een €." in words and words.count("Jaarverslag 2026") == 3  # + the title
+        nav = ElementTree.fromstring(z.read("OEBPS/nav.xhtml"))
+        links = [a.get("href") for a in nav.iter("{http://www.w3.org/1999/xhtml}a")]
+        anchors = {e.get("id") for e in book.iter() if e.get("id")}
+        assert len(links) == 2 and all(x.split("#")[1] in anchors for x in links)
+    # A scan has no text to export, in any format
+    blank = make_pdf(tmp_path / "blank.pdf", 1)
+    assert run("export", [blank], tmp_path, "none", format="epub") == {"error": "pdf_no_text"}

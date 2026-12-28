@@ -411,6 +411,7 @@
 "pdf_pages": "Those pages do not exist in this document",
 "pdf_password": "This PDF has a password; please enter it",
 "pdf_pending": "The PDF is still being made; try again in a moment",
+"pdf_qr_long": "Too much text for one QR code (at most 1000 characters)",
 "pdf_redact_many": "Too many matches to redact (at most 500)",
 "pdf_redact_none": "Those words are not in this PDF (as text)",
 "pdf_redact_pattern": "That search pattern is not valid, or searching with it takes too long",

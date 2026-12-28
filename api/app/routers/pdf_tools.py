@@ -112,6 +112,8 @@ OPS = (
     "rename",
     "diff",
     "auto_rotate",
+    "add_qr",
+    "add_text",
 )
 # Answers as JSON instead of a file
 ANSWERS = ("info", "inspect", "thumbs", "form_fields")
@@ -196,6 +198,8 @@ SUFFIX = {
     "rename": "",
     "diff": "vergelijking",
     "auto_rotate": "",
+    "add_qr": "met QR-code",
+    "add_text": "met tekst",
     "sequence": "bewerkt",
 }
 
@@ -217,6 +221,7 @@ MESSAGES = {
     "pdf_no_form": "Deze PDF heeft geen formulier dat je kunt invullen",
     "pdf_no_signatures": "Deze PDF heeft geen handtekening met een certificaat",
     "pdf_no_title": "Geen titel gevonden (een scan? doe eerst Tekstherkenning)",
+    "pdf_qr_long": "Te veel tekst voor één QR-code (hooguit 1000 tekens)",
     "invalid_input": "Ongeldige invoer",
 }
 
@@ -509,6 +514,9 @@ MIME = {
     "csv": "text/csv",
     "html": "text/html",
     "md": "text/markdown",
+    "rtf": "application/rtf",
+    "odt": "application/vnd.oasis.opendocument.text",
+    "epub": "application/epub+zip",
 }
 
 

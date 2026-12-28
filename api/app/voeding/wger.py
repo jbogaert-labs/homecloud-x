@@ -1,14 +1,18 @@
-"""Het voedingsdeel van wger overnemen (REST-API v2, met de API-sleutel van de gebruiker).
+"""Import the nutrition part of wger (REST API v2, with the user's own API key).
 
-- **plannen** (`/api/v2/nutritionplan/`): naam, doelen (kcal, eiwit, koolhydraten, vet, vezels),
-  alleen bijhouden, start en einde;
-- **maaltijden** (`/api/v2/meal/`, `/api/v2/mealitem/`) van elk plan;
-- **dagboek** (`/api/v2/nutritiondiary/`): wat je at, met tijd en opmerking;
-- **ingrediënten** (`/api/v2/ingredient/{id}/`): alleen die in een maaltijd of het dagboek
-  staan, met de waarden per 100 g; een portie (`/api/v2/ingredientweightunit/{id}/`) wordt gram.
+- **plans** (`/api/v2/nutritionplan/`): name, goals (kcal, protein, carbohydrates, fat, fibre),
+  tracking only, start and end;
+- **meals** (`/api/v2/meal/`, `/api/v2/mealitem/`) of each plan, in the order wger shows them
+  (by time);
+- **diary** (`/api/v2/nutritiondiary/`): what you ate, with the time and the comment;
+- **ingredients** (`/api/v2/ingredient/{id}/`): only those in a meal or the diary, with the
+  values per 100 g; a portion (`/api/v2/ingredientweightunit/{id}/`) becomes grams.
 
-Opnieuw overnemen maakt niets dubbel (wger_id op plan en dagboek, source_id op ingrediënt).
-`source` telt wat wger zelf heeft, om te vergelijken voor je wger uitzet.
+An id of wger is kept as text (`app.workouts.wger.ref`): from wger 2.6 on plans, meals, meal
+items and diary lines have a UUID instead of a number.
+
+Importing again creates no duplicates (wger_id on plan and diary, source_id on ingredient).
+`source` counts what wger itself has, to compare before you turn wger off.
 """
 
 from __future__ import annotations
@@ -45,7 +49,7 @@ class Ingredients:
         self.api = api
         self.by_wger: dict[str, uuid.UUID] = {}
         self.by_code: dict[str, uuid.UUID] = {}
-        self.units: dict[int, float | None] = {}
+        self.units: dict[str, float | None] = {}
         self.created = 0
 
     async def load(self) -> None:
@@ -57,10 +61,9 @@ class Ingredients:
             if it.barcode:
                 self.by_code.setdefault(it.barcode, it.id)
 
-    async def get(self, iid: int) -> uuid.UUID | None:
-        key = str(iid)
-        if key in self.by_wger:
-            return self.by_wger[key]
+    async def get(self, iid: str) -> uuid.UUID | None:
+        if iid in self.by_wger:
+            return self.by_wger[iid]
         try:
             info = await self.api.get(f"/api/v2/ingredient/{iid}/")
         except w.NotThere:
@@ -69,7 +72,7 @@ class Ingredients:
             return None
         code = str(info.get("code") or "")[:32]
         if code and code in self.by_code:
-            self.by_wger[key] = self.by_code[code]
+            self.by_wger[iid] = self.by_code[code]
             return self.by_code[code]
         sodium = w.num(info.get("sodium"))
         it = FoodItem(
@@ -88,13 +91,13 @@ class Ingredients:
             unit_name="",
             unit_g=None,
             source="wger",
-            source_id=key,
+            source_id=iid,
             favorite=False,
         )
         self.session.add(it)
         await self.session.flush()
         self.created += 1
-        self.by_wger[key] = it.id
+        self.by_wger[iid] = it.id
         if code:
             self.by_code[code] = it.id
         return it.id
@@ -103,17 +106,18 @@ class Ingredients:
         a = w.num(amount)
         if a is None:
             return None
-        if not isinstance(unit, int):
+        uid = w.ref(unit)
+        if uid is None:
             return a
-        if unit not in self.units:
+        if uid not in self.units:
             try:
-                u = await self.api.get(f"/api/v2/ingredientweightunit/{unit}/")
+                u = await self.api.get(f"/api/v2/ingredientweightunit/{uid}/")
             except w.NotThere:
                 u = None
             g = w.num(u.get("gram")) if isinstance(u, dict) else None
             n = w.num(u.get("amount")) if isinstance(u, dict) else None
-            self.units[unit] = g * (n or 1) if g else None
-        per = self.units[unit]
+            self.units[uid] = g * (n or 1) if g else None
+        per = self.units[uid]
         return round(a * per, 1) if per else None
 
 
@@ -146,10 +150,10 @@ async def take_over(
             ).all()
             if p.wger_id is not None
         }
-        plan_ids: dict[int, uuid.UUID] = {}
+        plan_ids: dict[str, uuid.UUID] = {}
         for p in plans:
-            pid = p.get("id")
-            if not isinstance(pid, int):
+            pid = w.ref(p.get("id"))
+            if pid is None:
                 continue
             plan = mine.get(pid)
             if plan is None:
@@ -169,26 +173,29 @@ async def take_over(
             plan_ids[pid] = plan.id
             out.plans += 1
 
-        meal_ids: dict[int, uuid.UUID] = {}
-        meal_names: dict[int, str] = {}
-        for m in sorted(meals, key=lambda m: (m.get("order") or 0, m.get("id") or 0)):
-            plan_id = plan_ids.get(m.get("plan"))
-            mid = m.get("id")
-            if plan_id is None or not isinstance(mid, int):
+        meal_ids: dict[str, uuid.UUID] = {}
+        meal_names: dict[str, str] = {}
+        places: dict[uuid.UUID, int] = {}
+        for m in sorted(meals, key=_meal_order):
+            plan_id = plan_ids.get(w.ref(m.get("plan")) or "")
+            mid = w.ref(m.get("id"))
+            if plan_id is None or mid is None:
                 continue
             t = str(m.get("time") or "")[:5]
             name = (str(m.get("name") or "") or t or f"Maaltijd {mid}")[:60]
-            fm = FoodMeal(plan_id=plan_id, name=name, time=t, position=int(m.get("order") or 0))
+            fm = FoodMeal(plan_id=plan_id, name=name, time=t, position=places.get(plan_id, 0))
+            places[plan_id] = fm.position + 1
             session.add(fm)
             await session.flush()
             meal_ids[mid] = fm.id
             meal_names[mid] = name
             out.meals += 1
         for pos, mi in enumerate(mitems):
-            meal_id = meal_ids.get(mi.get("meal"))
-            if meal_id is None or not isinstance(mi.get("ingredient"), int):
+            meal_id = meal_ids.get(w.ref(mi.get("meal")) or "")
+            iid = w.ref(mi.get("ingredient"))
+            if meal_id is None or iid is None:
                 continue
-            item = await ing.get(mi["ingredient"])
+            item = await ing.get(iid)
             grams = await ing.grams(mi.get("amount"), mi.get("weight_unit"))
             if item is None or grams is None:
                 out.skipped += 1
@@ -205,15 +212,16 @@ async def take_over(
             ).all()
         )
         for d in diary:
-            did = d.get("id")
-            if not isinstance(did, int) or not isinstance(d.get("ingredient"), int):
+            did = w.ref(d.get("id"))
+            iid = w.ref(d.get("ingredient"))
+            if did is None or iid is None:
                 out.skipped += 1
                 continue
             if did in known:
                 out.log += 1
                 continue
             at = w.parse_dt(d.get("datetime"), tz)
-            item = await ing.get(d["ingredient"])
+            item = await ing.get(iid)
             grams = await ing.grams(d.get("amount"), d.get("weight_unit"))
             if at is None or item is None or grams is None:
                 out.skipped += 1
@@ -224,7 +232,7 @@ async def take_over(
                     owner_id=owner,
                     day=local.date(),
                     time=local.strftime("%H:%M"),
-                    meal=meal_names.get(d.get("meal"), ""),
+                    meal=meal_names.get(w.ref(d.get("meal")) or "", ""),
                     item_id=item,
                     grams=grams,
                     note=str(d.get("comment") or "")[:200],
@@ -235,6 +243,15 @@ async def take_over(
         out.items = ing.created
     await session.commit()
     return out
+
+
+def _meal_order(meal: dict[str, Any]) -> tuple[bool, str, float, int, str]:
+    """The meals of a plan as wger shows them: by time (one without a time last), then in the
+    order they were made."""
+    t = str(meal.get("time") or "")
+    mid = meal.get("id")
+    number = mid if isinstance(mid, int) and not isinstance(mid, bool) else 0
+    return not t, t, w.num(meal.get("order")) or 0.0, number, str(mid or "")
 
 
 async def _pages(api: w.Wger, path: str) -> list[dict[str, Any]]:

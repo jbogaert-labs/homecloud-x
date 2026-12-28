@@ -3493,7 +3493,7 @@ class WorkoutExercise(Base):
     equipment: Mapped[str] = mapped_column(String(20), default="")
     kind: Mapped[str] = mapped_column(String(10), default="weight")
     notes: Mapped[str] = mapped_column(Text, default="")
-    wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    wger_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     # Migratie 0063: de spieren (app/workouts/standard.py, MUSCLES), primair en secundair, en
     # andere namen waarop je de oefening vindt
@@ -3514,7 +3514,7 @@ class WorkoutRoutine(Base):
     name: Mapped[str] = mapped_column(String(100))
     description: Mapped[str] = mapped_column(Text, default="")
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
-    wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    wger_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     # Migratie 0063: van wanneer tot wanneer, en op welke weekdagen (0 = maandag) elke dag van
@@ -3768,7 +3768,7 @@ class WorkoutMeasureCat(Base):
     name: Mapped[str] = mapped_column(String(60))
     unit: Mapped[str] = mapped_column(String(12), default="")
     position: Mapped[int] = mapped_column(Integer, default=0)
-    wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    wger_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class WorkoutMeasure(Base):
@@ -3800,7 +3800,7 @@ class WorkoutPhoto(Base):
     )
     day: Mapped[date] = mapped_column(Date)
     note: Mapped[str] = mapped_column(String(300), default="")
-    wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    wger_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 # --- Voeding (plugin voeding, Jonas 13-12: het voedingsdeel van wger; docs/voeding.md) ---------
@@ -3854,7 +3854,7 @@ class FoodPlan(Base):
     only_log: Mapped[bool] = mapped_column(Boolean, default=False)
     start: Mapped[date | None] = mapped_column(Date, nullable=True)
     end: Mapped[date | None] = mapped_column(Date, nullable=True)
-    wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    wger_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class FoodMeal(Base):
@@ -3899,7 +3899,7 @@ class FoodLog(Base):
     )
     grams: Mapped[float] = mapped_column(Float, default=100.0)
     note: Mapped[str] = mapped_column(String(200), default="")
-    wger_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    wger_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
 
 class PodcastFeed(Base):

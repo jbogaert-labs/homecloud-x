@@ -702,8 +702,10 @@ async def test_old_deletions_are_forgotten(client, admin, settings, mounted, mon
         _file(folder, a, "leeft", {2: long_ago}, seq=2),
         # Deleted not long ago
         _file(folder, "", "vers", {1: now - 60}, seq=3, deleted=True),
-        # Our newest row: it stays whatever its age
+        # The newest row of a device stays whatever its age, ours too: its sequence number
+        # says where the next index update starts
         _file(folder, "", "laatste", {1: long_ago}, seq=4, deleted=True),
+        _file(folder, a, "laatste", {1: long_ago}, seq=9, deleted=True),
     )
     await folder.init()
     plan = await folder.analyze()
@@ -711,7 +713,11 @@ async def test_old_deletions_are_forgotten(client, admin, settings, mounted, mon
     await folder._forget(plan.forget)
     async with async_sessionmaker(get_engine(settings))() as session:
         left = sorted((r.device, r.name) for r in await store.rows(session, folder.cfg.pk))
-    assert left == [("", "laatste"), ("", "leeft"), ("", "vers"), (a, "leeft")]
+        top = await store.max_sequence(session, folder.cfg.pk, a)
+    assert left == [
+        ("", "laatste"), ("", "leeft"), ("", "vers"), (a, "laatste"), (a, "leeft"),
+    ]  # fmt: skip
+    assert top == 9
 
 
 async def test_the_conflict_rule_follows_the_devices(client, admin, settings, mounted):

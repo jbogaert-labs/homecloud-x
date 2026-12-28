@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING
 
 import anyio
 import anyio.to_thread
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.db import get_engine
@@ -728,24 +728,33 @@ class Folder:
 
     async def _forget(self, names: list[str]) -> None:
         """Deletions that every device has known about for FORGET_S: out of the index, like
-        Syncthing 2. The row with our highest sequence number stays, so that the number the
-        other devices remember never runs ahead of ours."""
+        Syncthing 2. The row with the highest sequence number of each device stays, ours too:
+        that number says where the next index update starts, and it must never go back."""
         if not names or time.time() - self._forgot_at < FORGET_EVERY_S:
             return
         self._forgot_at = time.time()
         keys = [store.key_of(n) for n in names]
+        gone = 0
         async with self._maker() as session:
+            tops = await session.execute(
+                select(SyncFile.device, func.max(SyncFile.sequence))
+                .where(SyncFile.folder_id == self.cfg.pk)
+                .group_by(SyncFile.device)
+            )
+            keep = [or_(SyncFile.device != dev, SyncFile.sequence != seq) for dev, seq in tops]
             for i in range(0, len(keys), store.BATCH):
-                await session.execute(
+                found = await session.execute(
                     delete(SyncFile).where(
                         SyncFile.folder_id == self.cfg.pk,
                         SyncFile.key.in_(keys[i : i + store.BATCH]),
                         SyncFile.deleted.is_(True),
-                        or_(SyncFile.device != LOCAL, SyncFile.sequence < self.seq),
+                        *keep,
                     )
                 )
+                gone += found.rowcount or 0
             await session.commit()
-        log.info("sync %s: %s old deletion(s) forgotten", self.cfg.id, len(keys))
+        if gone:
+            log.info("sync %s: %s old deletion(s) forgotten", self.cfg.id, gone)
 
     async def _record(self, glob: store.Row, *, node_id, blob, packed: bytes | None) -> None:
         """Wij hebben nu de globale versie van dit pad."""

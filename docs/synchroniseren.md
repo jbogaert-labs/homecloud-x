@@ -24,11 +24,33 @@ Like Syncthing:
   scan with an interval, **pull order** (random, alphabetical, smallest, largest, oldest or newest
   first), **ignore deletes**, how many **conflict copies**, pause. A folder a device offers
   appears at the top: accept (new or onto an existing folder with the same ID) or ignore.
+- **Ignored files** stay where they are. What a pattern ignores on a device does not come to the
+  platform, and the platform says so to the devices, so they show it as up to date instead of
+  waiting for those files. A folder that is deleted on another device only goes to the trash here
+  when nothing else is left in it: ignored files keep it (the folder's errors say why), unless
+  their pattern starts with `(?d)`. Then they go to the trash together with the folder.
+  Syncthing's temporary files never keep a folder.
 - **Blocks**: only what changed goes over the wire (blocks of 128 KiB to 16 MiB, verified with
   SHA-256). Renaming and moving send nothing again. LZ4 compression from the other side is read.
+  A download that is interrupted (connection lost, restart of the platform) **goes on where it
+  stopped**: the blocks that arrived whole are not fetched again. Before a file is fetched the
+  platform checks that the disk and the quota have room for it.
 - **Conflicts** like Syncthing: the newest change wins, the other stays as
   `name.sync-conflict-YYYYMMDD-HHMMSS-<device>.ext`. The tab shows all conflict copies (open or
-  throw away).
+  throw away). Syncthing 2 changed one rule: a deletion wins as well when it is the newest, where
+  Syncthing 1 always kept the changed file. Devices that follow different rules never end up
+  equal, so the platform follows **the devices of each folder**: the rule of Syncthing 2 when
+  every device of the folder runs Syncthing 2 or later (the platform remembers what each device
+  runs, also while it is away), the rule of Syncthing 1 as soon as one of them is older or has
+  never connected. A file that loses from a deletion stays as a conflict copy. In a folder with
+  both generations, an old and a new device can still disagree with each other about such a
+  conflict; that is the same between two Syncthings, and the platform then keeps the file.
+- **Names**: Files stores a name without spaces in front of or behind it. A file `" notes.txt"` or
+  a folder `"2026 "` from a device is shown in Files without them, and keeps its own spelling on
+  the devices. Two names in one folder that differ only in such spaces, or only in upper and
+  lower case, cannot both exist in Files: the second one is listed under the folder's errors.
+- **Symlinks** are passed on between the devices of a folder. They do not appear in Files, which
+  has no links.
 - **Untrusted devices**: share a folder **encrypted** with a device you do not trust, such as a
   server elsewhere. In the folder form, tick *Encrypted* under that device and choose a password.
   The device only gets encrypted names, contents and dates; it accepts the folder as *Receive
@@ -41,7 +63,8 @@ Like Syncthing:
   global and on the platform (files, folders, size), what is still to pull, errors per file, last
   scan and pull moment, **recent changes** (who, what, when). Per device: connected or not,
   address, program and version, since when, speed, total received and sent, how far each folder
-  is.
+  is. On a device the platform itself shows as *HomeCloud-X v2.0*: that is the generation of
+  Syncthing whose rules it follows, not the version of the platform.
 
 Extra for our cloud:
 
@@ -112,14 +135,24 @@ fixed address on the device. The platform does not need to know the device's add
   is sent or taken over and the tab says why. A changed password breaks the connection first. When
   the stored password can no longer be opened (another app secret), the folder stops for that device.
 - Tables (migrations 0053 and 0080): `sync_device`, `sync_folder`, `sync_file`, `sync_remote`. The engine's
-  state is in the setting `sync:status` every 3 s; ignored devices and folders in `sync:ignored`.
+  state is in the setting `sync:status` every 3 s; ignored devices and folders in `sync:ignored`;
+  the program and version of each device in `sync:clients`.
+- A deletion that every device of a folder has known about for 15 months is forgotten, like in
+  Syncthing 2. A device that comes back after a longer absence than that can bring such a file
+  back.
+- A download under way is a file `sync-part-…` in the temporary folder of the storage. It is
+  removed once nothing was written to it for 6 hours.
 - Plugin off = the engine stops, no routes, no JS. The tables and the certificate
   (`DATA_DIR/sync/`) stay.
 - Tests: `api/tests/test_sync.py` (components and API) and `api/tests/test_sync_syncthing.py`
   (against a **real Syncthing**: linking, offering a folder, files both ways, large file,
-  changing, renaming without resending, deleting, conflict, encrypted via an untrusted device to a
-  third one and back, speed limits; only when `syncthing` is present,
-  `SYNCTHING_BIN` picks another). Tested with Syncthing 1.27; 2.x speaks the same protocol.
+  changing, renaming without resending, deleting, conflict, a change against a deletion, a
+  deleted folder with ignored files, names with spaces around them, symlinks and ignored files
+  between two devices, an interrupted download, encrypted via an untrusted device to a third one
+  and back, speed limits; only when `syncthing` is present, `SYNCTHING_BIN` picks another).
+  Tested with Syncthing 1.27, 1.30, 2.0, 2.1 and 2.2. CI runs these tests against 1.27 and
+  against the newest release: `api/tests/syncthing/Dockerfile` pins it and Dependabot proposes
+  the next one, so a new Syncthing is tested before it reaches your devices.
 
 ## Not (yet)
 
@@ -128,5 +161,5 @@ fixed address on the device. The platform does not need to know the device's add
 - Introducers.
 - The platform as the untrusted device: keeping a folder for someone else that it cannot read
   itself. Such an offer is shown, but cannot be accepted.
-- Symlinks, owner and permissions of files: Files does not know them. A symlink from a device is
-  not taken over and is listed under the folder's errors.
+- Owner and permissions of files: Files does not know them. A symlink is passed on, but cannot be
+  opened or made in Files.

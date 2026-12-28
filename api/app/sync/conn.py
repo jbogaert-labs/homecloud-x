@@ -7,6 +7,7 @@ import asyncio
 import contextlib
 import itertools
 import logging
+import re
 import struct
 import time
 from collections.abc import Awaitable, Callable
@@ -18,8 +19,11 @@ from app.sync.tls import Buffered, TlsError, TlsStream, context
 
 log = logging.getLogger("platform.sync")
 
-CLIENT_NAME = "platform"
-CLIENT_VERSION = "v1.27.0"
+# What the other side sees of us. The version is the generation of Syncthing whose rules we
+# follow (follows_newest), not the version of the platform: the Hello is readable for anyone
+# who reaches the port, before we know who it is.
+CLIENT_NAME = "HomeCloud-X"
+CLIENT_VERSION = "v2.0"
 MAX_MESSAGE = 500 * 1024 * 1024
 PING_S = 90.0
 TIMEOUT_S = 300.0
@@ -29,6 +33,16 @@ READ_PART = 1024 * 1024
 
 class ConnError(Exception):
     pass
+
+
+def follows_newest(client_name: str, client_version: str) -> bool:
+    """Does this program settle a conflict like Syncthing 2: the newest change wins, also when
+    it is a deletion? Syncthing from 2.0 on, and HomeCloud-X since it announces itself by that
+    name. Anything else, also what we cannot read, follows the older rule: a change always
+    wins from a deletion."""
+    found = re.match(r"v?(\d+)(\.|$)", client_version.strip())
+    major = int(found.group(1)) if found else 0
+    return client_name in ("syncthing", CLIENT_NAME) and major >= 2
 
 
 class Connection:
@@ -199,6 +213,9 @@ class Connection:
         for fut in self._pending.values():
             if not fut.done():
                 fut.set_exception(ConnError("verbinding dicht"))
+                # Read it here: a waiter that was cancelled meanwhile never will, and asyncio
+                # reports an exception that nobody looked at
+                fut.exception()
         await self.tls.close()
 
 

@@ -149,6 +149,76 @@ jobs:
           path: ${{ runner.temp }}/api-postgres.xml
           if-no-files-found: ignore
 
+  # Synchroniseren (plugin sync) against a real Syncthing. No other job has the binary, so
+  # tests/test_sync_syncthing.py is skipped everywhere else. Two versions: the oldest one that
+  # is still around (1.27, from apt) and the newest one, taken out of the official image that
+  # api/tests/syncthing/Dockerfile pins. Dependabot moves that pin, so a new Syncthing is tested
+  # here before it reaches anyone's devices (tests/test_sync_ci.py keeps this job honest).
+  # On PostgreSQL, like the cluster: a full SQLite run can hang while it closes.
+  sync-syncthing:
+    if: github.event.action != 'closed' && !github.event.pull_request.draft
+    name: Synchroniseren against a real Syncthing (${{ matrix.syncthing }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        syncthing: [apt, image]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: platform
+          POSTGRES_PASSWORD: platform
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U platform -d postgres" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: api
+    env:
+      PLATFORM_TEST_DATABASE_URL: postgresql+asyncpg://platform:platform@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          python-version: "3.12"
+      - name: Syncthing 1.27 from apt
+        if: matrix.syncthing == 'apt'
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends syncthing
+          echo "SYNCTHING_BIN=$(command -v syncthing)" >> "$GITHUB_ENV"
+      - name: The newest Syncthing, out of the pinned image
+        if: matrix.syncthing == 'image'
+        run: |
+          docker build -t syncthing-under-test tests/syncthing
+          container=$(docker create syncthing-under-test)
+          docker cp "$container:/bin/syncthing" "$RUNNER_TEMP/syncthing"
+          docker rm "$container"
+          echo "SYNCTHING_BIN=$RUNNER_TEMP/syncthing" >> "$GITHUB_ENV"
+      - run: uv sync --frozen
+      # A missing binary would skip every test and leave the job green
+      - name: The version under test
+        run: |
+          "$SYNCTHING_BIN" --version
+      - run: >-
+          uv run pytest -q -rf -o faulthandler_timeout=600 tests/test_sync_syncthing.py
+          --junitxml="$RUNNER_TEMP/sync-syncthing.xml"
+      - name: No test was skipped
+        run: |
+          uv run python - "$RUNNER_TEMP/sync-syncthing.xml" <<'EOF'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          suite = ET.parse(sys.argv[1]).getroot()
+          suite = suite if suite.tag == "testsuite" else suite.find("testsuite")
+          tests, skipped = int(suite.get("tests", 0)), int(suite.get("skipped", 0))
+          print(f"{tests} tests, {skipped} skipped")
+          sys.exit(0 if tests and not skipped else 1)
+          EOF
+
   # PostgreSQL 15 met een gebruiker zoals op ClusterForge: eigenaar van zijn databases, geen
   # superuser (NOSUPERUSER CREATEDB, zonder CREATEROLE). De rol die test_dbcopy.py nodig heeft,
   # maakt de superuser vooraf en geeft hem aan eigenaar (PLATFORM_TEST_PG_ROLE). De tests voor

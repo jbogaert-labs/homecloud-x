@@ -23,6 +23,28 @@ from app import vertaal
             "Botst met Foto.jpg (alleen hoofdletters anders)",
             "Clashes with Foto.jpg (differs only in letter case)",
         ),
+        (
+            "Botst met 'map /a.txt' (alleen spaties rond de naam anders)",
+            "Clashes with 'map /a.txt' (differs only in spaces around the name)",
+        ),
+        (
+            "Map is elders verwijderd, maar bevat hier genegeerde bestanden; zet (?d) voor het "
+            "patroon om ze mee te verwijderen",
+            "Folder was deleted elsewhere, but holds ignored files here; put (?d) in front of the "
+            "pattern to delete them along with it",
+        ),
+        (
+            "Te weinig vrije ruimte op de schijf van het platform",
+            "Not enough free space on the disk of the platform",
+        ),
+        (
+            "Nieuw in het platform; eerst opnieuw scannen",
+            "New on the platform; scanning again first",
+        ),
+        (
+            "Ophalen mislukt: blok 3 niet goed ontvangen",
+            "Fetching failed: block 3 was not received correctly",
+        ),
     ],
 )
 def test_bekende_teksten_in_het_engels(dutch: str, english: str) -> None:

@@ -17,10 +17,12 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app import netguard, plugins
 from app.db import get_engine
 from app.main import app
-from app.models import Setting, SyncFolder, User
+from app.models import Setting, SyncFile, SyncFolder, User
 from app.plugins import catalog, runtime
 from app.routers import sync as router
 from app.sync import crypt, engine, ident, lz4, manage, proto, qr, store
+from app.sync import folder as folder_module
+from app.sync.conn import CLIENT_NAME, CLIENT_VERSION, follows_newest
 from app.sync.engine import (
     IGNORED_KEY,
     STATUS_KEY,
@@ -29,7 +31,7 @@ from app.sync.engine import (
     parse_address,
     write_setting,
 )
-from app.sync.folder import conflict_name, global_of, have
+from app.sync.folder import Folder, conflict_name, edged, global_of, have, resume
 from app.sync.ignore import Matcher
 from app.sync.limit import Limit, limited
 from tests.factories import code_of, maker
@@ -120,6 +122,13 @@ def test_globale_versie_en_conflicten():
     assert global_of({"x": left, "y": right}) is right
     gone = _row("y", {2: 3}, deleted=True, ms=30)
     assert global_of({"x": left, "y": gone}) is left
+    # The rule of Syncthing 2: the newest wins, also when it is a deletion
+    assert global_of({"x": left, "y": gone}, newest=True) is gone
+    assert global_of({"x": left, "y": replace(gone, modified_s=5)}, newest=True) is left
+    # A deletion that follows the change is no conflict, with either rule
+    after = _row("y", {1: 2, 2: 3}, deleted=True, ms=1)
+    assert global_of({"x": left, "y": after}) is after
+    assert global_of({"x": left, "y": after}, newest=True) is after
     # Ongeldig telt niet mee
     assert global_of({"x": old, "y": _row("y", {9: 9}, invalid=True)}) is old
     assert have(None, gone) and not have(None, left) and have(left, left)
@@ -138,6 +147,13 @@ def test_negeerpatronen():
     assert m.ignored("foto's/2024/cache") and m.ignored("foto's/2024/cache/x.jpg")
     assert m.ignored(".stfolder") and m.ignored("a/.stversions/x")
     assert not m.ignored("gewoon.txt")
+    # (?d): may go when it is all that keeps a folder from being deleted
+    m = Matcher("!(?d)bewaar.db\n(?d)(?i)thumbs.db\n(?d)cache\n*.bak\n")
+    assert m.deletable("map/Thumbs.DB") and m.deletable("cache") and m.deletable("x/cache/y")
+    assert m.ignored("oud.bak") and not m.deletable("oud.bak")
+    assert not m.ignored("bewaar.db") and not m.deletable("bewaar.db")
+    assert not m.deletable("gewoon.txt") and not m.deletable(".stversions/x")
+    assert m.deletable("map/.syncthing.film.mkv.tmp") and m.deletable("~syncthing~a.tmp")
 
 
 def test_lz4():
@@ -477,8 +493,11 @@ def test_encrypted_names_blocks_and_index():
         "map/a.txt", proto.MIN_BLOCK, crypt.MIN_SIZE, b"2" * 32,
     )  # fmt: skip
     asked = crypt.seal_request(proto.Request(1, "abc", "map/a.txt", proto.MIN_BLOCK, 7,
-                                             block_no=1), key)  # fmt: skip
+                                             b"2" * 32, block_no=1), key)  # fmt: skip
     assert (asked.name, asked.offset, asked.size) == (out.name, b.offset, b.size)
+    # The hash goes along, sealed like the one in the index: Syncthing 2.1 and later refuse a
+    # request without it
+    assert asked.hash == b.hash and crypt.open_request(asked, key).hash == b"2" * 32
     data = crypt.seal_block(b"1234567", "map/a.txt", key)
     assert len(data) == b.size and crypt.open_block(data, "map/a.txt", key, 7) == b"1234567"
     for size in (0, 100, crypt.MAX_REQUEST + 1):
@@ -563,3 +582,178 @@ async def test_password_and_limits_in_the_api(client, admin, settings, mounted):
         row = await session.get(SyncFolder, uuid.UUID(folder))
         row.passwords = {a: "onzin"}
         assert manage.passwords_of(settings, row) == {a: ""}
+
+
+# -- conflict rule, names, resuming, reuse, forgetting ---------------------------------------------
+
+
+def test_which_program_follows_the_rule_of_syncthing_2():
+    assert follows_newest("syncthing", "v2.0.0") and follows_newest("syncthing", "v2.2.0-rc.1")
+    assert follows_newest("syncthing", "v10.1.0") and follows_newest(CLIENT_NAME, CLIENT_VERSION)
+    for name, version in (
+        ("syncthing", "v1.30.0"), ("syncthing", "v0.14.52"), ("syncthing", ""),
+        ("syncthing", "unknown-dev"), ("platform", "v1.27.0"), ("iets-anders", "v2.0.0"),
+    ):  # fmt: skip
+        assert not follows_newest(name, version), (name, version)
+
+
+def test_names_with_spaces_around_them():
+    assert edged(" a.txt") and edged("map /a.txt") and edged("a/b.txt ")
+    assert not edged("a b/c d.txt") and not edged("a.txt")
+
+
+def test_resume_keeps_the_whole_blocks(tmp_path):
+    blocks = [b"a" * 8, b"b" * 8, b"c" * 3]
+    hashes = [hashlib.sha256(b).digest() for b in blocks]
+    path = tmp_path / "deel"
+    assert resume(path, hashes, 8, hashlib.sha256()) == 0 and not path.exists()
+    # Two whole blocks and the start of the third
+    path.write_bytes(blocks[0] + blocks[1] + b"c")
+    digest = hashlib.sha256()
+    assert resume(path, hashes, 8, digest) == 2
+    assert path.read_bytes() == blocks[0] + blocks[1]
+    assert digest.digest() == hashlib.sha256(blocks[0] + blocks[1]).digest()
+    # Everything is there (the last block is shorter)
+    path.write_bytes(b"".join(blocks))
+    assert resume(path, hashes, 8, hashlib.sha256()) == 3 and path.stat().st_size == 19
+    # Left over from another version of the file: only what still fits stays
+    path.write_bytes(blocks[0] + b"x" * 8 + blocks[2])
+    assert resume(path, hashes, 8, hashlib.sha256()) == 1 and path.read_bytes() == blocks[0]
+    path.write_bytes(b"heel iets anders")
+    assert resume(path, hashes, 8, hashlib.sha256()) == 0 and path.read_bytes() == b""
+
+
+async def _folders(client, h, settings, *shared: list[str]) -> list[Folder]:
+    """A folder per list of devices, as the engine sees them (without running it)."""
+    out = []
+    eng = Engine(settings, ident.load(settings))
+    for i, devices in enumerate(shared):
+        r = await client.post(
+            f"{API}/folders", headers=h, json={"label": f"Map {i}", "devices": devices}
+        )
+        assert r.status_code == 201, r.text
+        async with async_sessionmaker(get_engine(settings))() as session:
+            row = await session.get(SyncFolder, uuid.UUID(r.json()["id"]))
+        out.append(Folder(eng, engine._config(row, settings)))
+    return out
+
+
+def _file(folder: Folder, device: str, name: str, version: dict, *, seq=1, deleted=False,
+          blob=None, data=b"inhoud") -> dict:  # fmt: skip
+    fi = proto.FileInfo(
+        name=name,
+        size=0 if deleted else len(data),
+        deleted=deleted,
+        version=version,
+        sequence=seq,
+        modified_s=max(version.values()),
+        blocks=[] if deleted else [proto.Block(0, len(data), hashlib.sha256(data).digest())],
+    )
+    return store.values(folder.cfg.pk, device, fi, blob=blob)
+
+
+async def _put(settings, *items: dict) -> None:
+    async with async_sessionmaker(get_engine(settings))() as session:
+        await store.put(session, list(items))
+        await session.commit()
+
+
+async def test_content_is_reused_only_where_the_devices_may_have_it(client, admin, settings,
+                                                                    mounted):  # fmt: skip
+    h, _ = admin
+    other, _ = await person(client, h, "ander@example.com")
+    a, b = (ident.format_id(hashlib.sha256(x).digest()) for x in (b"a", b"b"))
+    for headers in (h, other):
+        for dev in (a, b):
+            r = await client.post(f"{API}/devices", headers=headers, json={"device_id": dev})
+            assert r.status_code == 201, r.text
+    mine, both, second = await _folders(client, h, settings, [a], [a, b], [b])
+    (foreign,) = await _folders(client, other, settings, [a])
+    wanted = SyncFile(**_file(mine, a, "nieuw.bin", {1: 5}))
+
+    # Someone else's folder, and a folder that this device takes no part in: never
+    await _put(settings, _file(foreign, "", "x.bin", {1: 1}, blob="f" * 64),
+               _file(second, "", "x.bin", {1: 1}, blob="e" * 64))  # fmt: skip
+    assert await mine._reusable(wanted) is None
+    # A folder that the device shares as well, and the folder itself
+    await _put(settings, _file(both, "", "x.bin", {1: 1}, blob="d" * 64))
+    assert await mine._reusable(wanted) == "d" * 64
+    assert await both._reusable(wanted) == "d" * 64
+    # The other way round: "both" has a device that "mine" does not have
+    await _put(settings, _file(both, "", "x.bin", {1: 2}, deleted=True),
+               _file(mine, "", "y.bin", {1: 1}, blob="c" * 64))  # fmt: skip
+    assert await both._reusable(wanted) is None and await mine._reusable(wanted) == "c" * 64
+
+
+async def test_old_deletions_are_forgotten(client, admin, settings, mounted, monkeypatch):
+    h, _ = admin
+    a = ident.format_id(hashlib.sha256(b"a").digest())
+    r = await client.post(f"{API}/devices", headers=h, json={"device_id": a})
+    assert r.status_code == 201, r.text
+    (folder,) = await _folders(client, h, settings, [a])
+    long_ago, now = 1_500_000_000, int(folder_module.time.time())
+    await _put(
+        settings,
+        # Gone everywhere, long ago
+        _file(folder, "", "oud", {1: long_ago}, seq=1, deleted=True),
+        _file(folder, a, "oud", {1: long_ago}, seq=1, deleted=True),
+        # Deleted here long ago, but the device still has it
+        _file(folder, "", "leeft", {1: long_ago}, seq=2, deleted=True),
+        _file(folder, a, "leeft", {2: long_ago}, seq=2),
+        # Deleted not long ago
+        _file(folder, "", "vers", {1: now - 60}, seq=3, deleted=True),
+        # The newest row of a device stays whatever its age, ours too: its sequence number
+        # says where the next index update starts
+        _file(folder, "", "laatste", {1: long_ago}, seq=4, deleted=True),
+        _file(folder, a, "laatste", {1: long_ago}, seq=9, deleted=True),
+    )
+    await folder.init()
+    plan = await folder.analyze()
+    assert sorted(plan.forget) == ["laatste", "oud"]
+    await folder._forget(plan.forget)
+    async with async_sessionmaker(get_engine(settings))() as session:
+        left = sorted((r.device, r.name) for r in await store.rows(session, folder.cfg.pk))
+        top = await store.max_sequence(session, folder.cfg.pk, a)
+    assert left == [
+        ("", "laatste"), ("", "leeft"), ("", "vers"), (a, "laatste"), (a, "leeft"),
+    ]  # fmt: skip
+    assert top == 9
+
+
+async def test_the_conflict_rule_follows_the_devices(client, admin, settings, mounted):
+    h, _ = admin
+    a, b = (ident.format_id(hashlib.sha256(x).digest()) for x in (b"a", b"b"))
+    for dev in (a, b):
+        r = await client.post(f"{API}/devices", headers=h, json={"device_id": dev})
+        assert r.status_code == 201, r.text
+    plain, mixed = await _folders(client, h, settings, [a], [a, b])
+    eng = plain.engine
+    eng.devices = dict.fromkeys((a, b))  # as after reading the configuration
+    mixed.engine = eng
+    mixed.cfg.passwords = {}
+    # Nothing known about a device yet: the old rule, which never loses a change
+    assert not plain.newest and not mixed.newest
+    await eng._client_seen(a, proto.Hello("a", "syncthing", "v2.2.0"))
+    assert plain.newest and not mixed.newest
+    await eng._client_seen(b, proto.Hello("b", "syncthing", "v1.30.0"))
+    assert plain.newest and not mixed.newest
+    # A device that only stores the folder encrypted decides nothing
+    mixed.cfg.passwords = {b: "geheim"}
+    assert mixed.newest
+    # Remembered for when the device is away: a new engine reads it back
+    async with async_sessionmaker(get_engine(settings))() as session:
+        row = await session.get(Setting, engine.CLIENTS_KEY)
+    assert row.value[a] == {"name": "syncthing", "version": "v2.2.0", "newest": True}
+    assert row.value[b]["newest"] is False
+
+    # What the platform ignores but a device has: in our index as theirs, invalid, so that the
+    # device sees us as complete
+    plain.configure(replace(plain.cfg, ignore="*.iso"))
+    await _put(settings, _file(plain, a, "groot.iso", {7: 100}))
+    await plain.init()
+    plain.scanned = True
+    assert await plain.pull() == 0
+    async with async_sessionmaker(get_engine(settings))() as session:
+        (own,) = await store.rows(session, plain.cfg.pk, [""])
+    assert own.invalid and own.version == {7: 100} and own.node_id is None
+    assert plain.summary.completion == {a: 100.0} and plain.summary.need_items == 0

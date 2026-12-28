@@ -43,7 +43,7 @@ from app.config import Settings
 from app.db import get_engine
 from app.models import Node, Setting, SyncDevice, SyncFolder, User
 from app.sync import crypt, ident, manage, proto, store
-from app.sync.conn import Connection, ConnError, establish
+from app.sync.conn import Connection, ConnError, establish, follows_newest
 from app.sync.folder import Config, Folder, read_at
 from app.sync.limit import Limit
 
@@ -64,6 +64,9 @@ PENDING_KEEP_S = 7 * 24 * 3600
 
 STATUS_KEY = "sync:status"
 IGNORED_KEY = "sync:ignored"
+# Which program each device runs (device ID → {name, version, newest}); kept so that the
+# conflict rule of a folder is known while a device is away (Engine.newest_wins)
+CLIENTS_KEY = "sync:clients"
 
 
 def _kib(value: Any) -> int:
@@ -213,6 +216,7 @@ class Engine:
         self.discovered: dict[str, tuple[list[str], float]] = {}
         self.dial_errors: dict[str, str] = {}
         self.ignored: dict[str, Any] = {}
+        self.clients: dict[str, dict[str, Any]] | None = None
         self.listen_error = ""
         self.started = time.time()
         self._dirty_nodes: set[uuid.UUID] = set()
@@ -246,6 +250,36 @@ class Engine:
         if conn is None or conn.closed.is_set():
             return None
         return conn
+
+    def newest_wins(self, cfg: Config) -> bool:
+        """Which rule settles a conflict in this folder. Syncthing 2 lets the newest change
+        win, also when that is a deletion; Syncthing 1 lets a change always win from a
+        deletion. Devices that do not agree never get the same result, so we follow the
+        devices of the folder: the rule of Syncthing 2 only when each of them is known to use
+        it. A device that only stores the folder encrypted does not decide anything."""
+        clients = self.clients or {}
+        return all(
+            (clients.get(dev) or {}).get("newest")
+            for dev in cfg.devices
+            if dev not in cfg.passwords
+        )
+
+    async def _client_seen(self, dev_id: str, hello: proto.Hello) -> None:
+        entry = {
+            "name": hello.client_name[:40],
+            "version": hello.client_version[:40],
+            "newest": follows_newest(hello.client_name, hello.client_version),
+        }
+        if self.clients is None:
+            self.clients = {}
+        if self.clients.get(dev_id) == entry:
+            return
+        self.clients[dev_id] = entry
+        with contextlib.suppress(Exception):
+            async with self._maker() as session:
+                known = {d: c for d, c in self.clients.items() if d in self.devices}
+                await write_setting(session, CLIENTS_KEY, known)
+                await session.commit()
 
     def _tap(self, type: str, data: dict[str, Any]) -> None:
         if not type.startswith("node."):
@@ -309,6 +343,9 @@ class Engine:
             folder_rows = list(await session.scalars(select(SyncFolder)))
             admins = set(await session.scalars(select(User.id).where(User.role == "admin")))
             ignored = await session.get(Setting, IGNORED_KEY, populate_existing=True)
+            if self.clients is None:
+                clients = await session.get(Setting, CLIENTS_KEY)
+                self.clients = dict(clients.value or {}) if clients is not None else {}
             requested = [r for r in folder_rows if r.requested]
             if requested:
                 await session.execute(
@@ -693,6 +730,7 @@ class Engine:
         conn.send_limits, conn.recv_limits = (self.send_limit, send), (self.recv_limit, recv)
         log.info("sync: connected to %s (%s, %s)", dev.name, conn.peer_id[:7], conn.address)
         await self._seen(dev.id, conn.address)
+        await self._client_seen(dev.id, conn.hello)
         try:
             await self._send_config(conn)
             await conn.run(self._handle)
@@ -952,9 +990,9 @@ class Engine:
         if key is None:
             return await conn.request(folder.cfg.id, name, offset, size, hash, block_no)
         r = crypt.seal_request(
-            proto.Request(0, folder.cfg.id, name, offset, size, block_no=block_no), key
+            proto.Request(0, folder.cfg.id, name, offset, size, hash, block_no=block_no), key
         )
-        data = await conn.request(r.folder, r.name, r.offset, r.size, b"", r.block_no)
+        data = await conn.request(r.folder, r.name, r.offset, r.size, r.hash, r.block_no)
         try:
             return await anyio.to_thread.run_sync(crypt.open_block, data, name, key, size)
         except crypt.CryptError as e:

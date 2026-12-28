@@ -10,6 +10,9 @@ zijn eigen map op (finally); wat een kill (OOM, stroom weg) achterliet, ruimt di
 
 "Ouder" kijkt naar de jongste mtime van het item en (bij een map) van wat er direct in staat: een
 map waarin nog geschreven wordt, is zo jong.
+
+A download of Synchroniseren that can be resumed (sync-part-…, app/sync/fs.py) survives a
+restart: it only goes once nothing has been written to it for KEEP_S.
 """
 
 from __future__ import annotations
@@ -33,6 +36,8 @@ KEEP_S = 6 * 3600
 EVERY_S = 3600
 # Een kopie van blobsplit ruimt blobsplit zelf op (met zijn eigen regels)
 SKIP_PREFIX = ("split-",)
+# Never removed just because the app starts: only when older than KEEP_S
+RESUMABLE_PREFIX = ("sync-part-",)
 
 
 def tmp_dirs(settings: Settings) -> list[Path]:
@@ -57,8 +62,11 @@ def _newest(path: Path) -> float:
     return newest
 
 
-def _sweep(folder: Path, before: float | None) -> int:
-    """Haal de items in folder weg (allemaal bij before=None, anders die ouder dan before)."""
+def _sweep(folder: Path, before: float | None, old: float | None = None) -> int:
+    """Haal de items in folder weg (allemaal bij before=None, anders die ouder dan before).
+    old: the limit for what must survive a restart (RESUMABLE_PREFIX; default KEEP_S ago)."""
+    if old is None:
+        old = time.time() - KEEP_S
     try:
         entries = list(folder.iterdir())
     except OSError:
@@ -73,7 +81,8 @@ def _sweep(folder: Path, before: float | None) -> int:
                 # A second name of a blob or an import source, left by an older version: on
                 # SeaweedFS removing one name can cost the content of the other
                 continue
-            if before is not None and _newest(p) >= before:
+            limit = old if p.name.startswith(RESUMABLE_PREFIX) else before
+            if limit is not None and _newest(p) >= limit:
                 continue
             if p.is_dir() and not p.is_symlink():
                 shutil.rmtree(p)
@@ -93,7 +102,7 @@ async def sweep(settings: Settings, *, at_start: bool = False, now: float | None
     before = None if at_start and settings.mode == "standalone" else t - KEEP_S
     gone = 0
     for folder in tmp_dirs(settings):
-        gone += await anyio.to_thread.run_sync(_sweep, folder, before)
+        gone += await anyio.to_thread.run_sync(_sweep, folder, before, t - KEEP_S)
     return gone
 
 

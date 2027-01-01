@@ -13,7 +13,7 @@ the files of the install script, including those of media. The install script is
 version:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/main/infra/single/install.sh | bash
 ```
 
 Below it is called simply "the script"; a setting goes in front, like
@@ -175,7 +175,7 @@ it points to the same commit; still use the full hash below. The order is that o
    ```bash
    git -C /opt/platform/src fetch -q origin
    git -C /opt/platform/src cat-file -e '263abd74d914a9811901e7570ed410866364f4b5^{commit}' && echo "goed: 0.6.0 is er"
-   curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh -o /root/platform-install.sh && echo "goed: het script is er"
+   curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh -o /root/platform-install.sh && echo "goed: het script is er"
    ```
    If they do not both say "goed", stop here. With a version that does not exist, step 4 only fails
    once the app has stopped and the schema has been rolled back. And `curl … | bash` with an address

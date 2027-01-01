@@ -11,7 +11,32 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ### Fixed
 
-- Playlists, podcast feeds, recipe pages, documents and task imports with very long texts are read faster.
+- **Import from wger 2.6 and later brings everything along (migration 0085).** wger 2.6 replaced the numbers of its sessions, sets, measurements and everything in nutrition by UUIDs. The import skipped rows without a number, so body measurements, nutrition plans, meals and the food diary did not arrive, and no error was shown. Ids of wger are now kept as text. Importing again after the update adds what was missing and duplicates nothing.
+- **Workouts, import from wger**: on wger 2.7 and later the body weight is no longer imported a second time as a body measurement, and it still arrives from a wger without the weight endpoint. A set "until failure" keeps its repetitions (with RIR 0), a set in metres is a distance instead of repetitions, and the rest after a set and the routine day of a session come along. Sets logged at the same moment keep the order of wger. An exercise that is only logged in seconds or metres becomes a time or distance exercise, so its sets are no longer shown empty. "Squats" or "Chin-ups" in wger become the default exercise "Squat" or "Chin-up" instead of a second, own exercise. A routine keeps the unit of its repetitions ("60 s", "3 km"). On SQLite the start of an imported session is no longer shifted by the UTC offset; sessions imported earlier keep their time.
+- **Nutrition, import from wger**: the meals of a plan are in the order of their time, as in wger.
+- **Photos:** searching by what is in a photo no longer misses a photo whose thumbnail was finished at the same moment it was looked at.
+
+## [0.11.2] - 2026-12-25
+
+### Changed
+
+- **New address of the project**: the source is now at `github.com/jbogaert-labs/homecloud-x` and the documentation at `docs.jbogaert.be/homecloud-x/`, including the one-line installers. The image stays `ghcr.io/jbogaert-labs/media` and the install folder stays `/opt/media`, so existing installs keep their data and nothing has to be moved. Use the install and update commands from the new address from now on.
+- **About & updates** treats the earlier repository name as the same source, so an existing install does not report a different source.
+
+## [0.11.1] - 2026-12-24
+
+### Changed
+
+- **Fixed image name and install folder.** Release images are always published as `ghcr.io/jbogaert-labs/media`, and the one-line installers always use `/opt/media` (Windows: `%USERPROFILE%\media`), even if the repository is renamed. Existing installs and their data volumes stay where they are.
+- **Long texts are read faster**: playlists, podcast feeds, recipe pages, documents and task imports with very long texts.
+
+### Security
+
+- Small security improvements. Updating is recommended.
+
+### Fixed
+
+- **About & updates keeps finding new releases if the repository is renamed on GitHub.** The release check now follows GitHub's redirect to the new address.
 - **Recurring budget transactions keep their day (migration 0084).** A monthly transaction on the 29th, 30th or 31st moved to the 28th after February and stayed there. The series now remembers its day and falls on the last day of shorter months.
 - **A deleted user leaves no settings behind.** Per-user settings, the user's website keys and NAS share accounts are removed, and notifications and weather alerts are no longer sent to users that no longer exist or are disabled.
 - **Self-update never stays "running" forever.** An update that is stopped or fails at any step now records which step failed, and a request or status older than 4 hours no longer blocks the next update.
@@ -26,7 +51,6 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 - **Out-of-range input gives 422 instead of 500**: dates outside 1900-2200, amounts over 10^15 cents, place ids over 64 bits, transfer sizes, wger keys with spaces and scraper columns without a name.
 - **Virus scan: failed scans are retried (migration 0084).** A file that could not be scanned while the scanner was running (for example during a restart) was never tried again. Failed scans are now retried after 5 minutes, then twice as long each time (at most a day apart), and given up after 8 attempts. A file over the scanner's own size limit is marked too large and not retried. *Files* shows the reason and the time of the next attempt. Files that failed before the update are retried right away.
 - **Photo timeline**: archived photos are checked with one lookup instead of one per photo; the month list over 50,000 photos is about a third faster on PostgreSQL.
-- **Photos:** searching by what is in a photo no longer misses a photo whose thumbnail was finished at the same moment it was looked at.
 
 ## [0.11.0] - 2026-12-24
 
@@ -809,5 +833,5 @@ or a three-node cluster, in English and Dutch.
 ### Added
 - Files: folders, upload, sharing with people and links, versions, trash, WebDAV.
 
-[Unreleased]: https://github.com/jbogaert-labs/media/compare/v0.9.0...HEAD
-[0.9.0]: https://github.com/jbogaert-labs/media/releases/tag/v0.9.0
+[Unreleased]: https://github.com/jbogaert-labs/homecloud-x/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/jbogaert-labs/homecloud-x/releases/tag/v0.9.0

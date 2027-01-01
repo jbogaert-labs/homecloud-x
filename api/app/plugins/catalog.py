@@ -4133,7 +4133,7 @@ PLUGINS: tuple[Plugin, ...] = (
                 key="releases",
                 label="Bron van de releases",
                 label_en="Release source",
-                default="jbogaert-labs/media",
+                default="jbogaert-labs/homecloud-x",
                 help="owner/repo op GitHub, of het adres van de repo. De zelfupdate haalt de "
                 "code bij de git-bron van de server; die moet dezelfde tags hebben.",
                 help_en="owner/repo on GitHub, or the repo address. Self-update fetches code "

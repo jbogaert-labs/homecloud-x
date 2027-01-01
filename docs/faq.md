@@ -33,9 +33,9 @@ for errors of the server and the web app (with export to `.txt` or `.json`).
 Bugs: *Admin → Crash reporter → Report a bug on GitHub* opens the issue template with the
 version and installation filled in; *Report this crash on GitHub* also adds that crash as the log.
 Check the log for personal data first. Security problems: privately, see
-[SECURITY.md](https://github.com/jbogaert-labs/media/blob/main/SECURITY.md).
+[SECURITY.md](https://github.com/jbogaert-labs/homecloud-x/blob/main/SECURITY.md).
 
 **What is the licence?**
-The [GNU Affero General Public License v3.0](https://github.com/jbogaert-labs/media/blob/HEAD/LICENSE).
+The [GNU Affero General Public License v3.0](https://github.com/jbogaert-labs/homecloud-x/blob/HEAD/LICENSE).
 Use it, change it and share it freely; if you offer a changed version to others over a network,
 offer them its source code too.

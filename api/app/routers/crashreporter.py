@@ -28,7 +28,7 @@ router = APIRouter(prefix="/api/v1/crashreporter", tags=["crashreporter"])
 Cfg = Annotated[Settings, Depends(get_settings)]
 
 # De publieke repo voor bugmeldingen als de plugin updates geen eigen bron heeft
-PUBLIC_REPO = "jbogaert-labs/media"
+PUBLIC_REPO = "jbogaert-labs/homecloud-x"
 # Fouten uit de browser: een kapotte pagina kan in een lus blijven melden
 client_limiter = RateLimiter(limit=20, window_seconds=600)
 

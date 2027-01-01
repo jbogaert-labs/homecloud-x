@@ -199,3 +199,60 @@ async def test_bezig_of_aanvraag_verloopt(settings):
     assert updates.running(settings) is True
     os.utime(req, (old, old))
     assert updates.running(settings) is False
+
+
+async def test_fetch_json_volgt_hernoemde_repo(monkeypatch):
+    """A renamed repo answers 301 with the new address: follow it on the same API host only."""
+    import httpx
+
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.path == "/repos/oud/media/releases":
+            return httpx.Response(
+                301,
+                headers={"location": "https://api.github.com/repositories/7/releases?per_page=30"},
+            )
+        if request.url.path == "/repositories/7/releases":
+            return httpx.Response(200, json=[{"tag_name": "v1.0.0"}])
+        if request.url.path == "/repos/oud/weg/releases":
+            return httpx.Response(301, headers={"location": "https://elders.example.com/x"})
+        return httpx.Response(404)
+
+    monkeypatch.setattr(updates, "_transport", httpx.MockTransport(handler))
+    data = await updates.fetch_json(
+        "https://api.github.com/repos/oud/media/releases", {"per_page": 30}
+    )
+    assert data == [{"tag_name": "v1.0.0"}]
+    assert seen[-1] == "https://api.github.com/repositories/7/releases?per_page=30"
+
+    with pytest.raises(updates.BronFout, match="HTTP 301"):
+        await updates.fetch_json("https://api.github.com/repos/oud/weg/releases")
+    assert not any("elders" in u for u in seen)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "jbogaert-labs/media",
+        "https://github.com/jbogaert-labs/media.git",
+        "Jbogaert-Labs/Media",
+        "jbogaert-labs/homecloud-x",
+    ],
+)
+def test_vroegere_naam_van_de_repo(value):
+    """A saved option or git remote with the earlier name means the same repo."""
+    assert updates.repo_of(value) == "jbogaert-labs/homecloud-x"
+
+
+async def test_vroegere_naam_is_geen_andere_bron(settings):
+    """An install cloned before the rename must not say that its source differs."""
+    d = updates.updates_dir(settings)
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "updater.json").write_text(
+        json.dumps({"versie": 1, "origin": "https://github.com/jbogaert-labs/media.git"})
+    )
+    o = updates.overview(settings, {})
+    assert o["releases_repo"] == "jbogaert-labs/homecloud-x"
+    assert o["origin_differs"] is False

@@ -25,12 +25,17 @@ Sport → Nutrition → **Import from wger** (address + API key, not stored):
 | wger | becomes |
 | --- | --- |
 | `nutritionplan` | plan: name (`description`), goals, tracking only, start and end |
-| `meal` + `mealitem` | meals of the plan, grams (a portion via `ingredientweightunit` becomes grams) |
+| `meal` + `mealitem` | meals of the plan in the order of their time, grams (a portion via `ingredientweightunit` becomes grams) |
 | `nutritiondiary` | diary: day, time, meal, grams, note |
 | `ingredient/{id}` | food (source wger; sodium × 2.5 = salt); the same barcode as an own food becomes that one |
 
 Importing again creates no duplicates (plans and diary remember their `wger_id`; meals of a plan
 are replaced). The dialog shows **in wger** next to **here** per kind.
+
+wger 2.6 replaced the numbers of plans, meals and diary lines by UUIDs; an id of wger is kept as
+text (migration 0085). An import with HomeCloud-X 0.11.2 or older from wger 2.6 or later brought
+nothing: update and import again. See `docs/workouts.md` for what to mind when wger itself was
+upgraded between two imports.
 
 ## Technical
 
@@ -38,7 +43,7 @@ are replaced). The dialog shows **in wger** next to **here** per kind.
   Facts), `api/app/voeding/wger.py`. Tests: `api/tests/test_voeding.py`,
   `e2e/test_workouts_meer_web.py`.
 - Tables (migration 0064): `food_item`, `food_plan`, `food_meal`, `food_meal_item`, `food_log`.
-  They stay when the plugin is off. A food that is in the diary or a plan is only removed after
+  Migration 0085: the `wger_id` columns hold text. They stay when the plugin is off. A food that is in the diary or a plan is only removed after
   confirmation (`?force=true`; those rows go with it).
 - Web: `web/src/voeding/` (one lazy chunk on `/sport/voeding/:view?`).
 - Firewall: `world.openfoodfacts.org` (443) for search and barcodes.

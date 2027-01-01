@@ -9,7 +9,7 @@ from the README (Handy commands): `docker compose` with exactly the files of the
 The install script is always the newest version:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/main/infra/single/install.sh | bash
 ```
 
 Below it is called simply "the script"; a setting goes in front, like `curl … | OFFICE=uit bash`.

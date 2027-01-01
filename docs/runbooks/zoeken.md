@@ -25,7 +25,7 @@ DATA_ROOT=$(sed -n 's/^DATA_ROOT=//p' /opt/platform/.env) && echo "$DATA_ROOT"
 The install script, as long as 0.8.0 and 0.8.1 are not on `main`, is on the branch:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
 ```
 
 Below this is simply "the script"; you put a setting before `bash`, like
@@ -440,7 +440,7 @@ with the full commit of 0.8.1 (`ae163ac`):
 ```bash
 git -C /opt/platform/src fetch -q origin
 git -C /opt/platform/src cat-file -e 'ae163ac69470343de7bc8d876db1a48e7da9331e^{commit}' && echo "ok: 0.8.1 is there"
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/ae163ac69470343de7bc8d876db1a48e7da9331e/infra/single/install.sh -o /root/platform-install-0.8.1.sh && echo "ok: the script is there"
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/ae163ac69470343de7bc8d876db1a48e7da9331e/infra/single/install.sh -o /root/platform-install-0.8.1.sh && echo "ok: the script is there"
 dc stop platform media
 dc run --rm --no-deps platform python -m app.cli db-backup
 dc run --rm --no-deps platform python -m app.cli db-downgrade 0012
@@ -454,7 +454,7 @@ Per step (as for 0.7.1 below):
 2. **Stop** (`dc stop platform media`). The `analyse` container may keep running: it does not touch
    the database.
 3. **A fresh copy** with the current image. It says
-   `De reservekopie staat in /data/backup/platform-0084-<tijd>.db (… MB).` If it says anything
+   `De reservekopie staat in /data/backup/platform-0085-<tijd>.db (… MB).` If it says anything
    else, stop: no downgrade without this copy.
 4. **The schema back to `0012`** with the current image, because only that one knows the newer
    migrations. Whatever came after 0.8.1 is removed (on SQLite some migrations remove nothing).
@@ -484,7 +484,7 @@ Per step (as for 0.7.1 below):
    `De WAL is niet leeg: …` (exit code 3), run
    `dc run --rm --no-deps platform python -m app.cli db-checkpoint` until it says `De WAL is leeg.`
    If `db-downgrade` says anything else, stop, restore the copy from step 3
-   (`backup/platform-0084-<tijd>.db`, see "Restoring a copy" above) and run the normal script of
+   (`backup/platform-0085-<tijd>.db`, see "Restoring a copy" above) and run the normal script of
    the branch.
 5. **Install 0.8.1** with the script of `ae163ac`. It first makes one more copy (now of `0012`;
    it replaces the `0012` copy from the update to 0.8.2, and the copy from step 3 stays), builds
@@ -508,7 +508,7 @@ last one before faces and image search):
 ```bash
 git -C /opt/platform/src fetch -q origin
 git -C /opt/platform/src cat-file -e '59e0250ba63d31c41b92f7ec8430446810db8a74^{commit}' && echo "ok: 0.8.0 is there"
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/59e0250ba63d31c41b92f7ec8430446810db8a74/infra/single/install.sh -o /root/platform-install-0.8.0.sh && echo "ok: the script is there"
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/59e0250ba63d31c41b92f7ec8430446810db8a74/infra/single/install.sh -o /root/platform-install-0.8.0.sh && echo "ok: the script is there"
 dc stop platform media
 dc run --rm --no-deps platform python -m app.cli db-backup
 dc run --rm --no-deps platform python -m app.cli db-downgrade 0010
@@ -521,7 +521,7 @@ Per step (as for 0.7.1 below):
    second and third lines don't both say "ok", stop.
 2. **Stop** (`dc stop platform media`).
 3. **A fresh copy** with the current image. It says
-   `De reservekopie staat in /data/backup/platform-0084-<tijd>.db (… MB).` If it says anything
+   `De reservekopie staat in /data/backup/platform-0085-<tijd>.db (… MB).` If it says anything
    else, stop: no downgrade without this copy.
 4. **The schema back to `0010`** with the current image, because only that one knows the newer
    migrations. `db-downgrade` says what goes away:
@@ -556,7 +556,7 @@ Per step (as for 0.7.1 below):
    `docker ps` that platform and media are really stopped, then run
    `dc run --rm --no-deps platform python -m app.cli db-checkpoint` until it says `De WAL is leeg.`
    If `db-downgrade` says anything else, stop, restore the copy from step 3
-   (`backup/platform-0084-<tijd>.db`, see "Restoring a copy" above) and run the normal script of
+   (`backup/platform-0085-<tijd>.db`, see "Restoring a copy" above) and run the normal script of
    the branch.
 5. **Install 0.8.0** with the script of `59e0250`. It first makes one more copy (now of `0010`;
    it replaces the `0010` copy from the update to the branch, and the copy from step 3 stays),
@@ -583,7 +583,7 @@ last one before search and photos):
 ```bash
 git -C /opt/platform/src fetch -q origin
 git -C /opt/platform/src cat-file -e '80d5bb8ce9cd937534f06a5bc5e4f54ec8509ad1^{commit}' && echo "ok: 0.7.1 is there"
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/80d5bb8ce9cd937534f06a5bc5e4f54ec8509ad1/infra/single/install.sh -o /root/platform-install-0.7.1.sh && echo "ok: the script is there"
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/80d5bb8ce9cd937534f06a5bc5e4f54ec8509ad1/infra/single/install.sh -o /root/platform-install-0.7.1.sh && echo "ok: the script is there"
 dc stop platform media
 dc run --rm --no-deps platform python -m app.cli db-backup
 dc run --rm --no-deps platform python -m app.cli db-downgrade 0009
@@ -601,7 +601,7 @@ Per step:
 2. **Stop** (`dc stop platform media`), so nothing writes to the new tables any more.
 3. **A fresh copy** of the database as it is now, with the current image (`db-backup`, the same
    copy as the script's). It says
-   `De reservekopie staat in /data/backup/platform-0084-<tijd>.db (… MB).` (in the Console that is
+   `De reservekopie staat in /data/backup/platform-0085-<tijd>.db (… MB).` (in the Console that is
    `$DATA_ROOT/backup/…`). If it says anything else, stop: no downgrade without this copy. It
    replaces the previous copy of the same version; the copies of `0009`, `0010`, `0012` and `0013`
    (if there is one) stay.
@@ -641,7 +641,7 @@ Per step:
    `De database staat nu op revisie 0009.` If it then says `De WAL is niet leeg: …` (exit code 3),
    first run `dc run --rm --no-deps platform python -m app.cli db-checkpoint`, as for 0.8.0
    above. If `db-downgrade` says anything else, stop, and restore the copy from step 3
-   (`backup/platform-0084-<tijd>.db`, see "Restoring a copy" above). Then stay on 0.8.0: the
+   (`backup/platform-0085-<tijd>.db`, see "Restoring a copy" above). Then stay on 0.8.0: the
    normal script of the branch ("Forward again" below), not the 0.7.1 one. That way you lose
    nothing.
 5. **Install 0.7.1** with the 0.7.1 script. It builds the 0.7.1 image and starts it. The safety
@@ -654,7 +654,7 @@ places on the map, duplicates, people and the rules of smart albums.
 **Forward again.** The script of the branch, without `PLATFORM_SRC_REF`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
 ```
 
 It first makes a new copy of `0009` (which replaces the previous one), migrates forward again,

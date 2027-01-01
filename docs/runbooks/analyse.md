@@ -21,7 +21,7 @@ analyse container is there, also `compose.analyse.yaml` and the limits. The inst
 the newest version:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 bash
 ```
 
 Below it is called simply "the script"; a setting goes in front, after `PLATFORM_BRANCH`, like
@@ -154,7 +154,7 @@ images that can come from anyone.
 ## Switching off and on again
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 ANALYSE=uit bash
+curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/claude/stappenplan-uitwerken-lu4uv3/infra/single/install.sh | PLATFORM_BRANCH=claude/stappenplan-uitwerken-lu4uv3 ANALYSE=uit bash
 ```
 
 No download and no container any more: the app starts without `compose.analyse.yaml`, and

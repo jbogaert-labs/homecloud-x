@@ -4,7 +4,7 @@
 # container voor het bewerken van documenten. Draai als root in de console:
 #
 #   apt update && apt install -y curl
-#   curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/main/infra/single/install.sh | bash
 #
 # Opnieuw draaien werkt het platform bij; instellingen en data blijven staan.
 # Andere poort dan 80: curl … | PORT=8080 bash (later aan te passen in /opt/platform/.env)
@@ -31,7 +31,7 @@ set -euo pipefail
 
 # De bron: PLATFORM_REPO, anders de origin van een bestaande checkout (zo blijft een installatie bij
 # de repo waar ze vandaan komt), anders de publieke repo
-PUBLIC_REPO=https://github.com/jbogaert-labs/media.git
+PUBLIC_REPO=https://github.com/jbogaert-labs/homecloud-x.git
 REPO=${PLATFORM_REPO:-}
 BRANCH=${PLATFORM_BRANCH:-main}
 SRC_REF=${PLATFORM_SRC_REF:-}

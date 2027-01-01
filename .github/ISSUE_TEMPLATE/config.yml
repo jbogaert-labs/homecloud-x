@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security problem
-    url: https://github.com/jbogaert-labs/media/security/advisories/new
+    url: https://github.com/jbogaert-labs/homecloud-x/security/advisories/new
     about: Report vulnerabilities privately, never in a public issue.
   - name: Documentation
-    url: https://docs.jbogaert.be/media/
+    url: https://docs.jbogaert.be/homecloud-x/
     about: Installation, configuration, backup, updating and FAQ.

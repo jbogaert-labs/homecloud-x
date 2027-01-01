@@ -992,7 +992,7 @@ class Info(BaseModel):
 # en hoogstens een jaar vooruit; de app rekent hem bij elk verzoek uit, dus hij verloopt nooit.
 SECURITY_TXT_DAGEN = 180
 # De publieke repo (beveiligingsmeldingen, Jonas 14/12): niet de dev-repo van de clients
-PUBLIC_REPO = "jbogaert-labs/media"
+PUBLIC_REPO = "jbogaert-labs/homecloud-x"
 
 
 @app.get("/.well-known/security.txt", tags=["systeem"], include_in_schema=False)

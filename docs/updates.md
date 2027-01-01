@@ -13,7 +13,7 @@ on (on by default). Settings: **Admin → Plugins → About & updates**.
 
 | Option | Default | What |
 |---|---|---|
-| Release source | `jbogaert-labs/media` | `owner/repo` or the address of the repo on GitHub |
+| Release source | `jbogaert-labs/homecloud-x` | `owner/repo` or the address of the repo on GitHub |
 | GitHub API address | `https://api.github.com` | only different for GitHub Enterprise |
 | Show pre-releases | off | releases marked "pre-release" |
 | Documentation | empty | empty = the `docs` folder of the source on GitHub |

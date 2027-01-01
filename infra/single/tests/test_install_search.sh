@@ -806,7 +806,7 @@ ALS_ROOT
   unset OFFICE MEDIA_SANDBOX PLAATSEN
   db=""
   backups() { find "$DATA_ROOT/backup" -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | sort | tr '\n' ' ' | sed 's/ $//'; }
-  local script_main="curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/media/main/infra/single/install.sh"
+  local script_main="curl -fsSL https://raw.githubusercontent.com/jbogaert-labs/homecloud-x/main/infra/single/install.sh"
 
   # A. De eerste installatie: nog geen .env, geen database, geen app
   rm -rf "$PLATFORM_ROOT/.env" "$work/data" "$PLATFORM_ROOT/data"
@@ -968,7 +968,7 @@ import sys
 
 SHA, HEAD, SHA80, HEAD80, BRANCH, TOP, SHA81, HEAD81 = sys.argv[1:9]
 top = pathlib.Path(TOP)
-RAW = "https://raw.githubusercontent.com/jbogaert-labs/media"
+RAW = "https://raw.githubusercontent.com/jbogaert-labs/homecloud-x"
 # De head van nu: de nieuwste migratie. db-backup noemt zijn kopie daarnaar
 NOW = max(p.name[:4] for p in (top / "api/migrations/versions").glob("[0-9][0-9][0-9][0-9]_*.py"))
 

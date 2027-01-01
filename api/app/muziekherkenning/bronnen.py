@@ -35,7 +35,7 @@ LISTENBRAINZ = "https://api.listenbrainz.org"
 # De domeinen die een firewall moet toelaten (naast musicbrainz.org en coverartarchive.org)
 DOMAINS = ("api.acoustid.org", "api.audd.io", "api.listenbrainz.org")
 
-USER_AGENT = f"alles-in-1-platform/{__version__} ( https://github.com/jbogaert-labs/media )"
+USER_AGENT = f"alles-in-1-platform/{__version__} ( https://github.com/jbogaert-labs/homecloud-x )"
 TIMEOUT_S = 20.0
 MAX_JSON = 2_000_000
 MAX_CLIP = 10 * 1024 * 1024  # de grens van AudD

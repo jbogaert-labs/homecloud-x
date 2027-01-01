@@ -10,18 +10,18 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/jbogaert-labs/media/releases"><img src="https://img.shields.io/github/v/release/jbogaert-labs/media?include_prereleases" alt="Release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/jbogaert-labs/media" alt="License"></a>
+  <a href="https://github.com/jbogaert-labs/homecloud-x/releases"><img src="https://img.shields.io/github/v/release/jbogaert-labs/homecloud-x?include_prereleases" alt="Release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/jbogaert-labs/homecloud-x" alt="License"></a>
   <!-- Activated after the security test round:
-  <a href="https://scorecard.dev/viewer/?uri=github.com/jbogaert-labs/media"><img src="https://api.scorecard.dev/projects/github.com/jbogaert-labs/media/badge" alt="OpenSSF Scorecard"></a>
-  <a href="https://github.com/jbogaert-labs/media/actions/workflows/security.yml"><img src="https://github.com/jbogaert-labs/media/actions/workflows/security.yml/badge.svg" alt="CodeQL and Trivy"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/jbogaert-labs/homecloud-x"><img src="https://api.scorecard.dev/projects/github.com/jbogaert-labs/homecloud-x/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://github.com/jbogaert-labs/homecloud-x/actions/workflows/security.yml"><img src="https://github.com/jbogaert-labs/homecloud-x/actions/workflows/security.yml/badge.svg" alt="CodeQL and Trivy"></a>
   OpenSSF Best Practices: add its badge once the project is registered at bestpractices.dev
   -->
 </p>
 
 <p align="center">
-  <a href="https://docs.jbogaert.be/media/"><b>📖 Documentation</b></a> ·
-  <a href="https://github.com/jbogaert-labs/media/issues/new/choose">💬 Questions &amp; ideas</a> ·
+  <a href="https://docs.jbogaert.be/homecloud-x/"><b>📖 Documentation</b></a> ·
+  <a href="https://github.com/jbogaert-labs/homecloud-x/issues/new/choose">💬 Questions &amp; ideas</a> ·
   <a href="https://github.com/sponsors/Jonasz1996">💖 Sponsor</a> ·
   <a href="https://buymeacoffee.com/jbogaertlabs">☕ Buy me a coffee</a>
 </p>
@@ -58,13 +58,13 @@
 
 **Linux** (Debian, Ubuntu, Proxmox LXC, … with or without Docker installed):
 ```bash
-curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
+curl -fsSL https://docs.jbogaert.be/homecloud-x/install.sh | bash
 ```
 On a minimal Debian: `apt install curl` first; as root, leave out sudo.
 
 **Windows** (PowerShell, Docker Desktop):
 ```powershell
-irm https://docs.jbogaert.be/media/install.ps1 | iex
+irm https://docs.jbogaert.be/homecloud-x/install.ps1 | iex
 ```
 
 The script checks your system, offers to install Docker, creates a `.env` with random secrets and starts HomeCloud-X.
@@ -85,21 +85,21 @@ Then open the URL it prints and create the first admin account with the one-time
 *Without optional parts* is what the one-line install starts (files, photos, calendar, media with direct play, the stable plugins).
 Download and IPTV plugins and experimental plugins start switched off: turn them on in *Admin → Plugins*.
 *With everything* adds office, the media worker (transcoding) and faces / search by image.
-Measured on fresh installs; details in [Installation](https://docs.jbogaert.be/media/install/).
+Measured on fresh installs; details in [Installation](https://docs.jbogaert.be/homecloud-x/install/).
 
 ## Other ways to install
 
-- **Docker Compose by hand**: download [`deploy/compose.yaml`](deploy/compose.yaml), set `JWT_SECRET` to a random value in a `.env` next to it, `docker compose up -d`. See [Installation](https://docs.jbogaert.be/media/install/).
+- **Docker Compose by hand**: download [`deploy/compose.yaml`](deploy/compose.yaml), set `JWT_SECRET` to a random value in a `.env` next to it, `docker compose up -d`. See [Installation](https://docs.jbogaert.be/homecloud-x/install/).
 - **High availability with ClusterForge**: install the platform as an app on a 3-node ClusterForge cluster (database failover, shared VIP, backups before every update). See [ClusterForge](https://github.com/jbogaert-labs/clusterforge).
 
 ## Documentation
 
-[Installation](https://docs.jbogaert.be/media/install/) ·
-[Configuration](https://docs.jbogaert.be/media/configuration/) ·
-[Backup](https://docs.jbogaert.be/media/backup/) ·
-[Updating](https://docs.jbogaert.be/media/updating/) ·
-[Security](https://docs.jbogaert.be/media/security/) ·
-[FAQ](https://docs.jbogaert.be/media/faq/)
+[Installation](https://docs.jbogaert.be/homecloud-x/install/) ·
+[Configuration](https://docs.jbogaert.be/homecloud-x/configuration/) ·
+[Backup](https://docs.jbogaert.be/homecloud-x/backup/) ·
+[Updating](https://docs.jbogaert.be/homecloud-x/updating/) ·
+[Security](https://docs.jbogaert.be/homecloud-x/security/) ·
+[FAQ](https://docs.jbogaert.be/homecloud-x/faq/)
 
 ## Security
 

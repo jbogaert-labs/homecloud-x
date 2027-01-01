@@ -3,7 +3,7 @@
 ## Releases
 
 Versies volgen [semantic versioning](https://semver.org): `MAJOR.MINOR.PATCH`. Elke release heeft
-notities op GitHub en in [`CHANGELOG.md`](https://github.com/jbogaert-labs/media/blob/main/CHANGELOG.md).
+notities op GitHub en in [`CHANGELOG.md`](https://github.com/jbogaert-labs/homecloud-x/blob/main/CHANGELOG.md).
 *Beheer → Over & updates* toont je versie (met commit en builddatum), kijkt of er nieuwe releases
 zijn en toont hun notities.
 
@@ -32,10 +32,10 @@ versie met `curl … | PLATFORM_SRC_REF=v0.10.1 bash`.
 Draai hetzelfde commando opnieuw; je `.env` en data blijven:
 
 ```bash
-curl -fsSL https://docs.jbogaert.be/media/install.sh | bash
+curl -fsSL https://docs.jbogaert.be/homecloud-x/install.sh | bash
 ```
 
-Op Windows: `irm https://docs.jbogaert.be/media/install.ps1 | iex`. Met de hand: `docker compose pull && docker compose up -d`
+Op Windows: `irm https://docs.jbogaert.be/homecloud-x/install.ps1 | iex`. Met de hand: `docker compose pull && docker compose up -d`
 in de map met `compose.yaml` (`/opt/media`). Bijwerken met één klik in de app hoort bij de volledige
 installatie. Op één versie blijven: `PLATFORM_IMAGE=ghcr.io/jbogaert-labs/media:0.10.1` in `.env`
 (vanaf 0.10.2 bestaan de tags ook met een `v`, zoals `v0.10.2`).

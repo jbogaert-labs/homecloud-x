@@ -1,4 +1,4 @@
-"""Een voertuig of plant delen met huisgenoten (migratie 0077, docs/thuis.md, "Sharing").
+"""Een voertuig, plant of winkelkaart delen met huisgenoten (migratie 0077, docs/thuis.md).
 
 Delen gaat met een gebruiker of een groep, om te bekijken (read) of om samen bij te houden (write:
 velden, log, planning, bestanden). Verwijderen, archiveren en delen blijft van de eigenaar. De
@@ -18,7 +18,7 @@ from app.models import Group, GroupMember, HomeItem, HomeShare, Share, User
 from app.thuis import kinds as K
 
 # Wat je kunt delen; de planning en de onderdelen volgen hun voertuig
-SHARED_KINDS = ("vehicle", "plant")
+SHARED_KINDS = ("vehicle", "plant", "card")
 
 
 def for_user(user_id: uuid.UUID) -> ColumnElement[bool]:
@@ -164,7 +164,9 @@ async def put(
         session.add(s)
     s.permission, s.notify = permission, notify
     await session.flush()
-    await store.folder_of(session, user, i)  # commit
+    # Een winkelkaart krijgt pas een map met een foto; crud.folder deelt die dan mee
+    if i.kind != "card":
+        await store.folder_of(session, user, i)  # commit
     await sync_folder(session, i)
     await session.commit()
     return s, new

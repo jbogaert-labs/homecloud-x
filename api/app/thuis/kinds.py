@@ -13,9 +13,12 @@ from __future__ import annotations
 
 import calendar
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
+
+from app.thuis import kaarten
 
 MAX_TEXT = 2000
 MAX_LONG = 50_000
@@ -31,6 +34,8 @@ class Kind:
     logs: dict[str, str | None] = field(default_factory=dict)
     # Een herinnering met deze sleutel "gedaan" = een log van deze soort vandaag
     done_logs: dict[str, str] = field(default_factory=dict)
+    # Kijkt alle velden samen na (na coerce en na een wijziging) en geeft ze terug, of Invalid
+    check: Callable[[dict[str, Any]], dict[str, Any]] | None = None
 
 
 KINDS: dict[str, Kind] = {
@@ -265,6 +270,21 @@ KINDS: dict[str, Kind] = {
                 "notities": "long",
                 "labels": "list",
             },
+        ),
+        # Een winkelkaart (kaarten.py). nummer is precies wat in de code staat ("long": spaties
+        # blijven), kaartnummer wat eronder hoort als dat iets anders is
+        Kind(
+            "card",
+            "thuis-winkelkaarten",
+            {
+                "nummer": "long",
+                "codetype": "text",
+                "kaartnummer": "text",
+                "kleur": "text",
+                "notities": "long",
+                "foto": "text",
+            },
+            check=kaarten.check,
         ),
         Kind(
             "meter",

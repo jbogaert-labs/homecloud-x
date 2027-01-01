@@ -31,6 +31,12 @@ Page **/boodschappen** (menu **Home → Groceries**), like Bring! or OurGrocerie
 - The first time you open /boodschappen without a list, the groceries of the old list
   (home_item, kind grocery) move to a list "Groceries".
 
+## Together with Home → Loyalty cards
+
+With the plugin `thuis-winkelkaarten` the card of the shop is above the list, one tap from the
+checkout: by the name of the list ("Testmarkt week 12" shows the card "Testmarkt Plus"), or the
+card you pick for that list. See `docs/winkelkaarten.md`.
+
 ## How
 
 - Migration **0052**: `shop_list`, `shop_member`, `shop_item`, `shop_known` (suggestions and the

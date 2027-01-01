@@ -290,7 +290,9 @@ OFF_ON_NEW_INSTALL: frozenset[str] = frozenset(
 
 # Built-in plugins that did not exist in 0.10.1: an update has nothing to keep on for them, so
 # they start off there too, like on a new installation (plugins.keep_old_defaults).
-NEW_SINCE_0_10_1: frozenset[str] = frozenset({"kijkstatistieken", "schijfgebruik"})
+NEW_SINCE_0_10_1: frozenset[str] = frozenset(
+    {"kijkstatistieken", "schijfgebruik", "thuis-winkelkaarten"}
+)
 
 # Experimental, but on for a new installation: About & updates tells the admin about new
 # (security) releases, which a fresh install should not miss.
@@ -3266,6 +3268,26 @@ PLUGINS: tuple[Plugin, ...] = (
             "app.routers.thuis_recepten:boodschappen",
             "app.routers.thuis_recepten:menu",
         ),
+    ),
+    # Klantenkaarten (docs/winkelkaarten.md). Geen logo's van winkels: een kleur en de naam
+    Plugin(
+        id="thuis-winkelkaarten",
+        category="functie",
+        menu="thuis",
+        subgroup="geld",
+        name="Winkelkaarten",
+        name_en="Loyalty cards",
+        description="Je klantenkaarten met hun streepjescode of QR-code, groot op het scherm aan "
+        "de kassa. Toevoegen met de camera, uit een foto of met het nummer, delen met "
+        "huisgenoten, en in de Android-app ook zonder internet. Toont de juiste kaart bij je "
+        "boodschappenlijst.",
+        description_en="Your loyalty cards with their barcode or QR code, large on the screen at "
+        "the checkout. Add them with the camera, from a photo or by number, share them with "
+        "housemates, and use them without internet in the Android app. Shows the right card with "
+        "your shopping list.",
+        requires=("thuis",),
+        routers=("app.routers.thuis_winkelkaarten:router",),
+        permissions=("bestanden-schrijven",),
     ),
     Plugin(
         id="thuis-documenten",

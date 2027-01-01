@@ -67,6 +67,7 @@ const en: Translation<typeof nl> = {
       inventory: "Inventory",
       chores: "Home maintenance",
       costs: "Fixed costs",
+      cards: "Loyalty cards",
       recipes: "Recipes",
       shopping: "Shopping list",
       documents: "Document vault",

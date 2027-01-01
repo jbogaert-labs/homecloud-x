@@ -48,6 +48,7 @@ describe("de regels van het budget (fase 6)", () => {
       likeRow: 3 * KB,
       about: 8 * KB,
       mapLib: 320 * KB,
+      cardCodes: 145 * KB,
     });
   });
 

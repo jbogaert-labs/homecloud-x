@@ -33,6 +33,7 @@ const ICONS: Record<string, string> = {
   recepten: "🍲",
   documenten: "🗂️",
   verbruik: "⚡",
+  winkelkaarten: "💳",
 };
 
 export default function ThuisPage(): JSX.Element {
@@ -52,7 +53,7 @@ export default function ThuisPage(): JSX.Element {
   }
 
   if (!data) return <Spinner />;
-  const sections = [...Object.values(SECTIONS).map((s) => ({ id: s.id, plugin: s.plugin, kind: s.kind })), { id: "verbruik", plugin: "thuis-verbruik", kind: "meter" }].filter((s) =>
+  const sections = [...Object.values(SECTIONS).map((s) => ({ id: s.id, plugin: s.plugin, kind: s.kind })), { id: "verbruik", plugin: "thuis-verbruik", kind: "meter" }, { id: "winkelkaarten", plugin: "thuis-winkelkaarten", kind: "card" }].filter((s) =>
     data.plugins.includes(s.plugin),
   );
   return (

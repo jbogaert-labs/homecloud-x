@@ -13,4 +13,6 @@
     <exclude domain="sharedpref" path="navigatie.xml" />
     <exclude domain="external" path="navigatie" />
     <exclude domain="file" path="navigatie" />
+    <!-- Winkelkaarten: komen na het inloggen van het platform -->
+    <exclude domain="file" path="kaarten" />
 </full-backup-content>

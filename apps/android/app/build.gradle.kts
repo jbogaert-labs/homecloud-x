@@ -114,5 +114,11 @@ dependencies {
     // Navigatie in Android Auto (0.7.0): Car App Library, NavigationTemplate
     implementation("androidx.car.app:app:1.4.0")
 
+    // Winkelkaarten: streepjescodes tekenen en lezen (Apache-2.0), en de camera om te scannen
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("androidx.camera:camera-camera2:1.4.1")
+    implementation("androidx.camera:camera-lifecycle:1.4.1")
+    implementation("androidx.camera:camera-view:1.4.1")
+
     testImplementation("junit:junit:4.13.2")
 }

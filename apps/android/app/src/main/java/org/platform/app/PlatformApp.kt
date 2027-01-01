@@ -52,6 +52,8 @@ class PlatformApp : Application(), ImageLoaderFactory {
         org.platform.app.notify.Notifs.reset(this)
         api.logout()
         profileAsked = false
+        // Winkelkaarten: die op dit toestel waren van dit account
+        org.platform.app.kaarten.CardStore.clear(this)
         org.platform.app.media.RecentSearches.clear(this)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
             org.platform.app.music.SleepTimer.cancel()

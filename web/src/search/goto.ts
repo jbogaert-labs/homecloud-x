@@ -84,6 +84,7 @@ const PAGES: readonly Row[] = [
   ["/budget", "shell.nav.budget", "budget geld uitgaven inkomsten money", "plugin:budget"],
   ["/thuis/recepten", "shell.nav.thuis.recipes", "recepten koken eten recipes", "plugin:thuis-recepten"],
   ["/boodschappen", "shell.nav.thuis.shopping", "boodschappen lijst winkel shopping", "plugin:boodschappen"],
+  ["/thuis/winkelkaarten", "shell.nav.thuis.cards", "winkelkaarten klantenkaarten streepjescode kassa loyalty cards barcode", "plugin:thuis-winkelkaarten"],
   ["/thuis/documenten", "shell.nav.thuis.documents", "documentenkluis documenten papieren documents", "plugin:thuis-documenten"],
   ["/thuis/verbruik", "shell.nav.thuis.energy", "verbruik energie stroom gas water energy", "plugin:thuis-verbruik"],
   // Instellingen

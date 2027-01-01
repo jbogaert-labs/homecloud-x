@@ -13,6 +13,7 @@ const en: Translation<typeof nl> = {
     recepten: "Recipes",
     documenten: "Document vault",
     verbruik: "Energy use",
+    winkelkaarten: "Loyalty cards",
   },
   add: {
     vehicle: "Add vehicle",

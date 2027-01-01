@@ -438,6 +438,7 @@ export type NavSection =
   // Thuis (plugins thuis-*) en Netwerk testen (plugins netwerk-*)
   | "home"
   | "vehicles"
+  | "cards"
   | "plants"
   | "inventory"
   | "chores"

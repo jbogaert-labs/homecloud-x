@@ -68,9 +68,9 @@ fun errorText(e: Throwable): String = when {
     else -> e.message ?: e.toString()
 }
 
-/** Laadt `load` en toont laden, een fout met Opnieuw, of de inhoud. */
+/** Laadt `load` en toont laden, een fout met Opnieuw (en wat ook zonder verbinding kan: `offline`), of de inhoud. */
 @Composable
-fun <T> Loaded(key: Any?, load: suspend () -> T, content: @Composable (T, reload: () -> Unit) -> Unit) {
+fun <T> Loaded(key: Any?, load: suspend () -> T, offline: (@Composable () -> Unit)? = null, content: @Composable (T, reload: () -> Unit) -> Unit) {
     var tick by remember { mutableIntStateOf(0) }
     var value by remember(key) { mutableStateOf<T?>(null) }
     var error by remember(key) { mutableStateOf<Throwable?>(null) }
@@ -90,6 +90,7 @@ fun <T> Loaded(key: Any?, load: suspend () -> T, content: @Composable (T, reload
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(errorText(err), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
                 Button(onClick = { tick++ }) { Text(stringResource(R.string.retry)) }
+                offline?.invoke()
             }
         }
         else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

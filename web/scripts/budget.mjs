@@ -240,6 +240,10 @@ export const LIMITS = {
   // grens omdat een vectorkaart met WebGL niet in 50 kB past (gemeten 307,6 KB); de worker van
   // MapLibre is een los bestand (?url) en geen chunk
   mapLib: 320 * KB,
+  // De codes van Winkelkaarten (plugin thuis-winkelkaarten): bwip-js tekent ze (negen codetypes),
+  // ZXing leest ze. Elk een eigen chunk, alleen geladen met een kaart op het scherm of bij het
+  // scannen; een lezer voor negen codetypes past niet in 50 kB
+  cardCodes: 145 * KB,
 };
 
 /** Woordenboeken die in de eerste lading mogen (statisch in i18n/index.ts). */
@@ -261,6 +265,8 @@ export const MEDIA_PAGES = {
 export const PLUGIN_MODULE = /^src\/(admin\/(PluginsTab|NasAccess)\.tsx|tools\/(video|vector|photo|craft)\/|insights\/|navigatie\/)/;
 /** De chunk van MapLibre (plugin navigatie): eigen grens mapLib in plaats van lazyChunk. */
 const MAP_LIB = /(^|\/)node_modules\/maplibre-gl\//;
+/** De chunks met bwip-js en ZXing (plugin thuis-winkelkaarten): eigen grens cardCodes. */
+const CARD_CODES = /(^|\/)node_modules\/(bwip-js|@zxing\/library)\//;
 /** Modules van fase 5 die nooit in de eerste lading horen (alleen media/index.ts wel). */
 const MEDIA_MODULE = /^src\/(media|player|music)\//;
 const MEDIA_ENTRY = "src/media/index.ts";
@@ -514,6 +520,10 @@ function main() {
     lazyCount++;
     if (chunks[f].modules.some((m) => MAP_LIB.test(m))) {
       check(`mapLib ${f}`, size, LIMITS.mapLib, chunks[f].facade ?? "");
+      continue;
+    }
+    if (chunks[f].modules.some((m) => CARD_CODES.test(m))) {
+      check(`cardCodes ${f}`, size, LIMITS.cardCodes, chunks[f].facade ?? "");
       continue;
     }
     if (size > largest.size) largest = { file: f, size };

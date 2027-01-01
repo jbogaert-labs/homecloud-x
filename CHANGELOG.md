@@ -9,6 +9,11 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+
+- **Loyalty cards (plugin `thuis-winkelkaarten`, off by default).** Scan the barcode or QR code of a card with the camera, read it from a photo or type the number; the code type is kept (EAN-13, EAN-8, Code 128, Code 39, ITF, QR, Aztec, PDF417, Data Matrix). At the checkout the code is large on white with the number below it and the screen stays on. Search, favourites and recently used are personal. A card is private until you share it with someone. The card of the shop is shown with its shopping list. Cards can be exported and imported, and are part of the backup. No migration. See `docs/winkelkaarten.md`.
+- **Android app: loyalty cards without internet.** The cards are on the phone, and what you add or change offline is sent when there is a connection. The screen goes to full brightness while a card is shown, and the cards can get their own icon on the home screen.
+
 ### Fixed
 
 - **Import from wger 2.6 and later brings everything along (migration 0085).** wger 2.6 replaced the numbers of its sessions, sets, measurements and everything in nutrition by UUIDs. The import skipped rows without a number, so body measurements, nutrition plans, meals and the food diary did not arrive, and no error was shown. Ids of wger are now kept as text. Importing again after the update adds what was missing and duplicates nothing.

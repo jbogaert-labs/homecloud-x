@@ -250,11 +250,15 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
     // Voortgang van offline kijken die nog niet op het platform staat
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(Unit) { org.platform.app.media.Offline.sync(app, context) }
+    // Winkelkaarten: wat zonder internet gebeurde naar het platform, en de kaarten hierheen
+    androidx.compose.runtime.LaunchedEffect(Unit) { org.platform.app.kaarten.CardStore.sync(app) }
     // Android TV (0.8.5): het menu staat links (NavigationRail), met de pijltjes te bereiken;
     // onderaan zou het onder de rand van de tv vallen en ver van de inhoud staan
     val tv = remember { context.isTv() }
     // Navigatie (0.6.0): de kaart over het hele scherm
-    val bars = !route.startsWith("play") && !route.startsWith("offline/") && !route.startsWith("live/") && route != "navigatie"
+    val bars = !route.startsWith("play") && !route.startsWith("offline/") && !route.startsWith("live/") && route != "navigatie" &&
+        // Een winkelkaart aan de kassa: het hele scherm voor de code
+        route != "kaarten/{id}"
     Scaffold(
         bottomBar = {
             if (bars) {
@@ -369,6 +373,18 @@ private fun Main(app: PlatformApp, open: Pair<String, Long>?, onLoggedOut: () ->
             composable("telefoon") { org.platform.app.telefoon.RemoteScreen(app) }
             // Streaming (0.11.0, plugin streaming): de apps van Netflix, Spotify, ... starten
             composable("streaming") { org.platform.app.streaming.StreamingScreen(app) }
+            // Winkelkaarten (plugin thuis-winkelkaarten): ook zonder internet (kaarten/)
+            composable("kaarten") { org.platform.app.kaarten.CardsScreen(app, open = { nav.navigate(it) }) }
+            composable("kaarten/{id}") { e ->
+                org.platform.app.kaarten.CardScreen(app, e.arguments?.getString("id").orEmpty(), open = { nav.navigate(it) }, onBack = { nav.popBackStack() })
+            }
+            composable("kaart_wijzig/{id}") { e ->
+                org.platform.app.kaarten.CardFormScreen(app, e.arguments?.getString("id").orEmpty()) { nav.popBackStack() }
+            }
+            composable("kaart_delen/{id}") { e ->
+                val id = e.arguments?.getString("id").orEmpty()
+                org.platform.app.ui.WebPage(app, "/thuis/winkelkaarten/$id?delen=1") { nav.popBackStack() }
+            }
             // Gesprekken (0.3.0): chatten en bellen, de web-pagina in een WebView (ui/Chat.kt)
             composable("chat") { org.platform.app.ui.ChatScreen(app) { go(nav, "media") } }
             // Meldingscentrum (0.5.0): statusbord en problemen (meldingen/MeldingenScreen.kt)
@@ -410,7 +426,7 @@ private fun tabLabel(tab: String): Int = when (tab) {
 }
 
 /** De pagina van een snelkoppeling (res/xml/shortcuts.xml) of een melding van het Meldingscentrum (0.5.0). */
-private val SHORTCUTS = setOf("music", "media/offline", "live", "meldingen", "notificaties", "navigatie", "chat", "assistent", "jarvis", "jarvis_praat", "media", "telefoon")
+private val SHORTCUTS = setOf("music", "media/offline", "live", "meldingen", "notificaties", "navigatie", "chat", "assistent", "jarvis", "jarvis_praat", "media", "telefoon", "kaarten")
 
 private val PLAY = Regex("^play/[0-9a-fA-F-]{36}$")
 

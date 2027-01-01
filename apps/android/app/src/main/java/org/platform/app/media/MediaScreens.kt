@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AssistChip
@@ -71,6 +72,7 @@ import org.platform.app.api.MediaHome
 import org.platform.app.api.ShowDetail
 import org.platform.app.ui.Loaded
 import org.platform.app.ui.imageRequest
+import org.platform.app.ui.isTv
 import org.platform.app.ui.tvFocus
 
 /** Waar een kaart heen gaat: een serie naar haar pagina, de rest meteen afspelen. */
@@ -163,7 +165,15 @@ fun MediaHomeScreen(app: PlatformApp, open: (String) -> Unit, onLoggedOut: () ->
     // Streaming (0.11.0): een knop als de plugin streaming aan staat
     var streaming by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { streaming = org.platform.app.streaming.Streaming.overview(app) != null }
-    Loaded(round, { app.api.get("/api/v1/media/home", MediaHome.serializer()) }) { home, _ ->
+    // Winkelkaarten: een knop als de plugin aan staat, ook als er geen verbinding is (aan de kassa)
+    val context = LocalContext.current
+    val tv = remember { context.isTv() }
+    val cardState by remember { org.platform.app.kaarten.CardStore.state(app) }.collectAsState()
+    val cards = !tv && cardState?.let { it.available || it.cards.isNotEmpty() } == true
+    Loaded(round, { app.api.get("/api/v1/media/home", MediaHome.serializer()) }, offline = {
+        if (cards) TextButton(onClick = { open("kaarten") }) { Text(stringResource(R.string.cards_title)) }
+        TextButton(onClick = { open("media/offline") }) { Text(stringResource(R.string.offline)) }
+    }) { home, _ ->
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -197,6 +207,13 @@ fun MediaHomeScreen(app: PlatformApp, open: (String) -> Unit, onLoggedOut: () ->
             }
             item {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (cards) item {
+                        AssistChip(
+                            onClick = { open("kaarten") },
+                            label = { Text(stringResource(R.string.cards_title)) },
+                            leadingIcon = { Icon(Icons.Filled.CreditCard, contentDescription = null) },
+                        )
+                    }
                     items(home.libraries.filter { it.kind != "music" }, key = { it.id }) { l ->
                         AssistChip(onClick = { open("media/library/${l.id}") }, label = { Text(l.name) })
                     }

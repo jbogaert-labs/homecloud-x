@@ -1,4 +1,4 @@
-// Een voertuig of plant delen (docs/thuis.md, "Sharing"): met een persoon of een groep, om te
+// Een voertuig, plant of winkelkaart delen (docs/thuis.md, "Sharing"): met een persoon of een groep, om te
 // bekijken of om samen bij te houden. Alleen voor de eigenaar.
 
 import { type JSX, useCallback, useEffect, useState } from "react";
@@ -21,9 +21,11 @@ interface HomeShare {
   notify: boolean;
 }
 
-export default function ShareDialog({ url, item, onClose }: { url: string; item: Item; onClose: () => void }): JSX.Element {
+export default function ShareDialog({ url, item, onClose }: { url: string; item: Pick<Item, "title" | "kind">; onClose: () => void }): JSX.Element {
   const [shares, setShares] = useState<HomeShare[]>([]);
   const [busy, setBusy] = useState(false);
+  // Een winkelkaart heeft geen herinneringen, en wie haar krijgt hoeft haar meestal alleen te tonen
+  const card = item.kind === "card";
   const fail = useCallback((e: unknown) => toast(errorText(e), { kind: "error" }), []);
   const failText = useCallback((message: string) => toast(message, { kind: "error" }), []);
   useEffect(() => {
@@ -56,7 +58,7 @@ export default function ShareDialog({ url, item, onClose }: { url: string; item:
           groups: new Set(shares.flatMap((s) => (s.group_id ? [s.group_id] : []))),
         }}
         busy={busy}
-        onPick={(o: Option) => put(o.target, "write", true)}
+        onPick={(o: Option) => put(o.target, card ? "read" : "write", !card)}
         onError={failText}
       />
       {shares.length === 0 ? (
@@ -70,10 +72,12 @@ export default function ShareDialog({ url, item, onClose }: { url: string; item:
                 <option value="write">{t("thuis.share.write")}</option>
                 <option value="read">{t("thuis.share.read")}</option>
               </select>
-              <label className="check">
-                <input type="checkbox" checked={s.notify} disabled={busy} onChange={(e) => void change(s, s.permission, e.target.checked)} />
-                {t("thuis.share.notify")}
-              </label>
+              {!card && (
+                <label className="check">
+                  <input type="checkbox" checked={s.notify} disabled={busy} onChange={(e) => void change(s, s.permission, e.target.checked)} />
+                  {t("thuis.share.notify")}
+                </label>
+              )}
               <Button variant="ghost" onClick={() => void stop(s)}>
                 {t("thuis.share.stop")}
               </Button>

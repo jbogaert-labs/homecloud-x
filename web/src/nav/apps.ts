@@ -96,6 +96,7 @@ export const APPS: readonly AppDef[] = [
   { id: "boodschappen", to: "/boodschappen", label: "shell.nav.thuis.shopping", icon: "cart", cat: "thuis", sub: "keuken", section: "boodschappen", who: "own", plugins: ["boodschappen"] },
   { id: "budget", to: "/budget", label: "shell.nav.budget", icon: "wallet", cat: "thuis", sub: "geld", section: "budget", who: "own", plugins: ["budget"] },
   { id: "kosten", to: "/thuis/kosten", label: "shell.nav.thuis.costs", icon: "receipt", cat: "thuis", sub: "geld", section: "costs", who: "own", plugins: ["thuis-kosten"] },
+  { id: "winkelkaarten", to: "/thuis/winkelkaarten", label: "shell.nav.thuis.cards", icon: "receipt", cat: "thuis", sub: "geld", section: "cards", who: "own", plugins: ["thuis-winkelkaarten"] },
   { id: "studio", to: "/studio", label: "shell.nav.studio", icon: "palette", cat: "studio", section: "studio", who: "own" },
   { id: "doc-edit", to: "/studio/doc-edit", label: "shell.nav.editor.doc-edit", icon: "document", cat: "studio", sub: "document", section: "studio", who: "own", plugins: ["doc-edit"] },
   { id: "sheet-edit", to: "/studio/sheet-edit", label: "shell.nav.editor.sheet-edit", icon: "grid", cat: "studio", sub: "document", section: "studio", who: "own", plugins: ["sheet-edit"] },

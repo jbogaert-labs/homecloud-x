@@ -1,0 +1,41 @@
+/* /energie (plugin energie) */
+.energie-page { display: flex; flex-direction: column; gap: var(--space-4, 1rem); }
+.energie-headline { margin: 0; font-size: var(--text-xl, 1.4rem); font-weight: 600; }
+.energie-alert { margin: 0; padding: 0.75rem 1rem; border-radius: var(--radius-l, 10px); border: 2px solid var(--bad, #b3261e); background: color-mix(in srgb, var(--bad, #b3261e) 10%, transparent); font-weight: 600; }
+.energie-alert small { display: block; font-weight: normal; margin-top: 0.25rem; }
+.energie-note { margin: 0; padding: 0.5rem 0.75rem; border-radius: var(--radius-m, 6px); border-left: 4px solid var(--warn, #875500); background: color-mix(in srgb, var(--warn, #875500) 10%, transparent); }
+.energie-note ul { margin: 0.25rem 0 0; padding-left: 1.2rem; }
+.energie-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3, 0.75rem); }
+.energie-tile { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.9rem 1rem; border-radius: var(--radius-l, 10px); background: var(--surface, #f5f5f4); border-top: 4px solid var(--line-strong, #858585); min-width: 0; }
+.energie-tile-label { display: flex; align-items: center; gap: 0.4rem; color: var(--muted, #5c5c5c); font-size: var(--text-s, 0.875rem); }
+.energie-tile-value { font-size: 1.9rem; font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.energie-tile-sub { font-size: var(--text-s, 0.875rem); color: var(--muted, #5c5c5c); }
+.energie-tile.zon { border-top-color: #c27c0e; }
+.energie-tile.huis { border-top-color: var(--accent, #1d5fd1); }
+.energie-tile.afname { border-top-color: var(--bad, #b3261e); }
+.energie-tile.injectie { border-top-color: var(--ok, #1b7035); }
+.energie-tile.unknown .energie-tile-value { color: var(--muted, #5c5c5c); font-weight: 500; }
+.energie-bars { display: flex; flex-direction: column; gap: 0.6rem; }
+.energie-bar-row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.5rem; align-items: center; font-size: var(--text-s, 0.875rem); }
+.energie-bar { display: flex; height: 1.4rem; border-radius: var(--radius-m, 6px); overflow: hidden; background: var(--surface-2, #e9e9e7); }
+.energie-bar > span { min-width: 0; transition: flex-basis var(--motion, 150ms); }
+.energie-bar .zon, .energie-legend .zon { background: #c27c0e; }
+.energie-bar .afname, .energie-legend .afname { background: var(--bad, #b3261e); }
+.energie-bar .huis, .energie-legend .huis { background: var(--accent, #1d5fd1); }
+.energie-bar .injectie, .energie-legend .injectie { background: var(--ok, #1b7035); }
+.energie-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; font-size: var(--text-s, 0.875rem); color: var(--muted, #5c5c5c); }
+.energie-legend i { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 2px; margin-right: 0.3rem; vertical-align: -1px; }
+.energie-measured { margin: 0; font-size: var(--text-s, 0.875rem); color: var(--muted, #5c5c5c); }
+.energie-settings { display: flex; flex-direction: column; gap: var(--space-3, 0.75rem); padding: 1rem; border: 1px solid var(--line, #d8d8d8); border-radius: var(--radius-l, 10px); }
+.energie-settings h2, .energie-settings h3 { margin: 0; }
+.energie-settings fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.5rem 1rem; }
+.energie-settings legend { padding: 0; font-weight: 600; margin-bottom: 0.25rem; }
+.energie-settings select, .energie-settings input[type="number"] { width: 100%; max-width: 100%; }
+.energie-check { display: flex; gap: 0.5rem; align-items: flex-start; }
+.energie-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .energie-tiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .energie-tile.huis { grid-column: 1 / -1; order: -1; }
+  .energie-tile-value { font-size: 1.6rem; }
+  .energie-bar-row { grid-template-columns: minmax(0, 1fr); gap: 0.15rem; }
+}

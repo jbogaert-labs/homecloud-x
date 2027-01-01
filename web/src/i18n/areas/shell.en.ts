@@ -127,6 +127,7 @@ const en: Translation<typeof nl> = {
     diagrams: "Diagrams",
     network: "Network",
     weather: "Weather",
+    energie: "Energy",
     navigation: "Navigation",
     favorites: "Favorites",
     quick: "Shortcuts",

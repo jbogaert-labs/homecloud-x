@@ -3318,6 +3318,48 @@ PLUGINS: tuple[Plugin, ...] = (
         ),
         permissions=("netwerk", "achtergrond"),
     ),
+    # Energy (docs/energie.md): solar, use in the house and the grid, read from Home Assistant.
+    # Off by default: it needs an address and a token first. Read-only: it only sends GET.
+    Plugin(
+        id="energie",
+        category="functie",
+        menu="thuis",
+        subgroup="huishouden",
+        name="Energie",
+        name_en="Energy",
+        description="Zon, verbruik in huis en afname of injectie in één beeld, met de sensoren "
+        "uit je eigen Home Assistant. Leest alleen: er verandert niets in Home Assistant. Is "
+        "Home Assistant onbereikbaar of een waarde te oud, dan staat dat er, en nooit een oud "
+        "cijfer als actueel.",
+        description_en="Solar, use in the house and import or injection in one picture, with the "
+        "sensors of your own Home Assistant. Read-only: nothing changes in Home Assistant. When "
+        "Home Assistant cannot be reached or a value is too old, the page says so, and never "
+        "shows an old number as the current one.",
+        routers=("app.routers.energie:router",),
+        options=(
+            Option(
+                key="ha_url",
+                label="Adres van Home Assistant",
+                label_en="Home Assistant address",
+                kind="url",
+                help="Bv. http://homeassistant.local:8123",
+                help_en="E.g. http://homeassistant.local:8123",
+            ),
+            Option(
+                key="ha_token",
+                label="Long-lived token",
+                label_en="Long-lived token",
+                kind="secret",
+                goes_to=("ha_url",),
+                help="In Home Assistant: je profiel → Beveiliging → Long-lived access tokens. "
+                "Maak er een alleen voor Energie.",
+                help_en="In Home Assistant: your profile → Security → Long-lived access tokens. "
+                "Create one just for Energy.",
+            ),
+        ),
+        permissions=("netwerk",),
+        off_by_default=True,
+    ),
     # Budget (Jonas 7-12, docs/budget.md): vervangt Actual Budget. Een envelopbudget met
     # rekeningen, transacties, bankimport, regels, vaste transacties en rapporten; overnemen uit
     # de export van Actual. Migratie 0050; taak = vaste transacties boeken.

@@ -9,6 +9,10 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+
+- **Energy (plugin `energie`, off by default).** Solar, use in the house and import or injection in one picture on the new page Home → Energy, also on a phone. The numbers come from your own Home Assistant over its REST API with a token of its own, which is stored sealed like the other plugin secrets. The plugin only reads: nothing changes in Home Assistant. An admin chooses on the page which sensor is import, injection, quarter-hour average, monthly peak and solar production; every option shows the value and unit the sensor has at that moment. When Home Assistant cannot be reached, refuses the token, or a sensor has not reported for too long, the page says so and leaves the number out: an old value is never shown as the current one. No migration. See `docs/energie.md`.
+
 ### Fixed
 
 - **Import from wger 2.6 and later brings everything along (migration 0085).** wger 2.6 replaced the numbers of its sessions, sets, measurements and everything in nutrition by UUIDs. The import skipped rows without a number, so body measurements, nutrition plans, meals and the food diary did not arrive, and no error was shown. Ids of wger are now kept as text. Importing again after the update adds what was missing and duplicates nothing.

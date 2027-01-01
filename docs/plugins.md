@@ -338,6 +338,10 @@ Each piece was a PR of its own:
 39. **Translate for other apps** (`vertaal-api`, built in, **off** by default): the API of LibreTranslate
     under `/api/v1/tools/libretranslate`, with an app password as the key. No migration, no task. See
     `docs/tools.md`, part 3.
+40. **Energy** (`energie`, built in, **off** by default): solar, use in the house and the grid in one
+    picture, read from your own Home Assistant (REST API, read-only, the token as a plugin secret). The
+    admin chooses the sensors on the page; a value that is too old is never shown as the current one.
+    No migration (setting `energie:config`), no task. See `docs/energie.md`.
 
 ## Deliberately not
 

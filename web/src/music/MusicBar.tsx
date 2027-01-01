@@ -181,6 +181,11 @@ export default function MusicBar(): JSX.Element {
               setDraft(null);
               player.seek(v);
             }}
+            onPointerCancel={() => {
+              // The finger turned out to scroll the page: no jump, and the bar follows the track again
+              dragging.current = false;
+              setDraft(null);
+            }}
             onChange={(e) => {
               const v = Number(e.target.value);
               if (dragging.current) setDraft(v);

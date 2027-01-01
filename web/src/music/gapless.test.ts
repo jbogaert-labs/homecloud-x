@@ -296,25 +296,32 @@ describe("de run", () => {
     expect(run.currentKey).toBe("c");
   });
 
-  it("voortspoelen: eerst de duur van de MediaSource tot voorbij de start, dan de sprong", async () => {
-    const long: Gapless = { rate: 1000, delay: 0, samples: 300_000 };
-    const { run, audio } = setup([{ key: "a", gapless: long }], { startAt: 120 });
-    const seen: number[] = [];
-    let current = 0;
-    Object.defineProperty(audio, "currentTime", {
-      get: () => current,
-      set: (t: number) => {
-        // zoals een browser: niet verder dan de duur van de bron (zonder: wat er in de buffer staat)
-        const d = FakeMediaSource.last?.duration ?? Number.NaN;
-        current = Math.min(t, Number.isFinite(d) ? d : 2);
-        seen.push(current);
-      },
-    });
-    run.start();
-    await settle();
-    expect(FakeMediaSource.last!.duration).toBeGreaterThanOrEqual(120);
-    expect(seen[0]).toBe(120);
-  });
+  // audio.mp4 does not state its length: a browser makes the duration Infinity with the first chunk
+  it.each([Number.NaN, Number.POSITIVE_INFINITY])(
+    "voortspoelen (duur %s): eerst de duur van de MediaSource tot voorbij de start, dan de sprong",
+    async (unknown) => {
+      const long: Gapless = { rate: 1000, delay: 0, samples: 300_000 };
+      const { run, audio } = setup([{ key: "a", gapless: long }], { startAt: 120 });
+      const seen: number[] = [];
+      let current = 0;
+      Object.defineProperty(audio, "currentTime", {
+        get: () => current,
+        set: (t: number) => {
+          // zoals een browser: niet verder dan de duur van de bron (zonder: wat er in de buffer staat)
+          const d = FakeMediaSource.last?.duration ?? Number.NaN;
+          current = Math.min(t, Number.isFinite(d) ? d : 2);
+          seen.push(current);
+        },
+      });
+      run.start();
+      FakeMediaSource.last!.duration = unknown;
+      expect(run.starting).toBe(true);
+      await settle();
+      expect(FakeMediaSource.last!.duration).toBeGreaterThanOrEqual(120);
+      expect(seen[0]).toBe(120);
+      expect(run.starting).toBe(false);
+    },
+  );
 
   it("het volgende nummer pas als er PREFETCH_S over is", async () => {
     const long: Gapless = { rate: 1000, delay: 0, samples: 60_000 };

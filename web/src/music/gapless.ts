@@ -168,13 +168,22 @@ export class GaplessRun {
   /** Alles voor deze tijd is al uit de buffer */
   private trimmed = 0;
   private open: RunTrack | null = null;
+  /** Not at startAt yet: the element is still at 0 */
+  private toStart: boolean;
 
   constructor(
     private readonly audio: HTMLMediaElement,
     private readonly first: RunTrack,
     private readonly startAt: number,
     private readonly deps: RunDeps,
-  ) {}
+  ) {
+    this.toStart = startAt > 0;
+  }
+
+  /** The jump to startAt is still to come: the time of the element is not the position yet. */
+  get starting(): boolean {
+    return this.toStart;
+  }
 
   /** Het nummer dat nu speelt (null: nog niets). */
   get currentKey(): string | null {
@@ -374,14 +383,17 @@ export class GaplessRun {
   /** Na het eerste stuk: naar de start (een plek in het eerste nummer). */
   private seekStart(): void {
     if (this.startAt <= 0) return;
-    // De duur van de MediaSource is na het eerste stuk alleen wat er al in de buffer staat (een
-    // paar seconden). Een sprong verder klemt de browser op die duur: voortspoelen sprong terug
-    // naar het begin (1-12). Dus eerst de duur tot voorbij de start; de rest van het
-    // nummer komt erbij terwijl het element op de data wacht, en endOfStream zet de echte duur.
+    this.toStart = false;
+    // The browser moves a jump to what it can seek to. With a duration, that is the whole duration;
+    // without one (NaN, or Infinity: audio.mp4 does not state its length), only what is in the
+    // buffer, so a few seconds after the first chunk. A jump further ahead then ended up near the
+    // start of the track. So first a duration beyond the start: the element waits there for the
+    // data, later chunks extend the duration, and endOfStream sets the real one.
     const source = this.source;
     try {
-      if (source && source.readyState === "open" && !(source.duration >= this.startAt + 1)) {
-        source.duration = this.startAt + 1;
+      if (source?.readyState === "open" && !this.buffered(this.startAt)) {
+        const d = source.duration;
+        if (!Number.isFinite(d) || d < this.startAt + 1) source.duration = this.startAt + 1;
       }
     } catch {
       // de buffer is nog bezig: dan zoekt hij zo ver als het kan

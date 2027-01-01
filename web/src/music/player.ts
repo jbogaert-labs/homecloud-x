@@ -328,7 +328,8 @@ export class MusicPlayer {
         closeQuietly(out.sid);
         return;
       }
-      this.begin(item, out, startS, autoplay);
+      // The position of now, not startS: the user may have seeked while the session was requested
+      this.begin(item, out, this.state.position, autoplay);
     } catch (e) {
       if (g === this.gen) this.fail(e);
     }
@@ -394,6 +395,9 @@ export class MusicPlayer {
       const entry = this.run.entry(item.uid);
       if (entry && this.run.buffered(entry.start + target)) {
         this.audio.currentTime = entry.start + target;
+        // Right away, not with the next timeupdate: the next key press steps on from here
+        queue.setPosition(target);
+        this.update({ position: target });
         return;
       }
       void this.playAt(q.index, target, !this.audio.paused);
@@ -717,7 +721,7 @@ export class MusicPlayer {
     // Zonder bron (een nieuw nummer laadt, of de rij is klaar): de tijd van het element is nog
     // die van het vorige nummer (C5)
     // A new source is at 0 until its metadata is there: not the position of the track
-    if (!a || !this.isLoaded() || this.startAt !== null) return;
+    if (!a || !this.isLoaded() || this.startAt !== null || this.run?.starting) return;
     const q = queue.snapshot();
     const item = q.items[q.index];
     if (!item) return;

@@ -41,7 +41,7 @@ ALLOWED = {
     **dict.fromkeys(
         """
         arr/settings.py assistent.py assistent_laden.py boeken/usenet.py camera.py
-        camera_clip.py routers/camera.py certs.py chromium/host.py gaming.py jarvis.py
+        camera_clip.py routers/camera.py certs.py chromium/host.py energie/ha.py gaming.py jarvis.py
         media/status.py meldingen.py ntfy.py ntfy_media.py office/oo/client.py office/tunnel.py
         opnsense/client.py printserver/cups.py routers/auth_oidc.py rustdesk.py
         schijfbeheer/cf.py schijfbeheer/proxmox.py sport/tiles.py streaming/inbedden.py

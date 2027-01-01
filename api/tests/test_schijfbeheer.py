@@ -836,7 +836,13 @@ async def test_plan_ondertekend_en_bevestiging(settings, monkeypatch, fake):
     body = changes.unsign(settings, token)
     assert body["command"] == "pct resize 120 mp0 +5G" and body["confirm"] == ["120"]
     raw, mac = token.split(".")
-    for bad in (raw[:-2] + "AA." + mac, raw + "." + mac[:-2] + "AA", "x", ""):
+
+    def other(part: str) -> str:
+        """Hetzelfde deel met een ander eerste teken. Een vast einde (zoals AA) kan toevallig het
+        echte einde zijn, en dan klopt de handtekening gewoon."""
+        return ("B" if part[0] == "A" else "A") + part[1:]
+
+    for bad in (other(raw) + "." + mac, raw + "." + other(mac), "x", ""):
         with pytest.raises(pve.PveError) as e:
             changes.unsign(settings, bad)
         assert e.value.code == "schijfbeheer_plan_invalid"

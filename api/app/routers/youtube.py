@@ -10,11 +10,14 @@ GET  /api/v1/youtube/abonnementen → [{channel, title, auto, folder, sponsor}]
 POST /api/v1/youtube/abonnementen {channel: link, @naam of UC…} → het abonnement (201)
 PUT  /api/v1/youtube/abonnementen/{channel} {auto: off|mp3|mp4, folder, sponsor}
 DELETE /api/v1/youtube/abonnementen/{channel}
-GET  /api/v1/youtube/artiesten?q=…  → kanalen [{id, title, handle}] (Jonas 7-12); een link naar
-                                    een kanaal, @naam of UC… geeft meteen dat ene kanaal
+GET  /api/v1/youtube/artiesten?q=…&n=12 → [{id, title, handle, kind: artist|channel, audience}];
+                                    een link naar een kanaal, @naam of UC… geeft meteen dat kanaal
 GET  /api/v1/youtube/lijst?u=…      → {id, title, channel, channel_id, thumb, count}: een
                                     afspeellijst uit een link (list=…) of zijn id (Jonas 8-12)
-GET  /api/v1/youtube/artiesten/{kanaal}/lijsten → [{id, title, kind: album|playlist, count}]
+GET  /api/v1/youtube/artiesten/{kanaal}?releases=4&playlists=2&videos=0 → de artiestenpagina, met
+                                    zoveel bladzijden per onderdeel: {id, title, handle, channels,
+                                    incomplete, releases, playlists, videos}; elk onderdeel is
+                                    {items, pages, more, error} (videos null = niet gevraagd)
 POST /api/v1/youtube/artiesten/download {artist, lists: [{id, title}], folder, kind, sponsor}
                                     → {"folder": "<map van de artiest>", "lists": n} (202): een
                                     map <artiest> in folder, daarin per lijst een submap, en per
@@ -63,6 +66,7 @@ _HANDLE = re.compile(r"(?:^|/)(@[A-Za-z0-9._-]{3,100})(?:$|[/?#])")
 _LIST_IN_URL = re.compile(r"(?:^|[?&#])list=([A-Za-z0-9_-]{10,64})(?:$|[&#])")
 _LIST_ALONE = re.compile(r"^(?:PL|OLAK5uy_|UU|FL|RD|LL|OL)[A-Za-z0-9_-]{8,62}$")
 CHANNEL_ID = r"^UC[A-Za-z0-9_-]{22}$"
+PAGES_MAX = 200  # bladzijden van 30 per onderdeel van de artiestenpagina
 
 
 class Mp3In(BaseModel):
@@ -191,7 +195,10 @@ async def conversions(request: Request, user: CurrentUser, session: Session) -> 
 
 @router.get("/artiesten")
 async def artists(
-    user: CurrentUser, settings: Config, q: str = Query(min_length=1, max_length=500)
+    user: CurrentUser,
+    settings: Config,
+    q: str = Query(min_length=1, max_length=500),
+    n: int = Query(default=12, ge=1, le=100),
 ) -> list[dict]:
     _no_guest(user)
     _on(settings)
@@ -203,7 +210,7 @@ async def artists(
             found = await service.channel(settings, ref, n=1)
             handle = ref if ref.startswith("@") else None
             return [{"id": found["id"], "title": found.get("title") or ref, "handle": handle}]
-        return await service.artists(settings, text[:200])
+        return await service.artists(settings, text[:200], n)
     except service.YoutubeError as exc:
         raise fail(502, "youtube_failed", str(exc)) from None
 
@@ -241,21 +248,35 @@ def _thumb(value: object) -> str | None:
     return url if url.startswith("https://i.ytimg.com/") and len(url) <= 500 else None
 
 
-@router.get("/artiesten/{channel}/lijsten")
-async def artist_lists(
-    channel: Annotated[str, PathParam(pattern=CHANNEL_ID)], user: CurrentUser, settings: Config
-) -> list[dict]:
+@router.get("/artiesten/{channel}")
+async def artist_page(
+    channel: Annotated[str, PathParam(pattern=CHANNEL_ID)],
+    request: Request,
+    user: CurrentUser,
+    settings: Config,
+    releases: int = Query(default=4, ge=1, le=PAGES_MAX),
+    playlists: int = Query(default=2, ge=1, le=PAGES_MAX),
+    videos: int = Query(default=0, ge=0, le=PAGES_MAX),
+) -> dict:
+    """Alles van een artiest, van al zijn kanalen samen. Een onderdeel dat niet lukte, heeft een
+    error; de rest van de pagina is dan wel bruikbaar."""
     _no_guest(user)
     _on(settings)
     try:
-        rows = await service.playlists(settings, channel)
+        data = await service.artist(settings, channel, releases, playlists, videos)
     except service.YoutubeError as exc:
         raise fail(502, "youtube_failed", str(exc)) from None
-    return [
-        {**row, "thumb": _thumb(row.get("thumb"))}
-        for row in rows
-        if isinstance(row, dict) and row.get("id")
-    ]
+    for name in ("releases", "playlists", "videos"):
+        part = data.get(name)
+        if not isinstance(part, dict):
+            continue
+        part["error"] = vertaal.for_request(request, part.get("error"))
+        part["items"] = [
+            {**row, "thumb": _thumb(row.get("thumb"))}
+            for row in part.get("items") or []
+            if isinstance(row, dict) and row.get("id")
+        ]
+    return data
 
 
 def _folder_name(text: str, fallback: str) -> str:

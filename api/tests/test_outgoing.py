@@ -63,7 +63,7 @@ ALLOWED = {
         afval.py arr/bronnen/podnapisi.py boeken/lists.py boeken/openlibrary.py client_fetch.py
         media/listenbrainz.py muziekherkenning/bronnen.py navigatie/net.py plugins/install.py
         routers/admin.py routers/mac_vendor.py taken/overnemen.py translate/local_fetch.py
-        updates.py voeding/off.py weer/bron.py youtube/helper.py
+        updates.py voeding/off.py weer/bron.py youtube/artist.py youtube/helper.py
         """.split(),
         "a fixed service on the internet",
     ),

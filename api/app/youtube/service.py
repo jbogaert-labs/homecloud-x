@@ -131,16 +131,21 @@ async def channel(settings: Settings, ref: str, n: int = 15) -> dict[str, Any]:
     return raw
 
 
-async def artists(settings: Settings, query: str) -> list[dict[str, Any]]:
-    """Kanalen (artiesten) die bij de zoekterm passen: [{id, title, handle}]."""
-    raw = await _call(settings, "GET", "/artiesten", SEARCH_TIMEOUT, params={"q": query})
+async def artists(settings: Settings, query: str, n: int = 12) -> list[dict[str, Any]]:
+    """Artiesten en kanalen bij de zoekterm: [{id, title, handle, kind, audience}]."""
+    raw = await _call(settings, "GET", "/artiesten", SEARCH_TIMEOUT, params={"q": query, "n": n})
     return raw if isinstance(raw, list) else []
 
 
-async def playlists(settings: Settings, channel_id: str) -> list[dict[str, Any]]:
-    """De albums en afspeellijsten van een kanaal: [{id, title, kind, count}]."""
-    raw = await _call(settings, "GET", "/lijsten", LIST_TIMEOUT, params={"c": channel_id})
-    return raw if isinstance(raw, list) else []
+async def artist(
+    settings: Settings, channel_id: str, releases: int, playlists: int, videos: int
+) -> dict[str, Any]:
+    """De artiestenpagina (app/youtube/artist.py): alle kanalen van de artiest samen."""
+    params = {"c": channel_id, "releases": releases, "playlists": playlists, "videos": videos}
+    raw = await _call(settings, "GET", "/artiest", LIST_TIMEOUT, params=params)
+    if not isinstance(raw, dict) or not isinstance(raw.get("releases"), dict):
+        raise YoutubeError("de YouTube-helper geeft geen geldig antwoord")
+    return raw
 
 
 async def playlist(settings: Settings, list_id: str) -> dict[str, Any]:

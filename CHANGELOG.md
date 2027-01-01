@@ -9,8 +9,13 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+
+- **Music → YouTube: a complete artist page.** Albums, singles, EPs, playlists and videos each have their own tab with a count, the year and the number of tracks. You can search and sort within an artist, select lists across tabs, and play or save a single video. "Load more" and "Load everything" replace the old limit of 300 lists. Searching an artist lists the artists of YouTube Music first, with the size of their audience to tell namesakes apart.
+
 ### Fixed
 
+- **Music → YouTube finds all albums and playlists of an artist.** Music is often spread over an official channel, an automatic "Topic" channel and a VEVO channel, and the page only read the channel you clicked: a Topic channel showed nothing and a VEVO channel no albums. The channels of one artist are now shown together, without duplicates. They are matched on the channel YouTube itself links them to and never on name alone, so artists with the same name stay apart. A part that cannot be fetched now says so and can be tried again, instead of claiming that the artist has no albums. Results are kept for a few hours to limit the number of requests. No account or cookies are needed.
 - **Import from wger 2.6 and later brings everything along (migration 0085).** wger 2.6 replaced the numbers of its sessions, sets, measurements and everything in nutrition by UUIDs. The import skipped rows without a number, so body measurements, nutrition plans, meals and the food diary did not arrive, and no error was shown. Ids of wger are now kept as text. Importing again after the update adds what was missing and duplicates nothing.
 - **Workouts, import from wger**: on wger 2.7 and later the body weight is no longer imported a second time as a body measurement, and it still arrives from a wger without the weight endpoint. A set "until failure" keeps its repetitions (with RIR 0), a set in metres is a distance instead of repetitions, and the rest after a set and the routine day of a session come along. Sets logged at the same moment keep the order of wger. An exercise that is only logged in seconds or metres becomes a time or distance exercise, so its sets are no longer shown empty. "Squats" or "Chin-ups" in wger become the default exercise "Squat" or "Chin-up" instead of a second, own exercise. A routine keeps the unit of its repetitions ("60 s", "3 km"). On SQLite the start of an imported session is no longer shifted by the UTC offset; sessions imported earlier keep their time.
 - **Nutrition, import from wger**: the meals of a plan are in the order of their time, as in wger.

@@ -5,32 +5,32 @@
 // Daarnaast: als video (mp4) bewaren, sponsorstukken eruit knippen (SponsorBlock) en abonnementen
 // op kanalen zonder Google-account, met per kanaal automatisch bewaren (api/app/youtube/subs.py).
 // De kanaalnaam bij een video is aanklikbaar zoals op YouTube (8-12): die opent de
-// kanaalpagina (YouTubeArtists) met zijn albums en afspeellijsten, elk in één keer te downloaden.
+// artiestenpagina (src/youtube/ArtistPage.tsx) met alles van de artiest, van al zijn kanalen samen.
 // Een geplakte link naar een kanaal of een afspeellijst opent die pagina meteen.
 // ?yt=<zoekterm> (Muziek → Herkennen, "Zoek op YouTube") zoekt meteen; daarna weg uit het adres.
 import {
   type FormEvent,
   type JSX,
-  lazy,
   Suspense,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { api } from "../api";
 import { useServerEvents } from "../events";
 import { FolderPicker } from "../FolderPicker";
-import { errorText, loadAreas, t } from "../i18n";
+import { errorText, lazyWithAreas, loadAreas, t } from "../i18n";
 import type { Library } from "../media/types";
 import { useQueryParam } from "../router";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { toast } from "../ui/toast";
-import type { Start } from "./YouTubeArtists";
+import type { Start } from "../youtube/ArtistPage";
 import { linkKind } from "./youtubeLinks";
 
-// Artiesten in één keer downloaden (7-12): een eigen chunk
-const YouTubeArtists = lazy(() => import("./YouTubeArtists").then((m) => ({ default: m.YouTubeArtists })));
+// De artiestenpagina: een eigen chunk en woordenboek (src/youtube), buiten het budget van muziek
+const ArtistPage = lazyWithAreas(() => import("../youtube/ArtistPage"), ["ytartiest"]);
 
 type View = "search" | "subs" | "artists";
 
@@ -89,6 +89,7 @@ export default function YouTubePanel({
   const [target, setTarget] = useState<Target | null>(
     libs[0] ? { id: libs[0].root_id, name: libs[0].name } : null,
   );
+  const player = useRef<HTMLElement>(null);
   const [picking, setPicking] = useState(false);
   const [mine, setMine] = useState<Conversion[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -162,6 +163,11 @@ export default function YouTubePanel({
       await loadSubs();
     });
   }
+
+  // Afspelen vanuit een lange lijst: de speler staat bovenaan
+  useEffect(() => {
+    if (playing) player.current?.scrollIntoView({ block: "nearest" });
+  }, [playing]);
 
   const reload = useCallback(async () => {
     setMine(await api.request<Conversion[]>("GET", `${BASE}/mp3`));
@@ -439,7 +445,7 @@ export default function YouTubePanel({
       )}
 
       {playing && (
-        <section className="youtube-player" aria-label={playing.title}>
+        <section ref={player} className="youtube-player" aria-label={playing.title}>
           <div className="youtube-frame">
             <iframe
               title={playing.title}
@@ -562,11 +568,14 @@ export default function YouTubePanel({
       {artistsShown && enabled && (
         <div hidden={view !== "artists"}>
           <Suspense fallback={null}>
-            <YouTubeArtists
+            <ArtistPage
               key={page.n}
               target={target}
               sponsor={sponsor}
               start={page.start}
+              saving={busy}
+              onPlay={setPlaying}
+              onSave={(v, kind) => void save(v, kind)}
               onBack={page.from && page.from !== "artists" ? () => show(page.from as View) : undefined}
             />
           </Suspense>

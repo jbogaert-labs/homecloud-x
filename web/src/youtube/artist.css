@@ -1,0 +1,19 @@
+/* De artiestenpagina van YouTube (ArtistPage.tsx); de rijen zelf staan in music.css */
+.ytartist {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.ytartist > p,
+.ytartist .music-toolbar,
+.ytartist .tabs {
+  margin: 0;
+}
+
+/* Een artiest met honderden lijsten: wat buiten beeld is, hoeft niet getekend te worden */
+.ytartist .youtube-results li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 90px;
+}

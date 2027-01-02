@@ -86,6 +86,7 @@ const PAGES: readonly Row[] = [
   ["/boodschappen", "shell.nav.thuis.shopping", "boodschappen lijst winkel shopping", "plugin:boodschappen"],
   ["/thuis/documenten", "shell.nav.thuis.documents", "documentenkluis documenten papieren documents", "plugin:thuis-documenten"],
   ["/thuis/verbruik", "shell.nav.thuis.energy", "verbruik energie stroom gas water energy", "plugin:thuis-verbruik"],
+  ["/energie", "shell.nav.energie", "energie zon zonnepanelen afname injectie kwartierpiek capaciteitstarief energy solar", "plugin:energie"],
   // Instellingen
   ["/account", "search.goto.account", "account instellingen profiel settings", undefined],
   ["/account#account-look", "search.goto.look", "taal weergave thema donker licht startpagina language theme dark", undefined],

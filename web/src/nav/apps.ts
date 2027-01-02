@@ -92,6 +92,7 @@ export const APPS: readonly AppDef[] = [
   { id: "weer", to: "/weer", label: "shell.nav.weather", icon: "sun", cat: "thuis", sub: "huishouden", section: "weather", who: "own", plugins: ["weer"] },
   { id: "navigatie", to: "/navigatie", label: "shell.nav.navigation", icon: "location", cat: "thuis", sub: "huishouden", section: "navigation", who: "own", plugins: ["navigatie"] },
   { id: "verbruik", to: "/thuis/verbruik", label: "shell.nav.thuis.energy", icon: "bolt", cat: "thuis", sub: "huishouden", section: "energy", who: "own", plugins: ["thuis-verbruik"] },
+  { id: "energie", to: "/energie", label: "shell.nav.energie", icon: "activity", cat: "thuis", sub: "huishouden", section: "energie", who: "own", plugins: ["energie"] },
   { id: "recepten", to: "/thuis/recepten", label: "shell.nav.thuis.recipes", icon: "utensils", cat: "thuis", sub: "keuken", section: "recipes", who: "own", plugins: ["thuis-recepten"] },
   { id: "boodschappen", to: "/boodschappen", label: "shell.nav.thuis.shopping", icon: "cart", cat: "thuis", sub: "keuken", section: "boodschappen", who: "own", plugins: ["boodschappen"] },
   { id: "budget", to: "/budget", label: "shell.nav.budget", icon: "wallet", cat: "thuis", sub: "geld", section: "budget", who: "own", plugins: ["budget"] },

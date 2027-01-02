@@ -60,6 +60,7 @@ import type sync from "./areas/sync.nl";
 import type thuis from "./areas/thuis.nl";
 import type netwerk from "./areas/netwerk.nl";
 import type weer from "./areas/weer.nl";
+import type energie from "./areas/energie.nl";
 import type updates from "./areas/updates.nl";
 import type kijkstatistieken from "./areas/kijkstatistieken.nl";
 import type schijfgebruik from "./areas/schijfgebruik.nl";
@@ -223,6 +224,8 @@ export type Area =
   | "netwerk"
   // Weer (plugin weer): de pagina /weer en de tegel op Start
   | "weer"
+  // Energy (plugin energie): the page /energie
+  | "energie"
   // Over & updates (plugin updates): Beheer → Over & updates
   | "updates"
   // Crashreporter: Beheer → Crashreporter
@@ -369,6 +372,7 @@ export interface Dictionaries {
   thuis: typeof thuis;
   netwerk: typeof netwerk;
   weer: typeof weer;
+  energie: typeof energie;
   updates: typeof updates;
   crashreporter: typeof crashreporter;
   schijfbeheer: typeof schijfbeheer;

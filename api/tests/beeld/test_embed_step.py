@@ -250,6 +250,30 @@ async def test_alleen_een_eigenaar_met_beeld_aan_en_een_preview(client, mensen, 
     assert await _state(settings, rood["sha"]) == ("done", None, 0)
 
 
+async def test_preview_klaar_terwijl_de_batch_loopt(client, mensen, beeld, monkeypatch):
+    """De batch ziet nog geen preview, en die komt er voordat de uitkomst is vastgelegd: de foto
+    blijft niet op no_preview staan, maar komt opnieuw aan de beurt."""
+    (eva, _), _ = mensen
+    _, settings = beeld
+    await nep.beeld_aan(client, eva)
+    await nep.run_jobs(settings)
+    blauw = await nep.upload(client, eva, "blauw.jpg", nep.photo(nep.KLEUREN["blauw"], seed=2))
+    sha = await nep.sha_of(settings, blauw["id"])
+    await nep.backfill(settings)
+    echt = analysis.record
+
+    async def record(maker, step, shas, outcomes):
+        if sha in shas and outcomes[sha].code == "no_preview":
+            nep.preview(settings, sha, nep.KLEUREN["blauw"])
+            await previews.announce(maker, sha)
+        await echt(maker, step, shas, outcomes)
+
+    monkeypatch.setattr(analysis, "record", record)
+    assert await nep.pump(settings) == 2  # eerst zonder preview, dan opnieuw met
+    assert await _state(settings, sha) == ("done", None, 0)
+    assert await nep.vectors(settings) == {sha}
+
+
 async def _een_foto_in_de_rij(client, eva, settings) -> dict:
     await nep.beeld_aan(client, eva)
     await nep.run_jobs(settings)

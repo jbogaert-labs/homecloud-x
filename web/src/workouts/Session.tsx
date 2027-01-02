@@ -1,7 +1,11 @@
 // Een training: de lijst-regel, starten (leeg of vanuit een dag van een schema), bijhouden (sets
 // per oefening, met wat je vorige keer deed; slaat vanzelf op) en overnemen uit wger.
+//
+// A set shows every value it holds, has a kind (warm-up, drop set, ...) and a weight in kg/lb,
+// plates or a speed. An open training keeps working without a connection (offline.ts).
 
 import { type FormEvent, type JSX, useCallback, useEffect, useRef, useState } from "react";
+import { useCurrentUser } from "../currentUser";
 import { errorText, fmt, t } from "../i18n";
 import { Link } from "../links";
 import { navigate } from "../router";
@@ -12,27 +16,34 @@ import { Field } from "../ui/Field";
 import { Spinner } from "../ui/Spinner";
 import { toast } from "../ui/toast";
 import {
+  DAY_TYPES,
+  type DayType,
   type Exercise,
   exerciseName,
   fail,
-  flatten,
-  fromLocalInput,
   get,
   groupSets,
   IMPRESSION,
   type NewRecord,
+  type PlanLine,
   type Routine,
+  SET_TYPES,
   type SessionDetail,
   type SessionSummary,
+  type SetType,
   send,
   toLocalInput,
   volume,
+  WEIGHT_UNITS,
+  type WeightUnit,
   type WgerResult,
   type WSet,
 } from "./api";
 import { PlateDialog, RestTimer } from "./GymTools";
 import { type Profile, shown, stored, useProfile } from "./meer";
+import { dropDraft, editing, isOffline, keepDraft, readDraft, type SessionForm, sessionBody } from "./offline";
 import { ExercisePicker } from "./Picker";
+import { type Column, COLUMNS, columnsOf, planText, setText, unitName, unitOf, weightHeading } from "./sets";
 
 const SAVE_MS = 1500;
 
@@ -134,19 +145,32 @@ export function StartDialog({ onClose }: { onClose(): void }): JSX.Element {
   );
 }
 
+const WGER_ROWS = ["routines", "templates", "sessions", "sets", "weights", "measures", "photos"] as const;
+
 export function WgerDialog({ onClose, onDone }: { onClose(): void; onDone(): void }): JSX.Element {
   const [url, setUrl] = useState("");
   const [key, setKey] = useState("");
+  const [refresh, setRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<WgerResult | null>(null);
+
+  // The address an admin set for everyone (Beheer → Plugins) is filled in already
+  useEffect(() => {
+    get<{ url: string }>("/overnemen/wger").then(
+      (r) => {
+        if (r.url) setUrl((cur) => cur || r.url);
+      },
+      () => {},
+    );
+  }, []);
 
   async function run(e: FormEvent): Promise<void> {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      setResult(await send<WgerResult>("POST", "/overnemen/wger", { url: url.trim(), key: key.trim() }));
+      setResult(await send<WgerResult>("POST", "/overnemen/wger", { url: url.trim(), key: key.trim(), refresh }));
       setKey("");
       onDone();
     } catch (err) {
@@ -154,6 +178,12 @@ export function WgerDialog({ onClose, onDone }: { onClose(): void; onDone(): voi
     } finally {
       setBusy(false);
     }
+  }
+
+  /** What is here of one kind after the import: everything from wger, not only what is new. */
+  function here(r: WgerResult, k: (typeof WGER_ROWS)[number]): number {
+    if (k === "sessions" || k === "sets") return r.here?.[k] ?? r[k];
+    return r[k] ?? 0;
   }
 
   return (
@@ -170,28 +200,33 @@ export function WgerDialog({ onClose, onDone }: { onClose(): void; onDone(): voi
               </tr>
             </thead>
             <tbody>
-              {(
-                [
-                  ["routines", result.routines],
-                  ["sessions", result.sessions],
-                  ["sets", result.sets],
-                  ["weights", result.weights],
-                  ["measures", result.measures],
-                  ["photos", result.photos],
-                ] as const
-              ).map(([k, n]) => (
+              {WGER_ROWS.filter((k) => k !== "templates" || result.templates > 0 || (result.source?.templates ?? 0) > 0).map((k) => (
                 <tr key={k}>
                   <th scope="row">{t(`workouts.wger.kind.${k}`)}</th>
                   <td>{result.source?.[k] ?? "–"}</td>
-                  <td>{n}</td>
+                  <td>{here(result, k)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="muted">{t("workouts.wger.exercises", { n: result.exercises })}</p>
           <p className="muted">{t("workouts.wger.compareHint")}</p>
-          {result.no_routines && <p className="muted">{t("workouts.wger.noRoutines")}</p>}
-          {result.skipped > 0 && <p className="muted">{t("workouts.wger.skipped", { n: result.skipped })}</p>}
+          <ul className="wo-notes muted">
+            <li>{t("workouts.wger.fresh", { sessions: t("workouts.wger.sessions", { n: result.sessions }), sets: t("workouts.wger.sets", { n: result.sets }) })}</li>
+            <li>{t("workouts.wger.exercises", { n: result.exercises })}</li>
+            {result.refreshed > 0 && <li>{t("workouts.wger.refreshed", { n: result.refreshed })}</li>}
+            {result.merged > 0 && <li>{t("workouts.wger.merged", { n: result.merged })}</li>}
+            {result.progressions > 0 && <li>{t("workouts.wger.progressions", { n: result.progressions })}</li>}
+            {result.rules_skipped > 0 && <li>{t("workouts.wger.rulesSkipped", { n: result.rules_skipped })}</li>}
+            {result.profile?.length > 0 && (
+              <li>
+                {t("workouts.wger.profile", {
+                  fields: result.profile.map((f) => t(`workouts.wger.profileFields.${f as "height"}`)).join(", "),
+                })}
+              </li>
+            )}
+            {result.no_routines && <li>{t("workouts.wger.noRoutines")}</li>}
+            {result.skipped > 0 && <li>{t("workouts.wger.skipped", { n: result.skipped })}</li>}
+          </ul>
           <div className="wo-actions">
             <Button variant="primary" onClick={onClose}>
               {t("workouts.close")}
@@ -207,6 +242,11 @@ export function WgerDialog({ onClose, onDone }: { onClose(): void; onDone(): voi
           <Field label={t("workouts.wger.key")} hint={t("workouts.wger.keyHint")} error={error}>
             {(c) => <input {...c} type="password" required autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />}
           </Field>
+          <label className="wo-check">
+            <input type="checkbox" checked={refresh} onChange={(e) => setRefresh(e.target.checked)} />
+            {t("workouts.wger.refresh")}
+          </label>
+          <p className="muted">{t("workouts.wger.refreshHint")}</p>
           <div className="wo-actions">
             <Button onClick={onClose}>{t("workouts.cancel")}</Button>
             <Button type="submit" variant="primary" busy={busy}>
@@ -225,27 +265,26 @@ function num(v: string): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-function setText(s: WSet, kind: Exercise["kind"] | undefined, unit: Profile["unit"]): string {
-  if (kind === "time") return t("workouts.units.s", { v: s.seconds ?? 0 });
-  if (kind === "distance") return t("workouts.units.m", { v: fmt.number(s.distance ?? 0) });
-  if (s.weight) return `${s.reps ?? 0} × ${fmt.number(shown(s.weight, unit) ?? 0)}`;
-  return `${s.reps ?? 0}`;
-}
-
 /** Een gewicht in kg (zoals bewaard) als tekst in de eenheid van het profiel. */
 export function weightText(kg: number, unit: Profile["unit"]): string {
   return t(unit === "lb" ? "workouts.units.lb" : "workouts.units.kg", { v: fmt.number(Math.round((shown(kg, unit) ?? 0) * 10) / 10) });
 }
 
-interface Form {
-  name: string;
-  day: string;
-  started: string;
-  ended: string;
-  notes: string;
-  impression: number | null;
-  sets: WSet[];
+function formOf(d: SessionDetail): SessionForm {
+  return {
+    name: d.name,
+    day: d.day,
+    started: toLocalInput(d.started_at),
+    ended: d.ended_at ? toLocalInput(d.ended_at) : "",
+    notes: d.notes,
+    impression: d.impression,
+    sets: d.sets,
+  };
 }
+
+/** Every 20 s another try while the connection is away (and at once when the browser says it
+ * is back). */
+const RETRY_MS = 20_000;
 
 export function SessionEditor({
   id,
@@ -258,59 +297,75 @@ export function SessionEditor({
   byId: Map<string, Exercise>;
   onExercisesChanged(): void;
 }): JSX.Element {
+  const uid = useCurrentUser()?.id ?? "";
   const [detail, setDetail] = useState<SessionDetail | null>(null);
-  const [form, setForm] = useState<Form | null>(null);
-  const [state, setState] = useState<"saved" | "dirty" | "saving">("saved");
+  const [form, setForm] = useState<SessionForm | null>(null);
+  const [state, setState] = useState<"saved" | "dirty" | "saving" | "offline">("saved");
   const [picking, setPicking] = useState(false);
   const profile = useProfile();
   const [rest, setRest] = useState<{ until: number; total: number } | null>(null);
   const [plates, setPlates] = useState<{ weight: number | null } | null>(null);
   const [gym, setGym] = useState(false);
   const [focus, setFocus] = useState(0);
+  // The columns the user added to an exercise (extra weight, a time, ...), by exercise
+  const [extra, setExtra] = useState<Record<string, Column[]>>({});
   const stopRest = useCallback(() => setRest(null), []);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const latest = useRef<Form | null>(null);
+  const latest = useRef<SessionForm | null>(null);
+  const loaded = useRef<SessionDetail | null>(null);
 
-  useEffect(() => {
-    get<SessionDetail>(`/sessions/${id}`).then(
-      (d) => {
-        setDetail(d);
-        setForm({
-          name: d.name,
-          day: d.day,
-          started: toLocalInput(d.started_at),
-          ended: d.ended_at ? toLocalInput(d.ended_at) : "",
-          notes: d.notes,
-          impression: d.impression,
-          sets: d.sets,
-        });
-      },
-      fail,
-    );
-  }, [id]);
-
-  async function save(f: Form): Promise<SessionDetail | null> {
+  async function save(f: SessionForm): Promise<SessionDetail | null> {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
+    const d = loaded.current;
+    if (!d) return null;
     setState("saving");
     try {
-      const out = await send<SessionDetail>("PUT", `/sessions/${id}`, {
-        name: f.name,
-        day: f.day,
-        started_at: fromLocalInput(f.started) ?? detail?.started_at,
-        ended_at: fromLocalInput(f.ended),
-        notes: f.notes,
-        impression: f.impression,
-        sets: flatten(f.sets),
-      });
-      setState(latest.current === f ? "saved" : "dirty");
+      const out = await send<SessionDetail>("PUT", `/sessions/${id}`, sessionBody(f, d));
+      if (latest.current === f || latest.current === null) {
+        // The server has it: nothing left to keep on this device
+        if (uid) dropDraft(uid, id);
+        setState("saved");
+      } else setState("dirty");
       return out;
     } catch (e) {
-      fail(e);
-      setState("dirty");
+      if (isOffline(e)) setState("offline");
+      else {
+        fail(e);
+        setState("dirty");
+      }
       return null;
     }
   }
+
+  useEffect(() => {
+    editing(id);
+    const draft = uid ? readDraft(uid, id) : null;
+    const open = (d: SessionDetail, f: SessionForm): void => {
+      loaded.current = d;
+      setDetail(d);
+      setForm(f);
+    };
+    get<SessionDetail>(`/sessions/${id}`).then(
+      (d) => {
+        open(d, draft?.form ?? formOf(d));
+        if (draft) {
+          // What this device still held for this training goes to the server now
+          latest.current = draft.form;
+          void save(draft.form);
+        }
+      },
+      (e) => {
+        if (draft && isOffline(e)) {
+          open(draft.detail, draft.form);
+          latest.current = draft.form;
+          setState("offline");
+        } else fail(e);
+      },
+    );
+    return () => editing(null);
+    // biome-ignore lint/correctness/useExhaustiveDependencies: save only uses refs, the id and the user
+  }, [id, uid]);
 
   // Bij weggaan wat nog niet opgeslagen is toch bewaren
   useEffect(
@@ -324,11 +379,28 @@ export function SessionEditor({
     [],
   );
 
-  function change(patch: Partial<Form> | ((cur: Form) => Partial<Form>)): void {
+  // Without a connection: try again when the browser says it is back, and every now and then
+  useEffect(() => {
+    if (state !== "offline") return;
+    const again = (): void => {
+      if (latest.current) void save(latest.current);
+    };
+    window.addEventListener("online", again);
+    const every = window.setInterval(again, RETRY_MS);
+    return () => {
+      window.removeEventListener("online", again);
+      window.clearInterval(every);
+    };
+    // biome-ignore lint/correctness/useExhaustiveDependencies: save only uses refs, the id and the user
+  }, [state]);
+
+  function change(patch: Partial<SessionForm> | ((cur: SessionForm) => Partial<SessionForm>)): void {
     setForm((cur) => {
       if (!cur) return cur;
       const next = { ...cur, ...(typeof patch === "function" ? patch(cur) : patch) };
       latest.current = next;
+      // Kept on this device until the server has it, so nothing is lost without a connection
+      if (uid && loaded.current) keepDraft(uid, id, { form: next, detail: loaded.current });
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void save(next), SAVE_MS);
       return next;
@@ -341,8 +413,14 @@ export function SessionEditor({
     change({ sets: form.sets.map((s, i) => (i === index ? { ...s, ...patch } : s)) });
   }
 
-  function planOf(exerciseId: string) {
-    return detail?.plan?.find((p) => p.exercise_id === exerciseId);
+  function plansOf(exerciseId: string): PlanLine[] {
+    return detail?.plan?.filter((p) => p.exercise_id === exerciseId) ?? [];
+  }
+
+  /** The line of the plan for a set: that of its kind (warm-up, ...), else the first one. */
+  function planOf(exerciseId: string, type: SetType | undefined = ""): PlanLine | undefined {
+    const lines = plansOf(exerciseId);
+    return lines.find((p) => (p.set_type ?? "") === (type ?? "")) ?? lines[0];
   }
 
   /** Een set afvinken: de rust start, en in de gym-modus gaat het naar de volgende oefening
@@ -351,7 +429,7 @@ export function SessionEditor({
     if (!form) return;
     const set = form.sets[index];
     if (!set) return;
-    const secs = planOf(set.exercise_id)?.rest_s ?? profile.rest_s;
+    const secs = planOf(set.exercise_id, set.set_type)?.rest_s ?? profile.rest_s;
     setSet(index, done ? { done, rest_s: secs } : { done });
     if (!done) return;
     if (secs > 0) setRest({ until: Date.now() + secs * 1000, total: secs });
@@ -388,11 +466,27 @@ export function SessionEditor({
       rir: null,
       done: false,
       note: "",
+      set_type: last?.set_type ?? "",
+      weight_unit: last?.weight_unit ?? "",
     };
     const at = form.sets.lastIndexOf(last as WSet);
     const sets = [...form.sets];
     sets.splice(at < 0 ? sets.length : at + 1, 0, fresh);
     change({ sets });
+  }
+
+  /** Another unit for the weights of one exercise. The number on the screen stays what it was
+   * (4 stays 4, whether it meant kg, lb or plates). */
+  function setUnit(exerciseId: string, next: WeightUnit): void {
+    change((cur) => ({
+      sets: cur.sets.map((s) => {
+        const was = s.weight_unit ?? "";
+        if (s.exercise_id !== exerciseId || was === next) return s;
+        let weight = s.weight;
+        if (weight !== null && profile.unit === "lb" && (was === "") !== (next === "")) weight = next === "" ? stored(weight, "lb") : shown(weight, "lb");
+        return { ...s, weight_unit: next, weight };
+      }),
+    }));
   }
 
   async function addExercise(e: Exercise): Promise<void> {
@@ -420,6 +514,8 @@ export function SessionEditor({
         rir: null,
         done: false,
         note: "",
+        set_type: p?.set_type ?? "",
+        weight_unit: p?.weight_unit ?? "",
       }),
     );
     change((cur) => ({ sets: [...cur.sets, ...sets] }));
@@ -430,6 +526,7 @@ export function SessionEditor({
     const f = { ...form, ended: form.ended || toLocalInput(new Date().toISOString()) };
     latest.current = f;
     setForm(f);
+    if (uid && loaded.current) keepDraft(uid, id, { form: f, detail: loaded.current });
     const out = await save(f);
     if (!out) return;
     for (const r of out.records ?? []) toast(recordText(r, byId, profile.unit));
@@ -444,6 +541,7 @@ export function SessionEditor({
     latest.current = null;
     try {
       await send("DELETE", `/sessions/${id}`);
+      if (uid) dropDraft(uid, id);
       navigate("/sport/workouts/trainingen");
     } catch (e) {
       fail(e);
@@ -453,9 +551,14 @@ export function SessionEditor({
   if (!form || !detail) return <Spinner />;
   const groups = groupSets(form.sets);
   const shownGroups = gym ? groups.filter((_, i) => i === Math.min(focus, groups.length - 1)) : groups;
-  const unitLabel = `${t("workouts.sets.weight")} (${profile.unit})`;
+  const dayType = (DAY_TYPES as readonly string[]).includes(detail.day_type ?? "") ? ((detail.day_type ?? "") as DayType) : "";
   return (
     <div className="wo-stack">
+      {state === "offline" && (
+        <p className="wo-offline" role="status">
+          {t("workouts.offline.banner")}
+        </p>
+      )}
       <section className="wo-card wo-session-head">
         <div className="wo-grid">
           <Field label={t("workouts.session.name")}>
@@ -483,8 +586,13 @@ export function SessionEditor({
         <p className="muted" role="status">
           {detail.routine_name && `${detail.routine_name}${form.day ? ` · ${form.day}` : ""} · `}
           {weightText(Math.round(volume(form.sets)), profile.unit)} ·{" "}
-          {state === "saved" ? t("workouts.saved") : state === "saving" ? t("workouts.saving") : t("workouts.unsaved")}
+          {state === "saved" ? t("workouts.saved") : state === "saving" ? t("workouts.saving") : state === "offline" ? t("workouts.offline.waiting") : t("workouts.unsaved")}
         </p>
+        {dayType && (
+          <p className="muted">
+            <span className="wo-chip wo-chip-first">{t(`workouts.dayTypes.${dayType}`)}</span> {t(`workouts.dayTypeHints.${dayType}`)}
+          </p>
+        )}
         <div className="wo-actions wo-actions-start">
           <Button variant={gym ? "primary" : undefined} aria-pressed={gym} onClick={() => setGym(!gym)}>
             {t("workouts.gym.mode")}
@@ -507,128 +615,181 @@ export function SessionEditor({
 
       {shownGroups.map((g) => {
         const ex = byId.get(g.exercise_id);
-        const kind = ex?.kind ?? "weight";
+        const name = exerciseName(ex);
+        const sets = g.rows.map((r) => r.set);
+        const cols = columnsOf(ex?.kind ?? "weight", sets, extra[g.exercise_id]);
+        const unit = unitOf(sets);
         const prev = detail.previous[g.exercise_id];
-        const plan = planOf(g.exercise_id);
+        const plans = plansOf(g.exercise_id);
+        const plan = plans[0];
+        const missing = COLUMNS.filter((c) => !cols[c]);
         return (
           <section key={g.exercise_id} className={`wo-card wo-exercise${gym ? " wo-gym" : ""}`}>
             <h2>
-              <Link to={`/sport/workouts/oefening/${g.exercise_id}`}>{exerciseName(ex)}</Link>
+              <Link to={`/sport/workouts/oefening/${g.exercise_id}`}>{name}</Link>
               {plan?.superset && <span className="wo-chip">{t("workouts.routine.supersetN", { s: plan.superset })}</span>}
             </h2>
             {plan && (
               <p className="muted">
-                {t("workouts.session.planned", { sets: plan.sets, reps: plan.reps || "–" })}
+                {t("workouts.session.plannedText", { plan: planText(plans) })}
                 {plan.rir !== null && ` · ${t("workouts.session.plannedRir", { rir: fmt.number(plan.rir) })}`}
                 {plan.note && ` · ${plan.note}`}
               </p>
             )}
-            {prev?.length ? (
-              <p className="muted wo-prev">{t("workouts.session.previous", { sets: prev.map((p) => setText(p, kind, profile.unit)).join(", ") })}</p>
-            ) : null}
-            <table className="wo-sets">
-              <thead>
-                <tr>
-                  <th scope="col">{t("workouts.sets.set")}</th>
-                  {kind === "weight" && <th scope="col">{unitLabel}</th>}
-                  {(kind === "weight" || kind === "reps") && <th scope="col">{t("workouts.sets.reps")}</th>}
-                  {kind === "time" && <th scope="col">{t("workouts.sets.seconds")}</th>}
-                  {kind === "distance" && <th scope="col">{t("workouts.sets.distance")}</th>}
-                  <th scope="col">{t("workouts.sets.rir")}</th>
-                  <th scope="col">{t("workouts.sets.done")}</th>
-                  <th scope="col">
-                    <span className="sr-only">{t("workouts.delete")}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {g.rows.map(({ set, index }, n) => (
-                  <tr key={index} className={set.done ? "wo-done" : undefined}>
-                    <td>{n + 1}</td>
-                    {kind === "weight" && (
+            {prev?.length ? <p className="muted wo-prev">{t("workouts.session.previous", { sets: prev.map((p) => setText(p, profile.unit)).join(", ") })}</p> : null}
+            <div className="wo-scroll">
+              <table className="wo-sets">
+                <thead>
+                  <tr>
+                    <th scope="col">{t("workouts.sets.set")}</th>
+                    {cols.weight && <th scope="col">{weightHeading(unit, profile.unit)}</th>}
+                    {cols.reps && <th scope="col">{t("workouts.sets.reps")}</th>}
+                    {cols.seconds && <th scope="col">{t("workouts.sets.seconds")}</th>}
+                    {cols.distance && <th scope="col">{t("workouts.sets.distance")}</th>}
+                    <th scope="col">{t("workouts.sets.rir")}</th>
+                    <th scope="col">{t("workouts.sets.done")}</th>
+                    <th scope="col">
+                      <span className="sr-only">{t("workouts.delete")}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {g.rows.map(({ set, index }, n) => (
+                    <tr key={index} className={set.done ? "wo-done" : undefined}>
                       <td>
-                        <WeightInput
-                          label={t("workouts.sets.weightOf", { n: n + 1 })}
-                          kg={set.weight}
-                          unit={profile.unit}
-                          onChange={(kg) => setSet(index, { weight: kg })}
-                        />
+                        <span className="wo-setno" title={t(`workouts.setTypes.${set.set_type || "normal"}`)}>
+                          <span aria-hidden="true">
+                            {n + 1}
+                            {set.set_type ? <span className="wo-settag">{t(`workouts.setTypeShort.${set.set_type}`)}</span> : null}
+                          </span>
+                          <select
+                            aria-label={t("workouts.sets.typeOf", { n: n + 1 })}
+                            value={set.set_type ?? ""}
+                            onChange={(e) => setSet(index, { set_type: e.target.value as SetType })}
+                          >
+                            {SET_TYPES.map((x) => (
+                              <option key={x} value={x}>
+                                {t(`workouts.setTypes.${x || "normal"}`)}
+                              </option>
+                            ))}
+                          </select>
+                        </span>
                       </td>
-                    )}
-                    {(kind === "weight" || kind === "reps") && (
-                      <td>
-                        <input
-                          inputMode="numeric"
-                          aria-label={t("workouts.sets.repsOf", { n: n + 1 })}
-                          value={set.reps ?? ""}
-                          onChange={(e) => {
-                            const v = num(e.target.value);
-                            setSet(index, { reps: v === null ? null : Math.round(v) });
-                          }}
-                        />
-                      </td>
-                    )}
-                    {kind === "time" && (
-                      <td>
-                        <input
-                          inputMode="numeric"
-                          aria-label={t("workouts.sets.secondsOf", { n: n + 1 })}
-                          value={set.seconds ?? ""}
-                          onChange={(e) => {
-                            const v = num(e.target.value);
-                            setSet(index, { seconds: v === null ? null : Math.round(v) });
-                          }}
-                        />
-                      </td>
-                    )}
-                    {kind === "distance" && (
+                      {cols.weight && (
+                        <td>
+                          <WeightInput
+                            label={t("workouts.sets.weightOf", { n: n + 1 })}
+                            value={set.weight}
+                            plain={Boolean(set.weight_unit)}
+                            unit={profile.unit}
+                            onChange={(w) => setSet(index, { weight: w })}
+                          />
+                          {(set.weight_unit ?? "") !== unit && <span className="muted"> {unitName(set.weight_unit, profile.unit)}</span>}
+                        </td>
+                      )}
+                      {cols.reps && (
+                        <td>
+                          <input
+                            inputMode="numeric"
+                            aria-label={t("workouts.sets.repsOf", { n: n + 1 })}
+                            value={set.reps ?? ""}
+                            onChange={(e) => {
+                              const v = num(e.target.value);
+                              setSet(index, { reps: v === null ? null : Math.round(v) });
+                            }}
+                          />
+                        </td>
+                      )}
+                      {cols.seconds && (
+                        <td>
+                          <input
+                            inputMode="numeric"
+                            aria-label={t("workouts.sets.secondsOf", { n: n + 1 })}
+                            value={set.seconds ?? ""}
+                            onChange={(e) => {
+                              const v = num(e.target.value);
+                              setSet(index, { seconds: v === null ? null : Math.round(v) });
+                            }}
+                          />
+                        </td>
+                      )}
+                      {cols.distance && (
+                        <td>
+                          <input
+                            inputMode="decimal"
+                            aria-label={t("workouts.sets.distanceOf", { n: n + 1 })}
+                            value={set.distance ?? ""}
+                            onChange={(e) => setSet(index, { distance: num(e.target.value) })}
+                          />
+                        </td>
+                      )}
                       <td>
                         <input
                           inputMode="decimal"
-                          aria-label={t("workouts.sets.distanceOf", { n: n + 1 })}
-                          value={set.distance ?? ""}
-                          onChange={(e) => setSet(index, { distance: num(e.target.value) })}
+                          className="wo-narrow"
+                          aria-label={t("workouts.sets.rirOf", { n: n + 1 })}
+                          value={set.rir ?? ""}
+                          onChange={(e) => setSet(index, { rir: num(e.target.value) })}
                         />
                       </td>
-                    )}
-                    <td>
-                      <input
-                        inputMode="decimal"
-                        className="wo-narrow"
-                        aria-label={t("workouts.sets.rirOf", { n: n + 1 })}
-                        value={set.rir ?? ""}
-                        onChange={(e) => setSet(index, { rir: num(e.target.value) })}
-                      />
-                    </td>
-                    <td>
-                      <input
-                        type="checkbox"
-                        aria-label={t("workouts.sets.doneOf", { n: n + 1 })}
-                        checked={set.done}
-                        onChange={(e) => markDone(index, e.target.checked)}
-                      />
-                    </td>
-                    <td className="wo-row-buttons">
-                      {kind === "weight" && (
-                        <IconButton
-                          icon="toolbox"
-                          label={t("workouts.gym.platesOf", { n: n + 1 })}
-                          onClick={() => setPlates({ weight: shown(set.weight, profile.unit) })}
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={t("workouts.sets.doneOf", { n: n + 1 })}
+                          checked={set.done}
+                          onChange={(e) => markDone(index, e.target.checked)}
                         />
-                      )}
-                      <IconButton
-                        icon="trash"
-                        label={t("workouts.sets.remove", { n: n + 1 })}
-                        onClick={() => change({ sets: form.sets.filter((_, i) => i !== index) })}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <Button variant="link" onClick={() => addSet(g.exercise_id)}>
-              {t("workouts.sets.add")}
-            </Button>
+                      </td>
+                      <td className="wo-row-buttons">
+                        {cols.weight && !set.weight_unit && (
+                          <IconButton
+                            icon="toolbox"
+                            label={t("workouts.gym.platesOf", { n: n + 1 })}
+                            onClick={() => setPlates({ weight: shown(set.weight, profile.unit) })}
+                          />
+                        )}
+                        <IconButton
+                          icon="trash"
+                          label={t("workouts.sets.remove", { n: n + 1 })}
+                          onClick={() => change({ sets: form.sets.filter((_, i) => i !== index) })}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="wo-set-tools">
+              <Button variant="link" onClick={() => addSet(g.exercise_id)}>
+                {t("workouts.sets.add")}
+              </Button>
+              {missing.length > 0 && (
+                <select
+                  aria-label={t("workouts.sets.addFieldOf", { name })}
+                  value=""
+                  onChange={(e) => {
+                    const c = e.target.value as Column | "";
+                    if (c) setExtra({ ...extra, [g.exercise_id]: [...(extra[g.exercise_id] ?? []), c] });
+                  }}
+                >
+                  <option value="">{t("workouts.sets.addField")}</option>
+                  {missing.map((c) => (
+                    <option key={c} value={c}>
+                      {t(`workouts.sets.fields.${c}`)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {cols.weight && (
+                <select aria-label={t("workouts.sets.unitOf", { name })} value={unit} onChange={(e) => setUnit(g.exercise_id, e.target.value as WeightUnit)}>
+                  {WEIGHT_UNITS.map((u) => (
+                    <option key={u} value={u}>
+                      {unitName(u, profile.unit)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
           </section>
         );
       })}
@@ -668,29 +829,50 @@ export function SessionEditor({
 }
 
 /** Een gewicht typen in de eenheid van het profiel; bewaard in kg. Wat je typt blijft staan
- * (ook "82," of een lb-waarde die in kg niet rond is). */
-function WeightInput({ label, kg, unit, onChange }: { label: string; kg: number | null; unit: Profile["unit"]; onChange(kg: number | null): void }): JSX.Element {
-  const [text, setText] = useState(() => (kg === null ? "" : String(shown(kg, unit))));
-  const last = useRef(kg);
+ * (ook "82," of een lb-waarde die in kg niet rond is). `plain`: the number is no mass (plates,
+ * a speed) and is kept as typed. */
+export function WeightInput({
+  label,
+  value,
+  plain,
+  unit,
+  className,
+  onChange,
+}: {
+  label: string;
+  value: number | null;
+  plain: boolean;
+  unit: Profile["unit"];
+  className?: string;
+  onChange(value: number | null): void;
+}): JSX.Element {
+  const [text, setText] = useState(() => weightInputText(value, plain, unit));
+  const last = useRef({ value, plain });
   useEffect(() => {
-    if (kg !== last.current) {
-      last.current = kg;
-      setText(kg === null ? "" : String(shown(kg, unit)));
+    if (value !== last.current.value || plain !== last.current.plain) {
+      last.current = { value, plain };
+      setText(weightInputText(value, plain, unit));
     }
-  }, [kg, unit]);
+  }, [value, plain, unit]);
   return (
     <input
       inputMode="decimal"
+      className={className}
       aria-label={label}
       value={text}
       onChange={(e) => {
         setText(e.target.value);
-        const v = stored(num(e.target.value), unit);
-        last.current = v;
+        const typed = num(e.target.value);
+        const v = plain ? typed : stored(typed, unit);
+        last.current = { value: v, plain };
         onChange(v);
       }}
     />
   );
+}
+
+function weightInputText(value: number | null, plain: boolean, unit: Profile["unit"]): string {
+  return value === null ? "" : String(plain ? value : shown(value, unit));
 }
 
 function recordText(r: NewRecord, byId: Map<string, Exercise>, unit: Profile["unit"]): string {

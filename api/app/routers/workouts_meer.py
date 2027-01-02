@@ -3,6 +3,10 @@
 GET    /api/v1/workouts/templates                 kant-en-klare schema's
 POST   /api/v1/workouts/templates/{n}             → een schema van sjabloon n
 POST   /api/v1/workouts/routines/{id}/copy        → een kopie van het schema
+POST   /api/v1/workouts/routines/{id}/template    → a copy of the routine as an own template
+GET    /api/v1/workouts/routine-templates         own templates, and those shared by others
+PATCH  /api/v1/workouts/routine-templates/{id}    {name, shared} (own only)
+POST   /api/v1/workouts/routine-templates/{id}/use  → a routine from that template
 GET    /api/v1/workouts/routines/{id}/ical        de geplande dagen als iCalendar
 GET    /api/v1/workouts/calendar?month=YYYY-MM    trainingen, geplande dagen, gewicht en (met de
                                                   plugin sport) activiteiten per dag
@@ -12,10 +16,12 @@ GET    /api/v1/workouts/profile                   kg/lb, lengte, geboortejaar, .
 PUT    /api/v1/workouts/profile
 GET    /api/v1/workouts/measures                  lichaamsmaten per soort
 POST   /api/v1/workouts/measures                  {name, unit} → soort
-PATCH  /api/v1/workouts/measures/{cat}            {name, unit}
+PATCH  /api/v1/workouts/measures/{cat}            {name, unit, group, chart}
 DELETE /api/v1/workouts/measures/{cat}
-PUT    /api/v1/workouts/measures/{cat}/values     {day, value, note}
-DELETE /api/v1/workouts/measures/{cat}/values/{day}
+PUT    /api/v1/workouts/measures/order            {ids}: the order of the kinds
+PUT    /api/v1/workouts/measures/{cat}/values     {day, time, value, note}
+DELETE /api/v1/workouts/measures/{cat}/values/{day}            every value of that day
+DELETE /api/v1/workouts/measures/{cat}/values/entry/{id}       one value
 GET    /api/v1/workouts/photos                    voortgangsfoto's (met previews)
 POST   /api/v1/workouts/photos                    multipart file, day, note → in Bestanden
 PATCH  /api/v1/workouts/photos/{id}               {day, note}
@@ -35,7 +41,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import errors, previews
@@ -56,15 +62,25 @@ from app.models import (
     WorkoutSession,
     WorkoutSet,
 )
-from app.routers.workouts import _ensure, _items, _no_guest, _routine, _tz, routine_out
+from app.routers.workouts import (
+    MAX_ROUTINES,
+    TIME,
+    _ensure,
+    _items,
+    _no_guest,
+    _routine,
+    _tz,
+    routine_out,
+)
 from app.security import CurrentUser
+from app.workouts import kinds, standard
 from app.workouts import photos as photo_store
-from app.workouts import standard
 
 router = APIRouter(prefix="/api/v1/workouts", tags=["workouts"])
 
 MAX_CATS = 50
 MAX_PHOTOS = 2000
+MAX_TEMPLATES = 100
 WEEKDAYS = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
 
 
@@ -141,19 +157,210 @@ async def copy_routine(rid: uuid.UUID, user: CurrentUser, session: Session) -> d
         description=src.description,
         archived=False,
         schedule=dict(src.schedule or {}),
+        day_types=dict(src.day_types or {}),
     )
     session.add(r)
     await session.flush()
+    await _copy_items(session, src, r, {})
+    await session.commit()
+    return await routine_out(session, r)
+
+
+async def _copy_items(
+    session: AsyncSession,
+    src: WorkoutRoutine,
+    dst: WorkoutRoutine,
+    swap: dict[uuid.UUID, uuid.UUID],
+) -> None:
+    """The items of `src` in `dst`; `swap` replaces an exercise by another one (the own
+    exercises of someone else, in a shared template)."""
     for i in await _items(session, src.id):
         session.add(
             WorkoutRoutineItem(
-                routine_id=r.id, day=i.day, position=i.position, exercise_id=i.exercise_id,
+                routine_id=dst.id, day=i.day, position=i.position,
+                exercise_id=swap.get(i.exercise_id, i.exercise_id),
                 sets=i.sets, reps=i.reps, weight=i.weight, rest_s=i.rest_s, note=i.note,
                 superset=i.superset, rir=i.rir, progression=i.progression,
+                set_type=i.set_type or "", weight_unit=i.weight_unit or "",
             )
         )  # fmt: skip
+
+
+# --- own templates, and sharing them ---------------------------------------------------------
+# A template is a routine with is_template: it is in no list of routines, no calendar and no
+# reminder. shared = every user of this server sees it under Templates and can make a routine
+# of it. The exercises of a routine are standard ones (the same for everyone) or own ones of
+# the maker; using a shared template gives you your own exercise of the same name, or a copy.
+
+
+class TemplatePatch(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=100)
+    shared: bool | None = None
+
+
+async def _template_out(
+    session: AsyncSession, user: User, r: WorkoutRoutine, owners: dict[uuid.UUID, str]
+) -> dict[str, Any]:
+    out = await routine_out(session, r)
+    ids = {uuid.UUID(i["exercise_id"]) for i in out["items"]}
+    names = {}
+    if ids:
+        for e in (
+            await session.scalars(select(WorkoutExercise).where(WorkoutExercise.id.in_(ids)))
+        ).all():
+            names[str(e.id)] = {"name": e.name, "name_en": e.name_en, "kind": e.kind}
+    out["mine"] = r.owner_id == user.id
+    out["owner"] = "" if r.owner_id == user.id else owners.get(r.owner_id, "")
+    # The exercises by id: someone else's own exercises are not in your list of exercises
+    out["exercises"] = names
+    return out
+
+
+@router.get("/routine-templates")
+async def routine_templates(user: CurrentUser, session: Session) -> list[dict[str, Any]]:
+    _no_guest(user)
+    rows = list(
+        (
+            await session.scalars(
+                select(WorkoutRoutine)
+                .where(
+                    WorkoutRoutine.is_template.is_(True),
+                    or_(WorkoutRoutine.owner_id == user.id, WorkoutRoutine.shared.is_(True)),
+                )
+                .order_by(WorkoutRoutine.name)
+            )
+        ).all()
+    )
+    others = {r.owner_id for r in rows if r.owner_id != user.id}
+    owners: dict[uuid.UUID, str] = {}
+    if others:
+        for u in (await session.scalars(select(User).where(User.id.in_(others)))).all():
+            owners[u.id] = u.display_name
+    # Own ones first, then those of others
+    rows.sort(key=lambda r: (r.owner_id != user.id, r.name.lower()))
+    return [await _template_out(session, user, r, owners) for r in rows]
+
+
+@router.post("/routines/{rid}/template", status_code=201)
+async def save_as_template(rid: uuid.UUID, user: CurrentUser, session: Session) -> dict[str, Any]:
+    """A copy of the routine as a template of your own (not shared yet)."""
+    src = await _routine(session, user, rid)
+    n = await session.scalar(
+        select(func.count()).select_from(WorkoutRoutine).where(WorkoutRoutine.owner_id == user.id)
+    )
+    if (n or 0) >= MAX_ROUTINES + MAX_TEMPLATES:
+        raise errors.fail(422, "workouts_too_many", "Te veel schema's")
+    r = WorkoutRoutine(
+        owner_id=user.id,
+        name=src.name,
+        description=src.description,
+        archived=False,
+        is_template=True,
+        shared=False,
+        schedule=dict(src.schedule or {}),
+        day_types=dict(src.day_types or {}),
+    )
+    session.add(r)
+    await session.flush()
+    await _copy_items(session, src, r, {})
+    await session.commit()
+    return await _template_out(session, user, r, {})
+
+
+@router.patch("/routine-templates/{rid}")
+async def edit_template(
+    rid: uuid.UUID, body: TemplatePatch, user: CurrentUser, session: Session
+) -> dict[str, Any]:
+    r = await _routine(session, user, rid)
+    if not r.is_template:
+        raise _missing()
+    if body.name is not None and body.name.strip():
+        r.name = body.name.strip()
+    if body.shared is not None:
+        r.shared = body.shared
+    r.updated_at = datetime.now(UTC)
+    await session.commit()
+    return await _template_out(session, user, r, {})
+
+
+@router.post("/routine-templates/{rid}/use", status_code=201)
+async def use_template(rid: uuid.UUID, user: CurrentUser, session: Session) -> dict[str, Any]:
+    """A routine of your own from an own template, or from one someone shared."""
+    _no_guest(user)
+    src = await session.get(WorkoutRoutine, rid)
+    if src is None or not src.is_template or not (src.owner_id == user.id or src.shared):
+        raise _missing()
+    n = await session.scalar(
+        select(func.count()).select_from(WorkoutRoutine).where(WorkoutRoutine.owner_id == user.id)
+    )
+    if (n or 0) >= MAX_ROUTINES + MAX_TEMPLATES:
+        raise errors.fail(422, "workouts_too_many", "Te veel schema's")
+    await _ensure(session)
+    swap: dict[uuid.UUID, uuid.UUID] = {}
+    if src.owner_id != user.id:
+        swap = await _own_exercises(session, user, src)
+    r = WorkoutRoutine(
+        owner_id=user.id,
+        name=src.name,
+        description=src.description,
+        archived=False,
+        schedule=dict(src.schedule or {}),
+        day_types=dict(src.day_types or {}),
+    )
+    session.add(r)
+    await session.flush()
+    await _copy_items(session, src, r, swap)
     await session.commit()
     return await routine_out(session, r)
+
+
+async def _own_exercises(
+    session: AsyncSession, user: User, src: WorkoutRoutine
+) -> dict[uuid.UUID, uuid.UUID]:
+    """For a template of someone else: their own exercises → yours. An exercise of yours with
+    the same name is used; otherwise you get a copy (name, category, equipment, kind, muscles,
+    notes). Standard exercises are the same for everyone and stay."""
+    ids = {i.exercise_id for i in await _items(session, src.id)}
+    theirs = [
+        e
+        for e in (
+            await session.scalars(select(WorkoutExercise).where(WorkoutExercise.id.in_(ids)))
+        ).all()
+        if e.owner_id is not None and e.owner_id != user.id
+    ]
+    if not theirs:
+        return {}
+    mine = {
+        e.name.strip().lower(): e
+        for e in (
+            await session.scalars(
+                select(WorkoutExercise).where(WorkoutExercise.owner_id == user.id)
+            )
+        ).all()
+    }
+    swap: dict[uuid.UUID, uuid.UUID] = {}
+    for e in theirs:
+        key = e.name.strip().lower()
+        if key not in mine:
+            mine[key] = WorkoutExercise(
+                owner_id=user.id,
+                name=e.name,
+                name_en=e.name_en,
+                category=e.category,
+                equipment=e.equipment,
+                kind=e.kind,
+                notes=e.notes,
+                muscles=list(e.muscles or []),
+                muscles2=list(e.muscles2 or []),
+                aliases=e.aliases or "",
+            )
+            session.add(mine[key])
+            await session.flush()
+        swap[e.id] = mine[key].id
+    return swap
+
+
+_UNIT_TEXT = {"": "kg", "plates": "plates", "kmh": "km/h", "mph": "mph"}
 
 
 def _ical_text(v: str) -> str:
@@ -195,7 +402,7 @@ async def routine_ical(
         mine = [i for i in items if i.day == day]
         desc = "\n".join(
             f"{names.get(i.exercise_id, '?')}: {i.sets} × {i.reps or '–'}"
-            + (f" @ {i.weight:g} kg" if i.weight else "")
+            + (f" @ {i.weight:g} {_UNIT_TEXT.get(i.weight_unit or '', 'kg')}" if i.weight else "")
             for i in mine
         )
         uid = uuid.uuid5(r.id, day or "-")
@@ -222,8 +429,10 @@ async def routine_ical(
 
 
 async def _sessions_with_sets(
-    session: AsyncSession, user: User, since: datetime | None = None
+    session: AsyncSession, user: User, since: datetime | None = None, *, warmups: bool = False
 ) -> list[tuple[WorkoutSession, list[WorkoutSet]]]:
+    """Every session with its done sets. Without `warmups` the warm-up sets are left out: they
+    count for no statistic or trophy (app/workouts/kinds.py)."""
     q = select(WorkoutSession).where(WorkoutSession.owner_id == user.id)
     if since is not None:
         q = q.where(WorkoutSession.started_at >= since)
@@ -238,7 +447,8 @@ async def _sessions_with_sets(
                 )
             )
         ).all():
-            by[s.session_id].append(s)
+            if warmups or kinds.counts(s):
+                by[s.session_id].append(s)
     return [(r, by.get(r.id, [])) for r in rows]
 
 
@@ -291,16 +501,19 @@ async def calendar(
             )
     for w in (
         await session.scalars(
-            select(BodyWeight).where(
-                BodyWeight.owner_id == user.id, BodyWeight.day >= first, BodyWeight.day < nxt
-            )
+            select(BodyWeight)
+            .where(BodyWeight.owner_id == user.id, BodyWeight.day >= first, BodyWeight.day < nxt)
+            .order_by(BodyWeight.day, BodyWeight.time)
         )
     ).all():
+        # Several on one day: the last one
         at(w.day)["weight"] = w.weight
     for r in (
         await session.scalars(
             select(WorkoutRoutine).where(
-                WorkoutRoutine.owner_id == user.id, WorkoutRoutine.archived.is_(False)
+                WorkoutRoutine.owner_id == user.id,
+                WorkoutRoutine.archived.is_(False),
+                WorkoutRoutine.is_template.is_(False),
             )
         )
     ).all():
@@ -387,7 +600,7 @@ async def statistics(
     minutes: list[float] = []
     recent = 0
     for ws, sets in every:
-        vol = sum((s.weight or 0) * (s.reps or 0) for s in sets)
+        vol = sum(kinds.volume(s) for s in sets)
         total_kg += vol
         if ws.ended_at and ws.ended_at > ws.started_at:
             minutes.append((ws.ended_at - ws.started_at).total_seconds() / 60)
@@ -401,7 +614,7 @@ async def statistics(
             e = exs.get(s.exercise_id)
             if e is None:
                 continue
-            v = (s.weight or 0) * (s.reps or 0)
+            v = kinds.volume(s)
             for m in e.muscles or []:
                 if m in muscles:
                     muscles[m]["sets"] += 1
@@ -467,7 +680,9 @@ async def trophies(
     weights = list(
         (
             await session.scalars(
-                select(BodyWeight).where(BodyWeight.owner_id == user.id).order_by(BodyWeight.day)
+                select(BodyWeight)
+                .where(BodyWeight.owner_id == user.id)
+                .order_by(BodyWeight.day, BodyWeight.time)
             )
         ).all()
     )
@@ -502,7 +717,7 @@ async def trophies(
         ).astimezone(tz)
         when = local.date().isoformat()
         n += 1
-        kg += sum((s.weight or 0) * (s.reps or 0) for s in sets)
+        kg += sum(kinds.volume(s) for s in sets)
         hit("sessions", n, when)
         hit("kg", kg, when)
         weeks.add(_week(local.date()))
@@ -518,12 +733,14 @@ async def trophies(
         if body:
             for kind, ex_id in lifts.items():
                 best = max(
-                    (s.weight or 0 for s in sets if s.exercise_id == ex_id and s.reps), default=0
+                    (kinds.kg(s) or 0 for s in sets if s.exercise_id == ex_id and s.reps),
+                    default=0,
                 )
                 if best:
                     hit(kind, round(best / body, 2), when)
-    for i, w in enumerate(weights, start=1):
-        hit("weighed", i, w.day.isoformat())
+    # The days you weighed yourself: several weigh-ins on one day count once
+    for i, d in enumerate(dict.fromkeys(w.day for w in weights), start=1):
+        hit("weighed", i, d.isoformat())
     out = []
     for tid, kind, need in TROPHIES:
         out.append(
@@ -553,6 +770,13 @@ class ProfileIn(BaseModel):
     plates: list[float] = Field(default_factory=lambda: [25, 20, 15, 10, 5, 2.5, 1.25])
     rest_s: int = Field(90, ge=0, le=900)
     sound: bool = True
+    # Reminders through the notification centre (app/workouts/reminders.py); 0 = off.
+    # remind_weigh_days: after this many days without a weigh-in; remind_routine_days: this many
+    # days before a routine ends
+    remind_weigh_days: int = Field(0, ge=0, le=365)
+    remind_routine_days: int = Field(0, ge=0, le=60)
+    # The blocks of the start screen, in order (web/src/workouts/home.ts); empty = the default
+    home: list[str] = Field(default_factory=list, max_length=20)
 
 
 def _profile_key(user: User) -> str:
@@ -577,6 +801,7 @@ async def put_profile(body: ProfileIn, user: CurrentUser, session: Session) -> d
     _no_guest(user)
     data = body.model_dump()
     data["plates"] = sorted({round(p, 2) for p in body.plates if 0 < p <= 50}, reverse=True)[:12]
+    data["home"] = list(dict.fromkeys(h for h in body.home if h.isascii() and len(h) <= 20))
     row = await session.get(Setting, _profile_key(user))
     if row is None:
         session.add(Setting(key=_profile_key(user), value=data))
@@ -592,12 +817,41 @@ async def put_profile(body: ProfileIn, user: CurrentUser, session: Session) -> d
 class CatIn(BaseModel):
     name: str = Field(min_length=1, max_length=60)
     unit: str = Field("", max_length=12)
+    # None = leave as it is. group: the heading it is listed under; chart: "" a line, "bar"
+    group: str | None = Field(None, max_length=60)
+    chart: Literal["", "bar"] | None = None
+
+
+class OrderIn(BaseModel):
+    ids: list[uuid.UUID] = Field(max_length=MAX_CATS)
 
 
 class MeasureIn(BaseModel):
     day: date
+    # "" = no time: the one value of the day; "07:30" = one of several on that day
+    time: str = Field("", pattern=TIME)
     value: float = Field(ge=-100000, le=100000)
     note: str = Field("", max_length=200)
+
+
+def cat_out(c: WorkoutMeasureCat) -> dict[str, Any]:
+    return {
+        "id": str(c.id),
+        "name": c.name,
+        "unit": c.unit,
+        "group": c.group_name or "",
+        "chart": c.chart or "",
+    }
+
+
+def measure_out(v: WorkoutMeasure) -> dict[str, Any]:
+    return {
+        "id": str(v.id),
+        "day": v.day.isoformat(),
+        "time": v.time or "",
+        "value": v.value,
+        "note": v.note,
+    }
 
 
 async def _cat(session: AsyncSession, user: User, cat_id: uuid.UUID) -> WorkoutMeasureCat:
@@ -626,21 +880,11 @@ async def measures(user: CurrentUser, session: Session) -> list[dict[str, Any]]:
             await session.scalars(
                 select(WorkoutMeasure)
                 .where(WorkoutMeasure.cat_id.in_([c.id for c in cats]))
-                .order_by(WorkoutMeasure.day)
+                .order_by(WorkoutMeasure.day, WorkoutMeasure.time)
             )
         ).all():
             vals[v.cat_id].append(v)
-    return [
-        {
-            "id": str(c.id),
-            "name": c.name,
-            "unit": c.unit,
-            "values": [
-                {"day": v.day.isoformat(), "value": v.value, "note": v.note} for v in vals[c.id]
-            ],
-        }
-        for c in cats
-    ]
+    return [{**cat_out(c), "values": [measure_out(v) for v in vals[c.id]]} for c in cats]
 
 
 @router.post("/measures", status_code=201)
@@ -653,12 +897,41 @@ async def create_cat(body: CatIn, user: CurrentUser, session: Session) -> dict[s
     )
     if (n or 0) >= MAX_CATS:
         raise errors.fail(422, "workouts_too_many", "Te veel soorten maten")
+    last = await session.scalar(
+        select(func.max(WorkoutMeasureCat.position)).where(WorkoutMeasureCat.owner_id == user.id)
+    )
     c = WorkoutMeasureCat(
-        owner_id=user.id, name=body.name.strip(), unit=body.unit.strip(), position=n or 0
+        owner_id=user.id,
+        name=body.name.strip(),
+        unit=body.unit.strip(),
+        position=0 if last is None else last + 1,
+        group_name=(body.group or "").strip(),
+        chart=body.chart or "",
     )
     session.add(c)
     await session.commit()
-    return {"id": str(c.id), "name": c.name, "unit": c.unit, "values": []}
+    return {**cat_out(c), "values": []}
+
+
+@router.put("/measures/order", status_code=204)
+async def order_cats(body: OrderIn, user: CurrentUser, session: Session) -> Response:
+    """The order of the kinds: the given ids first, in that order; what is not named follows."""
+    _no_guest(user)
+    cats = list(
+        (
+            await session.scalars(
+                select(WorkoutMeasureCat)
+                .where(WorkoutMeasureCat.owner_id == user.id)
+                .order_by(WorkoutMeasureCat.position, WorkoutMeasureCat.name)
+            )
+        ).all()
+    )
+    place = {cid: n for n, cid in enumerate(dict.fromkeys(body.ids))}
+    cats.sort(key=lambda c: place.get(c.id, len(place)))
+    for n, c in enumerate(cats):
+        c.position = n
+    await session.commit()
+    return Response(status_code=204)
 
 
 @router.patch("/measures/{cat_id}")
@@ -668,8 +941,12 @@ async def edit_cat(
     c = await _cat(session, user, cat_id)
     c.name = body.name.strip()
     c.unit = body.unit.strip()
+    if body.group is not None:
+        c.group_name = body.group.strip()
+    if body.chart is not None:
+        c.chart = body.chart
     await session.commit()
-    return {"id": str(c.id), "name": c.name, "unit": c.unit}
+    return cat_out(c)
 
 
 @router.delete("/measures/{cat_id}", status_code=204)
@@ -686,15 +963,21 @@ async def put_measure(
 ) -> dict[str, Any]:
     c = await _cat(session, user, cat_id)
     v = await session.scalar(
-        select(WorkoutMeasure).where(WorkoutMeasure.cat_id == c.id, WorkoutMeasure.day == body.day)
+        select(WorkoutMeasure).where(
+            WorkoutMeasure.cat_id == c.id,
+            WorkoutMeasure.day == body.day,
+            WorkoutMeasure.time == body.time,
+        )
     )
     if v is None:
-        v = WorkoutMeasure(cat_id=c.id, day=body.day, value=body.value, note=body.note)
+        v = WorkoutMeasure(
+            cat_id=c.id, day=body.day, time=body.time, value=body.value, note=body.note
+        )
         session.add(v)
     v.value = body.value
     v.note = body.note
     await session.commit()
-    return {"day": v.day.isoformat(), "value": v.value, "note": v.note}
+    return measure_out(v)
 
 
 @router.delete("/measures/{cat_id}/values/{day}", status_code=204)
@@ -704,6 +987,19 @@ async def delete_measure(
     c = await _cat(session, user, cat_id)
     await session.execute(
         delete(WorkoutMeasure).where(WorkoutMeasure.cat_id == c.id, WorkoutMeasure.day == day)
+    )
+    await session.commit()
+    return Response(status_code=204)
+
+
+@router.delete("/measures/{cat_id}/values/entry/{vid}", status_code=204)
+async def delete_measure_entry(
+    cat_id: uuid.UUID, vid: uuid.UUID, user: CurrentUser, session: Session
+) -> Response:
+    """One value, for a day that has several."""
+    c = await _cat(session, user, cat_id)
+    await session.execute(
+        delete(WorkoutMeasure).where(WorkoutMeasure.cat_id == c.id, WorkoutMeasure.id == vid)
     )
     await session.commit()
     return Response(status_code=204)
@@ -867,23 +1163,33 @@ async def export(
     weights = list(
         (
             await session.scalars(
-                select(BodyWeight).where(BodyWeight.owner_id == user.id).order_by(BodyWeight.day)
+                select(BodyWeight)
+                .where(BodyWeight.owner_id == user.id)
+                .order_by(BodyWeight.day, BodyWeight.time)
             )
         ).all()
     )
+
+    def stamp(day: str, time: str) -> str:
+        """The date, with the time behind it when there is one (this csv can be read back)."""
+        return f"{day} {time}" if time else day
+
     if what == "weight":
         return _csv(
             [["datum", "gewicht_kg", "notitie"]]
-            + [[w.day.isoformat(), w.weight, w.note] for w in weights],
+            + [[stamp(w.day.isoformat(), w.time or ""), w.weight, w.note] for w in weights],
             "gewicht",
         )
     cats = await measures(user, session)
     if what == "measures":
         rows = [["soort", "eenheid", "datum", "waarde", "notitie"]]
         for c in cats:
-            rows += [[c["name"], c["unit"], v["day"], v["value"], v["note"]] for v in c["values"]]
+            rows += [
+                [c["name"], c["unit"], stamp(v["day"], v["time"]), v["value"], v["note"]]
+                for v in c["values"]
+            ]
         return _csv(rows, "lichaamsmaten")
-    every = await _sessions_with_sets(session, user)
+    every = await _sessions_with_sets(session, user, warmups=True)
     if what == "sets":
         rows = [
             [
@@ -897,6 +1203,8 @@ async def export(
                 "meter",
                 "rir",
                 "notitie",
+                "soort_set",
+                "eenheid_gewicht",
             ]
         ]
         for ws, sets in every:
@@ -917,6 +1225,8 @@ async def export(
                         s.distance,
                         s.rir,
                         s.note,
+                        s.set_type or "",
+                        _UNIT_TEXT.get(s.weight_unit or "", "kg") if s.weight is not None else "",
                     ]
                 )
         return _csv(rows, "trainingen")
@@ -960,13 +1270,18 @@ async def export(
                         "distance": s.distance,
                         "rir": s.rir,
                         "rest_s": s.rest_s,
+                        "set_type": s.set_type or "",
+                        "weight_unit": s.weight_unit or "",
                     }
                     for s in sorted(sets, key=lambda x: x.position)
                 ],
             }
             for ws, sets in every
         ],
-        "weight": [{"day": w.day.isoformat(), "weight": w.weight, "note": w.note} for w in weights],
+        "weight": [
+            {"day": w.day.isoformat(), "time": w.time or "", "weight": w.weight, "note": w.note}
+            for w in weights
+        ],
         "measures": cats,
     }
     return Response(

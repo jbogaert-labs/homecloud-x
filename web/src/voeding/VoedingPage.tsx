@@ -3,6 +3,7 @@
 // overzicht. Eén chunk.
 
 import { type FormEvent, type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { errorText, fmt, fold, t } from "../i18n";
 import { usePlugins } from "../plugins";
 import type { RouteProps } from "../router";
@@ -15,23 +16,43 @@ import { Field } from "../ui/Field";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { Tabs } from "../ui/Tabs";
+import { toast } from "../ui/toast";
 import { BarChart } from "../workouts/charts";
 import {
   amount,
+  convertGoal,
   type Diary,
   type Entry,
+  energyShare,
+  type Filters,
   type Found,
   fail,
+  filtering,
+  filterQuery,
+  GOAL_UNITS,
   GOALS,
+  type Goal,
+  type GoalForm,
+  type GoalUnit,
   type Goals,
   get,
+  goalForm,
+  goalGrams,
+  goalsBody,
   isoDay,
   type Item,
+  MACROS,
+  type Macro,
+  NO_FILTERS,
   type Overview,
   type Plan,
+  passes,
+  SCORES,
+  scoreOf,
   send,
   shiftDay,
   type Totals,
+  typed,
   type WgerResult,
 } from "./api";
 import "../workouts/workouts.css";
@@ -84,6 +105,49 @@ function Macros({ totals }: { totals: Totals }): JSX.Element {
     <span className="muted">
       {t("voeding.macros", { kcal: fmt.number(Math.round(totals.kcal)), p: n1(totals.protein), c: n1(totals.carbs), f: n1(totals.fat) })}
     </span>
+  );
+}
+
+/** What is known of a food beyond its values: the Nutri-Score, and vegan or vegetarian. */
+function Badges({ item }: { item: Pick<Item, "nutriscore" | "vegan" | "vegetarian"> }): JSX.Element | null {
+  const score = scoreOf(item.nutriscore);
+  const diet = item.vegan === true ? "vegan" : item.vegetarian === true ? "vegetarian" : null;
+  if (!score && !diet) return null;
+  return (
+    <span className="vo-badges">
+      {score && (
+        <span className={`vo-score vo-score-${score}`}>
+          <span className="sr-only">{t("voeding.badges.score", { score: score.toUpperCase() })}</span>
+          <span aria-hidden="true">{score.toUpperCase()}</span>
+        </span>
+      )}
+      {diet && <span className="vo-diet">{t(`voeding.badges.${diet}`)}</span>}
+    </span>
+  );
+}
+
+/** The filters of a list of foods. What is not known of a food does not pass a filter. */
+function FilterBar({ value, onChange }: { value: Filters; onChange(f: Filters): void }): JSX.Element {
+  return (
+    <fieldset className="vo-filters">
+      <legend className="sr-only">{t("voeding.filters.label")}</legend>
+      <label className="wo-check">
+        <input type="checkbox" checked={value.vegan} onChange={(e) => onChange({ ...value, vegan: e.target.checked })} />
+        {t("voeding.filters.vegan")}
+      </label>
+      <label className="wo-check">
+        <input type="checkbox" checked={value.vegetarian} onChange={(e) => onChange({ ...value, vegetarian: e.target.checked })} />
+        {t("voeding.filters.vegetarian")}
+      </label>
+      <select aria-label={t("voeding.filters.score")} value={value.score} onChange={(e) => onChange({ ...value, score: scoreOf(e.target.value) })}>
+        <option value="">{t("voeding.filters.scoreAny")}</option>
+        {(["a", "b", "c", "d"] as const).map((s) => (
+          <option key={s} value={s}>
+            {t(`voeding.filters.scoreUpTo.${s}`)}
+          </option>
+        ))}
+      </select>
+    </fieldset>
   );
 }
 
@@ -251,26 +315,37 @@ function ItemPicker({ onPick }: { onPick(item: Item): void }): JSX.Element {
   const [found, setFound] = useState<Found[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  // The number of the latest search: an answer that comes in after a newer search is dropped
+  const asked = useRef(0);
   useEffect(() => {
     get<Item[]>("/items?limit=1000").then(setMine, fail);
   }, []);
   const hits = useMemo(() => {
     const f = fold(q.trim());
-    return (mine ?? []).filter((i) => !f || fold(`${i.name} ${i.brand} ${i.barcode}`).includes(f)).slice(0, 50);
-  }, [mine, q]);
+    return (mine ?? []).filter((i) => (!f || fold(`${i.name} ${i.brand} ${i.barcode}`).includes(f)) && passes(i, filters)).slice(0, 50);
+  }, [mine, q, filters]);
 
-  async function searchOff(e: FormEvent): Promise<void> {
-    e.preventDefault();
+  async function searchOff(with_: Filters): Promise<void> {
     if (q.trim().length < 2) return;
+    const mine_ = ++asked.current;
     setBusy(true);
     setError(null);
     try {
-      setFound(await get<Found[]>(`/zoeken?q=${encodeURIComponent(q.trim())}`));
+      const rows = await get<Found[]>(`/zoeken?q=${encodeURIComponent(q.trim())}${filterQuery(with_)}`);
+      if (mine_ === asked.current) setFound(rows);
     } catch (err) {
-      setError(errorText(err));
+      if (mine_ === asked.current) setError(errorText(err));
     } finally {
-      setBusy(false);
+      if (mine_ === asked.current) setBusy(false);
     }
+  }
+
+  /** A filter narrows your own list at once; Open Food Facts is asked again when it was
+   *  searched before (the filter is applied on what comes back from there). */
+  function filter(next: Filters): void {
+    setFilters(next);
+    if (src === "off" && found !== null) void searchOff(next);
   }
 
   async function keep(f: Found): Promise<void> {
@@ -302,13 +377,20 @@ function ItemPicker({ onPick }: { onPick(item: Item): void }): JSX.Element {
         tabs={(["mine", "off", "barcode", "new"] as const).map((x) => ({ id: x, label: t(`voeding.pick.${x}`) }))}
       />
       {(src === "mine" || src === "off") && (
-        <form className="wo-picker-filters" onSubmit={(e) => void (src === "off" ? searchOff(e) : e.preventDefault())}>
+        <form
+          className="wo-picker-filters"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (src === "off") void searchOff(filters);
+          }}
+        >
           <input type="search" data-autofocus aria-label={t("voeding.pick.search")} placeholder={t("voeding.pick.search")} value={q} onChange={(e) => setQ(e.target.value)} />
           {src === "off" && (
             <Button type="submit" busy={busy}>
               {t("voeding.pick.go")}
             </Button>
           )}
+          <FilterBar value={filters} onChange={filter} />
         </form>
       )}
       {error && <p className="field-error">{error}</p>}
@@ -316,7 +398,7 @@ function ItemPicker({ onPick }: { onPick(item: Item): void }): JSX.Element {
         (!mine ? (
           <Spinner />
         ) : hits.length === 0 ? (
-          <p className="muted">{t("voeding.pick.noneMine")}</p>
+          <p className="muted">{filtering(filters) ? t("voeding.filters.none") : t("voeding.pick.noneMine")}</p>
         ) : (
           <ul className="wo-list vo-pick">
             {hits.map((i) => (
@@ -326,6 +408,7 @@ function ItemPicker({ onPick }: { onPick(item: Item): void }): JSX.Element {
                     {i.favorite && "★ "}
                     {i.name}
                     {i.brand && <span className="muted"> · {i.brand}</span>}
+                    <Badges item={i} />
                   </span>
                   <Macros totals={amount(i, 100)} />
                 </button>
@@ -335,13 +418,14 @@ function ItemPicker({ onPick }: { onPick(item: Item): void }): JSX.Element {
         ))}
       {src === "off" && found && (
         <ul className="wo-list vo-pick">
-          {found.length === 0 && <li className="muted">{t("voeding.pick.noneOff")}</li>}
+          {found.length === 0 && <li className="muted">{filtering(filters) ? t("voeding.filters.noneOff") : t("voeding.pick.noneOff")}</li>}
           {found.map((f) => (
             <li key={`${f.barcode}-${f.name}`}>
               <button type="button" className="vo-pick-row" onClick={() => void keep(f)}>
                 <span>
                   {f.name}
                   {f.brand && <span className="muted"> · {f.brand}</span>}
+                  <Badges item={f} />
                 </span>
                 <Macros totals={amount(f, 100)} />
               </button>
@@ -534,6 +618,10 @@ const FIELDS = [
   ["salt", "g"],
 ] as const;
 
+function yesNo(v: boolean | null | undefined): string {
+  return v === true ? "yes" : v === false ? "no" : "";
+}
+
 function ItemForm({ item, onSaved }: { item: Item | null; onSaved(i: Item): void }): JSX.Element {
   const [f, setF] = useState<Record<string, string>>(() => {
     const out: Record<string, string> = {
@@ -542,17 +630,24 @@ function ItemForm({ item, onSaved }: { item: Item | null; onSaved(i: Item): void
       barcode: item?.barcode ?? "",
       unit_name: item?.unit_name ?? "",
       unit_g: item?.unit_g ? String(item.unit_g) : "",
+      nutriscore: scoreOf(item?.nutriscore),
+      vegan: yesNo(item?.vegan),
+      vegetarian: yesNo(item?.vegetarian),
     };
     for (const [k] of FIELDS) out[k] = item && item[k] !== null ? String(item[k]) : "";
     return out;
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const num = (v: string | undefined) => {
-    if (!v?.trim()) return null;
-    const x = Number(v.replace(",", "."));
-    return Number.isFinite(x) && x >= 0 ? x : null;
-  };
+  const num = typed;
+
+  /** What is vegan is vegetarian too, and what is not vegetarian is not vegan. */
+  function setDiet(key: "vegan" | "vegetarian", v: string): void {
+    const next = { ...f, [key]: v };
+    if (key === "vegan" && v === "yes") next.vegetarian = "yes";
+    if (key === "vegetarian" && v === "no") next.vegan = "no";
+    setF(next);
+  }
 
   async function save(e: FormEvent): Promise<void> {
     e.preventDefault();
@@ -564,6 +659,9 @@ function ItemForm({ item, onSaved }: { item: Item | null; onSaved(i: Item): void
       barcode: f.barcode?.trim() ?? "",
       unit_name: f.unit_name?.trim() ?? "",
       unit_g: num(f.unit_g) || null,
+      nutriscore: scoreOf(f.nutriscore),
+      vegan: f.vegan === "yes" ? true : f.vegan === "no" ? false : null,
+      vegetarian: f.vegetarian === "yes" ? true : f.vegetarian === "no" ? false : null,
     };
     for (const [k] of FIELDS) body[k] = ["kcal", "protein", "carbs", "fat"].includes(k) ? (num(f[k]) ?? 0) : num(f[k]);
     try {
@@ -592,6 +690,31 @@ function ItemForm({ item, onSaved }: { item: Item | null; onSaved(i: Item): void
         {input("unit_name", t("voeding.item.unitName"), "text")}
         {input("unit_g", t("voeding.item.unitG"))}
       </div>
+      <div className="wo-grid">
+        <Field label={t("voeding.item.nutriscore")}>
+          {(c) => (
+            <select {...c} value={f.nutriscore ?? ""} onChange={(e) => setF({ ...f, nutriscore: e.target.value })}>
+              <option value="">{t("voeding.item.unknown")}</option>
+              {SCORES.map((x) => (
+                <option key={x} value={x}>
+                  {x.toUpperCase()}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        {(["vegan", "vegetarian"] as const).map((k) => (
+          <Field key={k} label={t(`voeding.item.${k}`)}>
+            {(c) => (
+              <select {...c} value={f[k] ?? ""} onChange={(e) => setDiet(k, e.target.value)}>
+                <option value="">{t("voeding.item.unknown")}</option>
+                <option value="yes">{t("voeding.item.yes")}</option>
+                <option value="no">{t("voeding.item.no")}</option>
+              </select>
+            )}
+          </Field>
+        ))}
+      </div>
       {error && <p className="field-error">{error}</p>}
       <div className="wo-actions">
         <Button type="submit" variant="primary" busy={busy}>
@@ -606,13 +729,14 @@ function ItemsView(): JSX.Element {
   const [items, setItems] = useState<Item[] | null>(null);
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Item | "new" | null>(null);
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const load = useCallback(() => {
     get<Item[]>("/items?limit=5000").then(setItems, fail);
   }, []);
   useEffect(load, [load]);
   if (!items) return <Spinner />;
   const f = fold(q.trim());
-  const shown = items.filter((i) => !f || fold(`${i.name} ${i.brand} ${i.barcode}`).includes(f));
+  const shown = items.filter((i) => (!f || fold(`${i.name} ${i.brand} ${i.barcode}`).includes(f)) && passes(i, filters));
 
   async function remove(i: Item): Promise<void> {
     try {
@@ -633,9 +757,10 @@ function ItemsView(): JSX.Element {
         <Button variant="primary" onClick={() => setEditing("new")}>
           {t("voeding.item.new")}
         </Button>
+        <FilterBar value={filters} onChange={setFilters} />
       </div>
       {shown.length === 0 ? (
-        <p className="muted">{t("voeding.item.empty")}</p>
+        <p className="muted">{items.length === 0 ? t("voeding.item.empty") : filtering(filters) ? t("voeding.filters.none") : t("voeding.item.noHits")}</p>
       ) : (
         <section className="wo-card">
           <ul className="wo-list">
@@ -651,6 +776,7 @@ function ItemsView(): JSX.Element {
                 <span className="wo-row-title">
                   {i.name}
                   {i.brand && <span className="muted"> · {i.brand}</span>}
+                  <Badges item={i} />
                 </span>
                 <Macros totals={amount(i, 100)} />
                 <span className="muted">{t(`voeding.source.${i.source}`)}</span>
@@ -678,13 +804,123 @@ function ItemsView(): JSX.Element {
   );
 }
 
+function isMacro(k: Goal): k is Macro {
+  return (MACROS as readonly string[]).includes(k);
+}
+
+/** "kcal" or "g" after a goal or a total. */
+function unitOf(k: Goal): string {
+  return k === "kcal" ? t("voeding.kcal") : t("voeding.g");
+}
+
+/** One goal of a plan as text: "Eiwit 160 g (2 g/kg)". A goal in % or g/kg that cannot be
+ *  worked out yet (no energy goal, never weighed) shows only what was asked. */
+function goalText(p: Plan, k: Goal): string | null {
+  const other = isMacro(k) ? p.goal_units?.[k] : undefined;
+  const asked = other ? t(`voeding.goalAs.${other.unit}`, { v: n1(other.value) }) : null;
+  const g = p.goals[k];
+  if (g === null) return asked ? `${t(`voeding.n.${k}`)} ${asked}` : null;
+  return `${t(`voeding.n.${k}`)} ${n1(g)} ${unitOf(k)}${asked ? ` (${asked})` : ""}`;
+}
+
+function period(p: Plan): string {
+  const from = p.start ? t("voeding.plan.from", { day: fmt.date(`${p.start}T12:00:00`) }) : t("voeding.plan.always");
+  return p.end ? `${from} · ${t("voeding.plan.until", { day: fmt.date(`${p.end}T12:00:00`) })}` : from;
+}
+
+/** A plan on paper: the goals, every meal with what is in it and the totals. It is only there
+ *  while printing (voeding.css hides the rest of the page then). */
+function PlanSheet({ plan }: { plan: Plan }): JSX.Element {
+  const goals = GOALS.map((k) => goalText(plan, k)).filter((x): x is string => x !== null);
+  const cols = ["kcal", "protein", "carbs", "fat"] as const;
+  const cells = (totals: Totals) => cols.map((k) => <td key={k}>{k === "kcal" ? fmt.number(Math.round(totals[k])) : n1(totals[k])}</td>);
+  return (
+    <article className="vo-sheet">
+      <h1>{plan.name}</h1>
+      <p>{period(plan)}</p>
+      <h2>{t("voeding.plan.goals")}</h2>
+      <p>{goals.length > 0 ? goals.join(" · ") : t("voeding.plan.noGoals")}</p>
+      {plan.meals.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t("voeding.sheet.food")}</th>
+              <th scope="col">{t("voeding.sheet.amount")}</th>
+              {cols.map((k) => (
+                <th key={k} scope="col">
+                  {t(`voeding.n.${k}`)} ({unitOf(k)})
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {plan.meals.map((m) => (
+            <tbody key={m.id}>
+              <tr className="vo-sheet-meal">
+                <th scope="rowgroup" colSpan={2}>
+                  {m.time && `${m.time} · `}
+                  {m.name}
+                </th>
+                {cells(m.totals)}
+              </tr>
+              {m.items.map((x, i) => (
+                <tr key={`${x.item.id}-${i}`}>
+                  <td>
+                    {x.item.name}
+                    {x.item.brand && ` · ${x.item.brand}`}
+                  </td>
+                  <td>
+                    {n1(x.grams)} {t("voeding.g")}
+                  </td>
+                  {cells(amount(x.item, x.grams))}
+                </tr>
+              ))}
+            </tbody>
+          ))}
+          <tfoot>
+            <tr>
+              <th scope="row" colSpan={2}>
+                {t("voeding.sheet.total")}
+              </th>
+              {cells(plan.totals)}
+            </tr>
+          </tfoot>
+        </table>
+      )}
+    </article>
+  );
+}
+
 function PlansView(): JSX.Element {
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [editing, setEditing] = useState<Plan | "new" | null>(null);
+  // The plan that is being printed: a new object for every press, so the same plan prints again
+  const [sheet, setSheet] = useState<{ plan: Plan } | null>(null);
   const load = useCallback(() => {
     get<Plan[]>("/plans").then(setPlans, fail);
   }, []);
   useEffect(load, [load]);
+  useEffect(() => {
+    if (!sheet) return;
+    const done = () => setSheet(null);
+    window.addEventListener("afterprint", done);
+    // After the sheet is in the page
+    const timer = window.setTimeout(() => window.print(), 0);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("afterprint", done);
+    };
+  }, [sheet]);
+
+  async function copy(p: Plan): Promise<void> {
+    try {
+      const made = await send<Plan>("POST", `/plans/${p.id}/copy`);
+      toast(t("voeding.plan.copied", { name: made.name }));
+      load();
+    } catch (e) {
+      fail(e);
+    }
+  }
+
   if (!plans) return <Spinner />;
   return (
     <div className="wo-stack">
@@ -697,20 +933,25 @@ function PlansView(): JSX.Element {
       <ul className="wo-cards">
         {plans.map((p) => (
           <li key={p.id} className="wo-card">
-            <div className="wo-day-head">
-              <h2>{p.name}</h2>
+            <h2>{p.name}</h2>
+            <div className="wo-actions wo-actions-start">
               <Button variant="link" onClick={() => setEditing(p)}>
                 {t("voeding.edit")}
               </Button>
+              <Button variant="link" onClick={() => void copy(p)}>
+                {t("voeding.plan.copy")}
+              </Button>
+              <Button variant="link" onClick={() => setSheet({ plan: p })}>
+                {t("voeding.plan.print")}
+              </Button>
             </div>
             <p className="muted">
-              {p.start ? t("voeding.plan.from", { day: fmt.date(`${p.start}T12:00:00`) }) : t("voeding.plan.always")}
-              {p.end && ` · ${t("voeding.plan.until", { day: fmt.date(`${p.end}T12:00:00`) })}`}
+              {period(p)}
               {p.only_log && ` · ${t("voeding.plan.onlyLog")}`}
             </p>
             <p>
-              {GOALS.filter((k) => p.goals[k] !== null)
-                .map((k) => `${t(`voeding.n.${k}`)} ${n1(p.goals[k] ?? 0)}${k === "kcal" ? "" : " g"}`)
+              {GOALS.map((k) => goalText(p, k))
+                .filter((x) => x !== null)
                 .join(" · ") || t("voeding.plan.noGoals")}
             </p>
             {p.meals.map((m) => (
@@ -736,6 +977,7 @@ function PlansView(): JSX.Element {
           }}
         />
       )}
+      {sheet && createPortal(<PlanSheet plan={sheet.plan} />, document.body)}
     </div>
   );
 }
@@ -748,7 +990,9 @@ interface MealForm {
 
 function PlanDialog({ plan, onClose, onSaved }: { plan: Plan | null; onClose(): void; onSaved(): void }): JSX.Element {
   const [name, setName] = useState(plan?.name ?? "");
-  const [goals, setGoals] = useState<Record<string, string>>(() => Object.fromEntries(GOALS.map((k) => [k, plan?.goals[k] != null ? String(plan.goals[k]) : ""])));
+  const [goals, setGoals] = useState<GoalForm>(() => goalForm(plan));
+  // The latest body weight (kg), for a goal per kg: undefined until it is known
+  const [weight, setWeight] = useState<number | null | undefined>(undefined);
   const [onlyLog, setOnlyLog] = useState(plan?.only_log ?? false);
   const [start, setStart] = useState(plan?.start ?? "");
   const [end, setEnd] = useState(plan?.end ?? "");
@@ -756,21 +1000,31 @@ function PlanDialog({ plan, onClose, onSaved }: { plan: Plan | null; onClose(): 
   const [pickFor, setPickFor] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const total = meals.flatMap((m) => m.items).reduce((s, x) => s + amount(x.item, x.grams).kcal, 0);
+  const kcal = typed(goals.kcal.value);
+  const share = energyShare(goals, weight ?? null);
+  useEffect(() => {
+    get<{ weight: number | null }>("/gewicht").then(
+      (r) => setWeight(r.weight),
+      () => setWeight(null),
+    );
+  }, []);
+
+  /** Under a goal in % or g/kg: the grams it comes to now, or what is missing to work it out. */
+  function worked(k: Macro): string | undefined {
+    const f = goals[k];
+    if (f.unit === "g" || typed(f.value) === null) return undefined;
+    const grams = goalGrams(k, f.unit, typed(f.value), kcal, weight ?? null);
+    if (f.unit === "pct") return grams === null ? t("voeding.plan.needKcal") : t("voeding.plan.grams", { g: n1(grams) });
+    if (weight === undefined) return undefined;
+    return grams === null ? t("voeding.plan.needWeight") : t("voeding.plan.gramsAt", { g: n1(grams), kg: n1(weight ?? 0) });
+  }
 
   async function save(e: FormEvent): Promise<void> {
     e.preventDefault();
     setBusy(true);
-    const g = (k: string) => {
-      const x = Number((goals[k] ?? "").replace(",", "."));
-      return goals[k]?.trim() && Number.isFinite(x) ? x : null;
-    };
     const body = {
       name: name.trim(),
-      goal_kcal: g("kcal"),
-      goal_protein: g("protein"),
-      goal_carbs: g("carbs"),
-      goal_fat: g("fat"),
-      goal_fiber: g("fiber"),
+      ...goalsBody(goals),
       only_log: onlyLog,
       start: start || null,
       end: end || null,
@@ -804,7 +1058,7 @@ function PlanDialog({ plan, onClose, onSaved }: { plan: Plan | null; onClose(): 
         />
       ) : (
         <form className="wo-form" onSubmit={(e) => void save(e)}>
-          <div className="wo-grid">
+          <div className="wo-grid wo-entry">
             <Field label={t("voeding.plan.name")}>{(c) => <input {...c} data-autofocus required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
             <Field label={t("voeding.plan.start")}>{(c) => <input {...c} type="date" value={start} onChange={(e) => setStart(e.target.value)} />}</Field>
             <Field label={t("voeding.plan.end")}>{(c) => <input {...c} type="date" value={end} onChange={(e) => setEnd(e.target.value)} />}</Field>
@@ -814,13 +1068,38 @@ function PlanDialog({ plan, onClose, onSaved }: { plan: Plan | null; onClose(): 
             </label>
           </div>
           <h3>{t("voeding.plan.goals")}</h3>
-          <div className="wo-grid">
-            {GOALS.map((k) => (
-              <Field key={k} label={`${t(`voeding.n.${k}`)} (${k === "kcal" ? "kcal" : "g"})`}>
-                {(c) => <input {...c} inputMode="decimal" value={goals[k] ?? ""} onChange={(e) => setGoals({ ...goals, [k]: e.target.value })} />}
-              </Field>
-            ))}
+          <div className="wo-grid wo-entry vo-goal-grid">
+            {GOALS.map((k) => {
+              const f = goals[k];
+              const unit = k === "kcal" ? t("voeding.kcal") : t(`voeding.goalUnit.${f.unit}`);
+              return (
+                <Field key={k} label={`${t(`voeding.n.${k}`)} (${unit})`} hint={isMacro(k) ? worked(k) : undefined}>
+                  {(c) => {
+                    const input = <input {...c} inputMode="decimal" value={f.value} onChange={(e) => setGoals({ ...goals, [k]: { ...f, value: e.target.value } })} />;
+                    if (!isMacro(k)) return input;
+                    return (
+                      <span className="vo-goal">
+                        {input}
+                        <select
+                          aria-label={t("voeding.plan.unitOf", { name: t(`voeding.n.${k}`) })}
+                          value={f.unit}
+                          onChange={(e) => setGoals({ ...goals, [k]: convertGoal(k, f, e.target.value as GoalUnit, kcal, weight ?? null) })}
+                        >
+                          {GOAL_UNITS.map((u) => (
+                            <option key={u} value={u}>
+                              {t(`voeding.goalUnits.${u}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </span>
+                    );
+                  }}
+                </Field>
+              );
+            })}
           </div>
+          {share !== null && <p className={share > 100 ? "field-error" : "muted"}>{share > 100 ? t("voeding.plan.shareOver", { n: share }) : t("voeding.plan.share", { n: share })}</p>}
+          <p className="muted">{t("voeding.plan.unitsHint")}</p>
           <p className="muted">{t("voeding.plan.goalsHint")}</p>
           {!onlyLog && (
             <>
@@ -929,16 +1208,27 @@ function OverviewView(): JSX.Element {
 function WgerDialog({ onClose, onDone }: { onClose(): void; onDone(): void }): JSX.Element {
   const [url, setUrl] = useState("");
   const [key, setKey] = useState("");
+  const [refresh, setRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<WgerResult | null>(null);
+
+  // The address an admin set for everyone (Beheer → Plugins) is filled in already
+  useEffect(() => {
+    get<{ url: string }>("/overnemen/wger").then(
+      (r) => {
+        if (r.url) setUrl((cur) => cur || r.url);
+      },
+      () => {},
+    );
+  }, []);
 
   async function run(e: FormEvent): Promise<void> {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      setResult(await send<WgerResult>("POST", "/overnemen/wger", { url: url.trim(), key: key.trim() }));
+      setResult(await send<WgerResult>("POST", "/overnemen/wger", { url: url.trim(), key: key.trim(), refresh }));
       setKey("");
       onDone();
     } catch (err) {
@@ -976,8 +1266,12 @@ function WgerDialog({ onClose, onDone }: { onClose(): void; onDone(): void }): J
               ))}
             </tbody>
           </table>
-          <p className="muted">{t("voeding.wger.items", { n: result.items })}</p>
-          {result.skipped > 0 && <p className="muted">{t("voeding.wger.skipped", { n: result.skipped })}</p>}
+          <p className="muted">{t("voeding.wger.compareHint")}</p>
+          <ul className="wo-notes muted">
+            <li>{t("voeding.wger.items", { n: result.items })}</li>
+            {(result.refreshed ?? 0) > 0 && <li>{t("voeding.wger.refreshed", { n: result.refreshed ?? 0 })}</li>}
+            {result.skipped > 0 && <li>{t("voeding.wger.skipped", { n: result.skipped })}</li>}
+          </ul>
           <div className="wo-actions">
             <Button variant="primary" onClick={onClose}>
               {t("voeding.close")}
@@ -987,12 +1281,17 @@ function WgerDialog({ onClose, onDone }: { onClose(): void; onDone(): void }): J
       ) : (
         <form className="wo-form" onSubmit={(e) => void run(e)}>
           <p className="muted">{t("voeding.wger.intro")}</p>
-          <Field label={t("voeding.wger.url")}>
+          <Field label={t("voeding.wger.url")} hint={t("voeding.wger.urlHint")}>
             {(c) => <input {...c} type="url" required data-autofocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder={t("voeding.wger.urlPlaceholder")} />}
           </Field>
-          <Field label={t("voeding.wger.key")} error={error}>
+          <Field label={t("voeding.wger.key")} hint={t("voeding.wger.keyHint")} error={error}>
             {(c) => <input {...c} type="password" required autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />}
           </Field>
+          <label className="wo-check">
+            <input type="checkbox" checked={refresh} onChange={(e) => setRefresh(e.target.checked)} />
+            {t("voeding.wger.refresh")}
+          </label>
+          <p className="muted">{t("voeding.wger.refreshHint")}</p>
           <div className="wo-actions">
             <Button onClick={onClose}>{t("voeding.cancel")}</Button>
             <Button type="submit" variant="primary" busy={busy}>

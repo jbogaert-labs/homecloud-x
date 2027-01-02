@@ -31,6 +31,8 @@ Wat er een melding geeft:
   link to Admin → Disk management.
 - gear: een stuk uitrusting van Sport ging over zijn grens (params name, km, limit;
   app/sport/gear.py), met een link naar /sport/uitrusting;
+- workouts: a reminder of Workouts (plugin workouts, app/workouts/reminders.py; params what
+  weigh/routine, days, name, end), with a link to the body weight or the routine;
 - book: een gevolgde schrijver heeft een nieuw boek (plugin boeken; params author, title,
   count, where), voor de eigenaar van de bibliotheek, wie de schrijver toevoegde en wie een boek
   van hem in Mijn boeken heeft, met een link naar het boek of de schrijver;
@@ -115,6 +117,7 @@ Kind = Literal[
     "chat",
     "call",
     "gear",
+    "workouts",
     "book",
     "systeem",
     "test",

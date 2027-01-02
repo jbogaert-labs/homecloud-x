@@ -67,6 +67,13 @@ export default {
   // Plugin websites: een gevolgde website is veranderd
   website: "Website veranderd: {title}",
   gear: "Uitrusting “{name}” staat op {km} km (grens {limit} km): tijd om te vervangen?",
+  // Plugin workouts: tijd om je te wegen, of een schema dat afloopt
+  workouts: {
+    weigh: "Je hebt je al {days} dagen niet gewogen",
+    routine: "Je schema “{name}” loopt over {days} dagen af",
+    tomorrow: "Je schema “{name}” loopt morgen af",
+    today: "Je schema “{name}” loopt vandaag af",
+  },
   // Plugin taken: iemand wees je een taak toe in een gedeelde lijst
   todo: "{by} wees je een taak toe: “{title}” ({list})",
   // Plugin boeken: een gevolgde schrijver heeft een nieuw boek (deel 2, 13-12)

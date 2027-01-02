@@ -49,6 +49,15 @@ export const MUSCLES = [
 ] as const;
 export type Muscle = (typeof MUSCLES)[number];
 
+// The kinds of sets and days and the units of a weight (api/app/workouts/kinds.py). "" is a
+// normal set, a normal day, and kg (shown as kg or lb, whatever the profile says).
+export const SET_TYPES = ["", "warmup", "dropset", "myo", "partial", "forced", "tut", "iso", "jump"] as const;
+export type SetType = (typeof SET_TYPES)[number];
+export const DAY_TYPES = ["", "emom", "amrap", "hiit", "tabata", "edt", "rft", "afap"] as const;
+export type DayType = (typeof DAY_TYPES)[number];
+export const WEIGHT_UNITS = ["", "plates", "kmh", "mph"] as const;
+export type WeightUnit = (typeof WEIGHT_UNITS)[number];
+
 export interface Progression {
   mode: "linear" | "double" | "week";
   weight_step?: number;
@@ -68,6 +77,8 @@ export interface RoutineItem {
   superset?: string;
   rir?: number | null;
   progression?: Progression | null;
+  set_type?: SetType;
+  weight_unit?: WeightUnit;
 }
 
 export interface Routine {
@@ -80,6 +91,19 @@ export interface Routine {
   start?: string | null;
   end?: string | null;
   schedule?: Record<string, number[]>;
+  /** Day of the routine → kind of day (EMOM, AMRAP, ...). */
+  day_types?: Record<string, string>;
+  is_template?: boolean;
+  shared?: boolean;
+}
+
+/** A template of your own, or one that someone else on this server shares. */
+export interface OwnTemplate extends Routine {
+  mine: boolean;
+  /** Who shares it ("" for your own). */
+  owner: string;
+  /** The exercises by id: someone else's own exercises are not in your list. */
+  exercises: Record<string, { name: string; name_en: string; kind: Kind }>;
 }
 
 export interface WSet {
@@ -93,6 +117,8 @@ export interface WSet {
   done: boolean;
   note: string;
   rest_s?: number | null;
+  set_type?: SetType;
+  weight_unit?: WeightUnit;
 }
 
 export interface PlanLine {
@@ -103,6 +129,8 @@ export interface PlanLine {
   rir: number | null;
   superset: string;
   note: string;
+  set_type?: SetType;
+  weight_unit?: WeightUnit;
 }
 
 export interface NewRecord {
@@ -129,6 +157,8 @@ export interface SessionDetail {
   id: string;
   name: string;
   day: string;
+  /** The kind of this day in the routine ("" = a normal day). */
+  day_type?: string;
   routine_id: string | null;
   routine_name: string | null;
   started_at: string;
@@ -174,7 +204,10 @@ export interface Progress {
 }
 
 export interface Weight {
+  id: string;
   day: string;
+  /** "" = the one weigh-in of the day; "07:30" = one of several. */
+  time: string;
   weight: number;
   note: string;
 }
@@ -191,6 +224,17 @@ export interface WgerResult {
   measures: number;
   photos: number;
   source: Record<string, number>;
+  templates: number;
+  /** Sessions of an earlier import that were written again (only with "refresh"). */
+  refreshed: number;
+  /** Own exercises that became the standard exercise of the same name. */
+  merged: number;
+  progressions: number;
+  rules_skipped: number;
+  /** The fields of the profile that were filled from wger. */
+  profile: string[];
+  /** How much from wger is here in total (sessions, sets). */
+  here: Record<string, number>;
 }
 
 export const get = <T>(path: string): Promise<T> => api.request<T>("GET", `${W}${path}`);
@@ -211,9 +255,11 @@ export function fromLocalInput(v: string): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-/** Het volume van gedane sets: gewicht × herhalingen. */
+/** Het volume van gedane sets: gewicht × herhalingen. A warm-up set and a weight that is no
+ * mass (plates, a speed) do not count, as on the server. */
 export function volume(sets: readonly WSet[]): number {
-  return Math.round(sets.reduce((s, x) => s + (x.done ? (x.weight ?? 0) * (x.reps ?? 0) : 0), 0) * 10) / 10;
+  const counts = (x: WSet) => x.done && x.set_type !== "warmup" && !x.weight_unit;
+  return Math.round(sets.reduce((s, x) => s + (counts(x) ? (x.weight ?? 0) * (x.reps ?? 0) : 0), 0) * 10) / 10;
 }
 
 /** De sets gegroepeerd per oefening, in de volgorde waarin de oefeningen voor het eerst staan. */

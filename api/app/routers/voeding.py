@@ -1,22 +1,26 @@
 """Voeding (plugin voeding, docs/voeding.md): het voedingsdeel van wger, en meer.
 
-GET    /api/v1/voeding/items?q=                  eigen voedingsmiddelen (favorieten eerst)
+GET    /api/v1/voeding/items?q=                  eigen voedingsmiddelen (favorieten eerst);
+                                                 filters: vegan, vegetarian, nutriscore (a-e)
 POST   /api/v1/voeding/items                     {name, brand, barcode, kcal, ...} per 100 g
 PATCH  /api/v1/voeding/items/{id}
 DELETE /api/v1/voeding/items/{id}                 409 voeding_in_use als het in gebruik is
-GET    /api/v1/voeding/zoeken?q=                 Open Food Facts (niets bewaard)
+GET    /api/v1/voeding/zoeken?q=                 Open Food Facts (niets bewaard), same filters
 GET    /api/v1/voeding/barcode/{code}            eigen, anders Open Food Facts (en bewaard)
 GET    /api/v1/voeding/plans                     plannen met doelen en maaltijden
 POST   /api/v1/voeding/plans                     {name, goals..., meals: [{name, time, items}]}
 PUT    /api/v1/voeding/plans/{id}
+POST   /api/v1/voeding/plans/{id}/copy           a copy of the plan, without its dates
 DELETE /api/v1/voeding/plans/{id}
+GET    /api/v1/voeding/gewicht                   the latest body weight, for a goal per kg
 GET    /api/v1/voeding/dagboek?day=              wat je at, totalen, doelen, geplande maaltijden
 POST   /api/v1/voeding/dagboek                   {day, time, meal, item_id, grams, note}
 PATCH  /api/v1/voeding/dagboek/{id}
 DELETE /api/v1/voeding/dagboek/{id}
 POST   /api/v1/voeding/dagboek/maaltijd          {day, meal_id} → alles van een geplande maaltijd
 GET    /api/v1/voeding/overzicht?days=30         totalen per dag
-POST   /api/v1/voeding/overnemen/wger            {url, key} → wat er overgenomen is
+GET    /api/v1/voeding/overnemen/wger            the address of wger an admin set, if any
+POST   /api/v1/voeding/overnemen/wger            {url, key, refresh} → wat er overgenomen is
 
 Fouten: voeding_not_found, voeding_in_use, voeding_off, voeding_wger, voeding_too_many.
 """
@@ -34,13 +38,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import errors
+from app import errors, plugins
 from app.config import Settings, get_settings
 from app.db import Session
-from app.models import FoodItem, FoodLog, FoodMeal, FoodMealItem, FoodPlan, User
+from app.models import BodyWeight, FoodItem, FoodLog, FoodMeal, FoodMealItem, FoodPlan, User
 from app.security import CurrentUser
 from app.text import fold
-from app.voeding import off
+from app.voeding import goals, off
 from app.voeding import wger as vw
 from app.workouts import wger as w
 
@@ -87,6 +91,10 @@ class ItemIn(BaseModel):
     favorite: bool = False
     source: str = Field("eigen", pattern=r"^(eigen|off)$")
     source_id: str = Field("", max_length=64)
+    # Nutri-Score "a" to "e" ("" = unknown); vegan and vegetarian: None = unknown
+    nutriscore: str = Field("", pattern=r"^[a-e]?$")
+    vegan: bool | None = None
+    vegetarian: bool | None = None
 
 
 class ItemPatch(BaseModel):
@@ -104,6 +112,9 @@ class ItemPatch(BaseModel):
     unit_name: str | None = Field(None, max_length=40)
     unit_g: float | None = Field(None, gt=0, le=5000)
     favorite: bool | None = None
+    nutriscore: str | None = Field(None, pattern=r"^[a-e]?$")
+    vegan: bool | None = None
+    vegetarian: bool | None = None
 
 
 def item_out(i: FoodItem) -> dict[str, Any]:
@@ -117,6 +128,9 @@ def item_out(i: FoodItem) -> dict[str, Any]:
         "unit_g": i.unit_g,
         "favorite": i.favorite,
         "source": i.source,
+        "nutriscore": i.nutriscore or "",
+        "vegan": i.vegan,
+        "vegetarian": i.vegetarian,
     }
 
 
@@ -134,11 +148,19 @@ async def items(
     session: Session,
     q: Annotated[str, Query(max_length=100)] = "",
     limit: Annotated[int, Query(ge=1, le=5000)] = 200,
+    vegan: bool = False,
+    vegetarian: bool = False,
+    nutriscore: Annotated[str, Query(pattern=r"^[a-e]?$")] = "",
 ) -> list[dict[str, Any]]:
     _no_guest(user)
     rows = (await session.scalars(select(FoodItem).where(FoodItem.owner_id == user.id))).all()
     words = fold(q).split()
-    hits = [i for i in rows if all(wd in fold(f"{i.name} {i.brand} {i.barcode}") for wd in words)]
+    hits = [
+        i
+        for i in rows
+        if all(wd in fold(f"{i.name} {i.brand} {i.barcode}") for wd in words)
+        and off.matches(i, vegan, vegetarian, nutriscore)
+    ]
     # Wat je vaak eet, eerst: favorieten, dan hoe vaak in het dagboek
     used = dict(
         (
@@ -185,7 +207,7 @@ async def edit_item(
     i = await _item(session, user, iid)
     for k, v in body.model_dump(exclude_unset=True).items():
         if v is None and k in ("name", "brand", "barcode", "kcal", "protein", "carbs", "fat",
-                               "unit_name", "favorite"):  # fmt: skip
+                               "unit_name", "favorite", "nutriscore"):  # fmt: skip
             continue
         setattr(i, k, v.strip() if isinstance(v, str) else v)
     await session.commit()
@@ -218,11 +240,15 @@ async def delete_item(
 
 @router.get("/zoeken")
 async def search_off(
-    user: CurrentUser, q: Annotated[str, Query(min_length=2, max_length=100)]
+    user: CurrentUser,
+    q: Annotated[str, Query(min_length=2, max_length=100)],
+    vegan: bool = False,
+    vegetarian: bool = False,
+    nutriscore: Annotated[str, Query(pattern=r"^[a-e]?$")] = "",
 ) -> list[dict[str, Any]]:
     _no_guest(user)
     try:
-        return await off.search(q.strip())
+        return await off.search(q.strip(), vegan=vegan, vegetarian=vegetarian, score=nutriscore)
     except off.OffError as exc:
         raise errors.fail(502, "voeding_off", str(exc)) from None
 
@@ -278,6 +304,9 @@ class PlanIn(BaseModel):
     start: date | None = None
     end: date | None = None
     meals: list[MealIn] = Field(default_factory=list, max_length=20)
+    # A goal as a share of the energy or per kg of body weight (app/voeding/goals.py):
+    # {"protein": {"unit": "gkg", "value": 2}}; what is not valid is left out
+    goal_units: dict[str, Any] | None = None
 
 
 def _totals(rows: list[tuple[FoodItem, float]]) -> dict[str, float]:
@@ -289,9 +318,7 @@ def _totals(rows: list[tuple[FoodItem, float]]) -> dict[str, float]:
     return {k: round(v, 1) for k, v in t.items()}
 
 
-def _goals(p: FoodPlan | None) -> dict[str, float | None] | None:
-    if p is None:
-        return None
+def _saved(p: FoodPlan) -> dict[str, float | None]:
     return {
         "kcal": p.goal_kcal,
         "protein": p.goal_protein,
@@ -299,6 +326,29 @@ def _goals(p: FoodPlan | None) -> dict[str, float | None] | None:
         "fat": p.goal_fat,
         "fiber": p.goal_fiber,
     }
+
+
+async def _weight(session: AsyncSession, owner: uuid.UUID) -> float | None:
+    """The latest body weight (kg) of Workouts, for a goal per kg of body weight."""
+    return await session.scalar(
+        select(BodyWeight.weight)
+        .where(BodyWeight.owner_id == owner)
+        .order_by(BodyWeight.day.desc(), BodyWeight.time.desc())
+        .limit(1)
+    )
+
+
+async def _goals(session: AsyncSession, p: FoodPlan | None) -> dict[str, float | None] | None:
+    """The goals of a plan in kcal and grams; a goal in % or g/kg is worked out again."""
+    if p is None:
+        return None
+    units = goals.clean(p.goal_units)
+    if not units:
+        return _saved(p)
+    weight = None
+    if any(u["unit"] == "gkg" for u in units.values()):
+        weight = await _weight(session, p.owner_id)
+    return goals.resolve(_saved(p), units, weight)
 
 
 async def plan_out(session: AsyncSession, p: FoodPlan) -> dict[str, Any]:
@@ -339,7 +389,8 @@ async def plan_out(session: AsyncSession, p: FoodPlan) -> dict[str, Any]:
     return {
         "id": str(p.id),
         "name": p.name,
-        "goals": _goals(p),
+        "goals": await _goals(session, p),
+        "goal_units": goals.clean(p.goal_units) or {},
         "only_log": p.only_log,
         "start": p.start.isoformat() if p.start else None,
         "end": p.end.isoformat() if p.end else None,
@@ -363,6 +414,14 @@ async def _save_plan(session: AsyncSession, user: User, p: FoodPlan, body: PlanI
     p.goal_carbs = body.goal_carbs
     p.goal_fat = body.goal_fat
     p.goal_fiber = body.goal_fiber
+    # A goal in % or g/kg: the grams of this moment are saved too, for when they cannot be
+    # worked out later (and for anything that only reads the grams)
+    p.goal_units = goals.clean(body.goal_units)
+    if p.goal_units:
+        weight = await _weight(session, user.id)
+        for key, grams in goals.resolve(_saved(p), p.goal_units, weight).items():
+            if key in p.goal_units and grams is not None:
+                setattr(p, f"goal_{key}", grams)
     p.only_log = body.only_log
     p.start = body.start
     p.end = body.end if not (body.start and body.end and body.end < body.start) else None
@@ -388,6 +447,14 @@ async def _save_plan(session: AsyncSession, user: User, p: FoodPlan, body: PlanI
             session.add(
                 FoodMealItem(meal_id=fm.id, item_id=mi.item_id, grams=mi.grams, position=ipos)
             )
+
+
+@router.get("/gewicht")
+async def latest_weight(user: CurrentUser, session: Session) -> dict[str, Any]:
+    """The latest body weight (kg) of Workouts, which a goal per kg of body weight is worked
+    out from; None when there is no weigh-in yet."""
+    _no_guest(user)
+    return {"weight": await _weight(session, user.id)}
 
 
 @router.get("/plans")
@@ -422,6 +489,56 @@ async def put_plan(
 ) -> dict[str, Any]:
     p = await _plan(session, user, pid)
     await _save_plan(session, user, p, body)
+    await session.commit()
+    return await plan_out(session, p)
+
+
+@router.post("/plans/{pid}/copy", status_code=201)
+async def copy_plan(pid: uuid.UUID, user: CurrentUser, session: Session) -> dict[str, Any]:
+    """A copy of the plan with its goals and meals, without dates (so it is not active by
+    itself next to the original)."""
+    src = await _plan(session, user, pid)
+    n = await session.scalar(
+        select(func.count()).select_from(FoodPlan).where(FoodPlan.owner_id == user.id)
+    )
+    if (n or 0) >= MAX_PLANS:
+        raise errors.fail(422, "voeding_too_many", "Te veel plannen")
+    p = FoodPlan(
+        owner_id=user.id,
+        name=f"{src.name} (kopie)"[:120],
+        goal_kcal=src.goal_kcal,
+        goal_protein=src.goal_protein,
+        goal_carbs=src.goal_carbs,
+        goal_fat=src.goal_fat,
+        goal_fiber=src.goal_fiber,
+        goal_units=dict(src.goal_units) if src.goal_units else None,
+        only_log=src.only_log,
+        start=None,
+        end=None,
+    )
+    session.add(p)
+    await session.flush()
+    meals = (
+        await session.scalars(
+            select(FoodMeal).where(FoodMeal.plan_id == src.id).order_by(FoodMeal.position)
+        )
+    ).all()
+    for m in meals:
+        fm = FoodMeal(plan_id=p.id, name=m.name, time=m.time, position=m.position)
+        session.add(fm)
+        await session.flush()
+        for mi in (
+            await session.scalars(
+                select(FoodMealItem)
+                .where(FoodMealItem.meal_id == m.id)
+                .order_by(FoodMealItem.position)
+            )
+        ).all():
+            session.add(
+                FoodMealItem(
+                    meal_id=fm.id, item_id=mi.item_id, grams=mi.grams, position=mi.position
+                )
+            )
     await session.commit()
     return await plan_out(session, p)
 
@@ -510,7 +627,7 @@ async def diary(
         "day": d.isoformat(),
         "entries": [log_out(e, it) for e, it in rows],
         "totals": _totals([(it, e.grams) for e, it in rows]),
-        "goals": _goals(plan),
+        "goals": await _goals(session, plan),
         "plan": await plan_out(session, plan) if plan is not None else None,
     }
 
@@ -610,7 +727,7 @@ async def overview(
     plan = await active_plan(session, user, today)
     out = [{"day": d.isoformat(), **_totals(per[d])} for d in sorted(per)]
     avg = {k: round(sum(x[k] for x in out) / len(out), 1) for k in NUTRIENTS} if out else None
-    return {"days": out, "average": avg, "goals": _goals(plan)}
+    return {"days": out, "average": avg, "goals": await _goals(session, plan)}
 
 
 # --- overnemen uit wger ---------------------------------------------------------------------
@@ -620,6 +737,17 @@ class WgerIn(BaseModel):
     url: str = Field(min_length=8, max_length=500)
     # Een token van wger: alleen zichtbare ASCII (anders faalt de HTTP-kop met een 500, bugaudit L5)
     key: str = Field(min_length=1, max_length=200, pattern=r"^[!-~]+$")
+    # Also write the diary lines of an earlier import again, as wger has them now: what was
+    # changed here in those lines is lost (app/voeding/wger.py)
+    refresh: bool = False
+
+
+@router.get("/overnemen/wger")
+async def wger_address(user: CurrentUser) -> dict[str, Any]:
+    """The address of wger an admin set for everyone (Beheer → Plugins), to fill in the form.
+    From that address every user may take over, also when it is in the own network."""
+    _no_guest(user)
+    return {"url": w.configured(plugins.current())}
 
 
 @router.post("/overnemen/wger")
@@ -632,7 +760,13 @@ async def take_over_wger(
     _no_guest(user)
     try:
         s = await vw.take_over(
-            session, user.id, body.url, body.key, _tz(settings), allow_lan=user.role == "admin"
+            session,
+            user.id,
+            body.url,
+            body.key,
+            _tz(settings),
+            allow_lan=user.role == "admin" or w.lan_allowed(plugins.current(), body.url),
+            refresh=body.refresh,
         )
     except w.WgerError as exc:
         await session.rollback()
@@ -644,4 +778,5 @@ async def take_over_wger(
         "log": s.log,
         "skipped": s.skipped,
         "source": s.source,
+        "refreshed": s.refreshed,
     }

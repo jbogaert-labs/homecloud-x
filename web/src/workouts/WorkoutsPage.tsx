@@ -4,8 +4,8 @@
 // lichaam/<gewicht|maten|fotos> (gewicht = lichaam/gewicht). Eén chunk.
 
 import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
-import { errorText, fmt, locale, t } from "../i18n";
-import { Link } from "../links";
+import { useCurrentUser } from "../currentUser";
+import { errorText, t } from "../i18n";
 import { usePlugins } from "../plugins";
 import { navigate, type RouteProps } from "../router";
 import { SportTabs } from "../sport/SportTabs";
@@ -14,9 +14,12 @@ import { EmptyState } from "../ui/EmptyState";
 import { PageTitle } from "../ui/PageTitle";
 import { Spinner } from "../ui/Spinner";
 import { Tabs } from "../ui/Tabs";
-import { type Exercise, fail, get, type Overview, type Routine, type SessionSummary, send } from "./api";
-import { BarChart } from "./charts";
+import { toast } from "../ui/toast";
+import { type Exercise, fail, get, type SessionSummary } from "./api";
 import { ExercisesView, ProgressView } from "./Exercises";
+import { OverviewView } from "./Home";
+import { reloadProfile } from "./meer";
+import { flushDrafts } from "./offline";
 import { RoutineEditor, RoutinesView } from "./Routines";
 import { SessionEditor, SessionRow, StartDialog, WgerDialog } from "./Session";
 import { BodyView } from "./Body";
@@ -63,6 +66,29 @@ export default function WorkoutsPage({ params }: RouteProps): JSX.Element {
     if (plugins !== null && !plugins.has("workouts") && plugins.has("voeding")) navigate("/sport/voeding", { replace: true });
   }, [plugins]);
   const byId = useMemo(() => new Map((exercises ?? []).map((e) => [e.id, e])), [exercises]);
+  // What a training kept on this device while there was no connection goes to the server: when
+  // Workouts opens, on every other view, and when the browser says the connection is back
+  const uid = useCurrentUser()?.id;
+  const on = plugins?.has("workouts") ?? false;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: view and id only say "try again now"
+  useEffect(() => {
+    if (!uid || !on) return;
+    const run = (): void => {
+      void flushDrafts(uid).then((r) => {
+        if (r.sent > 0) toast(t("workouts.offline.sent", { n: r.sent }), { kind: "ok" });
+        const refused = r.refused[0];
+        if (refused) {
+          toast(t("workouts.offline.refused"), {
+            kind: "error",
+            action: { label: t("workouts.offline.open"), run: () => navigate(`/sport/workouts/training/${refused}`) },
+          });
+        }
+      });
+    };
+    run();
+    window.addEventListener("online", run);
+    return () => window.removeEventListener("online", run);
+  }, [uid, on, view, params.id]);
 
   if (plugins !== null && !plugins.has("workouts")) {
     if (plugins.has("voeding")) return <Spinner />;
@@ -120,95 +146,13 @@ export default function WorkoutsPage({ params }: RouteProps): JSX.Element {
           onClose={() => setWgerOpen(false)}
           onDone={() => {
             loadExercises();
+            // The import fills the profile on the server (height, kg or lb, reminders)
+            void reloadProfile().catch(() => {});
             setReload((n) => n + 1);
           }}
         />
       )}
     </main>
-  );
-}
-
-function OverviewView({ byId }: { byId: Map<string, Exercise> }): JSX.Element {
-  const [ov, setOv] = useState<Overview | null>(null);
-  const [recent, setRecent] = useState<SessionSummary[] | null>(null);
-  const [routines, setRoutines] = useState<Routine[] | null>(null);
-  useEffect(() => {
-    get<Overview>("/overview").then(setOv, fail);
-    get<{ items: SessionSummary[] }>("/sessions?limit=5").then((r) => setRecent(r.items), () => setRecent([]));
-    get<Routine[]>("/routines").then(setRoutines, () => setRoutines([]));
-  }, []);
-  if (!ov || !recent || !routines) return <Spinner />;
-  const weekLabel = (w: string) =>
-    new Intl.DateTimeFormat(locale(), { day: "numeric", month: "numeric" }).format(new Date(`${w}T12:00:00`));
-
-  async function startFrom(routine: Routine, day: string): Promise<void> {
-    try {
-      const s = await send<{ id: string }>("POST", "/sessions", { routine_id: routine.id, day });
-      navigate(`/sport/workouts/training/${s.id}`);
-    } catch (e) {
-      fail(e);
-    }
-  }
-
-  return (
-    <div className="wo-stack">
-      <dl className="wo-stats">
-        <div>
-          <dt>{t("workouts.overview.thisWeek")}</dt>
-          <dd>{ov.this_week}</dd>
-        </div>
-        <div>
-          <dt>{t("workouts.overview.total")}</dt>
-          <dd>{ov.total_sessions}</dd>
-        </div>
-        <div>
-          <dt>{t("workouts.overview.routines")}</dt>
-          <dd>{ov.routines}</dd>
-        </div>
-        <div>
-          <dt>{t("workouts.overview.weight")}</dt>
-          <dd>{ov.last_weight ? t("workouts.units.kg", { v: fmt.number(ov.last_weight.weight) }) : "–"}</dd>
-        </div>
-      </dl>
-      <BarChart
-        title={t("workouts.overview.perWeek")}
-        rows={ov.weeks.map((w) => ({
-          key: w.week,
-          label: weekLabel(w.week),
-          value: w.sessions,
-          text: `${t("workouts.sessions.count", { n: w.sessions })} · ${t("workouts.units.kg", { v: fmt.number(Math.round(w.volume)) })}`,
-        }))}
-      />
-      {routines.some((r) => !r.archived) && (
-        <section className="wo-card">
-          <h2>{t("workouts.overview.startFrom")}</h2>
-          <ul className="wo-quick">
-            {routines
-              .filter((r) => !r.archived)
-              .flatMap((r) =>
-                (r.days.length ? r.days : [""]).map((d) => (
-                  <li key={`${r.id}-${d}`}>
-                    <Button onClick={() => void startFrom(r, d)}>{d ? `${r.name} · ${d}` : r.name}</Button>
-                  </li>
-                )),
-              )}
-          </ul>
-        </section>
-      )}
-      <section className="wo-card">
-        <h2>{t("workouts.overview.recent")}</h2>
-        {recent.length === 0 ? (
-          <p className="muted">{t("workouts.sessions.empty")}</p>
-        ) : (
-          <ul className="wo-list">
-            {recent.map((s) => (
-              <SessionRow key={s.id} s={s} byId={byId} />
-            ))}
-          </ul>
-        )}
-        <Link to="/sport/workouts/trainingen">{t("workouts.overview.allSessions")}</Link>
-      </section>
-    </div>
   );
 }
 

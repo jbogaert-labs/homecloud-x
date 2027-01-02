@@ -3522,6 +3522,12 @@ class WorkoutRoutine(Base):
     start: Mapped[date | None] = mapped_column(Date, nullable=True)
     end: Mapped[date | None] = mapped_column(Date, nullable=True)
     schedule: Mapped[dict[str, list[int]]] = mapped_column(JSON, default=dict)
+    # Migration 0086: a template is not an active routine (it is not in the list, the calendar
+    # or the reminders); shared = every user of this server can copy it. day_types: the kind of
+    # a day of the routine, {"Push": "emom"} (app/workouts/kinds.py, DAY_TYPES)
+    is_template: Mapped[bool] = mapped_column(Boolean, default=False)
+    shared: Mapped[bool] = mapped_column(Boolean, default=False)
+    day_types: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
 
 
 class WorkoutRoutineItem(Base):
@@ -3548,6 +3554,10 @@ class WorkoutRoutineItem(Base):
     superset: Mapped[str] = mapped_column(String(4), default="")
     rir: Mapped[float | None] = mapped_column(Float, nullable=True)
     progression: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Migration 0086: the kind of these sets ("" = normal, "warmup", "dropset", ...) and the unit
+    # of the weight ("" = kg, "plates", "kmh", "mph"); app/workouts/kinds.py
+    set_type: Mapped[str] = mapped_column(String(10), default="")
+    weight_unit: Mapped[str] = mapped_column(String(6), default="")
 
 
 class WorkoutSession(Base):
@@ -3596,17 +3606,24 @@ class WorkoutSet(Base):
     note: Mapped[str] = mapped_column(String(200), default="")
     # Migratie 0063: de rust na deze set (seconden, van de rusttimer)
     rest_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Migration 0086: the kind of set ("" = normal; a warm-up set counts for no record, volume
+    # or progression) and the unit of `weight` ("" = kg; "plates", "kmh" or "mph" hold the plain
+    # number and count for no record or volume); app/workouts/kinds.py
+    set_type: Mapped[str] = mapped_column(String(10), default="")
+    weight_unit: Mapped[str] = mapped_column(String(6), default="")
 
 
 class BodyWeight(Base):
-    """Het lichaamsgewicht van een gebruiker op een dag (kg); één per dag."""
+    """Het lichaamsgewicht van een gebruiker op een dag (kg). Since migration 0086 a day can
+    hold several weigh-ins: one without a time (time "") and one per time of day ("07:30")."""
 
     __tablename__ = "body_weight"
-    __table_args__ = (UniqueConstraint("owner_id", "day", name="uq_body_weight_day"),)
+    __table_args__ = (UniqueConstraint("owner_id", "day", "time", name="uq_body_weight_day_time"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"))
     day: Mapped[date] = mapped_column(Date)
+    time: Mapped[str] = mapped_column(String(5), default="")
     weight: Mapped[float] = mapped_column(Float)
     note: Mapped[str] = mapped_column(String(200), default="")
 
@@ -3769,19 +3786,27 @@ class WorkoutMeasureCat(Base):
     unit: Mapped[str] = mapped_column(String(12), default="")
     position: Mapped[int] = mapped_column(Integer, default=0)
     wger_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    # Migration 0086: the heading this kind is listed under ("" = none) and how its chart is
+    # drawn ("" = a line, "bar")
+    group_name: Mapped[str] = mapped_column(String(60), default="")
+    chart: Mapped[str] = mapped_column(String(8), default="")
 
 
 class WorkoutMeasure(Base):
-    """Eén meting van een lichaamsmaat op een dag."""
+    """Eén meting van een lichaamsmaat op een dag. Since migration 0086 a day can hold several:
+    one without a time (time "") and one per time of day."""
 
     __tablename__ = "workout_measure"
-    __table_args__ = (UniqueConstraint("cat_id", "day", name="uq_workout_measure_day"),)
+    __table_args__ = (
+        UniqueConstraint("cat_id", "day", "time", name="uq_workout_measure_day_time"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     cat_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("workout_measure_cat.id", ondelete="CASCADE")
     )
     day: Mapped[date] = mapped_column(Date)
+    time: Mapped[str] = mapped_column(String(5), default="")
     value: Mapped[float] = mapped_column(Float)
     note: Mapped[str] = mapped_column(String(200), default="")
 
@@ -3831,6 +3856,11 @@ class FoodItem(Base):
     source: Mapped[str] = mapped_column(String(8), default="eigen")
     source_id: Mapped[str] = mapped_column(String(64), default="")
     favorite: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Migration 0086: the Nutri-Score ("a" to "e", "" = unknown) and whether it is vegan or
+    # vegetarian (None = unknown), from Open Food Facts or wger, or filled in by hand
+    nutriscore: Mapped[str] = mapped_column(String(1), default="")
+    vegan: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    vegetarian: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
@@ -3855,6 +3885,11 @@ class FoodPlan(Base):
     start: Mapped[date | None] = mapped_column(Date, nullable=True)
     end: Mapped[date | None] = mapped_column(Date, nullable=True)
     wger_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    # Migration 0086: a goal given as a share of the energy or per kg of body weight:
+    # {"protein": {"unit": "gkg", "value": 2.0}, "fat": {"unit": "pct", "value": 30}}. The
+    # goal_* columns always hold grams (worked out when the plan was saved), so anything that
+    # only knows grams keeps working; app/voeding/goals.py works them out again on reading
+    goal_units: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
 
 class FoodMeal(Base):

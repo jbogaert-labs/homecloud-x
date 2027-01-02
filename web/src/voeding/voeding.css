@@ -62,3 +62,173 @@
 .vo-grams input {
   width: 5.5rem;
 }
+
+/* Filters of a list of foods, and what is known of a food */
+
+.vo-filters {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.vo-filters input[type="checkbox"] {
+  flex: none;
+  min-width: 0;
+}
+
+.vo-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}
+
+/* The five colours of the Nutri-Score: the same in light and dark, each with a text colour
+   that stands out enough on it (4.5:1 or more) */
+.vo-score {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 0.3em;
+  border-radius: var(--radius-s);
+  color: #000;
+  font-size: var(--text-s);
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.vo-score-a {
+  background: #038141;
+  color: #fff;
+}
+
+.vo-score-b {
+  background: #85bb2f;
+}
+
+.vo-score-c {
+  background: #fecb02;
+}
+
+.vo-score-d {
+  background: #ee8100;
+}
+
+.vo-score-e {
+  background: #e63e11;
+}
+
+.vo-diet {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--ok);
+  border-radius: var(--radius-s);
+  color: var(--ok);
+  font-size: var(--text-s);
+}
+
+/* The goals of a plan: a goal for protein, carbohydrates or fat has its unit next to it */
+
+.vo-goal-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  align-items: start;
+}
+
+/* A field is never wider than its cell: the number gives way to the unit next to it */
+.vo-goal-grid .field {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.vo-goal {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.vo-goal input {
+  flex: 1;
+  min-width: 4rem;
+}
+
+.vo-goal select {
+  flex: none;
+  max-width: 60%;
+}
+
+/* A plan on paper: only the sheet, which is not on the screen */
+
+.vo-sheet {
+  display: none;
+}
+
+@media print {
+  body:has(> .vo-sheet) {
+    background: #fff;
+  }
+
+  body:has(> .vo-sheet) > :not(.vo-sheet) {
+    display: none !important;
+  }
+
+  body > .vo-sheet {
+    display: block;
+    color: #000;
+    font-size: 11pt;
+  }
+
+  .vo-sheet h1 {
+    margin: 0 0 0.3em;
+    font-size: 16pt;
+  }
+
+  .vo-sheet h2 {
+    margin: 1em 0 0.2em;
+    font-size: 12pt;
+  }
+
+  .vo-sheet p {
+    margin: 0 0 0.4em;
+  }
+
+  .vo-sheet table {
+    width: 100%;
+    margin-top: 1em;
+    border-collapse: collapse;
+  }
+
+  .vo-sheet th,
+  .vo-sheet td {
+    padding: 0.2em 0.5em;
+    border-bottom: 1px solid #999;
+    text-align: left;
+  }
+
+  .vo-sheet td:nth-child(n + 2),
+  .vo-sheet thead th:nth-child(n + 2) {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .vo-sheet-meal th,
+  .vo-sheet-meal td {
+    padding-top: 0.8em;
+    font-weight: 700;
+  }
+
+  .vo-sheet tfoot th,
+  .vo-sheet tfoot td {
+    border-top: 2px solid #000;
+    border-bottom: 0;
+    font-weight: 700;
+  }
+
+  .vo-sheet tbody {
+    break-inside: avoid;
+  }
+}

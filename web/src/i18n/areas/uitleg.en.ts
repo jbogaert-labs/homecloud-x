@@ -220,10 +220,10 @@ const en: Translation<typeof nl> = {
     },
     schijfgebruik: {
       title: "Disk usage",
-      what: "Shows what takes up the space, like QDirStat: a map, the largest files and folders, and the usage per type and age.",
-      how: "The server adds up the sizes per folder along your whole tree; every block on the map is as large as its share.\nYour own files count with their real size, as for your storage space. What is in the trash does not count here.\nThe Server tab (administrators) reads the disk itself: hard links count once, other disks are left out.",
-      where: "Disk usage in the main menu (Files); Admin → Plugins → Disk usage.",
-      trouble: "The space is not freed: empty the trash first.\nReading the server stops after 25 seconds; open a folder to read it separately.",
+      what: "Shows what takes up the space, like QDirStat: a map, the largest files and folders, the usage per type, year and size, and what you can clean up. Administrators also see the disks of the server.",
+      how: "The server adds up the sizes per folder along your whole tree; every block on the map is as large as its share, and a folder shows what is in it as blocks inside its block.\nYour own files count with their real size, as for your storage space. What is in the trash does not count here.\nThe Server tab (administrators) reads a folder on the disk once and remembers the result for an hour; looking, sorting, searching and the lists only use what was read. It shows the space on disk and the length of the files. A file with several hard links counts for a part per name, so the content is counted once. Other disks below the folder only count when you tick that.\nA server the platform cannot reach is read there with the script of the Disks tab; you upload the scan file here. Cache files of QDirStat work too.",
+      where: "Disk usage in the main menu (Files); Admin → Plugins → Disk usage (time limit of reading, folders that are not read, extra folders).",
+      trouble: "The space is not freed: empty the trash first.\nA disk or folder is not on the Server tab: the platform only sees what is mounted in the container. Mount the folder (read-only is enough) and add it under Extra folders, or use a scan file.\n\"Folders could not be read\": the platform has no permission there; those folders are not counted and are listed below the message.\nThe numbers of a folder higher in the tree are older than those of a folder you read again: read the higher folder again too.\nReading stops after the time that is set (30 minutes by default): raise the time or read a folder separately.",
     },
     budget: {
       title: "Budget",

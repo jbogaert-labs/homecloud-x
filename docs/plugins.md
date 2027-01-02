@@ -329,9 +329,12 @@ Each piece was a PR of its own:
 36. **Nutrition** (`voeding`, built in, on, 13-12): the nutrition part of wger, Nutrition tab in Sport.
     Diary with totals against goals, foods (own, Open Food Facts, barcode), plans with goals and fixed
     meals, overview, importing from wger. Migration 0064. See `docs/voeding.md`.
-37. **Disk usage** (`schijfgebruik`, built in, on): replaces QDirStat. A map of the space your files
-    take, the largest files and folders, usage per type and age, removing older versions, and for
-    administrators the disk of the server. No migration, no task. See `docs/schijfgebruik.md`.
+37. **Disk usage** (`schijfgebruik`, built in, on): what QDirStat does, for your own files and for
+    the disks of the server. A map of the space your files take, the largest files and folders,
+    usage per type, year and size, removing older versions, leftovers and empty folders. For
+    administrators the Server tab: any mounted folder read once and then browsed, searched and
+    listed, and other machines through a scan file. No migration, no task. See
+    `docs/schijfgebruik.md`.
 38. **Watch statistics** (`kijkstatistieken`, built in, on): replaces Tautulli. Every play of a film,
     episode or video, with charts, history and export. Migration 0082, task
     `app.kijkstatistieken:loop`. See `docs/kijkstatistieken.md`.

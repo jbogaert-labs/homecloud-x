@@ -2324,14 +2324,47 @@ PLUGINS: tuple[Plugin, ...] = (
         name_en="Disk usage",
         description="Zie wat de ruimte inneemt, zoals met QDirStat: een kaart waarin elk blok zo "
         "groot is als de map of het bestand, de grootste mappen en bestanden, en het gebruik per "
-        "soort en per leeftijd. Meteen opruimen: naar de prullenbak of oude versies weg. "
-        "Beheerders zien ook de schijf van de server zelf.",
+        "soort, jaar en grootte. Meteen opruimen: naar de prullenbak, oude versies of restjes "
+        "weg. Beheerders zien ook de schijven van de server zelf, en die van een andere machine "
+        "via een leesbestand.",
         description_en="See what takes up the space, like QDirStat: a map in which every block is "
-        "as large as the folder or file, the largest folders and files, and the usage per type "
-        "and per age. Clean up right away: to the trash, or remove old versions. Administrators "
-        "also see the disk of the server itself.",
-        routers=("app.routers.schijfgebruik:router",),
+        "as large as the folder or file, the largest folders and files, and the usage per type, "
+        "year and size. Clean up right away: to the trash, or remove old versions and leftovers. "
+        "Administrators also see the disks of the server itself, and those of another machine "
+        "through a scan file.",
+        routers=("app.routers.schijfgebruik:router", "app.routers.schijfscan:router"),
         permissions=("bestanden-lezen", "bestanden-schrijven"),
+        # The scan files of other machines (Server tab) are kept here
+        data_dirs=("schijfgebruik",),
+        options=(
+            Option(
+                key="scan_minutes",
+                label="Een schijf lezen stopt na (minuten)",
+                label_en="Reading a disk stops after (minutes)",
+                kind="number",
+                default=30,
+                help="Tabblad Server. 0: geen grens. Wat al gelezen is, blijft staan.",
+                help_en="Server tab. 0: no limit. What was read so far stays.",
+            ),
+            Option(
+                key="exclude",
+                label="Mappen die niet gelezen worden",
+                label_en="Folders that are not read",
+                help="Tabblad Server. Namen gescheiden door een komma, zoals .snapshot, @eaDir; "
+                "* en ? mogen. Met een schuine streep geldt de regel voor het hele pad.",
+                help_en="Server tab. Names separated by commas, such as .snapshot, @eaDir; "
+                "* and ? work. With a slash the rule is compared with the whole path.",
+            ),
+            Option(
+                key="extra_roots",
+                label="Extra mappen op het tabblad Server",
+                label_en="Extra folders on the Server tab",
+                help="Paden in de container gescheiden door een komma, zoals /host of "
+                "/mnt/backup. Koppel de map eerst alleen-lezen aan de container.",
+                help_en="Paths inside the container separated by commas, such as /host or "
+                "/mnt/backup. Mount the folder into the container read-only first.",
+            ),
+        ),
     ),
     Plugin(
         id="blobinfo",

@@ -9,8 +9,20 @@ Versions before 0.9 are summarised; the full history is in the git log and in `d
 
 ## [Unreleased]
 
+### Added
+
+- **Disk usage, Server tab: look at any disk the way QDirStat does.** A folder is read once in the background, with progress and a stop button, and is then remembered for an hour, so opening folders, sorting and searching are immediate. New: the folder in the address (back and reload work), colours per type with archives and disk images as a type of their own, columns for space on disk, length, files, folders, last change, owner and permissions, the largest, newest and oldest files, files with several hard links, sparse files and broken links, statistics per extension, year, month and size, searching by name, an overview of the mounted disks, extra folders, exclude rules, and reading other disks below a folder on request.
+- **Disk usage of another machine.** A small script (Python 3.6 or newer, nothing else) writes a scan file on a machine the platform cannot reach; upload it on the Server tab and look into it like a folder. Cache files of QDirStat work too.
+- **Disk usage of your own files**: the map shows folders inside folders as deep as they stay visible, the table sorts on name, size, files and date, and there is usage per year, month and size class, a name filter in Largest files, possible leftovers (empty files, `.DS_Store`, `Thumbs.db`, `~$` files, `.tmp`, `.bak`) and empty folders to clean up.
+
+### Changed
+
+- **Disk usage reads a server disk without the 25-second limit.** The limit is now a plugin setting (30 minutes by default, 0 for none), and what was read until then stays.
+- The Disk usage page uses the full width of the screen.
+
 ### Fixed
 
+- **Disk usage, Server tab: folders that cannot be read are no longer left out silently.** A folder without access deeper in the tree made its parent look smaller while the page said the numbers were complete. The page now says how many folders could not be read and lists them.
 - **Import from wger 2.6 and later brings everything along (migration 0085).** wger 2.6 replaced the numbers of its sessions, sets, measurements and everything in nutrition by UUIDs. The import skipped rows without a number, so body measurements, nutrition plans, meals and the food diary did not arrive, and no error was shown. Ids of wger are now kept as text. Importing again after the update adds what was missing and duplicates nothing.
 - **Workouts, import from wger**: on wger 2.7 and later the body weight is no longer imported a second time as a body measurement, and it still arrives from a wger without the weight endpoint. A set "until failure" keeps its repetitions (with RIR 0), a set in metres is a distance instead of repetitions, and the rest after a set and the routine day of a session come along. Sets logged at the same moment keep the order of wger. An exercise that is only logged in seconds or metres becomes a time or distance exercise, so its sets are no longer shown empty. "Squats" or "Chin-ups" in wger become the default exercise "Squat" or "Chin-up" instead of a second, own exercise. A routine keeps the unit of its repetitions ("60 s", "3 km"). On SQLite the start of an imported session is no longer shifted by the UTC offset; sessions imported earlier keep their time.
 - **Nutrition, import from wger**: the meals of a plan are in the order of their time, as in wger.

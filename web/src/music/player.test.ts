@@ -8,7 +8,7 @@ import type { PlayOut } from "../media/types";
 const api = vi.hoisted(() => ({ getCodecs: vi.fn(), play: vi.fn() }));
 const mse = vi.hoisted(() => ({ on: false }));
 const closed = vi.hoisted(() => [] as string[]);
-const runs = vi.hoisted(() => [] as { key: string; entries: { key: string; start: number; end: number }[]; closedWith: boolean[] }[]);
+const runs = vi.hoisted(() => [] as { key: string; entries: { key: string; start: number; end: number }[]; closedWith: boolean[]; starting: boolean; at: number }[]);
 
 vi.mock("../media/api", async (orig) => ({ ...(await orig<typeof import("../media/api")>()), ...api }));
 vi.mock("../player/caps", async (orig) => ({
@@ -32,10 +32,12 @@ vi.mock("./gapless", async (orig) => {
   class FakeRun {
     entries: { key: string; start: number; end: number }[] = [];
     closedWith: boolean[] = [];
+    starting = false;
     key: string;
     constructor(
       private readonly audio: { src: string },
       track: { key: string },
+      readonly at: number,
     ) {
       this.key = track.key;
       runs.push(this);
@@ -278,6 +280,60 @@ describe("volgende op een nummer in de buffer (C7)", () => {
     expect(api.play).toHaveBeenCalledTimes(2);
     expect(runs).toHaveLength(2);
     expect(runs[0].closedWith).toEqual([false]);
+  });
+});
+
+describe("seeking", () => {
+  it("while the session is requested: the track starts at the chosen place", async () => {
+    mse.on = true;
+    const p = new MusicPlayer();
+    const pending = later<PlayOut>();
+    api.play.mockReturnValueOnce(pending.promise);
+    p.playItems(items.slice(0, 1), 0);
+    await settle();
+    p.seek(120);
+    expect(p.snapshot().position).toBe(120);
+    pending.ok(out("s1", "audio"));
+    await settle();
+    expect(runs.map((r) => r.at)).toEqual([120]);
+    expect(audio.paused).toBe(false);
+  });
+
+  it("beyond the buffer: a new run from there, and the position does not go back to 0 in between", async () => {
+    mse.on = true;
+    api.play.mockImplementation(async () => out("s", "audio"));
+    const p = new MusicPlayer();
+    p.playItems(items.slice(0, 1), 0);
+    await settle();
+    const uid = queue.snapshot().items[0].uid;
+    runs[0].entries = [{ key: uid, start: 0, end: 60 }];
+    audio.tick(5);
+    p.seek(150);
+    await settle();
+    expect(runs.map((r) => r.at)).toEqual([0, 150]);
+    runs[1].entries = [{ key: uid, start: 0, end: 200 }];
+    runs[1].starting = true;
+    audio.tick(0); // the new source, before the jump
+    expect(p.snapshot().position).toBe(150);
+    expect(queue.snapshot().position).toBe(150);
+    runs[1].starting = false;
+    audio.tick(150.5);
+    expect(p.snapshot().position).toBe(150.5);
+  });
+
+  it("in the buffer: the position counts right away, so quick steps add up", async () => {
+    mse.on = true;
+    api.play.mockImplementation(async () => out("s", "audio"));
+    const p = new MusicPlayer();
+    p.playItems(items.slice(0, 1), 0);
+    await settle();
+    runs[0].entries = [{ key: queue.snapshot().items[0].uid, start: 0, end: 200 }];
+    audio.tick(5);
+    p.seek(p.snapshot().position + 10);
+    p.seek(p.snapshot().position + 10);
+    expect(p.snapshot().position).toBe(25);
+    expect(audio.currentTime).toBe(25);
+    expect(runs).toHaveLength(1);
   });
 });
 

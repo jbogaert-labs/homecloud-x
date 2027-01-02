@@ -83,7 +83,13 @@ async def _setup(client, headers):
     spaar = (
         await client.post(
             f"{B}/books/{book}/accounts",
-            json={"name": "Spaar", "kind": "savings", "on_budget": False, "balance": 500000},
+            json={
+                "name": "Spaar",
+                "kind": "savings",
+                "on_budget": False,
+                "balance": 500000,
+                "date": "2026-11-01",
+            },
             headers=headers,
         )
     ).json()

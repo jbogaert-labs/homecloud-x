@@ -35,6 +35,7 @@ FOLDERS = {
     "cost": "Vaste kosten",
     "recipe": "Recepten",
     "document": "Documentenkluis",
+    "card": "Winkelkaarten",
 }
 
 
@@ -175,6 +176,7 @@ async def create(
     data: dict[str, Any],
     *,
     source: str | None = None,
+    item_id: uuid.UUID | None = None,
     commit: bool = True,
 ) -> HomeItem:
     count = await session.scalar(
@@ -182,11 +184,15 @@ async def create(
     )
     if (count or 0) >= MAX_ITEMS:
         raise K.Invalid("Te veel dingen in Thuis")
+    clean = K.coerce(kind, data)
+    if (check := K.KINDS[kind].check) is not None:
+        clean = check(clean)
     i = HomeItem(
+        id=item_id or uuid.uuid4(),
         user_id=user_id,
         kind=kind,
         title=title.strip()[:300] or vertaal.pick("Zonder naam", "Untitled"),
-        data=K.coerce(kind, data),
+        data=clean,
         source=source,
         created_at=now(),
         updated_at=now(),
@@ -199,17 +205,22 @@ async def create(
     return i
 
 
-async def update(session: AsyncSession, i: HomeItem, changes: dict[str, Any]) -> HomeItem:
-    if "title" in changes and changes["title"] is not None:
-        i.title = str(changes["title"]).strip()[:300] or i.title
+async def update(
+    session: AsyncSession, i: HomeItem, changes: dict[str, Any], *, commit: bool = True
+) -> HomeItem:
     if changes.get("data") is not None:
         merged = {**(i.data or {}), **K.coerce(i.kind, changes["data"], partial=True)}
-        i.data = {k: v for k, v in merged.items() if v not in (None, "", [])}
+        merged = {k: v for k, v in merged.items() if v not in (None, "", [])}
+        check = K.KINDS[i.kind].check
+        i.data = check(merged) if check is not None else merged
+    if "title" in changes and changes["title"] is not None:
+        i.title = str(changes["title"]).strip()[:300] or i.title
     if changes.get("archived") is not None:
         i.archived = bool(changes["archived"])
     i.updated_at = now()
     await sync_auto(session, i)
-    await session.commit()
+    if commit:
+        await session.commit()
     return i
 
 

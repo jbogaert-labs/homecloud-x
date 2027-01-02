@@ -1,11 +1,12 @@
 // /boodschappen (plugin boodschappen, docs/boodschappen.md): gedeelde boodschappenlijsten per
 // afdeling van de winkel. Wat een huisgenoot erop zet of afvinkt, komt live binnen (gebeurtenis
 // boodschappen.changed); daarnaast elke 30 s opnieuw (een andere node van het cluster).
-import { type FormEvent, type JSX, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type JSX, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Person } from "../api";
 import { useServerEvents } from "../events";
-import { errorText, t } from "../i18n";
+import { errorText, loadAreas, t } from "../i18n";
 import { Link } from "../links";
+import { usePlugins } from "../plugins";
 import { navigate, type RouteProps } from "../router";
 import { Button, IconButton } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
@@ -18,6 +19,8 @@ import { type Detail, groupItems, type Item, type ListSummary, type Suggestion }
 import "./boodschappen.css";
 
 const API = "/api/v1/boodschappen";
+// De winkelkaart bij de lijst (plugin thuis-winkelkaarten); uit = geen code, geen verzoek
+const ShopCard = lazy(() => Promise.all([import("../winkelkaarten/ShopCard"), loadAreas(["winkelkaarten"])]).then(([m]) => m));
 
 export default function BoodschappenPage({ params }: RouteProps): JSX.Element {
   const [lists, setLists] = useState<ListSummary[] | null>(null);
@@ -114,6 +117,7 @@ function ListView({ detail, reload, reloadLists, onShare }: { detail: Detail; re
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const cards = usePlugins()?.has("thuis-winkelkaarten") ?? false;
   useEffect(() => setItems(detail.items), [detail.items]);
 
   const loadSuggestions = useCallback(
@@ -199,6 +203,11 @@ function ListView({ detail, reload, reloadLists, onShare }: { detail: Detail; re
         {detail.list.owner && <IconButton icon="rename" label={t("boodschappen.rename")} onClick={() => void rename()} />}
         <IconButton icon="trash" label={detail.list.owner ? t("boodschappen.delete") : t("boodschappen.leave")} onClick={() => void drop()} />
       </header>
+      {cards && (
+        <Suspense fallback={null}>
+          <ShopCard listId={id} listName={detail.list.name} />
+        </Suspense>
+      )}
       <form className="shop-add" onSubmit={(e) => void add(e)}>
         <input
           ref={input}

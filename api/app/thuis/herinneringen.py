@@ -44,6 +44,7 @@ PATHS = {
     "thuis-recepten": "/thuis/recepten",
     "thuis-documenten": "/thuis/documenten",
     "thuis-verbruik": "/thuis/verbruik",
+    "thuis-winkelkaarten": "/thuis/winkelkaarten",
     "thuis": "/thuis",
 }
 

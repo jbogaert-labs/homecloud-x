@@ -1,0 +1,162 @@
+[
+ {
+  "code": "ean13",
+  "number": "2000001234563",
+  "ok": "2000001234563"
+ },
+ {
+  "code": "ean13",
+  "number": "2 000001 234563",
+  "ok": "2000001234563"
+ },
+ {
+  "code": "ean13",
+  "number": "012345678905",
+  "ok": "0012345678905"
+ },
+ {
+  "code": "ean13",
+  "number": "2000001234564",
+  "error": "kaart_controle"
+ },
+ {
+  "code": "ean13",
+  "number": "200000123456",
+  "error": "kaart_lengte"
+ },
+ {
+  "code": "ean13",
+  "number": "ABC",
+  "error": "kaart_cijfers"
+ },
+ {
+  "code": "ean8",
+  "number": "20001230",
+  "ok": "20001230"
+ },
+ {
+  "code": "ean8",
+  "number": "2000123",
+  "error": "kaart_lengte"
+ },
+ {
+  "code": "ean8",
+  "number": "20001235",
+  "error": "kaart_controle"
+ },
+ {
+  "code": "itf",
+  "number": "0000123456",
+  "ok": "0000123456"
+ },
+ {
+  "code": "itf",
+  "number": "00 0012-3456",
+  "ok": "0000123456"
+ },
+ {
+  "code": "itf",
+  "number": "1234",
+  "error": "kaart_itf"
+ },
+ {
+  "code": "itf",
+  "number": "1234567",
+  "error": "kaart_itf"
+ },
+ {
+  "code": "code39",
+  "number": "TEST-0001 $A",
+  "ok": "TEST-0001 $A"
+ },
+ {
+  "code": "code39",
+  "number": "test-0001",
+  "error": "kaart_tekens"
+ },
+ {
+  "code": "code39",
+  "number": "",
+  "error": "kaart_leeg"
+ },
+ {
+  "code": "code128",
+  "number": "Test-0001/ab",
+  "ok": "Test-0001/ab"
+ },
+ {
+  "code": "code128",
+  "number": "000012345678",
+  "ok": "000012345678"
+ },
+ {
+  "code": "code128",
+  "number": "0000123456789",
+  "ok": "0000123456789"
+ },
+ {
+  "code": "code128",
+  "number": " 12 34 ",
+  "ok": "12 34"
+ },
+ {
+  "code": "code128",
+  "number": "\u00e9",
+  "error": "kaart_tekens"
+ },
+ {
+  "code": "code128",
+  "number": "111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+  "error": "kaart_lang"
+ },
+ {
+  "code": "qr",
+  "number": "https://example.org/k?id=TEST-0001",
+  "ok": "https://example.org/k?id=TEST-0001"
+ },
+ {
+  "code": "qr",
+  "number": "  0001 ",
+  "ok": "  0001 "
+ },
+ {
+  "code": "qr",
+  "number": "caf\u00e9 \u20ac5",
+  "ok": "caf\u00e9 \u20ac5"
+ },
+ {
+  "code": "qr",
+  "number": "   ",
+  "error": "kaart_leeg"
+ },
+ {
+  "code": "qr",
+  "number": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "error": "kaart_lang"
+ },
+ {
+  "code": "aztec",
+  "number": "TEST-0001-AZTEC",
+  "ok": "TEST-0001-AZTEC"
+ },
+ {
+  "code": "pdf417",
+  "number": "TEST-0001\nREGEL 2",
+  "ok": "TEST-0001\nREGEL 2"
+ },
+ {
+  "code": "datamatrix",
+  "number": "TEST-0001-DM",
+  "ok": "TEST-0001-DM"
+ },
+ {
+  "code": "qr",
+  "number": "a\u0000b",
+  "error": "kaart_tekens"
+ },
+ {
+  "code": "upca",
+  "number": "012345678905",
+  "error": "kaart_type"
+ }
+]

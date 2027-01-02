@@ -1,7 +1,7 @@
 # Home (plugins `thuis` and `thuis-*`)
 
 A new tab **Home** in the top menu (7-12), for everything around the household. Each part is its
-own plugin (Admin → Plugins), on by default; off = no routes, no tasks, no menu item. All parts
+own plugin (Admin → Plugins), on by default unless noted; off = no routes, no tasks, no menu item. All parts
 need the base plugin `thuis`.
 
 | Plugin | Page | Replaces | What |
@@ -14,6 +14,7 @@ need the base plugin `thuis`.
 | `thuis-kosten` | `/thuis/kosten` | – | Subscriptions and fixed costs, per month/year, contract end with notice period |
 | `thuis-recepten` | `/thuis/recepten` | Mealie, Nextcloud Cookbook | Recipes (also from a website via JSON-LD or microdata), categories and labels, tools, nutrition, scaling, kitchen timer, printing, shopping list, weekly menu, export as Cookbook zip |
 | `thuis-documenten` | `/thuis/documenten` | – | Document vault: identity card, driving licence, policies… with expiry date |
+| `thuis-winkelkaarten` | `/thuis/winkelkaarten` | – | Loyalty cards to show at the checkout, off by default, see `docs/winkelkaarten.md` |
 | `thuis-verbruik` | `/thuis/verbruik` | – | P1 meter and other sensors from Home Assistant, per hour/day/week/month/year |
 
 ## Storage

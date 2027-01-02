@@ -75,6 +75,7 @@ export default {
       inventory: "Inventaris",
       chores: "Huisonderhoud",
       costs: "Vaste kosten",
+      cards: "Winkelkaarten",
       recipes: "Recepten",
       shopping: "Boodschappen",
       documents: "Documentenkluis",

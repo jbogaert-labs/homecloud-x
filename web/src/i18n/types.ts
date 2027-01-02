@@ -58,6 +58,7 @@ import type gesprekken from "./areas/gesprekken.nl";
 import type extern from "./areas/extern.nl";
 import type sync from "./areas/sync.nl";
 import type thuis from "./areas/thuis.nl";
+import type winkelkaarten from "./areas/winkelkaarten.nl";
 import type netwerk from "./areas/netwerk.nl";
 import type weer from "./areas/weer.nl";
 import type updates from "./areas/updates.nl";
@@ -220,6 +221,8 @@ export type Area =
   | "sync"
   // Thuis (plugins thuis-*) en Netwerk testen (plugins netwerk-*)
   | "thuis"
+  // Winkelkaarten (plugin thuis-winkelkaarten): /thuis/winkelkaarten en in Boodschappen
+  | "winkelkaarten"
   | "netwerk"
   // Weer (plugin weer): de pagina /weer en de tegel op Start
   | "weer"
@@ -367,6 +370,7 @@ export interface Dictionaries {
   extern: typeof extern;
   sync: typeof sync;
   thuis: typeof thuis;
+  winkelkaarten: typeof winkelkaarten;
   netwerk: typeof netwerk;
   weer: typeof weer;
   updates: typeof updates;

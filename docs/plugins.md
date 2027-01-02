@@ -209,7 +209,9 @@ Each piece was a PR of its own:
     `thuis-kosten`, `thuis-recepten`, `thuis-documenten`, `thuis-verbruik`; built in, on, 7-12):
     replaces LubeLogger, Plant-it, Homebox and Mealie, with reminders through notifications/ntfy and
     the "Thuis" calendar. Vehicles and plants can be shared with housemates.
-    Migrations 0049 and 0077. See `docs/thuis.md`.
+    Migrations 0049 and 0077. See `docs/thuis.md`. Also `thuis-winkelkaarten` (off by default):
+    loyalty cards with their barcode or QR code, in the browser and without internet in the Android
+    app. See `docs/winkelkaarten.md`.
 14. **Network testing** (`netwerk-snelheid`, `netwerk-sitecheck`; built in, on, 7-12): a speed test
     to the server (like OpenSpeedTest) and a site check from the server (like Web-Check). Table
     `net_result` from migration 0049. See `docs/netwerk.md`.

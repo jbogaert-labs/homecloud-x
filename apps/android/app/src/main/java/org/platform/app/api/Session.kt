@@ -29,6 +29,11 @@ class Session(context: Context) {
         get() = prefs.getString("user", null)
         private set(value) = prefs.edit().putString("user", value).apply()
 
+    /** Wie er ingelogd is: de winkelkaarten op het toestel horen bij dit account (kaarten/CardStore.kt). */
+    var userId: String?
+        get() = prefs.getString("user_id", null)
+        set(value) = put("user_id", value)
+
     /** Het token van het gekozen mediaprofiel (X-Media-Profile), of null: het account zelf. */
     var mediaProfile: String?
         get() = prefs.getString("media_profile", null)
@@ -76,11 +81,12 @@ class Session(context: Context) {
             .putString("access", tokens.access_token)
             .putString("refresh", tokens.refresh_token)
             .putString("user", tokens.user.display_name)
+            .putString("user_id", tokens.user.id)
             .apply()
     }
 
     fun clear() {
-        prefs.edit().remove("access").remove("refresh").remove("user").remove("media_profile").apply()
+        prefs.edit().remove("access").remove("refresh").remove("user").remove("user_id").remove("media_profile").apply()
     }
 
     companion object {

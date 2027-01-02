@@ -11,6 +11,7 @@ export default {
     recepten: "Recepten",
     documenten: "Documentenkluis",
     verbruik: "Verbruik",
+    winkelkaarten: "Winkelkaarten",
   },
   add: {
     vehicle: "Voertuig toevoegen",

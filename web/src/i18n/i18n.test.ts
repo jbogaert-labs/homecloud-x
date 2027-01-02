@@ -112,6 +112,7 @@ const AREAS: Area[] = [
   "extern",
   "sync",
   "thuis",
+  "winkelkaarten",
   "netwerk",
   "weer",
   "updates",

@@ -9,10 +9,12 @@ controle, alleen voor een test), `YOUTUBE_OUT` (standaard `/out`, in de app
     GET  /health                        → {"ok": true, "yt_dlp": "<versie>"}
     GET  /zoek?q=…&n=20                 → [{id, title, channel, channel_id, duration, live}]
     GET  /kanaal?c=<UC…|@naam>&n=15     → {id, title, videos: [{id, title, published}]}
-    GET  /artiesten?q=…&n=12            → [{id: UC…, title, handle}] (kanalen, zoals de filter
-                                          "Kanaal" op youtube.com)
-    GET  /lijsten?c=<UC…>               → [{id, title, kind: playlist|album, count, thumb}] (de
-                                          tabs Afspeellijsten en Releases van het kanaal)
+    GET  /artiesten?q=…&n=12            → [{id: UC…, title, handle, kind: artist|channel,
+                                          audience}] (de artiesten van YouTube Music, dan de
+                                          kanalen zoals de filter "Kanaal" op youtube.com)
+    GET  /artiest?c=<UC…>&releases=4&playlists=2&videos=0
+                                        → de artiestenpagina met zoveel bladzijden per onderdeel
+                                          (app/youtube/artist.py)
     GET  /lijst?p=<lijst-id>&n=500      → {id, title, channel, channel_id, thumb, videos:
                                           [{id, title}]}
     POST /mp3 {"id": "<video>", "job": "<uuid>", "kind": "mp3"|"mp4", "sponsor": false}
@@ -31,8 +33,8 @@ livestream of iets langer dan `MAX_SECONDS` weigert hij. Hooguit `PARALLEL` tege
 `/kanaal` geeft de nieuwste video's van een kanaal uit de RSS-feed van YouTube (geen account
 nodig); een @naam zoekt hij eerst op met yt-dlp.
 
-Dit pakket importeert van de rest van de app enkel app/netguard.py: de helper heeft geen
-database, geen geheimen van de app en geen bestanden van gebruikers.
+Dit pakket importeert van de rest van de app enkel app/netguard.py en app/youtube/artist.py: de
+helper heeft geen database, geen geheimen van de app en geen bestanden van gebruikers.
 """
 
 from __future__ import annotations
@@ -48,13 +50,14 @@ import threading
 import uuid
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import quote_plus
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
 from fastapi import FastAPI, Header, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+
+from app.youtube import artist
 
 VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 MAX_SECONDS = 3 * 3600
@@ -64,8 +67,8 @@ SEARCH_MAX = 30
 CHANNEL_ID = re.compile(r"^UC[A-Za-z0-9_-]{22}$")
 HANDLE = re.compile(r"^@[A-Za-z0-9._-]{3,100}$")
 LIST_ID = re.compile(r"^[A-Za-z0-9_-]{10,64}$")
-ARTISTS_MAX = 30
-LISTS_MAX = 300
+ARTISTS_MAX = 100
+PAGES_MAX = 200
 LIST_VIDEOS_MAX = 1000
 FEED = "https://www.youtube.com/feeds/videos.xml?channel_id="
 FEED_MAX_BYTES = 2 * 1024 * 1024
@@ -194,29 +197,6 @@ def _flat(url: str, n: int) -> dict[str, Any]:
         return ydl.extract_info(url, download=False) or {}
 
 
-def artists(query: str, n: int) -> list[dict[str, Any]]:
-    """Kanalen die bij de zoekterm passen (de filter Kanaal van youtube.com: sp=EgIQAg==)."""
-    url = (
-        "https://www.youtube.com/results?search_query=" + quote_plus(query) + "&sp=EgIQAg%253D%253D"
-    )
-    out: list[dict[str, Any]] = []
-    for e in _flat(url, n).get("entries") or []:
-        if not isinstance(e, dict):
-            continue
-        cid = _channel_id(e.get("channel_id")) or _channel_id(e.get("id"))
-        if not cid or any(o["id"] == cid for o in out):
-            continue
-        handle = str(e.get("uploader_id") or "")
-        out.append(
-            {
-                "id": cid,
-                "title": str(e.get("title") or e.get("channel") or "")[:200],
-                "handle": handle[:101] if HANDLE.match(handle) else None,
-            }
-        )
-    return out[:n]
-
-
 def _thumb(entry: dict[str, Any]) -> str | None:
     """De grootste miniatuur van i.ytimg.com (de enige host die de CSP van de app toelaat)."""
     best: tuple[int, str] | None = None
@@ -228,34 +208,6 @@ def _thumb(entry: dict[str, Any]) -> str | None:
         if best is None or size >= best[0]:
             best = (size, url)
     return best[1] if best else None
-
-
-def playlists(cid: str) -> list[dict[str, Any]]:
-    """De afspeellijsten (tab Afspeellijsten) en albums (tab Releases) van een kanaal. Een tab
-    die het kanaal niet heeft, slaat hij over."""
-    out: list[dict[str, Any]] = []
-    for tab, kind in (("releases", "album"), ("playlists", "playlist")):
-        try:
-            info = _flat(f"https://www.youtube.com/channel/{cid}/{tab}", LISTS_MAX)
-        except Exception:  # noqa: BLE001 - geen tab = geen lijsten van die soort
-            continue
-        for e in info.get("entries") or []:
-            if not isinstance(e, dict):
-                continue
-            pid = str(e.get("id") or "")
-            if not LIST_ID.match(pid) or VIDEO_ID.match(pid) or any(o["id"] == pid for o in out):
-                continue
-            count = e.get("playlist_count")
-            out.append(
-                {
-                    "id": pid,
-                    "title": str(e.get("title") or pid)[:200],
-                    "kind": kind,
-                    "count": int(count) if isinstance(count, int) else None,
-                    "thumb": _thumb(e),
-                }
-            )
-    return out[:LISTS_MAX]
 
 
 def playlist(pid: str, n: int) -> dict[str, Any]:
@@ -542,23 +494,27 @@ async def artiesten(
     if (refused := _refused(x_key)) is not None:
         return refused
     try:
-        return await asyncio.to_thread(artists, q, n)
-    except Exception as exc:  # noqa: BLE001
-        return _error(502, f"zoeken mislukt: {str(exc)[:200]}")
+        return await asyncio.to_thread(artist.search, q, n)
+    except artist.Unavailable as exc:
+        return _error(502, str(exc)[:200])
 
 
-@app.get("/lijsten")
-async def lijsten(
-    c: str = Query(min_length=24, max_length=24), x_key: str | None = Header(default=None)
+@app.get("/artiest")
+async def artiest(
+    c: str = Query(min_length=24, max_length=24),
+    releases: int = Query(default=4, ge=1, le=PAGES_MAX),
+    playlists: int = Query(default=2, ge=1, le=PAGES_MAX),
+    videos: int = Query(default=0, ge=0, le=PAGES_MAX),
+    x_key: str | None = Header(default=None),
 ):
     if (refused := _refused(x_key)) is not None:
         return refused
     if not CHANNEL_ID.match(c):
         return _error(422, "geen kanaal")
     try:
-        return await asyncio.to_thread(playlists, c)
-    except Exception as exc:  # noqa: BLE001
-        return _error(502, f"lijsten ophalen mislukt: {str(exc)[:200]}")
+        return await asyncio.to_thread(artist.page, c, releases, playlists, videos)
+    except artist.Unavailable as exc:
+        return _error(502, str(exc)[:200])
 
 
 @app.get("/lijst")
